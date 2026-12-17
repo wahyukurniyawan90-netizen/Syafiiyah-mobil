@@ -84,7 +84,7 @@ extension _StudentView on _HomeDashboardScreenState {
           child: Text(
             title,
             style: const TextStyle(
-              fontSize: 14.5,
+              fontSize: 13.5,
               fontWeight: FontWeight.w900,
               color: AppColors.emeraldDark,
             ),
@@ -100,7 +100,7 @@ extension _StudentView on _HomeDashboardScreenState {
             child: const Text(
               'Lihat Semua',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11.3,
                 fontWeight: FontWeight.w800,
                 color: AppColors.emeraldMain,
               ),
@@ -112,7 +112,7 @@ extension _StudentView on _HomeDashboardScreenState {
 
   Widget _card({required Widget child, EdgeInsets? padding}) {
     return Container(
-      padding: padding ?? const EdgeInsets.all(14),
+      padding: padding ?? const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -169,7 +169,7 @@ extension _StudentView on _HomeDashboardScreenState {
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                     AppResponsive.horizontalPadding(context),
-                    14,
+                    11,
                     AppResponsive.horizontalPadding(context),
                     0,
                   ),
@@ -177,19 +177,19 @@ extension _StudentView on _HomeDashboardScreenState {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _todayCard(),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 11),
                       _attentionCard(),
-                      const SizedBox(height: 14),
-                      _quickMenu(counts),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 11),
+                      _layananAkademik(counts),
+                      const SizedBox(height: 11),
                       _announcementCard(),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 11),
                       _attendanceGradeRow(),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 11),
                       _materialsCard(),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 11),
                       _aiSmallCard(),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -204,7 +204,7 @@ extension _StudentView on _HomeDashboardScreenState {
                               motivation,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 11.3,
                                 fontStyle: FontStyle.italic,
                                 color: AppColors.textSecondary,
                                 height: 1.35,
@@ -234,10 +234,10 @@ extension _StudentView on _HomeDashboardScreenState {
   }) {
     // Header v5: dua baris, sedikit lebih lega dari v4 (identitas, lalu info +
     // tombol kartu sejajar) agar tidak memanjang ke bawah, tetap premium.
-    final infoLine = [
-      if (nisn.isNotEmpty) nisn,
-      if (tp.isNotEmpty) tp,
-      if (smt.isNotEmpty) 'Smt ${smt.split(' ').first}',
+    final infoTop = nisn.isEmpty ? '-' : nisn;
+    final infoBottom = [
+      if (tp.isNotEmpty) 'TA $tp',
+      if (smt.isNotEmpty) 'Semester ${smt.split(' ').first}',
     ].join('  \u2022  ');
     return ClipPath(
       clipper: IslamicHeaderClipper(),
@@ -317,7 +317,7 @@ extension _StudentView on _HomeDashboardScreenState {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 12,
+                                  fontSize: 11.3,
                                   height: 1.1,
                                 ),
                               ),
@@ -330,7 +330,7 @@ extension _StudentView on _HomeDashboardScreenState {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: Colors.white,
-                                        fontSize: 18.5,
+                                        fontSize: 17.5,
                                         fontWeight: FontWeight.w900,
                                         height: 1.15,
                                         letterSpacing: 0.2,
@@ -338,7 +338,7 @@ extension _StudentView on _HomeDashboardScreenState {
                                     ),
                                   ),
                                   if (className.isNotEmpty) ...[
-                                    const SizedBox(width: 7),
+                                    const SizedBox(width: 10),
                                     Flexible(
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
@@ -375,7 +375,7 @@ extension _StudentView on _HomeDashboardScreenState {
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                             color: AppColors.emeraldDark,
-                                            fontSize: 10.5,
+                                            fontSize: 10,
                                             fontWeight: FontWeight.w900,
                                             letterSpacing: 0.3,
                                           ),
@@ -437,14 +437,15 @@ extension _StudentView on _HomeDashboardScreenState {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 11),
                     // Baris 2: panel info + tombol kartu. Layar sempit
                     // (<360dp) bertumpuk agar tidak sempit/terpotong.
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final infoPanel = Container(
                           height: 54,
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
                           alignment: Alignment.centerLeft,
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.08),
@@ -459,7 +460,7 @@ extension _StudentView on _HomeDashboardScreenState {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'NIS / ID  \u2022  TAHUN AJARAN  \u2022  SEMESTER',
+                                'NIS / ID',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -473,14 +474,16 @@ extension _StudentView on _HomeDashboardScreenState {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                infoLine.isEmpty ? '-' : infoLine,
-                                maxLines: 1,
+                                infoBottom.isEmpty
+                                    ? infoTop
+                                    : '$infoTop  \u2022  $infoBottom',
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 12.5,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w800,
-                                  height: 1.1,
+                                  height: 1.25,
                                 ),
                               ),
                             ],
@@ -530,7 +533,7 @@ extension _StudentView on _HomeDashboardScreenState {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         color: AppColors.emeraldDark,
-                                        fontSize: 13.5,
+                                        fontSize: 12.8,
                                         fontWeight: FontWeight.w900,
                                         letterSpacing: 0.2,
                                       ),
@@ -640,7 +643,7 @@ extension _StudentView on _HomeDashboardScreenState {
                     const Text(
                       'HARI INI',
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 10,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.6,
                         color: AppColors.goldDark,
@@ -651,7 +654,7 @@ extension _StudentView on _HomeDashboardScreenState {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 12.8,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -668,7 +671,7 @@ extension _StudentView on _HomeDashboardScreenState {
                 child: const Text(
                   'Jadwal',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.3,
                     fontWeight: FontWeight.w800,
                     color: AppColors.emeraldMain,
                   ),
@@ -683,7 +686,7 @@ extension _StudentView on _HomeDashboardScreenState {
             const Text(
               'Tidak ada jadwal KBM hari ini. Selamat beristirahat dan tetap semangat belajar.',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12.3,
                 color: AppColors.textSecondary,
                 height: 1.4,
               ),
@@ -699,76 +702,76 @@ extension _StudentView on _HomeDashboardScreenState {
                   color: AppColors.emeraldSoft,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
                             current != null
                                 ? 'Sedang berlangsung'
                                 : next != null
                                     ? 'Pelajaran berikutnya'
                                     : 'Pelajaran hari ini',
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w800,
                               color: AppColors.emeraldMain,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            (highlight['nama_mapel'] ??
-                                    highlight['subject_name'] ??
-                                    'Mata Pelajaran')
-                                .toString(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _timeRange(highlight),
                             style: const TextStyle(
-                              fontSize: 15,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w900,
-                              color: AppColors.emeraldDark,
+                              color: AppColors.emeraldDeep,
                             ),
                           ),
-                          if ((highlight['nama_guru'] ??
-                                  highlight['teacher_name'] ??
-                                  '')
-                              .toString()
-                              .isNotEmpty)
-                            Text(
-                              (highlight['nama_guru'] ??
-                                      highlight['teacher_name'])
-                                  .toString(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                        ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      (highlight['nama_mapel'] ??
+                              highlight['subject_name'] ??
+                              'Mata Pelajaran')
+                          .toString(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                        height: 1.25,
+                        color: AppColors.emeraldDark,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        _timeRange(highlight),
+                    if ((highlight['nama_guru'] ??
+                            highlight['teacher_name'] ??
+                            '')
+                        .toString()
+                        .isNotEmpty)
+                      Text(
+                        (highlight['nama_guru'] ?? highlight['teacher_name'])
+                            .toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.emeraldDeep,
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -834,7 +837,7 @@ extension _StudentView on _HomeDashboardScreenState {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 10.8,
                     fontWeight: FontWeight.w800,
                     color: AppColors.emeraldDeep,
                   ),
@@ -844,7 +847,7 @@ extension _StudentView on _HomeDashboardScreenState {
               Text(
                 '$percent%',
                 style: const TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 10.8,
                   fontWeight: FontWeight.w900,
                   color: AppColors.goldDark,
                 ),
@@ -874,7 +877,7 @@ extension _StudentView on _HomeDashboardScreenState {
           const SizedBox(height: 6),
           const Text(
             'Ketuk kartu untuk melihat jadwal lengkap.',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -933,7 +936,17 @@ extension _StudentView on _HomeDashboardScreenState {
       'exam_date',
     ];
     final task = _nearest(_tasks, taskDateKeys);
-    final exam = _nearest(_exams, examDateKeys);
+    var exam = _nearest(_exams, examDateKeys);
+    // Ujian yang tanggalnya sudah lampau bukan "perlu perhatian".
+    final examDate = exam == null ? null : _itemDate(exam, examDateKeys);
+    if (examDate != null) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      if (DateTime(examDate.year, examDate.month, examDate.day)
+          .isBefore(today)) {
+        exam = null;
+      }
+    }
 
     return _card(
       child: Column(
@@ -945,8 +958,8 @@ extension _StudentView on _HomeDashboardScreenState {
             const ShimmerBox(width: double.infinity, height: 56, radius: 14)
           else if (task == null && exam == null)
             const Text(
-              'Tidak ada tugas atau ujian terdekat. Bagus, pertahankan!',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              'Tidak ada tugas atau ujian mendatang. Bagus, pertahankan!',
+              style: TextStyle(fontSize: 12.3, color: AppColors.textSecondary),
             )
           else ...[
             if (task != null)
@@ -1048,7 +1061,7 @@ extension _StudentView on _HomeDashboardScreenState {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 12.8,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
                     ),
@@ -1058,7 +1071,7 @@ extension _StudentView on _HomeDashboardScreenState {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 10.8,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1094,7 +1107,7 @@ extension _StudentView on _HomeDashboardScreenState {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w900,
                                   color:
                                       past ? const Color(0xFFDC2626) : accent,
@@ -1116,47 +1129,118 @@ extension _StudentView on _HomeDashboardScreenState {
     );
   }
 
-  Widget _quickMenu(Map<String, dynamic> counts) {
+  /// Layanan Akademik: grid menu utama siswa (menggantikan menu cepat 4
+  /// agar tidak dobel). Setiap menu membuka halaman/fitur asli yang ada.
+  Widget _layananAkademik(Map<String, dynamic> counts) {
+    int n(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
     Widget item(
       IconData icon,
       String label,
       String sub,
-      Color fg,
-      Color bg,
-      VoidCallback onTap,
-    ) {
-      return InkWell(
+      List<Color> gradient,
+      VoidCallback onTap, {
+      int badge = 0,
+    }) {
+      return _PressScale(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 76),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          constraints: const BoxConstraints(minHeight: 82),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
           decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: fg.withValues(alpha: 0.18)),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                gradient.last.withValues(alpha: 0.10),
+                gradient.first.withValues(alpha: 0.16),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: gradient.first.withValues(alpha: 0.22)),
+            boxShadow: [
+              BoxShadow(
+                color: gradient.first.withValues(alpha: 0.14),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: fg, size: 22),
-              const SizedBox(height: 5),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: gradient,
+                      ),
+                      // Squircle: lengkung besar tidak kaku.
+                      borderRadius: BorderRadius.circular(15),
+                      boxShadow: [
+                        BoxShadow(
+                          color: gradient.first.withValues(alpha: 0.45),
+                          blurRadius: 9,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(icon, color: Colors.white, size: 21),
+                  ),
+                  if (badge > 0)
+                    Positioned(
+                      top: -6,
+                      right: -8,
+                      child: Container(
+                        constraints: const BoxConstraints(minWidth: 19),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [AppColors.goldMain, Color(0xFFEA580C)],
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white, width: 1.4),
+                        ),
+                        child: Text(
+                          badge > 99 ? '99+' : '$badge',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            height: 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 7),
               Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
+                textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 10.8,
+                  height: 1.2,
                   fontWeight: FontWeight.w900,
                   color: AppColors.textPrimary,
                 ),
               ),
+              const SizedBox(height: 1),
               Text(
                 sub,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 10,
+                  fontSize: 9.3,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -1168,63 +1252,93 @@ extension _StudentView on _HomeDashboardScreenState {
 
     final items = <Widget>[
       item(
-        Icons.calendar_month_rounded,
-        'Jadwal',
-        '${_todaySchedule.length} hari ini',
-        const Color(0xFF0F766E),
-        const Color(0xFFF0FDFA),
-        widget.onOpenScheduleTab,
-      ),
-      item(
-        Icons.assignment_rounded,
-        'Tugas',
-        '${counts['tasks'] ?? _tasks.length} tugas',
-        const Color(0xFFD97706),
-        const Color(0xFFFFFBEB),
-        () => _openModule(AcademicModuleType.tasks, 'Tugas & PR'),
+        Icons.computer_rounded,
+        'Ujian CBT',
+        '${_exams.length} ujian',
+        const [Color(0xFF2563EB), Color(0xFF38BDF8)],
+        () => _openModule(AcademicModuleType.exams, 'Ujian CBT'),
+        badge: _exams.length,
       ),
       item(
         Icons.auto_stories_rounded,
-        'Materi',
+        'Materi Ajar',
         '${counts['materials'] ?? _materials.length} materi',
-        const Color(0xFF4F46E5),
-        const Color(0xFFEEF2FF),
+        const [Color(0xFF7C3AED), Color(0xFFC084FC)],
         () => _openModule(AcademicModuleType.materials, 'Materi Ajar'),
+        badge: n(counts['materials'] ?? _materials.length),
+      ),
+      item(
+        Icons.assignment_rounded,
+        'Tugas PR',
+        '${counts['tasks'] ?? _tasks.length} tugas',
+        const [Color(0xFFD97706), AppColors.goldMain],
+        () => _openModule(AcademicModuleType.tasks, 'Tugas & PR'),
+        badge: n(counts['tasks'] ?? _tasks.length),
       ),
       item(
         Icons.stars_rounded,
-        'Nilai',
+        'Nilai Raport',
         '${counts['grades'] ?? _grades.length} nilai',
-        const Color(0xFF059669),
-        const Color(0xFFECFDF5),
+        const [AppColors.emeraldMain, AppColors.emeraldLight],
         () => _openModule(AcademicModuleType.grades, 'Nilai Raport'),
+        badge: n(counts['grades'] ?? _grades.length),
+      ),
+      item(
+        Icons.calendar_month_rounded,
+        'Jadwal Pelajaran',
+        '${_todaySchedule.length} pelajaran',
+        const [Color(0xFF0F766E), Color(0xFF2DD4BF)],
+        widget.onOpenScheduleTab,
+        badge: _todaySchedule.length,
+      ),
+      item(
+        Icons.fact_check_rounded,
+        'Presensi',
+        'rekap hadir',
+        const [AppColors.emeraldDeep, Color(0xFF34D399)],
+        () => _openModule(AcademicModuleType.attendance, 'Kehadiran Saya'),
+      ),
+      item(
+        Icons.folder_open_rounded,
+        'Dokumen',
+        'berkas siswa',
+        const [Color(0xFFB45309), Color(0xFFFBBF24)],
+        () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const DocumentsScreen()),
+        ),
+      ),
+      item(
+        Icons.bar_chart_rounded,
+        'Laporan',
+        'pembelajaran',
+        const [Color(0xFFBE185D), Color(0xFFF472B6)],
+        () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const LearningReportScreen()),
+        ),
       ),
     ];
 
     return _card(
-      padding: const EdgeInsets.all(12),
-      // Layar sempit: 2 kolom. Layar umum/besar: 4 sejajar.
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 300) {
-            final w = (constraints.maxWidth - 8) / 2;
-            return Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final it in items) SizedBox(width: w, child: it),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: items[i]),
-              ],
-            ],
-          );
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionHeader('Layanan Akademik'),
+          const SizedBox(height: 9),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // HP kecil 3 kolom, umum/besar 4 kolom x 2 baris.
+              final cols = constraints.maxWidth < 300 ? 3 : 4;
+              final w = (constraints.maxWidth - 8 * (cols - 1)) / cols;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final it in items) SizedBox(width: w, child: it),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -1236,8 +1350,26 @@ extension _StudentView on _HomeDashboardScreenState {
     ];
     final now = DateTime.now();
     combined.sort((a, b) {
-      final da = _itemDate(a, ['published_at', 'start_at', 'created_at']);
-      final db = _itemDate(b, ['published_at', 'start_at', 'created_at']);
+      final da = _itemDate(a, [
+        'start_at',
+        'tanggal',
+        'date',
+        'start_date',
+        'tgl',
+        'event_date',
+        'published_at',
+        'created_at'
+      ]);
+      final db = _itemDate(b, [
+        'start_at',
+        'tanggal',
+        'date',
+        'start_date',
+        'tgl',
+        'event_date',
+        'published_at',
+        'created_at'
+      ]);
       if (da == null && db == null) return 0;
       if (da == null) return 1;
       if (db == null) return -1;
@@ -1262,7 +1394,7 @@ extension _StudentView on _HomeDashboardScreenState {
           else if (latest.isEmpty)
             const Text(
               'Belum ada pengumuman atau agenda terbaru.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12.3, color: AppColors.textSecondary),
             )
           else
             for (var i = 0; i < latest.length; i++) ...[
@@ -1301,7 +1433,7 @@ extension _StudentView on _HomeDashboardScreenState {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 12.8,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.textPrimary,
                               ),
@@ -1310,6 +1442,30 @@ extension _StudentView on _HomeDashboardScreenState {
                             Text(
                               [
                                 latest[i]['_kind'].toString(),
+                                if (_itemDate(latest[i], [
+                                          'start_at',
+                                          'tanggal',
+                                          'date',
+                                          'start_date',
+                                          'tgl',
+                                          'event_date',
+                                          'published_at',
+                                          'created_at',
+                                        ]) !=
+                                        null &&
+                                    _itemDate(latest[i], [
+                                      'start_at',
+                                      'tanggal',
+                                      'date',
+                                      'start_date',
+                                      'tgl',
+                                      'event_date',
+                                      'published_at',
+                                      'created_at',
+                                    ])!
+                                        .isBefore(DateTime(
+                                            now.year, now.month, now.day)))
+                                  'sudah lewat',
                                 if (_itemDate(latest[i], [
                                       'published_at',
                                       'start_at',
@@ -1328,10 +1484,10 @@ extension _StudentView on _HomeDashboardScreenState {
                                     .isNotEmpty)
                                   latest[i]['location'].toString(),
                               ].join(' • '),
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 10.8,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -1478,7 +1634,7 @@ extension _StudentView on _HomeDashboardScreenState {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.3,
                               fontWeight: FontWeight.w900,
                               color: AppColors.emeraldDark,
                             ),
@@ -1495,9 +1651,16 @@ extension _StudentView on _HomeDashboardScreenState {
                       )
                     else if (summary != null)
                       Text(
-                        'Hadir ${summary['hadir']} • Izin ${summary['izin']}\nSakit ${summary['sakit']} • Alpa ${summary['alpa']}',
+                        () {
+                          final total =
+                              summary.values.fold<int>(0, (a, b) => a + b);
+                          final pct = total == 0
+                              ? 0
+                              : (summary['hadir']! * 100 / total).round();
+                          return 'Hadir ${summary['hadir']} ($pct%) • Izin ${summary['izin']}\nSakit ${summary['sakit']} • Alpa ${summary['alpa']}';
+                        }(),
                         style: const TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 11.8,
                           height: 1.45,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
@@ -1507,7 +1670,7 @@ extension _StudentView on _HomeDashboardScreenState {
                       const Text(
                         'Ketuk untuk melihat rekap kehadiran.',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 11.8,
                           height: 1.4,
                           color: AppColors.textSecondary,
                         ),
@@ -1541,7 +1704,7 @@ extension _StudentView on _HomeDashboardScreenState {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.3,
                               fontWeight: FontWeight.w900,
                               color: AppColors.emeraldDark,
                             ),
@@ -1560,7 +1723,7 @@ extension _StudentView on _HomeDashboardScreenState {
                       Text(
                         average.toStringAsFixed(1).replaceAll('.', ','),
                         style: const TextStyle(
-                          fontSize: 24,
+                          fontSize: 22,
                           fontWeight: FontWeight.w900,
                           color: AppColors.emeraldDeep,
                         ),
@@ -1569,7 +1732,7 @@ extension _StudentView on _HomeDashboardScreenState {
                       const Text(
                         'Belum ada nilai. Ketuk untuk detail.',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 11.8,
                           height: 1.4,
                           color: AppColors.textSecondary,
                         ),
@@ -1615,7 +1778,7 @@ extension _StudentView on _HomeDashboardScreenState {
           else if (latest.isEmpty)
             const Text(
               'Belum ada materi ajar terbaru.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12.3, color: AppColors.textSecondary),
             )
           else
             for (var i = 0; i < latest.length; i++) ...[
@@ -1655,7 +1818,7 @@ extension _StudentView on _HomeDashboardScreenState {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 12.8,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.textPrimary,
                               ),
@@ -1668,7 +1831,7 @@ extension _StudentView on _HomeDashboardScreenState {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 10.8,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
@@ -1736,7 +1899,7 @@ extension _StudentView on _HomeDashboardScreenState {
                     'Tanya Safiyah AI',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 14.5,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -1744,7 +1907,7 @@ extension _StudentView on _HomeDashboardScreenState {
                     'Bantu PR, rangkum materi, latihan soal CBT',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                    style: TextStyle(color: Colors.white70, fontSize: 10.8),
                   ),
                 ],
               ),

@@ -128,22 +128,42 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'KARTU PELAJAR DIGITAL (CR80)',
+                        'Kartu Pelajar',
                         style: TextStyle(
                           color: AppColors.goldLight,
                           fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
+                          fontSize: 17,
                           letterSpacing: 0.4,
                         ),
                       ),
                     ),
+                    if ((_card?['academic_year'] ?? '').toString().isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.goldMain.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                              color:
+                                  AppColors.goldLight.withValues(alpha: 0.55)),
+                        ),
+                        child: Text(
+                          'TA ${_card!['academic_year']}',
+                          style: const TextStyle(
+                            color: AppColors.goldLight,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close, color: Colors.white),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 if (_loading)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 48),
@@ -173,7 +193,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Ukuran standar KTP/ATM (CR80): 85,60 \u00d7 53,98 mm',
+                    'Ukuran standar KTP/ATM',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.goldLight,
@@ -183,7 +203,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                   ),
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(14),
@@ -203,14 +223,14 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.emeraldMain,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                           side: BorderSide(
@@ -252,7 +272,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
         duration: const Duration(milliseconds: 200),
         constraints: const BoxConstraints(minHeight: 48),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
           color: active ? AppColors.emeraldLight : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
@@ -270,10 +290,26 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
     );
   }
 
-  Widget _logoBadge(String asset) {
+  /// Alamat dari API kadang kapital semua (mis. RUBARU) — rapikan jadi
+  /// huruf awal saja yang besar (Rubaru), RT/RW tetap kapital.
+  String _prettyAddress(String raw) {
+    return raw.split(' ').map((w) {
+      final core = w.replaceAll(RegExp(r'[^A-Za-z]'), '');
+      if (core.length > 3 &&
+          core == core.toUpperCase() &&
+          core != 'RT' &&
+          core != 'RW') {
+        final lower = w.toLowerCase();
+        return lower[0].toUpperCase() + lower.substring(1);
+      }
+      return w;
+    }).join(' ');
+  }
+
+  Widget _logoBadge(String asset, {double size = 36}) {
     return Container(
-      width: 33,
-      height: 33,
+      width: size,
+      height: size,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -291,8 +327,8 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
       child: CircleAvatar(
         backgroundColor: Colors.white,
         child: Padding(
-          padding: const EdgeInsets.all(2.5),
-          child: Image.asset(asset),
+          padding: const EdgeInsets.all(1),
+          child: Image.asset(asset, fit: BoxFit.contain),
         ),
       ),
     );
@@ -331,11 +367,18 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
   /// berapa pun lebar HP: isi dirancang pada kanvas tetap 380 x 239,63
   /// lalu diskalakan utuh oleh FittedBox.
   Widget _cr80(Widget card) {
-    return AspectRatio(
-      aspectRatio: 85.60 / 53.98,
-      child: FittedBox(
-        fit: BoxFit.contain,
-        child: SizedBox(width: 380, height: 380 * 53.98 / 85.60, child: card),
+    // Kartu dirancang pada kanvas tetap: skala huruf HP TIDAK boleh masuk
+    // ke dalam kartu, kalau tidak teks membesar dan overflow (kuning-hitam).
+    // Ukuran akhir tetap mengikuti lebar layar lewat FittedBox.
+    return MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: const TextScaler.linear(1.0)),
+      child: AspectRatio(
+        aspectRatio: 85.60 / 53.98,
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(width: 380, height: 380 * 53.98 / 85.60, child: card),
+        ),
       ),
     );
   }
@@ -376,51 +419,82 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                 ),
                 Padding(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 1.5),
                   child: Row(
                     children: [
-                      _logoBadge('assets/images/logo-pondok-al-fadly.png'),
-                      const SizedBox(width: 9),
+                      _logoBadge('assets/images/logo-pondok-al-fadly.png',
+                          size: 42),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           children: [
-                            const Text(
-                              "PONDOK PESANTREN SALAFIYAH SYAFI'IYAH AL-FADLY",
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: AppColors.goldLight,
-                                fontSize: 7.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.4,
-                              ),
+                            ShaderMask(
+                              shaderCallback: (bounds) => const LinearGradient(
+                                colors: [
+                                  AppColors.goldLight,
+                                  AppColors.goldMain
+                                ],
+                              ).createShader(bounds),
+                              child: const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    "PONDOK PESANTREN SALAFIYAH SYAFI'IYAH AL-FADLY",
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontFamily: 'serif',
+                                      fontSize: 9.4,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  )),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 1),
                             Text(
                               (c['school_name'] ?? "SMK SALAFIYAH SYAFI'IYAH")
                                   .toString(),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 12.5,
+                                fontSize: 11.2,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.3,
                               ),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 1),
                             Text(
-                              (c['school_address'] ?? 'Rubaru, Sumenep')
-                                  .toString(),
+                              _prettyAddress((c['school_address'] ??
+                                      'Jl. Raya Rubaru RT 8 RW 2 Desa Tambaksari Kec. Rubaru Kab. Sumenep 69456')
+                                  .toString()),
                               textAlign: TextAlign.center,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  color: Colors.white70, fontSize: 6.8),
+                                  color: Colors.white70, fontSize: 5.9),
+                            ),
+                            const SizedBox(height: 0.5),
+                            Text(
+                              'NPSN ${c['npsn'] ?? '69955105'} \u2022 '
+                              '${c['website'] ?? 'smksalafiyahsyafiiyah.sch.id'}',
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color:
+                                    AppColors.goldLight.withValues(alpha: 0.85),
+                                fontSize: 5.7,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.3,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 9),
-                      _logoBadge('assets/images/logo-smk-salafiyah.png'),
+                      const SizedBox(width: 8),
+                      _logoBadge('assets/images/logo-smk-salafiyah.png',
+                          size: 42),
                     ],
                   ),
                 ),
@@ -447,24 +521,24 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                       ),
                     ),
                   ),
-                  Positioned(
-                    right: -18,
-                    top: 18,
+                  Positioned.fill(
                     child: IgnorePointer(
-                      child: Opacity(
-                        opacity: 0.07,
-                        child: Image.asset(
-                          'assets/images/logo-smk-salafiyah.png',
-                          width: 150,
-                          height: 150,
+                      child: Center(
+                        child: Opacity(
+                          opacity: 0.075,
+                          child: Image.asset(
+                            'assets/images/logo-smk-salafiyah.png',
+                            width: 136,
+                            height: 136,
+                          ),
                         ),
                       ),
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+                    padding: const EdgeInsets.fromLTRB(12, 5, 12, 4),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Column(
                           children: [
@@ -491,8 +565,8 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                 ],
                               ),
                               child: Container(
-                                width: 66,
-                                height: 82,
+                                width: 63,
+                                height: 80,
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFDC2626),
                                   borderRadius: BorderRadius.circular(8.5),
@@ -513,10 +587,11 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                         color: Colors.white, size: 42),
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 5),
                             Container(
+                              width: 73,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 3),
+                                  horizontal: 6, vertical: 3.5),
                               decoration: BoxDecoration(
                                 color: AppColors.emeraldSoft,
                                 borderRadius: BorderRadius.circular(20),
@@ -530,11 +605,67 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                     .toString(),
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
-                                  fontSize: 6.3,
+                                  fontSize: 6.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.emeraldDeep,
                                 ),
                               ),
+                            ),
+                            const SizedBox(height: 5),
+                            Container(
+                              width: 73,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    AppColors.emeraldMain,
+                                    AppColors.emeraldLight,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: AppColors.goldMain
+                                      .withValues(alpha: 0.65),
+                                ),
+                              ),
+                              child: Text(
+                                (c['status'] ?? 'SANTRI AKTIF').toString(),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 6.3,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.4,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 9),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                    width: 22,
+                                    height: 1.1,
+                                    color: AppColors.goldMain
+                                        .withValues(alpha: 0.55)),
+                                const SizedBox(width: 5),
+                                Transform.rotate(
+                                  angle: 0.785,
+                                  child: Container(
+                                      width: 5,
+                                      height: 5,
+                                      color: AppColors.goldMain),
+                                ),
+                                const SizedBox(width: 5),
+                                Container(
+                                    width: 22,
+                                    height: 1.1,
+                                    color: AppColors.goldMain
+                                        .withValues(alpha: 0.55)),
+                              ],
                             ),
                           ],
                         ),
@@ -553,65 +684,49 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                   (c['major_name'] ?? 'TKJ').toString(),
                                   color: AppColors.emeraldMain, bold: true),
                               const Spacer(),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  // Area tanda tangan kepala sekolah.
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          (c['issue_date'] ?? 'Sumenep')
-                                              .toString(),
-                                          style: const TextStyle(
-                                              fontSize: 7.2,
-                                              color: AppColors.textPrimary),
-                                        ),
-                                        const Text(
-                                          'Kepala Sekolah',
-                                          style: TextStyle(
-                                              fontSize: 7.2,
-                                              color: AppColors.textSecondary),
-                                        ),
-                                        const SizedBox(height: 10),
-                                        Text(
-                                          (c['principal_name'] ??
-                                                  'NUR JAMIK, S.Pd')
-                                              .toString(),
-                                          style: const TextStyle(
-                                            fontSize: 8,
-                                            fontWeight: FontWeight.w900,
-                                            color: AppColors.emeraldDark,
-                                            decoration:
-                                                TextDecoration.underline,
-                                            decorationColor: AppColors.goldMain,
-                                            decorationThickness: 1.6,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        const Text(
-                                          'Ditandatangani secara elektronik',
-                                          style: TextStyle(
-                                            fontSize: 6,
-                                            fontStyle: FontStyle.italic,
-                                            color: AppColors.emeraldMain,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  // QR verifikasi besar berbingkai emas.
-                                  Column(
+                              // Blok tanda tangan di pojok kanan bawah,
+                              // isinya RATA TENGAH satu sumbu (permintaan
+                              // Sandi): tanggal, Kepala Sekolah, QR, nama
+                              // kepala sekolah di bawah QR, keterangan.
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: SizedBox(
+                                  // Lebar dipersempit agar sumbu tengah
+                                  // blok (QR + tanda tangan) bergeser
+                                  // sedikit ke kanan, tepi kanan tetap
+                                  // aman dari pinggir kartu.
+                                  width: 136,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
                                     children: [
+                                      Text(
+                                        (c['issue_date'] ??
+                                                'Sumenep, 14 Juli 2026')
+                                            .toString(),
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 7.2,
+                                            height: 1.1,
+                                            color: AppColors.textSecondary),
+                                      ),
+                                      const Text(
+                                        'Kepala Sekolah',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                            fontSize: 7.2,
+                                            height: 1.1,
+                                            color: AppColors.textSecondary),
+                                      ),
+                                      const SizedBox(height: 1.5),
                                       Container(
                                         padding: const EdgeInsets.all(5),
                                         decoration: BoxDecoration(
                                           color: Colors.white,
                                           borderRadius:
-                                              BorderRadius.circular(10),
+                                              BorderRadius.circular(9),
                                           border: Border.all(
                                             color: AppColors.goldMain,
                                             width: 1.4,
@@ -627,22 +742,51 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                         ),
                                         child: QrImageView(
                                           data: verifyUrl,
-                                          size: 50,
+                                          size: 45,
                                           padding: EdgeInsets.zero,
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: 1),
                                       const Text(
                                         'Scan untuk verifikasi',
+                                        textAlign: TextAlign.center,
                                         style: TextStyle(
-                                          fontSize: 6.5,
+                                          fontSize: 6.2,
+                                          height: 1.1,
                                           fontWeight: FontWeight.w800,
                                           color: AppColors.emeraldDeep,
                                         ),
                                       ),
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        (c['principal_name'] ??
+                                                'NUR JAMIK, S.Pd')
+                                            .toString(),
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 8.2,
+                                          fontWeight: FontWeight.w900,
+                                          color: AppColors.emeraldDark,
+                                          decoration: TextDecoration.underline,
+                                          decorationColor: AppColors.goldMain,
+                                          decorationThickness: 1.6,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      const Text(
+                                        'Ditandatangani secara elektronik',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 5.8,
+                                          fontStyle: FontStyle.italic,
+                                          color: AppColors.emeraldMain,
+                                        ),
+                                      ),
                                     ],
                                   ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
@@ -697,7 +841,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                 ),
                 Padding(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Row(
                     children: [
                       _logoBadge('assets/images/logo-smk-salafiyah.png'),
@@ -752,22 +896,22 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                       ),
                     ),
                   ),
-                  Positioned(
-                    right: -18,
-                    bottom: 6,
+                  Positioned.fill(
                     child: IgnorePointer(
-                      child: Opacity(
-                        opacity: 0.07,
-                        child: Image.asset(
-                          'assets/images/logo-pondok-al-fadly.png',
-                          width: 140,
-                          height: 140,
+                      child: Center(
+                        child: Opacity(
+                          opacity: 0.10,
+                          child: Image.asset(
+                            'assets/images/logo-pondok-al-fadly.png',
+                            width: 148,
+                            height: 148,
+                          ),
                         ),
                       ),
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+                    padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -776,8 +920,8 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
-                                width: 18,
-                                height: 18,
+                                width: 16,
+                                height: 16,
                                 alignment: Alignment.center,
                                 decoration: const BoxDecoration(
                                   shape: BoxShape.circle,
@@ -791,7 +935,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                 child: Text(
                                   '${i + 1}',
                                   style: const TextStyle(
-                                    fontSize: 9.5,
+                                    fontSize: 7.4,
                                     fontWeight: FontWeight.w900,
                                     color: AppColors.emeraldDark,
                                   ),
@@ -804,8 +948,8 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                   child: Text(
                                     rules[i],
                                     style: const TextStyle(
-                                      fontSize: 10,
-                                      height: 1.45,
+                                      fontSize: 9.2,
+                                      height: 1.3,
                                       color: AppColors.textPrimary,
                                     ),
                                   ),
@@ -813,12 +957,13 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                               ),
                             ],
                           ),
-                          if (i < rules.length - 1) const SizedBox(height: 6),
+                          if (i < rules.length - 1) const SizedBox(height: 4.5),
                         ],
                         const Spacer(),
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(9),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 6),
                           decoration: BoxDecoration(
                             color:
                                 AppColors.emeraldSoft.withValues(alpha: 0.85),
@@ -834,7 +979,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                 'Kode Verifikasi: ${c['verification_code'] ?? '-'}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w900,
-                                  fontSize: 10.5,
+                                  fontSize: 9.8,
                                   color: AppColors.emeraldDeep,
                                 ),
                               ),
@@ -842,8 +987,20 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                               Text(
                                 'Status: ${c['status'] ?? 'SANTRI AKTIF'} • TA ${c['academic_year'] ?? ''}',
                                 style: const TextStyle(
-                                    fontSize: 9.5,
+                                    fontSize: 7.4,
                                     color: AppColors.textSecondary),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${c['school_email'] ?? 'info@smksalafiyahsyafiiyah.sch.id'}'
+                                ' \u2022 WA ${c['school_whatsapp'] ?? '081703372221'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 7.8,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.emeraldMain,
+                                ),
                               ),
                             ],
                           ),
@@ -864,18 +1021,18 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
   Widget _row(String label, String value,
       {bool bold = false, bool big = false, Color? color}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 3.5),
+      padding: const EdgeInsets.only(bottom: 0.9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 62,
+            width: 56,
             child: Padding(
               padding: const EdgeInsets.only(top: 1.5),
               child: Text(
                 label,
                 style: const TextStyle(
-                  fontSize: 7.2,
+                  fontSize: 7.0,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 0.5,
                   color: AppColors.goldDark,
@@ -891,10 +1048,10 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: big ? 10.5 : 8.8,
+                fontSize: big ? 9.6 : 8.1,
                 fontWeight: bold ? FontWeight.w900 : FontWeight.w600,
                 color: color ?? AppColors.textPrimary,
-                height: 1.3,
+                height: 1.22,
               ),
             ),
           ),

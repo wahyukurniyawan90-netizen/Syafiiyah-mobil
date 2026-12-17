@@ -104,7 +104,7 @@ class AppResponsive {
   /// tidak merusak tata letak, tapi tetap lebih besar dari normal.
   static TextScaler clampedTextScaler(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    final scale = scaler.scale(1).clamp(0.85, 1.30);
+    final scale = scaler.scale(1).clamp(0.85, 1.15);
     return TextScaler.linear(scale);
   }
 }

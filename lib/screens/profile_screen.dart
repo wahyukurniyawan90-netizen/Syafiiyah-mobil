@@ -233,7 +233,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               initials,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 0.5,
               ),
@@ -316,14 +316,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           right: 0,
                           bottom: 0,
                           child: Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: const BoxDecoration(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
                               color: AppColors.goldLight,
                               shape: BoxShape.circle,
+                              border: Border.all(
+                                  color: AppColors.emeraldDark, width: 1.5),
                             ),
                             child: const Icon(
                               Icons.camera_alt_rounded,
-                              size: 14,
+                              size: 16,
                               color: AppColors.emeraldDark,
                             ),
                           ),
@@ -352,7 +354,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              color: AppColors.goldLight, fontSize: 12.5),
+                              color: AppColors.goldLight, fontSize: 11.8),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Ketuk foto untuk ganti foto profil',
+                          style:
+                              TextStyle(color: Colors.white70, fontSize: 10.5),
                         ),
                       ],
                     ),
@@ -456,7 +464,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           title: Text(title,
               style:
                   const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
+          subtitle: Text(subtitle, style: const TextStyle(fontSize: 11.3)),
           trailing: const Icon(Icons.chevron_right_rounded,
               color: AppColors.textMuted),
           onTap: onTap,

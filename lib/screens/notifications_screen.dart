@@ -170,7 +170,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 11.8,
                             color: AppColors.textSecondary,
                             height: 1.4,
                           ),
@@ -181,7 +181,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                         [if (date.isNotEmpty) date, if (loc.isNotEmpty) loc]
                             .join(' • '),
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.emeraldMain,
                         ),

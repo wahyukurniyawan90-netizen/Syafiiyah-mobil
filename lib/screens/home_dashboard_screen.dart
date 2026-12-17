@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +9,8 @@ import '../core/app_theme.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import 'academic_module_screen.dart';
+import 'documents_screen.dart';
+import 'learning_report_screen.dart';
 
 part 'student_dashboard.dart';
 part 'teacher_dashboard.dart';
@@ -38,6 +42,20 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   List<dynamic> _agenda = [];
   List<dynamic> _grades = [];
   dynamic _attendance;
+  List<dynamic> _teacherSessions = [];
+  List<dynamic> _teacherTomorrowSessions = [];
+  // Live Jadwal 3 kelas: jadwal semua kelas hari ini + besok dari
+  // /school-schedule (items berisi TKJ X/XI/XII + istirahat).
+  List<dynamic> _liveTodayItems = [];
+  List<dynamic> _liveTomorrowItems = [];
+  bool _liveLoaded = false;
+  bool _tomorrowLoaded = false;
+  int _weekJournalFilled = 0;
+  int _weekJournalTotal = 0;
+  bool _weekJournalLoaded = false;
+  Timer? _liveTimer;
+  Map<String, dynamic> _teacherDuty = {};
+  Map<String, dynamic> _delegations = {};
 
   String get _role => ApiClient.instance.currentRole;
   Map<String, dynamic> get _user => ApiClient.instance.currentUser ?? {};
@@ -46,6 +64,17 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   void initState() {
     super.initState();
     _loadAll();
+    // Live jadwal guru: perbarui tampilan tiap 30 detik agar status
+    // "sedang berlangsung / berikutnya / sisa waktu" selalu terkini.
+    _liveTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && _role == 'guru') setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadAll() async {
@@ -131,6 +160,32 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           section('Agenda', ApiClient.instance.getAgenda(), _agenda),
         if (isStudent)
           section('Nilai', ApiClient.instance.getGrades(), _grades),
+        if (_role == 'guru')
+          section('Sesi Mengajar', () async {
+            final d = await ApiClient.instance.getTeacherSessions();
+            return d is List ? d : <dynamic>[];
+          }(), _teacherSessions),
+        if (_role == 'guru')
+          section('Pengumuman', ApiClient.instance.getAnnouncements(),
+              _announcements),
+        if (_role == 'guru')
+          section('Agenda', ApiClient.instance.getAgenda(), _agenda),
+        if (_role == 'guru')
+          section('Materi', ApiClient.instance.getMaterials(), _materials),
+        if (_role == 'guru')
+          section('Tugas', ApiClient.instance.getTasks(), _tasks),
+        if (_role == 'guru')
+          section('Bank Soal', ApiClient.instance.getExams(), _exams),
+        if (_role == 'guru')
+          sectionDyn('Live Jadwal', ApiClient.instance.getSchoolSchedule(),
+              <String, dynamic>{}),
+        if (_role == 'guru')
+          sectionDyn(
+              'Live Jadwal Besok',
+              ApiClient.instance.getSchoolSchedule(
+                  date:
+                      '${DateTime.now().add(const Duration(days: 1)).year}-${DateTime.now().add(const Duration(days: 1)).month.toString().padLeft(2, '0')}-${DateTime.now().add(const Duration(days: 1)).day.toString().padLeft(2, '0')}'),
+              <String, dynamic>{}),
         if (isStudent)
           sectionDyn(
             'Kehadiran',
@@ -144,7 +199,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           _error =
               'Gagal memperbarui ${failed.join(", ")}. Data mungkin belum terkini. Tarik untuk mencoba lagi.';
         _dashboard = Map<String, dynamic>.from(results[0] as Map);
-        if (results.length == 9) {
+        if (isStudent && results.length == 9) {
           _exams = results[1] as List<dynamic>;
           _tasks = results[2] as List<dynamic>;
           _materials = results[3] as List<dynamic>;
@@ -154,8 +209,71 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           _grades = results[7] as List<dynamic>;
           _attendance = results[8];
         }
+        if (_role == 'guru' && results.length == 9) {
+          _teacherSessions = results[1] as List<dynamic>;
+          _announcements = results[2] as List<dynamic>;
+          _agenda = results[3] as List<dynamic>;
+          _materials = results[4] as List<dynamic>;
+          _tasks = results[5] as List<dynamic>;
+          _exams = results[6] as List<dynamic>;
+          List<dynamic> itemsOf(dynamic d) =>
+              d is Map && d['items'] is List ? d['items'] as List : [];
+          _liveTodayItems = itemsOf(results[7]);
+          _liveTomorrowItems = itemsOf(results[8]);
+          _liveLoaded = true;
+        }
         _loading = false;
       });
+      if (_role == 'guru') {
+        try {
+          final d = await ApiClient.instance.getTeacherDuty();
+          if (mounted && d is Map) {
+            setState(() => _teacherDuty = Map<String, dynamic>.from(d));
+          }
+        } catch (_) {}
+        try {
+          final d = await ApiClient.instance.getKbmDelegations();
+          if (mounted && d is Map) {
+            setState(() => _delegations = Map<String, dynamic>.from(d));
+          }
+        } catch (_) {}
+        // Sesi besok + ringkasan jurnal minggu ini (Senin s.d. hari ini)
+        // dari endpoint sesi yang sama dengan parameter tanggal.
+        try {
+          String fmt(DateTime d) =>
+              '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+          final now = DateTime.now();
+          final tomorrow = now.add(const Duration(days: 1));
+          final monday = now.subtract(Duration(days: now.weekday - 1));
+          final days = [
+            for (var i = 0; i < now.weekday; i++) monday.add(Duration(days: i))
+          ];
+          final results = await Future.wait<dynamic>([
+            ApiClient.instance.getTeacherSessions(date: fmt(tomorrow)),
+            for (final d in days)
+              ApiClient.instance.getTeacherSessions(date: fmt(d)),
+          ]);
+          if (mounted) {
+            var filled = 0;
+            var total = 0;
+            for (final r in results.skip(1)) {
+              if (r is List) {
+                total += r.length;
+                filled +=
+                    r.where((e) => e is Map && e['journal'] != null).length;
+              }
+            }
+            setState(() {
+              _teacherTomorrowSessions =
+                  results.first is List ? results.first as List : [];
+              _tomorrowLoaded = true;
+              _weekJournalFilled = filled;
+              _weekJournalTotal = total;
+              _weekJournalLoaded = true;
+            });
+          }
+        } catch (_) {}
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -340,7 +458,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 label,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 10,
+                  fontSize: 9.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
                   height: 1.2,
@@ -372,7 +490,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
       ),
     );
   }
@@ -441,7 +559,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 10.5,
+              fontSize: 10,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
               height: 1.15,
@@ -464,7 +582,46 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ),
         child: Text(
           msg,
-          style: const TextStyle(color: Color(0xFF991B1B), fontSize: 12),
+          style: const TextStyle(color: Color(0xFF991B1B), fontSize: 11.3),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pembungkus menu: animasi mengecil saat ditekan + ripple Material.
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => setState(() => _pressed = true),
+      onPointerUp: (_) => setState(() => _pressed = false),
+      onPointerCancel: (_) => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 130),
+        curve: Curves.easeOut,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: widget.child,
+          ),
         ),
       ),
     );

@@ -86,14 +86,37 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     }
   }
 
+  bool get _isTeacher => ApiClient.instance.currentRole == 'guru';
+
+  String _normName(String v) =>
+      v.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9 ]'), '').trim();
+
   List<dynamic> get _filteredItems {
-    return _weekItems.where((raw) {
+    final dayItems = _weekItems.where((raw) {
       if (raw is! Map) return false;
       if (raw['is_break'] == true || raw['type'] == 'break') return false;
       final idHari =
           int.tryParse((raw['id_hari'] ?? raw['day_id'] ?? '').toString());
       return idHari == _selectedDayId;
     }).toList();
+    if (!_isTeacher) return dayItems;
+    // Guru: tampilkan jadwal mengajarnya sendiri, bukan semua kelas.
+    final myName =
+        _normName((ApiClient.instance.currentUser?['name'] ?? '').toString());
+    if (myName.isEmpty) return dayItems;
+    final mine = dayItems.where((raw) {
+      final guru = _normName(
+          ((raw as Map)['nama_guru'] ?? raw['teacher_name'] ?? '').toString());
+      return guru.isNotEmpty &&
+          (guru == myName || guru.contains(myName) || myName.contains(guru));
+    }).toList();
+    // Bila nama tidak cocok dengan data mana pun, tampilkan semua
+    // daripada halaman kosong membingungkan.
+    final anyMineInWeek = _weekItems.any((raw) =>
+        raw is Map &&
+        _normName((raw['nama_guru'] ?? raw['teacher_name'] ?? '').toString()) ==
+            myName);
+    return anyMineInWeek ? mine : dayItems;
   }
 
   @override
@@ -104,13 +127,20 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Jadwal KBM 1 Minggu',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-            if (_className != null && _className!.isNotEmpty)
+            Text(
+                _isTeacher ? 'Jadwal Mengajar 1 Minggu' : 'Jadwal KBM 1 Minggu',
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            if (_isTeacher)
+              const Text(
+                'Jadwal pribadi Anda',
+                style: TextStyle(fontSize: 11.3, color: AppColors.goldLight),
+              )
+            else if (_className != null && _className!.isNotEmpty)
               Text(
                 'Kelas $_className',
                 style:
-                    const TextStyle(fontSize: 12, color: AppColors.goldLight),
+                    const TextStyle(fontSize: 11.3, color: AppColors.goldLight),
               ),
           ],
         ),
@@ -208,13 +238,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         : items.isEmpty
                             ? ListView(
                                 padding: const EdgeInsets.all(32),
-                                children: const [
+                                children: [
                                   SizedBox(height: 48),
                                   Icon(Icons.event_available_rounded,
                                       size: 54, color: AppColors.textMuted),
                                   SizedBox(height: 12),
                                   Text(
-                                    'Tidak ada jadwal KBM pada hari ini.',
+                                    _isTeacher
+                                        ? 'Tidak ada jadwal mengajar pada hari ini.'
+                                        : 'Tidak ada jadwal KBM pada hari ini.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                         color: AppColors.textSecondary,
@@ -309,7 +341,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
-                                                  fontSize: 14.5,
+                                                  fontSize: 13.5,
                                                   fontWeight: FontWeight.w800,
                                                   color: AppColors.textPrimary,
                                                 ),
@@ -326,7 +358,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: const TextStyle(
-                                                    fontSize: 12,
+                                                    fontSize: 11.3,
                                                     color:
                                                         AppColors.textSecondary,
                                                   ),
@@ -337,7 +369,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                                 Text(
                                                   waktu,
                                                   style: const TextStyle(
-                                                    fontSize: 11.5,
+                                                    fontSize: 10.8,
                                                     fontWeight: FontWeight.w700,
                                                     color:
                                                         AppColors.emeraldMain,

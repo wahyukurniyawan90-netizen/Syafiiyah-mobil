@@ -131,7 +131,7 @@ class _MainShellState extends State<MainShell> {
               ),
               label: const Text(
                 'Tanya Safiyah AI',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.3),
               ),
             )
           : null,
@@ -264,7 +264,7 @@ class _MainShellState extends State<MainShell> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 10,
                 fontWeight: active ? FontWeight.w800 : FontWeight.w600,
                 color: active ? AppColors.emeraldDeep : AppColors.textMuted,
               ),

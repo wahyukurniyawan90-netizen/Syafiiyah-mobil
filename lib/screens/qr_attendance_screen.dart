@@ -172,7 +172,7 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
                               : 'Arahkan kamera ke QR Code Presensi yang ditampilkan guru di kelas.',
                           style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 12.5,
+                              fontSize: 11.8,
                               height: 1.35),
                         ),
                       ),

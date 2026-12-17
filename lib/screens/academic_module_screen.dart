@@ -266,7 +266,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary),
+                        fontSize: 11.3, color: AppColors.textSecondary),
                   ),
                 ],
                 if (item['nilai'] != null || item['akhir'] != null) ...[
@@ -274,7 +274,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   Text(
                     'Pengetahuan: ${item['nilai'] ?? '-'}  |  Akhir: ${item['akhir'] ?? '-'}',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.3,
                       fontWeight: FontWeight.w700,
                       color: AppColors.emeraldMain,
                     ),
@@ -291,7 +291,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                       child: const Text(
                         'Buka Tautan Materi →',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11.3,
                           fontWeight: FontWeight.w700,
                           color: AppColors.emeraldMain,
                         ),
@@ -318,7 +318,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                     color: AppColors.goldDark,
                   ),
