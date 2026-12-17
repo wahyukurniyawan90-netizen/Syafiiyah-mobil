@@ -1,0 +1,353 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/api_client.dart';
+import '../core/app_theme.dart';
+import 'cbt_webview_screen.dart';
+
+enum AcademicModuleType {
+  materials,
+  tasks,
+  exams,
+  grades,
+  attendance,
+  teacherSessions,
+  teacherDuty,
+  kbmDelegations,
+  agenda,
+}
+
+class AcademicModuleScreen extends StatefulWidget {
+  final AcademicModuleType type;
+  final String title;
+
+  const AcademicModuleScreen({
+    super.key,
+    required this.type,
+    required this.title,
+  });
+
+  @override
+  State<AcademicModuleScreen> createState() => _AcademicModuleScreenState();
+}
+
+class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
+  bool _loading = true;
+  String? _error;
+  List<dynamic> _items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      dynamic res;
+      switch (widget.type) {
+        case AcademicModuleType.materials:
+          res = await ApiClient.instance.getMaterials();
+          break;
+        case AcademicModuleType.tasks:
+          res = await ApiClient.instance.getTasks();
+          break;
+        case AcademicModuleType.exams:
+          res = await ApiClient.instance.getExams();
+          break;
+        case AcademicModuleType.grades:
+          res = await ApiClient.instance.getGrades();
+          break;
+        case AcademicModuleType.attendance:
+          res = await ApiClient.instance.getAttendance();
+          break;
+        case AcademicModuleType.teacherSessions:
+          res = await ApiClient.instance.getTeacherSessions();
+          break;
+        case AcademicModuleType.teacherDuty:
+          res = await ApiClient.instance.getTeacherDuty();
+          break;
+        case AcademicModuleType.kbmDelegations:
+          res = await ApiClient.instance.getKbmDelegations();
+          break;
+        case AcademicModuleType.agenda:
+          res = await ApiClient.instance.getAgenda();
+          break;
+      }
+
+      final normalized = academicItems(res);
+      if (!mounted) return;
+      setState(() {
+        _items = normalized;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  void _openWebPortal() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const CbtWebViewScreen(
+          title: 'Portal SyafiiyahCBT',
+          url: ApiClient.webCbtUrl,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title,
+            style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          if (widget.type == AcademicModuleType.exams ||
+              widget.type == AcademicModuleType.teacherSessions)
+            IconButton(
+              tooltip: 'Buka Portal Web CBT',
+              onPressed: _openWebPortal,
+              icon: const Icon(Icons.open_in_new_rounded),
+            ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        color: AppColors.emeraldDeep,
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.emeraldDeep))
+            : _error != null
+                ? ListView(
+                    padding: const EdgeInsets.all(24),
+                    children: [
+                      const SizedBox(height: 60),
+                      const Icon(Icons.cloud_off_rounded,
+                          size: 52, color: AppColors.textMuted),
+                      const SizedBox(height: 12),
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 14),
+                      Center(
+                        child: ElevatedButton(
+                            onPressed: _load, child: const Text('Muat Ulang')),
+                      ),
+                    ],
+                  )
+                : _items.isEmpty
+                    ? ListView(
+                        padding: const EdgeInsets.all(24),
+                        children: [
+                          const SizedBox(height: 80),
+                          const Icon(Icons.inbox_rounded,
+                              size: 56, color: AppColors.textMuted),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Belum ada data ${widget.title.toLowerCase()} saat ini.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: AppColors.textSecondary, fontSize: 14),
+                          ),
+                          if (widget.type == AcademicModuleType.exams) ...[
+                            const SizedBox(height: 16),
+                            Center(
+                              child: ElevatedButton.icon(
+                                onPressed: _openWebPortal,
+                                icon: const Icon(Icons.language_rounded),
+                                label: const Text('Buka Portal SyafiiyahCBT'),
+                              ),
+                            ),
+                          ],
+                        ],
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _items.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (_, i) => _buildItemCard(_items[i]),
+                      ),
+      ),
+    );
+  }
+
+  Widget _buildItemCard(dynamic raw) {
+    final item =
+        raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+
+    final title = (item['title'] ??
+            item['judul_materi'] ??
+            item['nama_mapel'] ??
+            item['subject_name'] ??
+            item['materi'] ??
+            item['tanggal'] ??
+            'Item')
+        .toString();
+
+    final subtitleParts = <String>[];
+    for (final k in [
+      'nama_mapel',
+      'nama_kelas',
+      'class_name',
+      'location',
+      'tgl_mulai',
+      'start_at',
+      'tanggal'
+    ]) {
+      final v = item[k]?.toString();
+      if (v != null && v.isNotEmpty && v != title) {
+        subtitleParts.add(v);
+      }
+    }
+
+    final badge = (item['predikat'] ??
+            item['status_ujian'] ??
+            item['status'] ??
+            item['category'] ??
+            (item['akhir'] != null ? 'Nilai: ${item['akhir']}' : null) ??
+            (item['nilai'] != null ? 'Nilai: ${item['nilai']}' : null))
+        ?.toString();
+
+    final link =
+        (item['link_file'] ?? item['youtube'] ?? item['file_url'])?.toString();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.emeraldSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(_iconForType(), color: AppColors.emeraldDeep, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (subtitleParts.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitleParts.take(3).join(' • '),
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                ],
+                if (item['nilai'] != null || item['akhir'] != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Pengetahuan: ${item['nilai'] ?? '-'}  |  Akhir: ${item['akhir'] ?? '-'}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.emeraldMain,
+                    ),
+                  ),
+                ],
+                if (link != null && link.startsWith('http')) ...[
+                  const SizedBox(height: 8),
+                  InkWell(
+                    onTap: () => launchUrl(Uri.parse(link),
+                        mode: LaunchMode.externalApplication),
+                    child: const Text(
+                      'Buka Tautan Materi →',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.emeraldMain,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (badge != null && badge.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppColors.goldSoft,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.goldLight),
+              ),
+              child: Text(
+                badge,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.goldDark,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  IconData _iconForType() {
+    switch (widget.type) {
+      case AcademicModuleType.materials:
+        return Icons.menu_book_rounded;
+      case AcademicModuleType.tasks:
+        return Icons.assignment_rounded;
+      case AcademicModuleType.exams:
+        return Icons.computer_rounded;
+      case AcademicModuleType.grades:
+        return Icons.stars_rounded;
+      case AcademicModuleType.attendance:
+        return Icons.fact_check_rounded;
+      case AcademicModuleType.teacherSessions:
+        return Icons.cast_for_education_rounded;
+      case AcademicModuleType.teacherDuty:
+        return Icons.shield_rounded;
+      case AcademicModuleType.kbmDelegations:
+        return Icons.forward_to_inbox_rounded;
+      case AcademicModuleType.agenda:
+        return Icons.event_note_rounded;
+    }
+  }
+}
+
+List<dynamic> academicItems(dynamic response) {
+  if (response is List) return response;
+  if (response is Map && response.isNotEmpty) {
+    for (final key in [
+      'items',
+      'sessions',
+      'records',
+      'assignments',
+      'delegations',
+      'logs'
+    ]) {
+      if (response[key] is List) return response[key] as List;
+    }
+    return [response];
+  }
+  return [];
+}

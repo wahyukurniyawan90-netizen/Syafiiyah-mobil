@@ -1,0 +1,520 @@
+import 'dart:async';
+import 'package:flutter/services.dart';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class ApiException implements Exception {
+  final String message;
+  final int statusCode;
+
+  ApiException(this.message, {this.statusCode = 0});
+
+  @override
+  String toString() => message;
+}
+
+class ApiClient {
+  static const String baseUrl =
+      'https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1';
+  static const String webCbtUrl = 'https://cbt.smksalafiyahsyafiiyah.sch.id';
+  static const String schoolWebUrl = 'https://smksalafiyahsyafiiyah.sch.id';
+
+  static final ApiClient instance = ApiClient._internal();
+  ApiClient._internal();
+
+  static const _vault = MethodChannel('safiyah/session');
+  static const _kAccessToken = 'smk_access_token';
+  static const _kRefreshToken = 'smk_refresh_token';
+  static const _kUserJson = 'smk_user_json';
+  static const _kDeviceId = 'smk_device_id';
+
+  String? _accessToken;
+  String? _refreshToken;
+  Map<String, dynamic>? _cachedUser;
+  Future<bool>? _refreshing;
+  int _session = 0;
+
+  Map<String, dynamic>? get currentUser => _cachedUser;
+  String get currentRole => (_cachedUser?['role'] ?? 'siswa').toString();
+  bool get isLoggedIn => _accessToken != null && _accessToken!.isNotEmpty;
+
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final saved = await _vault.invokeMethod<String>('read');
+      if (saved != null) {
+        final tokens = jsonDecode(saved);
+        _accessToken = tokens[0];
+        _refreshToken = tokens[1];
+      } else {
+        _accessToken = prefs.getString(_kAccessToken);
+        _refreshToken = prefs.getString(_kRefreshToken);
+        if (_accessToken != null)
+          await _vault.invokeMethod<void>(
+              'write', jsonEncode([_accessToken, _refreshToken]));
+      }
+      await prefs.remove(_kAccessToken);
+      await prefs.remove(_kRefreshToken);
+    } catch (_) {
+      _accessToken = null;
+      _refreshToken = null;
+      return;
+    }
+    final rawUser = prefs.getString(_kUserJson);
+    if (rawUser != null && rawUser.isNotEmpty) {
+      try {
+        _cachedUser = Map<String, dynamic>.from(jsonDecode(rawUser));
+      } catch (_) {
+        _cachedUser = null;
+      }
+    }
+  }
+
+  Future<String> _getOrCreateDeviceId() async {
+    final prefs = await SharedPreferences.getInstance();
+    var id = prefs.getString(_kDeviceId);
+    if (id == null || id.isEmpty) {
+      final rand = Random.secure();
+      final bytes = List<int>.generate(16, (_) => rand.nextInt(256));
+      id =
+          'safiyah-${bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
+      await prefs.setString(_kDeviceId, id);
+    }
+    return id;
+  }
+
+  Future<String> getAppVersionString() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return '${info.version}+${info.buildNumber}';
+    } catch (_) {
+      return '2.5.0+250';
+    }
+  }
+
+  Future<int> getBuildNumber() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return int.tryParse(info.buildNumber) ?? 250;
+    } catch (_) {
+      return 250;
+    }
+  }
+
+  Future<void> _saveSession({
+    required String accessToken,
+    required String refreshToken,
+    Map<String, dynamic>? user,
+  }) async {
+    await _vault.invokeMethod<void>(
+        'write', jsonEncode([accessToken, refreshToken]));
+    _accessToken = accessToken;
+    _refreshToken = refreshToken;
+    final prefs = await SharedPreferences.getInstance();
+
+    if (user != null) {
+      _cachedUser = user;
+      await prefs.setString(_kUserJson, jsonEncode(user));
+    }
+  }
+
+  Future<void> clearSession() async {
+    _session++;
+    _refreshing = null;
+    _accessToken = null;
+    _refreshToken = null;
+    _cachedUser = null;
+    await _vault.invokeMethod<void>("clear");
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kAccessToken);
+    await prefs.remove(_kRefreshToken);
+    await prefs.remove(_kUserJson);
+  }
+
+  Map<String, String> _headers({bool auth = true}) {
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    if (auth && _accessToken != null && _accessToken!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $_accessToken';
+    }
+    return headers;
+  }
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+    bool auth = true,
+    bool allowRetry = true,
+  }) async {
+    final sentToken = _accessToken;
+    final session = _session;
+    var uri = Uri.parse('$baseUrl$path');
+    if (query != null && query.isNotEmpty) {
+      uri = uri.replace(queryParameters: query);
+    }
+
+    http.Response res;
+    try {
+      if (method == 'GET') {
+        res = await http
+            .get(uri, headers: _headers(auth: auth))
+            .timeout(const Duration(seconds: 25));
+      } else if (method == 'POST') {
+        res = await http
+            .post(
+              uri,
+              headers: _headers(auth: auth),
+              body: jsonEncode(body ?? <String, dynamic>{}),
+            )
+            .timeout(const Duration(seconds: 35));
+      } else if (method == 'DELETE') {
+        res = await http
+            .delete(uri, headers: _headers(auth: auth))
+            .timeout(const Duration(seconds: 25));
+      } else {
+        throw ApiException('Metode HTTP tidak didukung: $method');
+      }
+    } on TimeoutException {
+      throw ApiException(
+          'Koneksi ke server sekolah timeout. Periksa jaringan Anda.');
+    } catch (e) {
+      throw ApiException('Tidak dapat terhubung ke server sekolah.');
+    }
+
+    if (res.statusCode == 401 && auth && allowRetry && _refreshToken != null) {
+      final refreshed = sentToken != _accessToken || await _tryRefreshToken();
+      if (refreshed && session == _session && isLoggedIn) {
+        return _request(
+          method,
+          path,
+          body: body,
+          query: query,
+          auth: auth,
+          allowRetry: false,
+        );
+      }
+    }
+
+    Map<String, dynamic> decoded;
+    try {
+      final parsed = jsonDecode(res.body);
+      decoded = parsed is Map<String, dynamic>
+          ? parsed
+          : <String, dynamic>{'success': res.statusCode < 300, 'data': parsed};
+    } catch (_) {
+      throw ApiException(
+        'Respons server tidak valid (HTTP ${res.statusCode})',
+        statusCode: res.statusCode,
+      );
+    }
+
+    final ok = decoded['success'] == true ||
+        (res.statusCode >= 200 &&
+            res.statusCode < 300 &&
+            decoded['success'] != false);
+
+    if (!ok) {
+      final msg = (decoded['message'] ?? decoded['error'] ?? 'Permintaan gagal')
+          .toString();
+      throw ApiException(msg, statusCode: res.statusCode);
+    }
+
+    return decoded['data'];
+  }
+
+  Future<bool> _tryRefreshToken() => _refreshing ??= _refresh(_session);
+
+  Future<bool> _refresh(int session) async {
+    try {
+      final uri = Uri.parse('$baseUrl/auth/refresh');
+      final res = await http
+          .post(
+            uri,
+            headers: _headers(auth: false),
+            body: jsonEncode({'refresh_token': _refreshToken}),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (session != _session) return false;
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is Map &&
+            decoded['success'] == true &&
+            decoded['data'] is Map) {
+          final data = Map<String, dynamic>.from(decoded['data']);
+          final newAccess = data['access_token']?.toString();
+          final newRefresh =
+              data['refresh_token']?.toString() ?? _refreshToken!;
+          if (newAccess != null && newAccess.isNotEmpty) {
+            await _saveSession(
+              accessToken: newAccess,
+              refreshToken: newRefresh,
+              user: data['user'] is Map
+                  ? Map<String, dynamic>.from(data['user'])
+                  : null,
+            );
+            return true;
+          }
+        }
+      }
+    } catch (_) {
+      // Ignore refresh failure
+    } finally {
+      if (session == _session) _refreshing = null;
+    }
+    return false;
+  }
+
+  Future<Map<String, dynamic>> login(String username, String password) async {
+    final deviceId = await _getOrCreateDeviceId();
+    final appVersion = await getAppVersionString();
+    final data = await _request(
+      'POST',
+      '/auth/login',
+      auth: false,
+      body: {
+        'username': username.trim(),
+        'password': password,
+        'device_name': defaultTargetPlatform == TargetPlatform.android
+            ? 'Android Device'
+            : 'Syafiiyah Mobile Client',
+        'device_id': deviceId,
+        'app_version': appVersion,
+      },
+    );
+
+    final map = Map<String, dynamic>.from(data as Map);
+    await _saveSession(
+      accessToken: map['access_token'].toString(),
+      refreshToken: map['refresh_token'].toString(),
+      user: map['user'] is Map ? Map<String, dynamic>.from(map['user']) : null,
+    );
+    return map;
+  }
+
+  Future<Map<String, dynamic>> fetchMe() async {
+    final data = await _request('GET', '/auth/me');
+    final map = Map<String, dynamic>.from(data as Map);
+    _cachedUser = map;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kUserJson, jsonEncode(map));
+    return map;
+  }
+
+  Future<void> logout() async {
+    try {
+      if (_refreshToken != null) {
+        await _request(
+          'POST',
+          '/auth/logout',
+          body: {'refresh_token': _refreshToken},
+          allowRetry: false,
+        );
+      }
+    } catch (_) {
+      // Always clear local session even if offline
+    } finally {
+      await clearSession();
+    }
+  }
+
+  Future<Map<String, dynamic>> getDashboard() async {
+    final data = await _request('GET', '/dashboard');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<List<dynamic>> getAnnouncements() async {
+    final data = await _request('GET', '/announcements');
+    return data is List ? data : [];
+  }
+
+  Future<List<dynamic>> getAgenda() async {
+    final data = await _request('GET', '/agenda');
+    return data is List ? data : [];
+  }
+
+  Future<Map<String, dynamic>> getSchoolSchedule({String? date}) async {
+    final data = await _request(
+      'GET',
+      '/school-schedule',
+      query: date != null ? {'date': date} : null,
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<List<dynamic>> getSchedule() async {
+    final data = await _request('GET', '/schedule');
+    return data is List ? data : [];
+  }
+
+  Future<List<dynamic>> getGrades() async {
+    final data = await _request('GET', '/grades');
+    return data is List ? data : [];
+  }
+
+  Future<List<dynamic>> getMaterials() async {
+    final data = await _request('GET', '/materials');
+    return data is List ? data : [];
+  }
+
+  Future<List<dynamic>> getTasks() async {
+    final data = await _request('GET', '/tasks');
+    return data is List ? data : [];
+  }
+
+  Future<dynamic> getAttendance() async {
+    return _request('GET', '/attendance');
+  }
+
+  Future<List<dynamic>> getExams() async {
+    final data = await _request('GET', '/exams');
+    return data is List ? data : [];
+  }
+
+  Future<Map<String, dynamic>> getStudentDigitalCard() async {
+    final data = await _request('GET', '/student/digital-card');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<dynamic> getTeacherSessions({String? date}) async {
+    return _request(
+      'GET',
+      '/teacher/sessions',
+      query: date != null ? {'date': date} : null,
+    );
+  }
+
+  Future<dynamic> getTeacherDuty() async {
+    return _request('GET', '/teacher/duty');
+  }
+
+  Future<dynamic> getKbmDelegations() async {
+    return _request('GET', '/teacher/kbm-delegations');
+  }
+
+  Future<String> askAiAssistant(String message) async {
+    final user = _cachedUser ?? {};
+    final data = await _request(
+      'POST',
+      '/ai/chat',
+      body: {
+        'message': message,
+        'context': {
+          'role': currentRole,
+          'student_name': user['name'] ?? '',
+        },
+      },
+    );
+    if (data is Map) {
+      return (data['answer'] ?? data['reply'] ?? data['message'] ?? '')
+          .toString();
+    }
+    return data.toString();
+  }
+
+  Future<Map<String, dynamic>?> checkAppVersion() async {
+    try {
+      final data = await _request('GET', '/app-version', auth: false);
+      return data is Map ? Map<String, dynamic>.from(data) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<dynamic>> getDevices() async {
+    final data = await _request('GET', '/devices');
+    return data is List ? data : [];
+  }
+
+  Future<void> updateCredentials({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _request(
+      'POST',
+      '/auth/credentials',
+      body: {
+        'current_password': currentPassword,
+        'new_password': newPassword,
+        'confirm_password': newPassword,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> scanQrAttendance(String qrPayload) async {
+    final data = await _request(
+      'POST',
+      '/attendance/qr-scan',
+      body: {'qr_payload': qrPayload},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> uploadProfilePhoto(String filePath) async {
+    final uri = Uri.parse('$baseUrl/profile/photo');
+    final request = http.MultipartRequest('POST', uri);
+    if (_accessToken != null && _accessToken!.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $_accessToken';
+    }
+    request.headers['Accept'] = 'application/json';
+    request.files.add(await http.MultipartFile.fromPath('photo', filePath));
+
+    final streamed = await request.send().timeout(const Duration(seconds: 35));
+    final res = await http.Response.fromStream(streamed);
+    final decoded = jsonDecode(res.body);
+    if (res.statusCode >= 200 &&
+        res.statusCode < 300 &&
+        decoded is Map &&
+        decoded['success'] == true) {
+      if (decoded['data'] is Map) {
+        final userMap = Map<String, dynamic>.from(decoded['data']);
+        _cachedUser = userMap;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_kUserJson, jsonEncode(userMap));
+        return userMap;
+      }
+      return _cachedUser ?? <String, dynamic>{};
+    }
+    final msg =
+        (decoded is Map ? (decoded['message'] ?? decoded['error']) : null)
+                ?.toString() ??
+            'Gagal mengunggah foto profil';
+    throw ApiException(msg, statusCode: res.statusCode);
+  }
+
+  Future<void> reportCrash({
+    required String errorType,
+    required String message,
+    String? stackTrace,
+    String page = 'Flutter framework',
+  }) async {
+    try {
+      if (!isLoggedIn) return;
+      final appVersion = await getAppVersionString();
+      final build = await getBuildNumber();
+      await _request(
+        'POST',
+        '/crash-report',
+        allowRetry: false,
+        body: {
+          'app_version': appVersion,
+          'build_number': build,
+          'page': page,
+          'error_type': errorType,
+          'message': message,
+          'stack_trace': stackTrace ?? '',
+        },
+      );
+    } catch (_) {
+      // Never throw from crash reporter
+    }
+  }
+}
