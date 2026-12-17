@@ -17,6 +17,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
   bool _loading = false;
+  bool _buttonPressed = false;
   String? _error;
 
   @override
@@ -51,14 +52,39 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final year = DateTime.now().year;
     return Scaffold(
-      backgroundColor: AppColors.emeraldDark,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-            child: Column(
-              children: [
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF03291F),
+              AppColors.emeraldDark,
+              AppColors.emeraldMain,
+            ],
+            stops: [0.0, 0.55, 1.0],
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -90,
+              right: -70,
+              child: _glowCircle(230, AppColors.goldMain.withValues(alpha: 0.16)),
+            ),
+            Positioned(
+              bottom: -120,
+              left: -80,
+              child: _glowCircle(260, AppColors.emeraldLight.withValues(alpha: 0.14)),
+            ),
+            SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+                  child: Column(
+                    children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -75,9 +101,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.5)),
                   ),
-                  child: const Text(
-                    'GOLDEN EDITION • VERSI 2.5.0',
-                    style: TextStyle(
+                  child: Text(
+                    'GOLDEN EDITION • VERSI 2.5.0 • $year',
+                    style: const TextStyle(
                       color: AppColors.goldLight,
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
@@ -86,30 +112,61 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Syafiiyah Mobile',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
+                ShaderMask(
+                  shaderCallback: (bounds) => const LinearGradient(
+                    colors: [AppColors.goldLight, AppColors.goldMain],
+                  ).createShader(bounds),
+                  child: const Text(
+                    'Syafiiyah Mobile',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontFamily: 'serif',
+                      fontSize: 31,
+                      fontStyle: FontStyle.italic,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
+                    ),
                   ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(width: 54, height: 1.4, color: AppColors.goldLight.withValues(alpha: 0.7)),
+                    const SizedBox(width: 10),
+                    Transform.rotate(
+                      angle: 0.785,
+                      child: Container(width: 8, height: 8, color: AppColors.goldMain),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(width: 54, height: 1.4, color: AppColors.goldLight.withValues(alpha: 0.7)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Selamat datang kembali',
+                  style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "SMK Salafiyah Syafi'iyah • PP Al-Fadly Sumenep",
+                  'Masuk untuk melanjutkan aktivitasmu di pesantren dan sekolah.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.82),
-                    fontSize: 12.5,
-                  ),
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.68), fontSize: 12),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
+                    color: Colors.white.withValues(alpha: 0.97),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: AppColors.goldLight, width: 1.4),
                     boxShadow: [
+                      BoxShadow(
+                        color: AppColors.goldMain.withValues(alpha: 0.35),
+                        blurRadius: 34,
+                        spreadRadius: 2,
+                        offset: const Offset(0, 6),
+                      ),
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.25),
                         blurRadius: 20,
@@ -193,15 +250,38 @@ class _LoginScreenState extends State<LoginScreen> {
                               (v == null || v.isEmpty) ? 'Kata sandi wajib diisi' : null,
                         ),
                         const SizedBox(height: 20),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.emeraldDeep,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 15),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                        Listener(
+                          onPointerDown: (_) => setState(() => _buttonPressed = true),
+                          onPointerUp: (_) => setState(() => _buttonPressed = false),
+                          onPointerCancel: (_) => setState(() => _buttonPressed = false),
+                          child: AnimatedScale(
+                            scale: _buttonPressed ? 0.97 : 1.0,
+                            duration: const Duration(milliseconds: 120),
+                            curve: Curves.easeOut,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                              colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
                             ),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.emeraldDeep.withValues(alpha: 0.35),
+                                blurRadius: 14,
+                                offset: const Offset(0, 7),
+                              ),
+                            ],
                           ),
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 15),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
                           onPressed: _loading ? null : _submit,
                           child: _loading
                               ? const SizedBox(
@@ -213,27 +293,53 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 )
                               : const Text(
-                                  'Masuk Sekarang',
+                                  'Masuk Sekarang  →',
                                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                                 ),
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 20),
-                Text(
-                  'Terhubung ke cbt.smksalafiyahsyafiiyah.sch.id',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.65),
-                    fontSize: 11.5,
+                      const SizedBox(height: 20),
+                      Text(
+                        'Aplikasi resmi SMK Salafiyah Syafi\'iyah\n'
+                        'PP Salafiyah Syafi\'iyah Al-Fadly Sumenep\n'
+                        'Untuk santri, siswa, guru, dan tenaga kependidikan.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.65),
+                          fontSize: 11.5,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Syafiiyah Mobile versi 2.5.0 • $year',
+                        style: TextStyle(
+                          color: AppColors.goldLight.withValues(alpha: 0.85),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _glowCircle(double size, Color color) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 
@@ -246,6 +352,13 @@ class _LoginScreenState extends State<LoginScreen> {
         color: Colors.white,
         shape: BoxShape.circle,
         border: Border.all(color: AppColors.goldLight, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Image.asset(assetPath, fit: BoxFit.contain),
     );
