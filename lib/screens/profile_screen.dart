@@ -47,7 +47,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {});
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
       }
     } finally {
       if (mounted) setState(() => _uploadingPhoto = false);
@@ -72,7 +73,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const Icon(Icons.camera_alt_rounded, color: AppColors.emeraldDeep),
+                leading: const Icon(Icons.camera_alt_rounded,
+                    color: AppColors.emeraldDeep),
                 title: const Text('Ambil dari Kamera'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -80,7 +82,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_rounded, color: AppColors.emeraldDeep),
+                leading: const Icon(Icons.photo_library_rounded,
+                    color: AppColors.emeraldDeep),
                 title: const Text('Pilih dari Galeri'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -118,8 +121,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Simpan')),
         ],
       ),
     );
@@ -136,7 +143,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('$e')));
         }
       }
     }
@@ -154,7 +162,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
       return;
     }
-    final latestBuild = int.tryParse((info['latest_build'] ?? '0').toString()) ?? 0;
+    final latestBuild =
+        int.tryParse((info['latest_build'] ?? '0').toString()) ?? 0;
     final latestVer = (info['latest_version'] ?? '2.5.0').toString();
     final apkUrl = (info['apk_url'] ?? '').toString();
 
@@ -163,13 +172,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('Pembaruan Tersedia (v$latestVer)'),
-          content: const Text('Versi terbaru Syafiiyah Mobile sudah tersedia di server sekolah.'),
+          content: const Text(
+              'Versi terbaru Syafiiyah Mobile sudah tersedia di server sekolah.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Nanti')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Nanti')),
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                launchUrl(Uri.parse(apkUrl), mode: LaunchMode.externalApplication);
+                launchUrl(Uri.parse(apkUrl),
+                    mode: LaunchMode.externalApplication);
               },
               child: const Text('Unduh Sekarang'),
             ),
@@ -178,7 +191,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Aplikasi sudah versi terbaru ($_versionLabel)')),
+        SnackBar(
+            content: Text('Aplikasi sudah versi terbaru ($_versionLabel)')),
       );
     }
   }
@@ -192,6 +206,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  /// Fallback foto profil: inisial nama di lingkaran gradasi emas-hijau.
+  Widget _profileInitials(String name) {
+    final words =
+        name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final initials = words.isEmpty
+        ? ''
+        : words.length == 1
+            ? (words.first.length >= 2
+                    ? words.first.substring(0, 2)
+                    : words.first)
+                .toUpperCase()
+            : (words[0][0] + words[1][0]).toUpperCase();
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.goldMain, AppColors.emeraldMain],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: initials.isEmpty
+          ? const Icon(Icons.person_rounded, size: 34, color: Colors.white)
+          : Text(
+              initials,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+              ),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ApiClient.instance.currentUser ?? {};
@@ -202,139 +251,176 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profil & Akun', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Profil & Akun',
+            style: TextStyle(fontWeight: FontWeight.w800)),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.emeraldDark, AppColors.emeraldMain],
+      body: ResponsiveContent(
+        child: ListView(
+          padding: AppResponsive.pagePadding(context),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.emeraldDark, AppColors.emeraldMain],
+                ),
+                borderRadius: BorderRadius.circular(22),
               ),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Row(
-              children: [
-                GestureDetector(
-                  onTap: _uploadingPhoto ? null : _showPhotoSourceSheet,
-                  child: Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 34,
-                        backgroundColor: Colors.white,
-                        backgroundImage:
-                            photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
-                        child: _uploadingPhoto
-                            ? const CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: AppColors.emeraldDeep,
-                              )
-                            : photoUrl.isEmpty
-                                ? const Icon(Icons.person_rounded,
-                                    size: 34, color: AppColors.emeraldDeep)
-                                : null,
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(5),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: _uploadingPhoto ? null : _showPhotoSourceSheet,
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: 68,
+                          height: 68,
+                          padding: const EdgeInsets.all(2.5),
                           decoration: const BoxDecoration(
-                            color: AppColors.goldLight,
                             shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [AppColors.goldLight, AppColors.goldMain],
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.camera_alt_rounded,
-                            size: 14,
-                            color: AppColors.emeraldDark,
+                          child: ClipOval(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (ApiClient.resolveMediaUrl(photoUrl).isEmpty)
+                                  _profileInitials(name)
+                                else
+                                  CachedNetworkImage(
+                                    imageUrl:
+                                        ApiClient.resolveMediaUrl(photoUrl),
+                                    fit: BoxFit.cover,
+                                    placeholder: (_, __) =>
+                                        _profileInitials(name),
+                                    errorWidget: (_, __, ___) =>
+                                        _profileInitials(name),
+                                  ),
+                                if (_uploadingPhoto)
+                                  const ColoredBox(
+                                    color: Color(0x66053D2E),
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: AppColors.goldLight,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: const BoxDecoration(
+                              color: AppColors.goldLight,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt_rounded,
+                              size: 14,
+                              color: AppColors.emeraldDark,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '@$username • ${role.toUpperCase()}',
-                        style: const TextStyle(color: AppColors.goldLight, fontSize: 12.5),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '@$username • ${role.toUpperCase()}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: AppColors.goldLight, fontSize: 12.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          if (role == 'siswa') ...[
+            const SizedBox(height: 16),
+            if (role == 'siswa') ...[
+              _menuTile(
+                icon: Icons.qr_code_scanner_rounded,
+                title: 'Scan QR Presensi KBM',
+                subtitle:
+                    'Catat kehadiran kelas secara real-time dengan kamera',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const QrAttendanceScreen()),
+                ),
+              ),
+              _menuTile(
+                icon: Icons.badge_rounded,
+                title: 'Kartu Pelajar Digital (CR80)',
+                subtitle: 'Tampilkan & unduh PNG HD dengan verifikasi QR',
+                onTap: () => DigitalCardModal.show(context),
+              ),
+            ],
             _menuTile(
-              icon: Icons.qr_code_scanner_rounded,
-              title: 'Scan QR Presensi KBM',
-              subtitle: 'Catat kehadiran kelas secara real-time dengan kamera',
+              icon: Icons.camera_alt_outlined,
+              title: 'Ubah Foto Profil',
+              subtitle: 'Unggah foto baru dari kamera atau galeri',
+              onTap: _showPhotoSourceSheet,
+            ),
+            _menuTile(
+              icon: Icons.language_rounded,
+              title: 'Portal Web SyafiiyahCBT (In-App)',
+              subtitle:
+                  'Buka ujian CBT & ruang belajar langsung di dalam aplikasi',
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const QrAttendanceScreen()),
+                MaterialPageRoute(builder: (_) => const CbtWebViewScreen()),
               ),
             ),
             _menuTile(
-              icon: Icons.badge_rounded,
-              title: 'Kartu Pelajar Digital (CR80)',
-              subtitle: 'Tampilkan & unduh PNG HD dengan verifikasi QR',
-              onTap: () => DigitalCardModal.show(context),
+              icon: Icons.lock_reset_rounded,
+              title: 'Ganti Kata Sandi',
+              subtitle: 'Perbarui keamanan akun Anda',
+              onTap: _showChangePasswordDialog,
+            ),
+            _menuTile(
+              icon: Icons.system_update_rounded,
+              title: 'Cek Pembaruan Aplikasi',
+              subtitle: 'Versi terpasang: $_versionLabel (Golden Edition)',
+              onTap: _checkUpdate,
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: _logout,
+              icon: const Icon(Icons.logout_rounded),
+              label: const Text('Keluar Akun',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ],
-          _menuTile(
-            icon: Icons.camera_alt_outlined,
-            title: 'Ubah Foto Profil',
-            subtitle: 'Unggah foto baru dari kamera atau galeri',
-            onTap: _showPhotoSourceSheet,
-          ),
-          _menuTile(
-            icon: Icons.language_rounded,
-            title: 'Portal Web SyafiiyahCBT (In-App)',
-            subtitle: 'Buka ujian CBT & ruang belajar langsung di dalam aplikasi',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CbtWebViewScreen()),
-            ),
-          ),
-          _menuTile(
-            icon: Icons.lock_reset_rounded,
-            title: 'Ganti Kata Sandi',
-            subtitle: 'Perbarui keamanan akun Anda',
-            onTap: _showChangePasswordDialog,
-          ),
-          _menuTile(
-            icon: Icons.system_update_rounded,
-            title: 'Cek Pembaruan Aplikasi',
-            subtitle: 'Versi terpasang: $_versionLabel (Golden Edition)',
-            onTap: _checkUpdate,
-          ),
-          const SizedBox(height: 14),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            onPressed: _logout,
-            icon: const Icon(Icons.logout_rounded),
-            label: const Text('Keluar Akun', style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -356,7 +442,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         child: ListTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           leading: Container(
             width: 40,
             height: 40,
@@ -366,9 +453,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             child: Icon(icon, color: AppColors.emeraldDeep),
           ),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          title: Text(title,
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
           subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
-          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+          trailing: const Icon(Icons.chevron_right_rounded,
+              color: AppColors.textMuted),
           onTap: onTap,
         ),
       ),

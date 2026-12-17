@@ -43,10 +43,12 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Row(
             children: [
-              Icon(Icons.check_circle_rounded, color: AppColors.emeraldLight, size: 28),
+              Icon(Icons.check_circle_rounded,
+                  color: AppColors.emeraldLight, size: 28),
               SizedBox(width: 8),
               Text('Presensi Berhasil'),
             ],
@@ -72,10 +74,12 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Row(
             children: [
-              Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 26),
+              Icon(Icons.error_outline_rounded,
+                  color: Color(0xFFDC2626), size: 26),
               SizedBox(width: 8),
               Text('Presensi Gagal'),
             ],
@@ -101,7 +105,8 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text('Scan QR Presensi KBM', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Scan QR Presensi KBM',
+            style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
             tooltip: 'Lampu Kilat',
@@ -109,7 +114,8 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
               await _scanner.toggleTorch();
               if (mounted) setState(() => _torchOn = !_torchOn);
             },
-            icon: Icon(_torchOn ? Icons.flash_on_rounded : Icons.flash_off_rounded),
+            icon: Icon(
+                _torchOn ? Icons.flash_on_rounded : Icons.flash_off_rounded),
           ),
           IconButton(
             tooltip: 'Ganti Kamera',
@@ -127,8 +133,11 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
           ),
           Center(
             child: Container(
-              width: 250,
-              height: 250,
+              // Bingkai menyesuaikan layar kecil/besar.
+              width: (MediaQuery.sizeOf(context).shortestSide * 0.72)
+                  .clamp(180.0, 300.0),
+              height: (MediaQuery.sizeOf(context).shortestSide * 0.72)
+                  .clamp(180.0, 300.0),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: AppColors.goldLight, width: 3),
@@ -139,26 +148,37 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
             left: 24,
             right: 24,
             bottom: 36,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.emeraldDark.withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.5)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.qr_code_scanner_rounded, color: AppColors.goldLight),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _processing
-                          ? 'Memverifikasi QR Presensi ke server sekolah...'
-                          : 'Arahkan kamera ke QR Code Presensi yang ditampilkan guru di kelas.',
-                      style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35),
-                    ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.emeraldDark.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                        color: AppColors.goldLight.withValues(alpha: 0.5)),
                   ),
-                ],
+                  child: Row(
+                    children: [
+                      const Icon(Icons.qr_code_scanner_rounded,
+                          color: AppColors.goldLight),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _processing
+                              ? 'Memverifikasi QR Presensi ke server sekolah...'
+                              : 'Arahkan kamera ke QR Code Presensi yang ditampilkan guru di kelas.',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              height: 1.35),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

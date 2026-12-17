@@ -71,23 +71,25 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           ],
         ),
       ),
-      body: _failed && !_loading
-          ? Center(
-              child: TextButton(
-                  onPressed: _load,
-                  child: const Text(
-                      "Gagal memuat informasi. Ketuk untuk mencoba lagi.")))
-          : _loading
-              ? const Center(
-                  child:
-                      CircularProgressIndicator(color: AppColors.emeraldDeep))
-              : TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildList(_announcements, isAgenda: false),
-                    _buildList(_agendas, isAgenda: true),
-                  ],
-                ),
+      body: ResponsiveContent(
+        child: _failed && !_loading
+            ? Center(
+                child: TextButton(
+                    onPressed: _load,
+                    child: const Text(
+                        "Gagal memuat informasi. Ketuk untuk mencoba lagi.")))
+            : _loading
+                ? const Center(
+                    child:
+                        CircularProgressIndicator(color: AppColors.emeraldDeep))
+                : TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildList(_announcements, isAgenda: false),
+                      _buildList(_agendas, isAgenda: true),
+                    ],
+                  ),
+      ),
     );
   }
 
@@ -113,7 +115,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
               ],
             )
           : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+              padding: AppResponsive.pagePadding(context),
               itemCount: items.length,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (_, i) {
@@ -150,6 +152,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           Expanded(
                             child: Text(
                               title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 14,

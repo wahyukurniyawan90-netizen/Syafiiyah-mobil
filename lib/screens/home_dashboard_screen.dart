@@ -7,8 +7,6 @@ import '../core/app_theme.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import 'academic_module_screen.dart';
-import 'cbt_webview_screen.dart';
-import 'qr_attendance_screen.dart';
 
 part 'student_dashboard.dart';
 part 'teacher_dashboard.dart';
@@ -35,6 +33,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   List<dynamic> _exams = [];
   List<dynamic> _tasks = [];
   List<dynamic> _materials = [];
+  List<dynamic> _todaySchedule = [];
+  List<dynamic> _announcements = [];
+  List<dynamic> _agenda = [];
+  List<dynamic> _grades = [];
+  dynamic _attendance;
 
   String get _role => ApiClient.instance.currentRole;
   Map<String, dynamic> get _user => ApiClient.instance.currentUser ?? {};
@@ -52,8 +55,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     });
     try {
       final failed = <String>[];
-      Future<List<dynamic>> section(String name, Future<List<dynamic>> request,
-          List<dynamic> previous) async {
+      Future<List<dynamic>> section(
+        String name,
+        Future<List<dynamic>> request,
+        List<dynamic> previous,
+      ) async {
         try {
           return await request;
         } catch (_) {
@@ -62,14 +68,75 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         }
       }
 
+      final isStudent = _role != 'guru' && _role != 'admin';
+      Future<dynamic> sectionDyn(
+        String name,
+        Future<dynamic> request,
+        dynamic previous,
+      ) async {
+        try {
+          return await request;
+        } catch (_) {
+          failed.add(name);
+          return previous;
+        }
+      }
+
+      Future<List<dynamic>> todaySchedule() async {
+        final data = await ApiClient.instance.getSchoolSchedule();
+        bool isLesson(dynamic raw) =>
+            raw is Map &&
+            raw['is_break'] != true &&
+            raw['type'] != 'break' &&
+            (raw['subject_name'] ?? raw['nama_mapel']) != null;
+        // 'items' = jadwal hari ini menurut server.
+        if (data['items'] is List) {
+          return (data['items'] as List).where(isLesson).toList();
+        }
+        final todayId = DateTime.now().weekday; // Senin=1 .. Minggu=7
+        final rawWeek = data['week_items'];
+        final items = <dynamic>[];
+        if (rawWeek is Map && rawWeek['days'] is List) {
+          for (final day in rawWeek['days'] as List) {
+            if (day is Map &&
+                int.tryParse((day['day_id'] ?? '').toString()) == todayId &&
+                day['items'] is List) {
+              items.addAll(day['items'] as List);
+            }
+          }
+        } else if (rawWeek is List) {
+          items.addAll(rawWeek.where((raw) =>
+              raw is Map &&
+              int.tryParse(
+                      (raw['id_hari'] ?? raw['day_id'] ?? '').toString()) ==
+                  todayId));
+        }
+        return items.where(isLesson).toList();
+      }
+
       final results = await Future.wait<dynamic>([
         ApiClient.instance.getDashboard(),
-        if (_role != 'guru' && _role != 'admin')
-          section('Ujian', ApiClient.instance.getExams(), _exams),
-        if (_role != 'guru' && _role != 'admin')
-          section('Tugas', ApiClient.instance.getTasks(), _tasks),
-        if (_role != 'guru' && _role != 'admin')
+        if (isStudent) section('Ujian', ApiClient.instance.getExams(), _exams),
+        if (isStudent) section('Tugas', ApiClient.instance.getTasks(), _tasks),
+        if (isStudent)
           section('Materi', ApiClient.instance.getMaterials(), _materials),
+        if (isStudent) section('Jadwal', todaySchedule(), _todaySchedule),
+        if (isStudent)
+          section(
+            'Pengumuman',
+            ApiClient.instance.getAnnouncements(),
+            _announcements,
+          ),
+        if (isStudent)
+          section('Agenda', ApiClient.instance.getAgenda(), _agenda),
+        if (isStudent)
+          section('Nilai', ApiClient.instance.getGrades(), _grades),
+        if (isStudent)
+          sectionDyn(
+            'Kehadiran',
+            ApiClient.instance.getAttendance(),
+            _attendance,
+          ),
       ]);
       if (!mounted) return;
       setState(() {
@@ -77,10 +144,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           _error =
               'Gagal memperbarui ${failed.join(", ")}. Data mungkin belum terkini. Tarik untuk mencoba lagi.';
         _dashboard = Map<String, dynamic>.from(results[0] as Map);
-        if (results.length == 4) {
+        if (results.length == 9) {
           _exams = results[1] as List<dynamic>;
           _tasks = results[2] as List<dynamic>;
           _materials = results[3] as List<dynamic>;
+          _todaySchedule = results[4] as List<dynamic>;
+          _announcements = results[5] as List<dynamic>;
+          _agenda = results[6] as List<dynamic>;
+          _grades = results[7] as List<dynamic>;
+          _attendance = results[8];
         }
         _loading = false;
       });
@@ -115,27 +187,87 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   // ==================== SANTRI / SISWA DASHBOARD ====================
-  Widget _avatarWidget(String photoUrl) {
+  /// Inisial nama untuk fallback foto profil (mis. "AMELIA" -> "AM",
+  /// "Budi Santoso" -> "BS").
+  String _initials(String name) {
+    final words =
+        name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return '';
+    if (words.length == 1) {
+      final w = words.first;
+      return (w.length >= 2 ? w.substring(0, 2) : w).toUpperCase();
+    }
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+
+  Widget _initialsAvatar(String name, double size) {
+    final initials = _initials(name);
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.goldMain, AppColors.emeraldMain],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: initials.isEmpty
+          ? Icon(
+              Icons.person_rounded,
+              color: Colors.white,
+              size: size * 0.55,
+            )
+          : Text(
+              initials,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: size * 0.36,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+                shadows: const [
+                  Shadow(color: Color(0x55053D2E), blurRadius: 3),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _avatarWidget(String photoUrl, {String name = '', double size = 58}) {
+    final resolved = ApiClient.resolveMediaUrl(photoUrl);
     return Stack(
       children: [
         Container(
-          width: 58,
-          height: 58,
+          width: size,
+          height: size,
           padding: const EdgeInsets.all(2.5),
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
             gradient: LinearGradient(
-                colors: [AppColors.goldLight, AppColors.goldMain]),
+              colors: [AppColors.goldLight, AppColors.goldMain],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x66F59E0B),
+                blurRadius: 10,
+                offset: Offset(0, 3),
+              ),
+            ],
           ),
-          child: CircleAvatar(
-            backgroundColor: Colors.white,
-            backgroundImage: photoUrl.isNotEmpty
-                ? CachedNetworkImageProvider(photoUrl)
-                : null,
-            child: photoUrl.isEmpty
-                ? const Icon(Icons.person_rounded,
-                    color: AppColors.emeraldDeep, size: 30)
-                : null,
+          child: ClipOval(
+            child: resolved.isEmpty
+                ? _initialsAvatar(name, size - 5)
+                : CachedNetworkImage(
+                    imageUrl: resolved,
+                    width: size - 5,
+                    height: size - 5,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) => _initialsAvatar(name, size - 5),
+                    errorWidget: (_, __, ___) =>
+                        _initialsAvatar(name, size - 5),
+                  ),
           ),
         ),
         Positioned(
@@ -160,8 +292,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        width: 40,
-        height: 40,
+        width: 48,
+        height: 48,
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(14),
@@ -198,7 +330,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               Text(
                 value,
                 style: TextStyle(
-                    fontSize: 19, fontWeight: FontWeight.w900, color: fg),
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: fg,
+                ),
               ),
               const SizedBox(height: 2),
               Text(
@@ -218,114 +353,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _aiMiniChip(String text) {
-    return InkWell(
-      onTap: () => AiAssistantSheet.show(context, initialPrompt: text),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _activityTile({
-    required String tag,
-    required String title,
-    required String subtitle,
-    required String badge,
-    required Color accent,
-    required Color bg,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: accent.withValues(alpha: 0.22)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: accent, size: 20),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tag,
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: accent),
-                  ),
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11.5, color: AppColors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: accent.withValues(alpha: 0.35)),
-              ),
-              child: Text(
-                badge,
-                style: TextStyle(
-                    fontSize: 10, fontWeight: FontWeight.w800, color: accent),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _kbmActionBtn(
-      String label, IconData icon, Color color, VoidCallback onTap) {
+    String label,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return ElevatedButton.icon(
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
@@ -381,8 +414,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   right: -6,
                   top: -6,
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.goldLight,
                       borderRadius: BorderRadius.circular(8),

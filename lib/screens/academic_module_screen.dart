@@ -121,60 +121,66 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        color: AppColors.emeraldDeep,
-        child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.emeraldDeep))
-            : _error != null
-                ? ListView(
-                    padding: const EdgeInsets.all(24),
-                    children: [
-                      const SizedBox(height: 60),
-                      const Icon(Icons.cloud_off_rounded,
-                          size: 52, color: AppColors.textMuted),
-                      const SizedBox(height: 12),
-                      Text(_error!, textAlign: TextAlign.center),
-                      const SizedBox(height: 14),
-                      Center(
-                        child: ElevatedButton(
-                            onPressed: _load, child: const Text('Muat Ulang')),
-                      ),
-                    ],
-                  )
-                : _items.isEmpty
-                    ? ListView(
-                        padding: const EdgeInsets.all(24),
-                        children: [
-                          const SizedBox(height: 80),
-                          const Icon(Icons.inbox_rounded,
-                              size: 56, color: AppColors.textMuted),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Belum ada data ${widget.title.toLowerCase()} saat ini.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                color: AppColors.textSecondary, fontSize: 14),
-                          ),
-                          if (widget.type == AcademicModuleType.exams) ...[
-                            const SizedBox(height: 16),
-                            Center(
-                              child: ElevatedButton.icon(
-                                onPressed: _openWebPortal,
-                                icon: const Icon(Icons.language_rounded),
-                                label: const Text('Buka Portal SyafiiyahCBT'),
-                              ),
+      body: ResponsiveContent(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          color: AppColors.emeraldDeep,
+          child: _loading
+              ? const Center(
+                  child:
+                      CircularProgressIndicator(color: AppColors.emeraldDeep))
+              : _error != null
+                  ? ListView(
+                      padding: const EdgeInsets.all(24),
+                      children: [
+                        const SizedBox(height: 60),
+                        const Icon(Icons.cloud_off_rounded,
+                            size: 52, color: AppColors.textMuted),
+                        const SizedBox(height: 12),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 14),
+                        Center(
+                          child: ElevatedButton(
+                              onPressed: _load,
+                              child: const Text('Muat Ulang')),
+                        ),
+                      ],
+                    )
+                  : _items.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.all(24),
+                          children: [
+                            const SizedBox(height: 80),
+                            const Icon(Icons.inbox_rounded,
+                                size: 56, color: AppColors.textMuted),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Belum ada data ${widget.title.toLowerCase()} saat ini.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  color: AppColors.textSecondary, fontSize: 14),
                             ),
+                            if (widget.type == AcademicModuleType.exams) ...[
+                              const SizedBox(height: 16),
+                              Center(
+                                child: ElevatedButton.icon(
+                                  onPressed: _openWebPortal,
+                                  icon: const Icon(Icons.language_rounded),
+                                  label: const Text('Buka Portal SyafiiyahCBT'),
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _items.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (_, i) => _buildItemCard(_items[i]),
-                      ),
+                        )
+                      : ListView.separated(
+                          padding:
+                              AppResponsive.pagePadding(context, bottom: 32),
+                          itemCount: _items.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (_, i) => _buildItemCard(_items[i]),
+                        ),
+        ),
       ),
     );
   }
@@ -245,6 +251,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
               children: [
                 Text(
                   title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
@@ -255,6 +263,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   const SizedBox(height: 4),
                   Text(
                     subtitleParts.take(3).join(' • '),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         fontSize: 12, color: AppColors.textSecondary),
                   ),
@@ -275,12 +285,16 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   InkWell(
                     onTap: () => launchUrl(Uri.parse(link),
                         mode: LaunchMode.externalApplication),
-                    child: const Text(
-                      'Buka Tautan Materi →',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.emeraldMain,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      alignment: Alignment.centerLeft,
+                      child: const Text(
+                        'Buka Tautan Materi →',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.emeraldMain,
+                        ),
                       ),
                     ),
                   ),
@@ -289,19 +303,25 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             ),
           ),
           if (badge != null && badge.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: AppColors.goldSoft,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.goldLight),
-              ),
-              child: Text(
-                badge,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.goldDark,
+            Flexible(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.goldSoft,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.goldLight),
+                ),
+                child: Text(
+                  badge,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.goldDark,
+                  ),
                 ),
               ),
             ),

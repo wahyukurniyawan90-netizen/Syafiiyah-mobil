@@ -45,6 +45,16 @@ class SafiyahMobileApp extends StatelessWidget {
       title: 'Syafiiyah Mobile',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      builder: (context, child) {
+        // Huruf besar dari pengaturan HP tetap dihormati sampai batas wajar
+        // agar tata letak tidak rusak (desain tidak berubah pada skala normal).
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: AppResponsive.clampedTextScaler(context),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: ApiClient.instance.isLoggedIn
           ? const MainShell()
           : const LoginScreen(),

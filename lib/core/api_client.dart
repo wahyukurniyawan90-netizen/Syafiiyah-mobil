@@ -24,6 +24,16 @@ class ApiClient {
   static const String webCbtUrl = 'https://cbt.smksalafiyahsyafiiyah.sch.id';
   static const String schoolWebUrl = 'https://smksalafiyahsyafiiyah.sch.id';
 
+  /// Normalisasi URL media dari API: path relatif digabung domain CBT,
+  /// URL absolut dibiarkan apa adanya. Kosong/null menjadi ''.
+  static String resolveMediaUrl(String? raw) {
+    final url = (raw ?? '').trim();
+    if (url.isEmpty) return '';
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    if (url.startsWith('//')) return 'https:$url';
+    return '$webCbtUrl/${url.replaceFirst(RegExp(r'^/+'), '')}';
+  }
+
   static final ApiClient instance = ApiClient._internal();
   ApiClient._internal();
 

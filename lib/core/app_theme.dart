@@ -64,9 +64,73 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.emeraldDeep, width: 1.5),
+          borderSide:
+              const BorderSide(color: AppColors.emeraldDeep, width: 1.5),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      ),
+    );
+  }
+}
+
+/// Pola responsif bersama semua halaman (lihat AGENTS.md).
+/// Breakpoint: kecil <360, umum 360-599, besar 600-839, tablet >=840.
+class AppResponsive {
+  static double widthOf(BuildContext context) =>
+      MediaQuery.sizeOf(context).width;
+
+  static bool isCompact(BuildContext context) => widthOf(context) < 360;
+  static bool isTablet(BuildContext context) => widthOf(context) >= 840;
+
+  /// Padding tepi halaman menyesuaikan lebar layar.
+  static double horizontalPadding(BuildContext context) {
+    final w = widthOf(context);
+    if (w < 360) return 12;
+    if (w < 600) return 16;
+    return 24;
+  }
+
+  static EdgeInsets pagePadding(
+    BuildContext context, {
+    double top = 16,
+    double bottom = 110,
+  }) {
+    final h = horizontalPadding(context);
+    return EdgeInsets.fromLTRB(h, top, h, bottom);
+  }
+
+  /// Skala huruf dibatasi wajar agar huruf besar dari pengaturan HP
+  /// tidak merusak tata letak, tapi tetap lebih besar dari normal.
+  static TextScaler clampedTextScaler(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final scale = scaler.scale(1).clamp(0.85, 1.30);
+    return TextScaler.linear(scale);
+  }
+}
+
+/// Isi halaman dibatasi lebar maksimum dan di tengah di layar besar/tablet,
+/// menyesuaikan penuh di HP kecil.
+class ResponsiveContent extends StatelessWidget {
+  final Widget child;
+  final double maxWidth;
+
+  const ResponsiveContent({
+    super.key,
+    required this.child,
+    this.maxWidth = 720,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // Align + heightFactor: tidak mengembang penuh seperti Center
+    // (penting untuk menu bawah), isi tetap di tengah secara horizontal.
+    return Align(
+      alignment: Alignment.topCenter,
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
       ),
     );
   }
@@ -110,7 +174,8 @@ class IslamicHeaderClipper extends CustomClipper<Path> {
     path.lineTo(0, baseH - 12);
     path.quadraticBezierTo(0, baseH, 24, baseH);
     path.lineTo(size.width * 0.36, baseH);
-    path.quadraticBezierTo(size.width * 0.44, baseH, size.width * 0.50, baseH - 18);
+    path.quadraticBezierTo(
+        size.width * 0.44, baseH, size.width * 0.50, baseH - 18);
     path.quadraticBezierTo(size.width * 0.56, baseH, size.width * 0.64, baseH);
     path.lineTo(size.width - 24, baseH);
     path.quadraticBezierTo(size.width, baseH, size.width, baseH - 12);

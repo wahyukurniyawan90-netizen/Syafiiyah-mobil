@@ -8,6 +8,7 @@ import 'academic_module_screen.dart';
 import 'home_dashboard_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
+import 'qr_attendance_screen.dart';
 import 'schedule_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -22,6 +23,7 @@ class _MainShellState extends State<MainShell> {
   int _index = 0;
 
   bool get _isTeacher => ApiClient.instance.currentRole == 'guru';
+  bool get _isStudent => ApiClient.instance.currentRole == 'siswa';
 
   @override
   void initState() {
@@ -44,42 +46,49 @@ class _MainShellState extends State<MainShell> {
         barrierDismissible: !requiredUpdate,
         context: context,
         builder: (ctx) => PopScope(
-            canPop: !requiredUpdate,
-            child: AlertDialog(
-              title: Text('Update Syafiiyah Mobile v$latestVer'),
-              content: const Text(
-                'Versi terbaru aplikasi sekolah tersedia. Unduh sekarang untuk mendapatkan fitur terbaru.',
-              ),
-              actions: [
-                if (info['force_update'] != true)
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Nanti')),
-                ElevatedButton(
-                  onPressed: () async {
-                    try {
-                      if (!await launchUrl(Uri.parse(apkUrl),
-                          mode: LaunchMode.externalApplication))
-                        throw Exception();
-                      if (!requiredUpdate && ctx.mounted) Navigator.pop(ctx);
-                    } catch (_) {
-                      if (ctx.mounted)
-                        await showDialog<void>(
-                            context: ctx,
-                            builder: (c) => AlertDialog(
-                                    content: const Text(
-                                        'Unduhan gagal dibuka. Periksa koneksi dan coba lagi.'),
-                                    actions: [
-                                      TextButton(
-                                          onPressed: () => Navigator.pop(c),
-                                          child: const Text('OK'))
-                                    ]));
-                    }
-                  },
-                  child: const Text('Unduh Update'),
+          canPop: !requiredUpdate,
+          child: AlertDialog(
+            title: Text('Update Syafiiyah Mobile v$latestVer'),
+            content: const Text(
+              'Versi terbaru aplikasi sekolah tersedia. Unduh sekarang untuk mendapatkan fitur terbaru.',
+            ),
+            actions: [
+              if (info['force_update'] != true)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Nanti'),
                 ),
-              ],
-            )),
+              ElevatedButton(
+                onPressed: () async {
+                  try {
+                    if (!await launchUrl(
+                      Uri.parse(apkUrl),
+                      mode: LaunchMode.externalApplication,
+                    )) throw Exception();
+                    if (!requiredUpdate && ctx.mounted) Navigator.pop(ctx);
+                  } catch (_) {
+                    if (ctx.mounted)
+                      await showDialog<void>(
+                        context: ctx,
+                        builder: (c) => AlertDialog(
+                          content: const Text(
+                            'Unduhan gagal dibuka. Periksa koneksi dan coba lagi.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(c),
+                              child: const Text('OK'),
+                            ),
+                          ],
+                        ),
+                      );
+                  }
+                },
+                child: const Text('Unduh Update'),
+              ),
+            ],
+          ),
+        ),
       );
     }
   }
@@ -99,20 +108,27 @@ class _MainShellState extends State<MainShell> {
 
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(index: _index, children: [
-        for (int i = 0; i < pages.length; i++)
-          _visited.contains(i) ? pages[i] : const SizedBox.shrink()
-      ]),
-      floatingActionButton: _index == 0 && !_isTeacher
+      body: IndexedStack(
+        index: _index,
+        children: [
+          for (int i = 0; i < pages.length; i++)
+            _visited.contains(i) ? pages[i] : const SizedBox.shrink(),
+        ],
+      ),
+      floatingActionButton: _index == 0 && !_isTeacher && !_isStudent
           ? FloatingActionButton.extended(
               backgroundColor: AppColors.emeraldDeep,
               foregroundColor: Colors.white,
               elevation: 4,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28)),
+                borderRadius: BorderRadius.circular(28),
+              ),
               onPressed: () => AiAssistantSheet.show(context),
-              icon: const Icon(Icons.auto_awesome,
-                  color: AppColors.goldLight, size: 18),
+              icon: const Icon(
+                Icons.auto_awesome,
+                color: AppColors.goldLight,
+                size: 18,
+              ),
               label: const Text(
                 'Tanya Safiyah AI',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
@@ -120,77 +136,99 @@ class _MainShellState extends State<MainShell> {
             )
           : null,
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                height: 66,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(32),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.10),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _navItem(0, Icons.home_rounded, 'Beranda'),
-                    _navItem(1, Icons.calendar_month_rounded, 'Jadwal'),
-                    if (_isTeacher) const SizedBox(width: 56),
-                    _navItem(2, Icons.notifications_rounded, 'Notifikasi'),
-                    _navItem(3, Icons.person_rounded, 'Profil'),
-                  ],
-                ),
-              ),
-              if (_isTeacher)
-                Positioned(
-                  top: -16,
-                  child: GestureDetector(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const AcademicModuleScreen(
-                          type: AcademicModuleType.teacherSessions,
-                          title: 'Ruang Mengajar',
-                        ),
+        child: ResponsiveContent(
+          maxWidth: 640,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppResponsive.isCompact(context) ? 8 : 14,
+              0,
+              AppResponsive.isCompact(context) ? 8 : 14,
+              10,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  height: 66,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(32),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.10),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
                       ),
-                    ),
-                    child: Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [
-                            AppColors.emeraldMain,
-                            AppColors.emeraldDark
-                          ],
-                        ),
-                        shape: BoxShape.circle,
-                        border:
-                            Border.all(color: AppColors.goldLight, width: 2.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                AppColors.emeraldDeep.withValues(alpha: 0.35),
-                            blurRadius: 12,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(Icons.school_rounded,
-                          color: Colors.white, size: 28),
-                    ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _navItem(0, Icons.home_rounded, 'Beranda'),
+                      _navItem(1, Icons.calendar_month_rounded, 'Jadwal'),
+                      if (_isTeacher || _isStudent) const SizedBox(width: 56),
+                      _navItem(2, Icons.notifications_rounded, 'Notifikasi'),
+                      _navItem(3, Icons.person_rounded, 'Profil'),
+                    ],
                   ),
                 ),
-            ],
+                if (_isTeacher || _isStudent)
+                  Positioned(
+                    top: -16,
+                    child: Semantics(
+                      button: true,
+                      label: _isStudent ? 'Scan QR presensi' : 'Ruang Mengajar',
+                      child: GestureDetector(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => _isStudent
+                                ? const QrAttendanceScreen()
+                                : const AcademicModuleScreen(
+                                    type: AcademicModuleType.teacherSessions,
+                                    title: 'Ruang Mengajar',
+                                  ),
+                          ),
+                        ),
+                        child: Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                AppColors.emeraldMain,
+                                AppColors.emeraldDark,
+                              ],
+                            ),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.goldLight,
+                              width: 2.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.emeraldDeep.withValues(
+                                  alpha: 0.35,
+                                ),
+                                blurRadius: 12,
+                                offset: const Offset(0, 5),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            _isStudent
+                                ? Icons.qr_code_scanner_rounded
+                                : Icons.school_rounded,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -202,8 +240,9 @@ class _MainShellState extends State<MainShell> {
     return InkWell(
       onTap: () => setState(() => _index = i),
       borderRadius: BorderRadius.circular(20),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -222,6 +261,8 @@ class _MainShellState extends State<MainShell> {
             const SizedBox(height: 2),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: active ? FontWeight.w800 : FontWeight.w600,

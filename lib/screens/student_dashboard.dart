@@ -1,555 +1,221 @@
 part of 'home_dashboard_screen.dart';
 
 extension _StudentView on _HomeDashboardScreenState {
+  static const _motivations = [
+    'Keberanian bertanya adalah awal dari pemahaman yang lebih dalam.',
+    'Sedikit demi sedikit, lama-lama menjadi bukit ilmu.',
+    'Disiplin hari ini adalah kunci keberhasilan esok hari.',
+    'Belajar dengan ikhlas, hasilnya berkah dan bermanfaat.',
+    'Jangan takut salah, dari salah kita belajar menjadi benar.',
+    'Waktu adalah amanah, gunakan untuk hal yang bermanfaat.',
+    'Kesabaran dalam belajar akan berbuah manis pada waktunya.',
+  ];
+
+  Map<String, dynamic> _asMap(dynamic raw) =>
+      raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+
+  String _firstText(
+      Map<String, dynamic> item, List<String> keys, String fallback) {
+    for (final k in keys) {
+      final v = (item[k] ?? '').toString().trim();
+      if (v.isNotEmpty) return v;
+    }
+    return fallback;
+  }
+
+  DateTime? _parseDate(dynamic v) {
+    if (v == null) return null;
+    return DateTime.tryParse(v.toString().replaceFirst(' ', 'T'));
+  }
+
+  String _fmtDate(DateTime d) =>
+      DateFormat('EEE, d MMM yyyy', 'id_ID').format(d);
+
+  /// Item terdekat tanggalnya (yang belum lewat didahulukan).
+  Map<String, dynamic>? _nearest(List<dynamic> items, List<String> dateKeys) {
+    if (items.isEmpty) return null;
+    final now = DateTime.now();
+    Map<String, dynamic>? best;
+    DateTime? bestDate;
+    for (final raw in items) {
+      final item = _asMap(raw);
+      DateTime? date;
+      for (final k in dateKeys) {
+        date = _parseDate(item[k]);
+        if (date != null) break;
+      }
+      if (best == null) {
+        best = item;
+        bestDate = date;
+        continue;
+      }
+      if (date == null) continue;
+      if (bestDate == null) {
+        best = item;
+        bestDate = date;
+        continue;
+      }
+      final dateFuture = !date.isBefore(now);
+      final bestFuture = !bestDate.isBefore(now);
+      if (dateFuture && !bestFuture) {
+        best = item;
+        bestDate = date;
+      } else if (dateFuture == bestFuture &&
+          (dateFuture ? date.isBefore(bestDate) : date.isAfter(bestDate))) {
+        best = item;
+        bestDate = date;
+      }
+    }
+    return best;
+  }
+
+  DateTime? _itemDate(Map<String, dynamic> item, List<String> keys) {
+    for (final k in keys) {
+      final d = _parseDate(item[k]);
+      if (d != null) return d;
+    }
+    return null;
+  }
+
+  Widget _sectionHeader(String title, {VoidCallback? onSeeAll}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w900,
+              color: AppColors.emeraldDark,
+            ),
+          ),
+        ),
+        if (onSeeAll != null)
+          TextButton(
+            onPressed: onSeeAll,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: const Text(
+              'Lihat Semua',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.emeraldMain,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _card({required Widget child, EdgeInsets? padding}) {
+    return Container(
+      padding: padding ?? const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.borderLight),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.emeraldDark.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
   Widget _buildStudentDashboard() {
-    final period = _dashboard['period'] is Map
-        ? Map<String, dynamic>.from(_dashboard['period'])
-        : <String, dynamic>{};
-    final counts = _dashboard['counts'] is Map
-        ? Map<String, dynamic>.from(_dashboard['counts'])
-        : <String, dynamic>{};
-    final name = (_dashboard['student_name'] ?? _user['name'] ?? 'SANTRI')
-        .toString()
-        .toUpperCase();
-    final className = (_dashboard['class_name'] ?? 'SMK').toString();
+    final period = _asMap(_dashboard['period']);
+    final counts = _asMap(_dashboard['counts']);
+    final rawName =
+        (_dashboard['student_name'] ?? _user['name'] ?? 'Santri').toString();
+    final name = rawName.isEmpty ? 'Santri' : rawName;
+    final className = (_dashboard['class_name'] ?? '').toString();
     final nisn =
-        (_dashboard['nisn'] ?? _dashboard['nis'] ?? _user['username'] ?? '-')
+        (_dashboard['nisn'] ?? _dashboard['nis'] ?? _user['username'] ?? '')
             .toString();
     final photoUrl = (_user['photo_url'] ?? '').toString();
-    final tp = (period['tp'] ?? '2026/2027').toString();
-    final smt = (period['smt'] ?? '1').toString();
+    final tp = (period['tp'] ?? '').toString();
+    final smt = (period['smt'] ?? period['semester'] ?? '').toString();
+    final now = DateTime.now();
+    final motivation = _motivations[
+        now.difference(DateTime(now.year)).inDays % _motivations.length];
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 120),
+      // Selalu bisa ditarik agar RefreshIndicator bekerja walau isi pendek.
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 110),
       children: [
-        Stack(
-          children: [
-            ClipPath(
-              clipper: IslamicHeaderClipper(),
-              child: Container(
-                padding: EdgeInsets.fromLTRB(
-                  18,
-                  MediaQuery.of(context).padding.top + 16,
-                  18,
-                  42,
-                ),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.emeraldDark, AppColors.emeraldMain],
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    _avatarWidget(photoUrl),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Assalamu'alaikum,",
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 12.5,
-                            ),
-                          ),
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppColors.goldMain,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  'SANTRI • $className',
-                                  style: const TextStyle(
-                                    color: AppColors.emeraldDark,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  'ID: $nisn',
-                                  style: const TextStyle(
-                                      color: Colors.white, fontSize: 10.5),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Text(
-                              'T.A. $tp • Smt $smt',
-                              style: const TextStyle(
-                                  color: AppColors.goldLight, fontSize: 10.5),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      children: [
-                        Row(
-                          children: [
-                            _glassIconButton(
-                              Icons.qr_code_scanner_rounded,
-                              AppColors.goldLight,
-                              () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                    builder: (_) => const QrAttendanceScreen()),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _glassIconButton(
-                              Icons.badge_rounded,
-                              AppColors.goldLight,
-                              () => DigitalCardModal.show(context),
-                            ),
-                            const SizedBox(width: 6),
-                            _glassIconButton(
-                              Icons.notifications_none_rounded,
-                              Colors.white,
-                              widget.onOpenNotificationsTab,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (_error != null) _errorBanner(_error!),
-        // Motivational quote card
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.borderLight),
-            ),
-            child: Row(
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.goldSoft,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child:
-                      const Icon(Icons.auto_awesome, color: AppColors.goldDark),
+                _studentHeader(
+                  name: name,
+                  className: className,
+                  nisn: nisn,
+                  photoUrl: photoUrl,
+                  tp: tp,
+                  smt: smt,
                 ),
-                const SizedBox(width: 12),
-                const Expanded(
+                if (_error != null) _errorBanner(_error!),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppResponsive.horizontalPadding(context),
+                    14,
+                    AppResponsive.horizontalPadding(context),
+                    0,
+                  ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'SEMANGAT BELAJAR',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.goldDark,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Keberanian bertanya adalah awal dari pemahaman yang lebih dalam.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        // Aktivitas Belajar Siswa (4-column KPI grid)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.borderLight),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.grid_view_rounded,
-                        color: AppColors.emeraldMain, size: 18),
-                    SizedBox(width: 8),
-                    Text(
-                      'AKTIVITAS BELAJAR SISWA',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12.5,
-                        color: AppColors.emeraldDark,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_loading)
-                  const Row(
-                    children: [
-                      Expanded(
-                          child: ShimmerBox(
-                              width: double.infinity, height: 84, radius: 16)),
-                      SizedBox(width: 8),
-                      Expanded(
-                          child: ShimmerBox(
-                              width: double.infinity, height: 84, radius: 16)),
-                      SizedBox(width: 8),
-                      Expanded(
-                          child: ShimmerBox(
-                              width: double.infinity, height: 84, radius: 16)),
-                      SizedBox(width: 8),
-                      Expanded(
-                          child: ShimmerBox(
-                              width: double.infinity, height: 84, radius: 16)),
-                    ],
-                  )
-                else
-                  Row(
-                    children: [
-                      _kpiBox(
-                        icon: Icons.menu_book_rounded,
-                        value: '${counts['schedule'] ?? 0}',
-                        label: 'Jadwal\nHari Ini',
-                        bg: const Color(0xFFF0FDFA),
-                        fg: const Color(0xFF0F766E),
-                        onTap: widget.onOpenScheduleTab,
-                      ),
-                      const SizedBox(width: 8),
-                      _kpiBox(
-                        icon: Icons.assignment_rounded,
-                        value: '${counts['tasks'] ?? 0}',
-                        label: 'Tugas\nCBT',
-                        bg: const Color(0xFFFFFBEB),
-                        fg: const Color(0xFFD97706),
-                        onTap: () =>
-                            _openModule(AcademicModuleType.tasks, 'Tugas & PR'),
-                      ),
-                      const SizedBox(width: 8),
-                      _kpiBox(
-                        icon: Icons.auto_stories_rounded,
-                        value: '${counts['materials'] ?? 0}',
-                        label: 'Materi\nAjar',
-                        bg: const Color(0xFFEEF2FF),
-                        fg: const Color(0xFF4F46E5),
-                        onTap: () => _openModule(
-                            AcademicModuleType.materials, 'Materi Ajar'),
-                      ),
-                      const SizedBox(width: 8),
-                      _kpiBox(
-                        icon: Icons.stars_rounded,
-                        value: '${counts['grades'] ?? 0}',
-                        label: 'Nilai\nRaport',
-                        bg: const Color(0xFFECFDF5),
-                        fg: const Color(0xFF059669),
-                        onTap: () => _openModule(
-                            AcademicModuleType.grades, 'Nilai Raport'),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        // AI Tutor Santri 24/7 Emerald Card
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.emeraldDark, AppColors.emeraldMain],
-              ),
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.emeraldDark.withValues(alpha: 0.25),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.goldMain,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
+                      _todayCard(),
+                      const SizedBox(height: 14),
+                      _attentionCard(),
+                      const SizedBox(height: 14),
+                      _quickMenu(counts),
+                      const SizedBox(height: 14),
+                      _announcementCard(),
+                      const SizedBox(height: 14),
+                      _attendanceGradeRow(),
+                      const SizedBox(height: 14),
+                      _materialsCard(),
+                      const SizedBox(height: 14),
+                      _aiSmallCard(),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.auto_awesome,
-                              size: 13, color: AppColors.emeraldDark),
-                          SizedBox(width: 4),
-                          Text(
-                            'AI TUTOR SANTRI 24/7',
-                            style: TextStyle(
-                              color: AppColors.emeraldDark,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w900,
+                          const Icon(
+                            Icons.auto_awesome,
+                            size: 15,
+                            color: AppColors.goldDark,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              motivation,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontStyle: FontStyle.italic,
+                                color: AppColors.textSecondary,
+                                height: 1.35,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'Powered by Gemini AI',
-                        style: TextStyle(color: Colors.white70, fontSize: 10),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Asisten Belajar Cerdas Santri',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Bimbingan konsep pelajaran TKJ & umum, strategi tugas PR, persiapan ujian CBT, dan materi belajar.',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 12.5,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _aiMiniChip('Bantu Konsep PR'),
-                      const SizedBox(width: 8),
-                      _aiMiniChip('Rangkum Materi'),
-                      const SizedBox(width: 8),
-                      _aiMiniChip('Latihan Soal CBT'),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.goldLight,
-                      foregroundColor: AppColors.emeraldDark,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: () => AiAssistantSheet.show(context),
-                    icon: const Icon(Icons.chat_bubble_rounded, size: 18),
-                    label: const Text(
-                      'Tanya AI Belajar Sekarang',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        // Aktivitas Belajar & CBT Section
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.borderLight),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.trending_up_rounded,
-                          color: Colors.white, size: 18),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'AKTIVITAS BELAJAR & CBT',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF2563EB),
-                            ),
-                          ),
-                          Text(
-                            'Target Belajar, Ujian & Tugas',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) => const CbtWebViewScreen()),
-                      ),
-                      child: const Text('Buka CBT →'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_exams.isEmpty && _tasks.isEmpty && _materials.isEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceBg,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Text(
-                      'Aktivitas belajar dan ujian tersinkronisasi otomatis dari server web.',
-                      style: TextStyle(
-                          fontSize: 12.5, color: AppColors.textSecondary),
-                    ),
-                  )
-                else ...[
-                  if (_exams.isNotEmpty)
-                    _activityTile(
-                      tag: 'UJIAN CBT',
-                      title: (_exams.first['title'] ??
-                              _exams.first['nama_mapel'] ??
-                              'Ujian CBT')
-                          .toString(),
-                      subtitle: 'Mapel: ${_exams.first['nama_mapel'] ?? '-'}',
-                      badge: (_exams.first['status_ujian'] ?? 'Siap Dikerjakan')
-                          .toString(),
-                      accent: const Color(0xFF2563EB),
-                      bg: const Color(0xFFEFF6FF),
-                      icon: Icons.computer_rounded,
-                      onTap: () =>
-                          _openModule(AcademicModuleType.exams, 'Ujian CBT'),
-                    ),
-                  if (_tasks.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    _activityTile(
-                      tag: 'TUGAS & PR',
-                      title: (_tasks.first['title'] ??
-                              _tasks.first['judul_materi'] ??
-                              'Tugas Mandiri')
-                          .toString(),
-                      subtitle: 'Mapel: ${_tasks.first['nama_mapel'] ?? '-'}',
-                      badge: 'Tenggat Waktu',
-                      accent: const Color(0xFFD97706),
-                      bg: const Color(0xFFFFFBEB),
-                      icon: Icons.assignment_rounded,
-                      onTap: () =>
-                          _openModule(AcademicModuleType.tasks, 'Tugas & PR'),
-                    ),
-                  ],
-                  if (_materials.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    _activityTile(
-                      tag: 'MATERI AJAR TERBARU',
-                      title: (_materials.first['title'] ??
-                              _materials.first['judul_materi'] ??
-                              'Materi Ajar')
-                          .toString(),
-                      subtitle:
-                          'Mapel: ${_materials.first['nama_mapel'] ?? '-'}',
-                      badge: 'Baru',
-                      accent: const Color(0xFF059669),
-                      bg: const Color(0xFFECFDF5),
-                      icon: Icons.menu_book_rounded,
-                      onTap: () => _openModule(
-                          AcademicModuleType.materials, 'Materi Ajar'),
-                    ),
-                  ],
-                ],
               ],
             ),
           ),
@@ -558,5 +224,1696 @@ extension _StudentView on _HomeDashboardScreenState {
     );
   }
 
+  Widget _studentHeader({
+    required String name,
+    required String className,
+    required String nisn,
+    required String photoUrl,
+    required String tp,
+    required String smt,
+  }) {
+    // Header v5: dua baris, sedikit lebih lega dari v4 (identitas, lalu info +
+    // tombol kartu sejajar) agar tidak memanjang ke bawah, tetap premium.
+    final infoLine = [
+      if (nisn.isNotEmpty) nisn,
+      if (tp.isNotEmpty) tp,
+      if (smt.isNotEmpty) 'Smt ${smt.split(' ').first}',
+    ].join('  \u2022  ');
+    return ClipPath(
+      clipper: IslamicHeaderClipper(),
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppColors.emeraldDark,
+              AppColors.emeraldDeep,
+              AppColors.emeraldMain,
+            ],
+            stops: [0.0, 0.55, 1.0],
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -40,
+              top: -52,
+              child: _headerGlow(140, AppColors.goldMain, 0.22),
+            ),
+            Positioned(
+              left: -52,
+              bottom: -64,
+              child: _headerGlow(140, AppColors.emeraldLight, 0.16),
+            ),
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _HeaderOrnamentPainter()),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                MediaQuery.of(context).padding.top + 12,
+                16,
+                34,
+              ),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 650),
+                curve: Curves.easeOutCubic,
+                builder: (context, t, child) => Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, 8 * (1 - t)),
+                    child: child,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Baris 1 rapat: foto | sapaan + nama + chip kelas | lonceng.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Semantics(
+                          button: true,
+                          label: 'Kartu pelajar digital',
+                          child: InkWell(
+                            onTap: () => DigitalCardModal.show(context),
+                            borderRadius: BorderRadius.circular(28),
+                            child:
+                                _avatarWidget(photoUrl, name: name, size: 54),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Assalamu'alaikum,",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 12,
+                                  height: 1.1,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 18.5,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.15,
+                                        letterSpacing: 0.2,
+                                      ),
+                                    ),
+                                  ),
+                                  if (className.isNotEmpty) ...[
+                                    const SizedBox(width: 7),
+                                    Flexible(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 3.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            colors: [
+                                              AppColors.goldLight,
+                                              AppColors.goldMain,
+                                            ],
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                          border: Border.all(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.55),
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: AppColors.goldMain
+                                                  .withValues(alpha: 0.35),
+                                              blurRadius: 7,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Text(
+                                          AppResponsive.isCompact(context)
+                                              ? className
+                                              : 'SANTRI \u2022 $className',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppColors.emeraldDark,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: 0.3,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                width: 40,
+                                height: 3,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      AppColors.goldMain,
+                                      AppColors.goldLight,
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Semantics(
+                          button: true,
+                          label: 'Notifikasi',
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              _glassIconButton(
+                                Icons.notifications_none_rounded,
+                                Colors.white,
+                                widget.onOpenNotificationsTab,
+                              ),
+                              if (_announcements.isNotEmpty ||
+                                  _agenda.isNotEmpty)
+                                Positioned(
+                                  right: 8,
+                                  top: 8,
+                                  child: Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.goldMain,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: AppColors.emeraldDark,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    // Baris 2: panel info + tombol kartu. Layar sempit
+                    // (<360dp) bertumpuk agar tidak sempit/terpotong.
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final infoPanel = Container(
+                          height: 54,
+                          padding: const EdgeInsets.symmetric(horizontal: 13),
+                          alignment: Alignment.centerLeft,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color:
+                                  AppColors.goldLight.withValues(alpha: 0.38),
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'NIS / ID  \u2022  TAHUN AJARAN  \u2022  SEMESTER',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppColors.goldLight
+                                      .withValues(alpha: 0.9),
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.7,
+                                  height: 1.1,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                infoLine.isEmpty ? '-' : infoLine,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                        final cardButton = Semantics(
+                          button: true,
+                          label: 'Buka kartu pelajar',
+                          child: InkWell(
+                            onTap: () => DigitalCardModal.show(context),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              height: 54,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    AppColors.goldLight,
+                                    AppColors.goldMain,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.goldMain
+                                        .withValues(alpha: 0.38),
+                                    blurRadius: 9,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.badge_rounded,
+                                    size: 20,
+                                    color: AppColors.emeraldDark,
+                                  ),
+                                  SizedBox(width: 7),
+                                  Flexible(
+                                    child: Text(
+                                      'Kartu Pelajar',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: AppColors.emeraldDark,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.2,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                        if (constraints.maxWidth < 360) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              infoPanel,
+                              const SizedBox(height: 10),
+                              cardButton,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: infoPanel),
+                            const SizedBox(width: 10),
+                            cardButton,
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _headerGlow(double size, Color color, double alpha) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              color.withValues(alpha: alpha),
+              color.withValues(alpha: 0),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _todayCard() {
+    final items = _todaySchedule.map(_asMap).toList()
+      ..sort(
+        (a, b) =>
+            (a['start_time'] ?? a['jam_mulai'] ?? '').toString().compareTo(
+                  (b['start_time'] ?? b['jam_mulai'] ?? '').toString(),
+                ),
+      );
+    final now = DateTime.now();
+    Map<String, dynamic>? current;
+    Map<String, dynamic>? next;
+    for (final item in items) {
+      final start = _parseTimeToday(item['start_time'] ?? item['jam_mulai']);
+      final end = _parseTimeToday(item['end_time'] ?? item['jam_selesai']);
+      if (start == null) continue;
+      if (end != null && !now.isBefore(start) && now.isBefore(end)) {
+        current = item;
+      } else if (now.isBefore(start) && next == null) {
+        next = item;
+      }
+    }
+    final highlight =
+        current ?? next ?? (items.isNotEmpty ? items.first : null);
+    final dayName = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now);
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.today_rounded,
+                  color: AppColors.emeraldDeep,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'HARI INI',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                        color: AppColors.goldDark,
+                      ),
+                    ),
+                    Text(
+                      dayName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: widget.onOpenScheduleTab,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: const Text(
+                  'Jadwal',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.emeraldMain,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (_loading)
+            const ShimmerBox(width: double.infinity, height: 56, radius: 14)
+          else if (highlight == null)
+            const Text(
+              'Tidak ada jadwal KBM hari ini. Selamat beristirahat dan tetap semangat belajar.',
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+                height: 1.4,
+              ),
+            )
+          else
+            InkWell(
+              onTap: widget.onOpenScheduleTab,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 56),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldSoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            current != null
+                                ? 'Sedang berlangsung'
+                                : next != null
+                                    ? 'Pelajaran berikutnya'
+                                    : 'Pelajaran hari ini',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.emeraldMain,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            (highlight['nama_mapel'] ??
+                                    highlight['subject_name'] ??
+                                    'Mata Pelajaran')
+                                .toString(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.emeraldDark,
+                            ),
+                          ),
+                          if ((highlight['nama_guru'] ??
+                                  highlight['teacher_name'] ??
+                                  '')
+                              .toString()
+                              .isNotEmpty)
+                            Text(
+                              (highlight['nama_guru'] ??
+                                      highlight['teacher_name'])
+                                  .toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        _timeRange(highlight),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.emeraldDeep,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (!_loading && items.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _todayProgress(items, now),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Garis kemajuan pelajaran hari ini dari jam asli jadwal vs jam sekarang.
+  Widget _todayProgress(List<Map<String, dynamic>> items, DateTime now) {
+    var done = 0;
+    int? currentIndex;
+    double currentFraction = 0;
+    for (var i = 0; i < items.length; i++) {
+      final start =
+          _parseTimeToday(items[i]['start_time'] ?? items[i]['jam_mulai']);
+      final end =
+          _parseTimeToday(items[i]['end_time'] ?? items[i]['jam_selesai']);
+      if (end != null && !now.isBefore(end)) {
+        done++;
+      } else if (start != null &&
+          end != null &&
+          !now.isBefore(start) &&
+          now.isBefore(end)) {
+        currentIndex = i;
+        final total = end.difference(start).inSeconds;
+        currentFraction = total > 0
+            ? (now.difference(start).inSeconds / total).clamp(0.0, 1.0)
+            : 0;
+      }
+    }
+    final total = items.length;
+    final fraction =
+        ((done + (currentIndex != null ? currentFraction : 0)) / total)
+            .clamp(0.0, 1.0);
+    final percent = (fraction * 100).round();
+    final String label;
+    if (done >= total) {
+      label = 'Semua $total pelajaran hari ini selesai';
+    } else if (currentIndex != null) {
+      label =
+          'Pelajaran ke-${currentIndex + 1} dari $total \u2022 $done selesai';
+    } else if (done == 0) {
+      label = 'Belum mulai \u2022 0 dari $total pelajaran selesai';
+    } else {
+      label = 'Jeda \u2022 $done dari $total pelajaran selesai';
+    }
+    return Semantics(
+      label: '$label, $percent persen',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.emeraldDeep,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$percent%',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.goldDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(
+              children: [
+                Container(height: 8, color: AppColors.emeraldSoft),
+                FractionallySizedBox(
+                  widthFactor: fraction == 0 ? 0.001 : fraction,
+                  child: Container(
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [AppColors.goldMain, AppColors.emeraldMain],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Ketuk kartu untuk melihat jadwal lengkap.',
+            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Hitung mundur tanggal (ujian/tugas): hari ini, besok, X hari lagi,
+  /// atau jujur "sudah lewat" bila tanggalnya lampau.
+  String? _countdownLabel(DateTime? date) {
+    if (date == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(date.year, date.month, date.day);
+    final diff = target.difference(today).inDays;
+    if (diff == 0) return 'Hari ini';
+    if (diff == 1) return 'Besok';
+    if (diff > 1) return '$diff hari lagi';
+    if (diff == -1) return 'Sudah lewat kemarin';
+    return 'Sudah lewat ${-diff} hari';
+  }
+
+  DateTime? _parseTimeToday(dynamic v) {
+    if (v == null) return null;
+    final parts = v.toString().split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, h, m);
+  }
+
+  String _timeRange(Map<String, dynamic> item) {
+    final start = (item['start_time'] ?? item['jam_mulai'] ?? '').toString();
+    final end = (item['end_time'] ?? item['jam_selesai'] ?? '').toString();
+    String trim(String t) => t.length >= 5 ? t.substring(0, 5) : t;
+    if (start.isEmpty) return 'Jam ke-${item['jam_ke'] ?? '-'}';
+    return end.isEmpty ? trim(start) : '${trim(start)}–${trim(end)}';
+  }
+
+  Widget _attentionCard() {
+    const taskDateKeys = [
+      'deadline',
+      'due_date',
+      'tanggal_selesai',
+      'tenggat',
+      'batas_waktu',
+      'end_at',
+      'tanggal',
+    ];
+    const examDateKeys = [
+      'tanggal',
+      'start_at',
+      'tgl_mulai',
+      'jadwal',
+      'exam_date',
+    ];
+    final task = _nearest(_tasks, taskDateKeys);
+    final exam = _nearest(_exams, examDateKeys);
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionHeader('Perlu Perhatian'),
+          const SizedBox(height: 4),
+          if (_loading)
+            const ShimmerBox(width: double.infinity, height: 56, radius: 14)
+          else if (task == null && exam == null)
+            const Text(
+              'Tidak ada tugas atau ujian terdekat. Bagus, pertahankan!',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            )
+          else ...[
+            if (task != null)
+              _attentionTile(
+                icon: Icons.assignment_rounded,
+                accent: const Color(0xFFD97706),
+                bg: const Color(0xFFFFFBEB),
+                tag: 'TUGAS TERDEKAT',
+                title: _firstText(
+                    task, ['title', 'judul_materi', 'nama_mapel'], 'Tugas'),
+                subtitle: _subtitleWithDate(task, taskDateKeys, 'Tenggat'),
+                countdown: _countdownLabel(_itemDate(task, taskDateKeys)),
+                onTap: () =>
+                    _openModule(AcademicModuleType.tasks, 'Tugas & PR'),
+              ),
+            if (task != null && exam != null) const SizedBox(height: 8),
+            if (exam != null)
+              _attentionTile(
+                icon: Icons.computer_rounded,
+                accent: const Color(0xFF2563EB),
+                bg: const Color(0xFFEFF6FF),
+                tag: 'UJIAN TERDEKAT',
+                title: _firstText(exam, ['title', 'nama_mapel'], 'Ujian CBT'),
+                subtitle: _subtitleWithDate(exam, examDateKeys, 'Jadwal'),
+                countdown: _countdownLabel(_itemDate(exam, examDateKeys)),
+                onTap: () => _openModule(AcademicModuleType.exams, 'Ujian CBT'),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _subtitleWithDate(
+    Map<String, dynamic> item,
+    List<String> dateKeys,
+    String dateLabel,
+  ) {
+    final parts = <String>[];
+    final mapel = (item['nama_mapel'] ?? '').toString();
+    final title = _firstText(item, ['title', 'judul_materi', 'nama_mapel'], '');
+    if (mapel.isNotEmpty && mapel != title) parts.add(mapel);
+    final date = _itemDate(item, dateKeys);
+    if (date != null) parts.add('$dateLabel: ${_fmtDate(date)}');
+    final status = (item['status_ujian'] ?? item['status'] ?? '').toString();
+    if (status.isNotEmpty) parts.add(status);
+    return parts.isEmpty ? 'Ketuk untuk detail' : parts.join(' • ');
+  }
+
+  Widget _attentionTile({
+    required IconData icon,
+    required Color accent,
+    required Color bg,
+    required String tag,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    String? countdown,
+  }) {
+    final past = countdown != null && countdown.startsWith('Sudah lewat');
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: accent.withValues(alpha: 0.22)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, color: accent, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tag,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                      color: accent,
+                    ),
+                  ),
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  if (countdown != null) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: past ? const Color(0xFFFEF2F2) : Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: (past ? const Color(0xFFDC2626) : accent)
+                                .withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 13,
+                              color: past ? const Color(0xFFDC2626) : accent,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                countdown,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color:
+                                      past ? const Color(0xFFDC2626) : accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: accent, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _quickMenu(Map<String, dynamic> counts) {
+    Widget item(
+      IconData icon,
+      String label,
+      String sub,
+      Color fg,
+      Color bg,
+      VoidCallback onTap,
+    ) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 76),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: fg.withValues(alpha: 0.18)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: fg, size: 22),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final items = <Widget>[
+      item(
+        Icons.calendar_month_rounded,
+        'Jadwal',
+        '${_todaySchedule.length} hari ini',
+        const Color(0xFF0F766E),
+        const Color(0xFFF0FDFA),
+        widget.onOpenScheduleTab,
+      ),
+      item(
+        Icons.assignment_rounded,
+        'Tugas',
+        '${counts['tasks'] ?? _tasks.length} tugas',
+        const Color(0xFFD97706),
+        const Color(0xFFFFFBEB),
+        () => _openModule(AcademicModuleType.tasks, 'Tugas & PR'),
+      ),
+      item(
+        Icons.auto_stories_rounded,
+        'Materi',
+        '${counts['materials'] ?? _materials.length} materi',
+        const Color(0xFF4F46E5),
+        const Color(0xFFEEF2FF),
+        () => _openModule(AcademicModuleType.materials, 'Materi Ajar'),
+      ),
+      item(
+        Icons.stars_rounded,
+        'Nilai',
+        '${counts['grades'] ?? _grades.length} nilai',
+        const Color(0xFF059669),
+        const Color(0xFFECFDF5),
+        () => _openModule(AcademicModuleType.grades, 'Nilai Raport'),
+      ),
+    ];
+
+    return _card(
+      padding: const EdgeInsets.all(12),
+      // Layar sempit: 2 kolom. Layar umum/besar: 4 sejajar.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 300) {
+            final w = (constraints.maxWidth - 8) / 2;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final it in items) SizedBox(width: w, child: it),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: items[i]),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _announcementCard() {
+    final combined = <Map<String, dynamic>>[
+      for (final raw in _announcements) {..._asMap(raw), '_kind': 'Pengumuman'},
+      for (final raw in _agenda) {..._asMap(raw), '_kind': 'Agenda'},
+    ];
+    final now = DateTime.now();
+    combined.sort((a, b) {
+      final da = _itemDate(a, ['published_at', 'start_at', 'created_at']);
+      final db = _itemDate(b, ['published_at', 'start_at', 'created_at']);
+      if (da == null && db == null) return 0;
+      if (da == null) return 1;
+      if (db == null) return -1;
+      final aFuture = !da.isBefore(now);
+      final bFuture = !db.isBefore(now);
+      if (aFuture != bFuture) return aFuture ? -1 : 1;
+      return aFuture ? da.compareTo(db) : db.compareTo(da);
+    });
+    final latest = combined.take(2).toList();
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionHeader(
+            'Pengumuman & Agenda',
+            onSeeAll: widget.onOpenNotificationsTab,
+          ),
+          const SizedBox(height: 4),
+          if (_loading)
+            const ShimmerBox(width: double.infinity, height: 52, radius: 14)
+          else if (latest.isEmpty)
+            const Text(
+              'Belum ada pengumuman atau agenda terbaru.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            )
+          else
+            for (var i = 0; i < latest.length; i++) ...[
+              if (i > 0) const Divider(height: 18),
+              InkWell(
+                onTap: widget.onOpenNotificationsTab,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: AppColors.goldSoft,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(
+                          latest[i]['_kind'] == 'Agenda'
+                              ? Icons.event_note_rounded
+                              : Icons.campaign_rounded,
+                          color: AppColors.goldDark,
+                          size: 19,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              (latest[i]['title'] ?? 'Informasi').toString(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                latest[i]['_kind'].toString(),
+                                if (_itemDate(latest[i], [
+                                      'published_at',
+                                      'start_at',
+                                      'created_at',
+                                    ]) !=
+                                    null)
+                                  _fmtDate(
+                                    _itemDate(latest[i], [
+                                      'published_at',
+                                      'start_at',
+                                      'created_at',
+                                    ])!,
+                                  ),
+                                if ((latest[i]['location'] ?? '')
+                                    .toString()
+                                    .isNotEmpty)
+                                  latest[i]['location'].toString(),
+                              ].join(' • '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Map<String, int>? _attendanceSummary() {
+    int? readInt(Map<String, dynamic> m, List<String> keys) {
+      for (final k in keys) {
+        final v = m[k];
+        if (v is num) return v.toInt();
+        final parsed = int.tryParse((v ?? '').toString());
+        if (parsed != null) return parsed;
+      }
+      return null;
+    }
+
+    Map<String, int>? fromMap(Map<String, dynamic> m) {
+      final hadir = readInt(m, [
+        'hadir',
+        'present',
+        'jumlah_hadir',
+        'total_hadir',
+      ]);
+      final izin = readInt(m, ['izin', 'permit', 'jumlah_izin']);
+      final sakit = readInt(m, ['sakit', 'sick', 'jumlah_sakit']);
+      final alpa = readInt(m, ['alpa', 'alpha', 'absent', 'jumlah_alpa']);
+      if (hadir == null && izin == null && sakit == null && alpa == null) {
+        return null;
+      }
+      return {
+        'hadir': hadir ?? 0,
+        'izin': izin ?? 0,
+        'sakit': sakit ?? 0,
+        'alpa': alpa ?? 0,
+      };
+    }
+
+    final data = _attendance;
+    if (data is Map) {
+      final m = _asMap(data);
+      final direct = fromMap(m);
+      if (direct != null) return direct;
+      for (final key in ['summary', 'rekap', 'data']) {
+        if (m[key] is Map) {
+          final nested = fromMap(_asMap(m[key]));
+          if (nested != null) return nested;
+        }
+      }
+      // Bentuk {items: [...]} dihitung dari status tiap catatan.
+      for (final key in ['items', 'records', 'logs', 'data']) {
+        if (m[key] is List) return _countAttendance(m[key] as List);
+      }
+      return null;
+    }
+    if (data is List) return _countAttendance(data);
+    return null;
+  }
+
+  Map<String, int>? _countAttendance(List<dynamic> items) {
+    if (items.isEmpty) return null;
+    var hadir = 0, izin = 0, sakit = 0, alpa = 0;
+    var recognized = 0;
+    for (final raw in items) {
+      final item = _asMap(raw);
+      final status = (item['status'] ??
+              item['keterangan'] ??
+              item['status_kehadiran'] ??
+              '')
+          .toString()
+          .toLowerCase();
+      if (status.contains('hadir') ||
+          status == 'h' ||
+          status.contains('present')) {
+        hadir++;
+        recognized++;
+      } else if (status.contains('izin') || status == 'i') {
+        izin++;
+        recognized++;
+      } else if (status.contains('sakit') || status == 's') {
+        sakit++;
+        recognized++;
+      } else if (status.contains('alpa') ||
+          status.contains('alpha') ||
+          status == 'a') {
+        alpa++;
+        recognized++;
+      }
+    }
+    if (recognized == 0) return null;
+    return {'hadir': hadir, 'izin': izin, 'sakit': sakit, 'alpa': alpa};
+  }
+
+  double? _gradeAverage() {
+    final values = <double>[];
+    for (final raw in _grades) {
+      final item = _asMap(raw);
+      final v = item['akhir'] ?? item['nilai'];
+      final parsed =
+          v is num ? v.toDouble() : double.tryParse((v ?? '').toString());
+      if (parsed != null && parsed >= 0 && parsed <= 100) values.add(parsed);
+    }
+    if (values.isEmpty) return null;
+    return values.reduce((a, b) => a + b) / values.length;
+  }
+
+  Widget _attendanceGradeRow() {
+    final summary = _attendanceSummary();
+    final average = _gradeAverage();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 300;
+        final children = <Widget>[
+          Expanded(
+            child: InkWell(
+              onTap: () =>
+                  _openModule(AcademicModuleType.attendance, 'Kehadiran Saya'),
+              borderRadius: BorderRadius.circular(20),
+              child: _card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.fact_check_rounded,
+                          size: 18,
+                          color: AppColors.emeraldMain,
+                        ),
+                        SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Kehadiran',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.emeraldDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (_loading)
+                      const ShimmerBox(
+                        width: double.infinity,
+                        height: 34,
+                        radius: 10,
+                      )
+                    else if (summary != null)
+                      Text(
+                        'Hadir ${summary['hadir']} • Izin ${summary['izin']}\nSakit ${summary['sakit']} • Alpa ${summary['alpa']}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          height: 1.45,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      )
+                    else
+                      const Text(
+                        'Ketuk untuk melihat rekap kehadiran.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: InkWell(
+              onTap: () =>
+                  _openModule(AcademicModuleType.grades, 'Nilai Raport'),
+              borderRadius: BorderRadius.circular(20),
+              child: _card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.stars_rounded,
+                          size: 18,
+                          color: AppColors.goldDark,
+                        ),
+                        SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Rata-rata Nilai',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.emeraldDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (_loading)
+                      const ShimmerBox(
+                        width: double.infinity,
+                        height: 34,
+                        radius: 10,
+                      )
+                    else if (average != null)
+                      Text(
+                        average.toStringAsFixed(1).replaceAll('.', ','),
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.emeraldDeep,
+                        ),
+                      )
+                    else
+                      const Text(
+                        'Belum ada nilai. Ketuk untuk detail.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ];
+        if (narrow) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              children[0],
+              const SizedBox(height: 12),
+              children[2],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        );
+      },
+    );
+  }
+
+  Widget _materialsCard() {
+    final latest = _materials.take(2).map(_asMap).toList();
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionHeader(
+            'Materi Terbaru',
+            onSeeAll: () =>
+                _openModule(AcademicModuleType.materials, 'Materi Ajar'),
+          ),
+          const SizedBox(height: 4),
+          if (_loading)
+            const ShimmerBox(width: double.infinity, height: 52, radius: 14)
+          else if (latest.isEmpty)
+            const Text(
+              'Belum ada materi ajar terbaru.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            )
+          else
+            for (var i = 0; i < latest.length; i++) ...[
+              if (i > 0) const Divider(height: 18),
+              InkWell(
+                onTap: () =>
+                    _openModule(AcademicModuleType.materials, 'Materi Ajar'),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEEF2FF),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: const Icon(
+                          Icons.menu_book_rounded,
+                          color: Color(0xFF4F46E5),
+                          size: 19,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              (latest[i]['title'] ??
+                                      latest[i]['judul_materi'] ??
+                                      'Materi Ajar')
+                                  .toString(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            if ((latest[i]['nama_mapel'] ?? '')
+                                .toString()
+                                .isNotEmpty)
+                              Text(
+                                latest[i]['nama_mapel'].toString(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.textMuted,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _aiSmallCard() {
+    return InkWell(
+      onTap: () => AiAssistantSheet.show(context),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppColors.emeraldDark, AppColors.emeraldMain],
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.emeraldDark.withValues(alpha: 0.22),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.goldMain,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(
+                Icons.auto_awesome,
+                color: AppColors.emeraldDark,
+                size: 21,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Tanya Safiyah AI',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    'Bantu PR, rangkum materi, latihan soal CBT',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.arrow_forward_rounded,
+              color: AppColors.goldLight,
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ==================== GURU / PENDIDIK DASHBOARD ====================
+}
+
+/// Ornamen header siswa v3: tiga garis lengkung emas yang jelas menyapu
+/// diagonal dari kanan atas, pola titik emas teratur, berlian kecil, dan
+/// garis emas tipis mengikuti lengkungan tepi bawah header.
+class _HeaderOrnamentPainter extends CustomPainter {
+  const _HeaderOrnamentPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 1) Tiga lengkung emas menyapu diagonal (kanan atas -> tengah).
+    final curves = <(double, double, double)>[
+      // (geserY, alpha, lebar garis)
+      (0.0, 0.55, 1.9),
+      (16.0, 0.38, 1.5),
+      (32.0, 0.24, 1.2),
+    ];
+    for (final (dy, alpha, width) in curves) {
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..color = AppColors.goldLight.withValues(alpha: alpha);
+      final path = Path()
+        ..moveTo(size.width * 0.30, -8 + dy * 0.4)
+        ..quadraticBezierTo(
+          size.width * 0.72,
+          size.height * 0.18 + dy,
+          size.width + 10,
+          size.height * 0.46 + dy,
+        );
+      canvas.drawPath(path, paint);
+    }
+    // Lengkung pendamping di kiri bawah, lebih samar.
+    final paint2 = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..color = AppColors.goldLight.withValues(alpha: 0.22);
+    final path2 = Path()
+      ..moveTo(-10, size.height * 0.55)
+      ..quadraticBezierTo(
+        size.width * 0.26,
+        size.height * 0.96,
+        size.width * 0.66,
+        size.height + 6,
+      );
+    canvas.drawPath(path2, paint2);
+
+    // 1b) Pola geometri Islami sangat halus: belah ketupat saling kunci
+    // di sudut kanan atas dan kiri bawah, transparan agar tidak ramai.
+    void diamondLattice(Offset origin, int cols, int rows, double step) {
+      final stroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = AppColors.goldLight.withValues(alpha: 0.13);
+      for (var r = 0; r < rows; r++) {
+        for (var c = 0; c < cols; c++) {
+          final cx = origin.dx + c * step + (r.isOdd ? step / 2 : 0);
+          final cy = origin.dy + r * step * 0.72;
+          final d = step * 0.52;
+          final path = Path()
+            ..moveTo(cx, cy - d)
+            ..lineTo(cx + d, cy)
+            ..lineTo(cx, cy + d)
+            ..lineTo(cx - d, cy)
+            ..close();
+          canvas.drawPath(path, stroke);
+          canvas.drawCircle(
+            Offset(cx, cy),
+            1.1,
+            Paint()..color = AppColors.goldLight.withValues(alpha: 0.16),
+          );
+        }
+      }
+    }
+
+    diamondLattice(Offset(size.width - 118, 6), 4, 3, 30);
+    diamondLattice(Offset(-14, size.height - 64), 3, 2, 30);
+
+    // 2) Pola titik emas teratur (grid miring) di kanan atas.
+    const cols = 5;
+    const rows = 3;
+    const gap = 15.0;
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final x = size.width - 26 - c * gap - r * 5;
+        final y = 20.0 + r * gap + c * 2.5;
+        final fade = 1.0 - (c + r) / (cols + rows);
+        canvas.drawCircle(
+          Offset(x, y),
+          1.7,
+          Paint()
+            ..color = AppColors.goldLight.withValues(alpha: 0.18 + 0.38 * fade),
+        );
+      }
+    }
+    // Titik teratur kecil di kiri bawah.
+    for (var r = 0; r < 2; r++) {
+      for (var c = 0; c < 4; c++) {
+        canvas.drawCircle(
+          Offset(22.0 + c * gap, size.height - 46 + r * gap),
+          1.5,
+          Paint()
+            ..color =
+                AppColors.goldLight.withValues(alpha: 0.30 - 0.05 * (c + r)),
+        );
+      }
+    }
+
+    // 3) Garis emas mengikuti lengkungan tepi bawah (IslamicHeaderClipper),
+    // dua lapis: utama jelas + pendamping samar di atasnya.
+    Path bottomEdge(double lift) {
+      final baseH = size.height - 22 - lift;
+      return Path()
+        ..moveTo(0, baseH - 12)
+        ..quadraticBezierTo(0, baseH, 24, baseH)
+        ..lineTo(size.width * 0.36, baseH)
+        ..quadraticBezierTo(
+            size.width * 0.44, baseH, size.width * 0.50, baseH - 18)
+        ..quadraticBezierTo(size.width * 0.56, baseH, size.width * 0.64, baseH)
+        ..lineTo(size.width - 24, baseH)
+        ..quadraticBezierTo(size.width, baseH, size.width, baseH - 12);
+    }
+
+    canvas.drawPath(
+      bottomEdge(7),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..color = AppColors.goldLight.withValues(alpha: 0.35),
+    );
+    canvas.drawPath(
+      bottomEdge(1.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = AppColors.goldMain.withValues(alpha: 0.85),
+    );
+
+    // 4) Berlian emas kecil di kanan bawah, di atas garis tepi.
+    final c = Offset(size.width * 0.86, size.height - 44);
+    const d = 4.5;
+    final diamond = Path()
+      ..moveTo(c.dx, c.dy - d)
+      ..lineTo(c.dx + d, c.dy)
+      ..lineTo(c.dx, c.dy + d)
+      ..lineTo(c.dx - d, c.dy)
+      ..close();
+    canvas.drawPath(
+      diamond,
+      Paint()..color = AppColors.goldMain.withValues(alpha: 0.85),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

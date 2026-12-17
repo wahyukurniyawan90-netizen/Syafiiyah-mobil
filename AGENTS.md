@@ -1,0 +1,72 @@
+# Aturan Kerja Aplikasi Syafiiyah Mobile
+
+File ini untuk AI/bot dan siapa pun yang mengubah aplikasi ini berikutnya.
+Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
+
+## Responsif — semua halaman, semua menu
+
+- Semua halaman dan menu wajib responsif: Beranda, Jadwal, Tugas, Materi,
+  Nilai, Notifikasi, Profil, Scan QR, kartu pelajar, halaman akademik/modul,
+  dan halaman lain yang bisa dibuka siswa. Halaman guru/admin juga tidak
+  boleh rusak; pakai pola responsif yang sama bila menyentuh helper bersama.
+- Uji tampilan di lebar layar: **320dp, 360dp, 412dp, 600dp, dan 800dp**
+  (HP kecil, HP umum, HP besar, tablet).
+- Tidak boleh ada teks terpotong paksa, overflow (garis kuning-hitam), atau
+  tombol yang keluar layar di lebar berapa pun.
+- Pakai helper bersama di `lib/core/app_theme.dart`:
+  `AppResponsive` (breakpoint + padding) dan `ResponsiveContent`
+  (lebar maksimum isi). Jangan membuat angka lebar sendiri-sendiri per halaman.
+- Breakpoint: kecil < 360dp, umum 360–599dp, besar 600–839dp, tablet ≥ 840dp.
+- Di tablet isi dibatasi lebar maksimum (sekitar 640–720dp) dan di tengah,
+  jangan melebar penuh mengikuti layar.
+- Target sentuh tombol/menu minimal **48dp**.
+- Dukung ukuran huruf besar dari pengaturan HP (textScaler): tata letak
+  harus tetap rapi, tidak rusak. Skala huruf dibatasi wajar di `main.dart`.
+- Menu cepat dan baris kartu harus menyesuaikan: di layar sempit boleh
+  menjadi 2 kolom / bertumpuk, di layar lebar sejajar.
+
+## Gaya tampilan premium
+
+- Warna utama hijau emerald + emas (lihat `AppColors` di
+  `lib/core/app_theme.dart`). Jangan ganti palet tanpa perintah Sandi.
+- Ornamen khas: garis lengkung emas halus, pola geometri Islami sangat
+  halus, titik emas teratur. Premium dan elegan, tapi tidak ramai.
+- Header dashboard siswa harus ringkas (tidak memanjang ke bawah),
+  berisi foto, nama, kelas, NIS/tahun ajaran/semester, lonceng notifikasi,
+  dan tombol Kartu Pelajar yang jelas terlihat.
+- Foto profil: bila foto gagal dimuat/tidak ada, tampilkan inisial nama,
+  jangan lingkaran kosong.
+
+## Kartu pelajar
+
+- Ukuran kartu wajib standar KTP/ATM **CR80: 85,60 × 53,98 mm**
+  (rasio lebar:tinggi 1,586) di layar berapa pun.
+- Unduhan PNG wajib tepat **1011 × 638 piksel** (CR80 pada 300dpi).
+- QR verifikasi, foto, data siswa, dan tanda tangan kepala sekolah
+  harus tetap ada dan terbaca.
+
+## Halaman login — sudah fix
+
+- Halaman login (`lib/screens/login_screen.dart`) sudah disetujui Sandi
+  dan **jangan diubah** tanpa perintah langsung dari Sandi.
+- Boleh memastikan tidak overflow di layar kecil hanya bila tanpa
+  mengubah desainnya. Bila ragu, jangan sentuh dan laporkan ke Sandi.
+
+## Fitur harus benar-benar berfungsi
+
+- Setiap tombol/fitur harus nyambung ke data asli dari API, bukan pajangan.
+- Bila datanya belum ada di API, bilang ke Sandi dulu; jangan membuat
+  tombol kosong. Sandi yang membuatkan API baru di websitenya.
+- Data kosong dari server ditampilkan jujur sebagai kosong.
+- Pemeriksaan akun dilakukan lewat aplikasi, bukan website CBT.
+
+## Alur kerja dengan Sandi
+
+1. Sandi memberi perintah perubahan.
+2. Kerjakan perubahan, jalankan aplikasinya, ambil screenshot hasil.
+3. **Kirim screenshot ke Sandi untuk dinilai.**
+4. Kirim/push ke GitHub hanya setelah Sandi setuju.
+   **Jangan push tanpa persetujuan Sandi.**
+- Bahasa ke Sandi: Bahasa Indonesia sederhana, kalimat pendek.
+- Satu akun contoh per peran cukup untuk pengujian (siswa, guru, admin,
+  sekolah). Jangan mencatat kata sandi akun uji di file/chat/laporan.
