@@ -198,64 +198,60 @@ extension _AdminView on _HomeDashboardScreenState {
             )),
           ],
           _tSection('Layanan Admin', Icons.apps_rounded),
-          _tCard(GridView.count(
-            crossAxisCount: MediaQuery.of(context).size.width < 360 ? 3 : 5,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 9,
-            crossAxisSpacing: 8,
-            // Anti-overflow label 2 baris (foto HP Sandi: 0.652px):
-            // rasio lebih tinggi = ruang aman, bukan pas-pasan.
-            childAspectRatio: 0.72,
-            children: [
-              _quickMenuTile(
-                  'Pengguna',
-                  Icons.people_rounded,
-                  const Color(0xFF2563EB),
-                  () => open(const AdminUsersScreen())),
-              _quickMenuTile(
-                  'Buat Pengumuman',
-                  Icons.campaign_rounded,
-                  const Color(0xFFD97706),
-                  () => open(const CreateAnnouncementScreen(admin: true))),
-              _quickMenuTile(
-                  'Buat Agenda',
-                  Icons.event_rounded,
-                  const Color(0xFF4F46E5),
-                  () => open(const AdminAgendaScreen())),
-              _quickMenuTile(
-                  'Dokumen',
-                  Icons.folder_rounded,
-                  const Color(0xFF0F766E),
-                  () => open(const AdminDocumentsScreen())),
-              _quickMenuTile(
-                  'SPP',
-                  Icons.payments_rounded,
-                  const Color(0xFF059669),
-                  () => open(const AdminPaymentsScreen())),
-              _quickMenuTile(
-                  'Versi Aplikasi',
-                  Icons.system_update_rounded,
-                  const Color(0xFF0B5D47),
-                  () => open(const AdminAppVersionScreen())),
-              _quickMenuTile(
-                  'Log Error',
-                  Icons.bug_report_rounded,
-                  const Color(0xFFDC2626),
-                  () => open(const AdminCrashReportsScreen())),
-              _quickMenuTile('Jadwal Sekolah', Icons.schedule_rounded,
-                  const Color(0xFF0891B2), widget.onOpenScheduleTab),
-              _quickMenuTile(
-                  'Agenda Sekolah',
-                  Icons.event_note_rounded,
-                  const Color(0xFF7C3AED),
-                  () =>
-                      _openModule(AcademicModuleType.agenda, 'Agenda Sekolah')),
-              _quickMenuTile('AI Admin', Icons.auto_awesome,
-                  const Color(0xFF0B5D47), () => AiAssistantSheet.show(context),
-                  badge: 'PRO'),
-            ],
-          )),
+          _tCard(
+              _menuGrid([
+                _quickMenuTile(
+                    'Pengguna',
+                    Icons.people_rounded,
+                    const Color(0xFF2563EB),
+                    () => open(const AdminUsersScreen())),
+                _quickMenuTile(
+                    'Buat Pengumuman',
+                    Icons.campaign_rounded,
+                    const Color(0xFFD97706),
+                    () => open(const CreateAnnouncementScreen(admin: true))),
+                _quickMenuTile(
+                    'Buat Agenda',
+                    Icons.event_rounded,
+                    const Color(0xFF4F46E5),
+                    () => open(const AdminAgendaScreen())),
+                _quickMenuTile(
+                    'Dokumen',
+                    Icons.folder_rounded,
+                    const Color(0xFF0F766E),
+                    () => open(const AdminDocumentsScreen())),
+                _quickMenuTile(
+                    'SPP',
+                    Icons.payments_rounded,
+                    const Color(0xFF059669),
+                    () => open(const AdminPaymentsScreen())),
+                _quickMenuTile(
+                    'Versi Aplikasi',
+                    Icons.system_update_rounded,
+                    const Color(0xFF0B5D47),
+                    () => open(const AdminAppVersionScreen())),
+                _quickMenuTile(
+                    'Log Error',
+                    Icons.bug_report_rounded,
+                    const Color(0xFFDC2626),
+                    () => open(const AdminCrashReportsScreen())),
+                _quickMenuTile('Jadwal Sekolah', Icons.schedule_rounded,
+                    const Color(0xFF0891B2), widget.onOpenScheduleTab),
+                _quickMenuTile(
+                    'Agenda Sekolah',
+                    Icons.event_note_rounded,
+                    const Color(0xFF7C3AED),
+                    () => _openModule(
+                        AcademicModuleType.agenda, 'Agenda Sekolah')),
+                _quickMenuTile(
+                    'AI Admin',
+                    Icons.auto_awesome,
+                    const Color(0xFF0B5D47),
+                    () => AiAssistantSheet.show(context),
+                    badge: 'PRO'),
+              ]),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
           _tSection('Pengumuman & Agenda', Icons.campaign_rounded),
           _tCard(
             _announcements.isEmpty && _agenda.isEmpty

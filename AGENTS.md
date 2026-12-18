@@ -226,15 +226,24 @@ Aturan pencegahan, berlaku untuk SEMUA perubahan berikutnya:
   besar tidak overflow menyamping.
 - Uji header di skala huruf besar (textScaler 1.3) + lebar 320/412dp
   sebelum push; tidak boleh ada garis kuning-hitam.
-- Grid menu (Layanan Guru/Kepala Sekolah/Admin): `childAspectRatio`
-  0.72 (bukan 0.82) + ikon ubin 42dp — label 2 baris wajib punya
-  ruang aman (foto HP Sandi 2026-12-18: overflow 0.652px, label
-  Ruang Mengajar/Materi Ajar/Izin Siswa/AI Guru terpotong).
-  Grid siswa Layanan Akademik sudah Wrap + minHeight (tumbuh),
-  jangan diubah jadi tinggi tetap.
-- Menu bawah (`main_shell.dart`): tinggi wadah `minHeight: 66`
-  (bukan tetap), label 1 baris ellipsis — ikut tumbuh saat huruf
-  HP dibesarkan. Uji regresi: `test/overflow_test.dart` (grid +
+- Grid menu (Layanan Guru/Kepala Sekolah/Admin): pakai `_menuGrid`
+  (Wrap, tinggi ubin mengikuti isi) + ikon ubin 42dp + ruang label
+  selalu 2 baris sesuai skala huruf. DILARANG GridView rasio tetap
+  (childAspectRatio): rasio 0.82 overflow 0.652px, rasio 0.72
+  menyisakan ruang kosong besar di bawah grid (foto HP Sandi
+  2026-12-18). Grid siswa Layanan Akademik juga Wrap + minHeight
+  (tumbuh), jangan diubah jadi tinggi tetap.
+- Menu bawah (`main_shell.dart`, pilihan C Sandi 2026-12-18):
+  bar melengkung memeluk tombol tengah (`_CurvedNavPainter`:
+  sudut membulat + cekungan lengkung tengah), tombol tengah
+  gradasi emerald cincin emas 60dp menonjol (siswa Scan QR,
+  guru/kepsek Ruang Mengajar, admin AI), pill aktif emas lembut
+  bergerak + garis emas kecil, ikon aktif terisi/nonaktif
+  outline, label SEMUA tetap terlihat. Tinggi wadah
+  `minHeight: 72` (bukan tetap), item minHeight 56, celah
+  tengah 68dp, label 1 baris ellipsis — ikut tumbuh saat huruf
+  HP dibesarkan, target sentuh ≥48dp, tiap item Expanded.
+  Uji regresi: `test/overflow_test.dart` (grid +
   panel header, lebar 320/360/412, skala huruf 1.0 & 1.3) wajib
   lulus sebelum push perubahan grid/panel.
 
@@ -251,8 +260,9 @@ Aturan wajib setiap mengubah tampilan:
    tumbuh mengikuti skala huruf HP. Pengecualian hanya kotak
    ikon/shimmer/grafik tanpa teks dan kanvas kartu CR80 (FittedBox +
    textScaler dikunci 1.0).
-2. Grid menu: `childAspectRatio` 0.72 + ikon 42dp (label 2 baris).
-   Jangan naikkan rasio tanpa uji skala huruf 1.3.
+2. Grid menu: `_menuGrid` Wrap tinggi mengikuti isi + ikon 42dp +
+   ruang label 2 baris sesuai skala huruf; dilarang rasio tetap
+   (overflow atau ruang kosong). Uji skala huruf 1.3 wajib.
 3. Setiap `Row` berisi teks panjang + elemen tetap wajib teksnya
    `Expanded`/`Flexible` + `maxLines` + ellipsis; label kolom tetap
    (profil) pakai flex, bukan lebar tetap. Menu bawah: tiap item

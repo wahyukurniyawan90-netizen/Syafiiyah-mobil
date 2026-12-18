@@ -1120,8 +1120,8 @@ extension _StudentView on _HomeDashboardScreenState {
       return _PressScale(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 82),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
+          constraints: const BoxConstraints(minHeight: 76),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 3),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -1148,8 +1148,8 @@ extension _StudentView on _HomeDashboardScreenState {
                 clipBehavior: Clip.none,
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
@@ -1166,7 +1166,7 @@ extension _StudentView on _HomeDashboardScreenState {
                         ),
                       ],
                     ),
-                    child: Icon(icon, color: Colors.white, size: 19),
+                    child: Icon(icon, color: Colors.white, size: 18),
                   ),
                   if (badge > 0)
                     Positioned(
@@ -1197,17 +1197,20 @@ extension _StudentView on _HomeDashboardScreenState {
                     ),
                 ],
               ),
-              const SizedBox(height: 7),
-              Text(
-                label,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10.1,
-                  height: 1.2,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.textPrimary,
+              const SizedBox(height: 6),
+              SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(10.1) * 1.2 * 2,
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.1,
+                    height: 1.2,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
               const SizedBox(height: 1),

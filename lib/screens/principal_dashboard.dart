@@ -224,9 +224,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
           // Pantau jurnal semua guru + kehadiran semua kelas +
           // grafik mingguan dari /principal/*.
           _tSection('Pantau Jurnal & Kehadiran', Icons.fact_check_rounded),
-          _tCard(Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          _tCard(
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(
                 children: [
                   const Icon(Icons.edit_note_rounded,
@@ -391,8 +390,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
                   ],
                 ),
               ],
-            ],
-          )),
+            ]),
+          ),
           // Perlu perhatian pimpinan.
           _tSection('Perlu Perhatian', Icons.priority_high_rounded),
           _tCard(Column(
@@ -446,91 +445,88 @@ extension _PrincipalView on _HomeDashboardScreenState {
           )),
           // Layanan kepala sekolah: semua membuka halaman asli.
           _tSection('Layanan Kepala Sekolah', Icons.apps_rounded),
-          _tCard(GridView.count(
-            crossAxisCount: MediaQuery.of(context).size.width < 360 ? 3 : 5,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 9,
-            crossAxisSpacing: 8,
-            // Anti-overflow label 2 baris (foto HP Sandi: 0.652px):
-            // rasio lebih tinggi = ruang aman, bukan pas-pasan.
-            childAspectRatio: 0.72,
-            children: [
-              _quickMenuTile(
-                  'Pantau Sekolah',
-                  Icons.monitor_heart_rounded,
-                  const Color(0xFF0B5D47),
-                  () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const PrincipalMonitorScreen()))),
-              _quickMenuTile(
-                  'Buat Pengumuman',
-                  Icons.campaign_rounded,
-                  const Color(0xFFD97706),
-                  () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) =>
-                          const CreateAnnouncementScreen(admin: false)))),
-              _quickMenuTile('Jadwal Sekolah', Icons.schedule_rounded,
-                  const Color(0xFF059669), widget.onOpenScheduleTab,
-                  badge: lessons.isEmpty ? null : '${lessons.length}'),
-              _quickMenuTile(
-                  'Piket Guru',
-                  Icons.shield_rounded,
-                  const Color(0xFF2563EB),
-                  () =>
-                      _openModule(AcademicModuleType.teacherDuty, 'Piket Guru'),
-                  badge: dutyTeam.isEmpty ? null : '${dutyTeam.length}'),
-              _quickMenuTile(
-                  'Ruang Mengajar',
-                  Icons.cast_for_education_rounded,
-                  const Color(0xFF0B5D47),
-                  () => _openModule(
-                      AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
-                  badge: sessions.isEmpty ? null : '${sessions.length}'),
-              _quickMenuTile(
-                  'Titip KBM',
-                  Icons.forward_to_inbox_rounded,
-                  const Color(0xFFD97706),
-                  () => _openModule(
-                      AcademicModuleType.kbmDelegations, 'Titip KBM')),
-              _quickMenuTile(
-                  'Agenda',
-                  Icons.event_note_rounded,
-                  const Color(0xFF4F46E5),
-                  () =>
-                      _openModule(AcademicModuleType.agenda, 'Agenda Sekolah'),
-                  badge: upcomingAgenda.isEmpty
-                      ? null
-                      : '${upcomingAgenda.length}'),
-              _quickMenuTile(
-                  'Bank Soal CBT',
-                  Icons.quiz_rounded,
-                  const Color(0xFF0F766E),
-                  () => _openModule(AcademicModuleType.exams, 'Bank Soal CBT'),
-                  badge: _exams.isEmpty ? null : '${_exams.length}'),
-              _quickMenuTile(
-                  'Materi Ajar',
-                  Icons.menu_book_rounded,
-                  const Color(0xFF7C3AED),
-                  () =>
-                      _openModule(AcademicModuleType.materials, 'Materi Ajar'),
-                  badge: _materials.isEmpty ? null : '${_materials.length}'),
-              _quickMenuTile(
-                  'Izin Siswa',
-                  Icons.event_busy_rounded,
-                  const Color(0xFF0891B2),
-                  () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const TeacherPermissionsScreen()))),
-              _quickMenuTile(
-                  'Laporan Kelas',
-                  Icons.groups_rounded,
-                  const Color(0xFFBE185D),
-                  () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const TeacherClassReportScreen()))),
-              _quickMenuTile('AI Kepala Sekolah', Icons.auto_awesome,
-                  const Color(0xFF0B5D47), () => AiAssistantSheet.show(context),
-                  badge: 'PRO'),
-            ],
-          )),
+          _tCard(
+              _menuGrid([
+                _quickMenuTile(
+                    'Pantau Sekolah',
+                    Icons.monitor_heart_rounded,
+                    const Color(0xFF0B5D47),
+                    () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const PrincipalMonitorScreen()))),
+                _quickMenuTile(
+                    'Buat Pengumuman',
+                    Icons.campaign_rounded,
+                    const Color(0xFFD97706),
+                    () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) =>
+                            const CreateAnnouncementScreen(admin: false)))),
+                _quickMenuTile('Jadwal Sekolah', Icons.schedule_rounded,
+                    const Color(0xFF059669), widget.onOpenScheduleTab,
+                    badge: lessons.isEmpty ? null : '${lessons.length}'),
+                _quickMenuTile(
+                    'Piket Guru',
+                    Icons.shield_rounded,
+                    const Color(0xFF2563EB),
+                    () => _openModule(
+                        AcademicModuleType.teacherDuty, 'Piket Guru'),
+                    badge: dutyTeam.isEmpty ? null : '${dutyTeam.length}'),
+                _quickMenuTile(
+                    'Ruang Mengajar',
+                    Icons.cast_for_education_rounded,
+                    const Color(0xFF0B5D47),
+                    () => _openModule(
+                        AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
+                    badge: sessions.isEmpty ? null : '${sessions.length}'),
+                _quickMenuTile(
+                    'Titip KBM',
+                    Icons.forward_to_inbox_rounded,
+                    const Color(0xFFD97706),
+                    () => _openModule(
+                        AcademicModuleType.kbmDelegations, 'Titip KBM')),
+                _quickMenuTile(
+                    'Agenda',
+                    Icons.event_note_rounded,
+                    const Color(0xFF4F46E5),
+                    () => _openModule(
+                        AcademicModuleType.agenda, 'Agenda Sekolah'),
+                    badge: upcomingAgenda.isEmpty
+                        ? null
+                        : '${upcomingAgenda.length}'),
+                _quickMenuTile(
+                    'Bank Soal CBT',
+                    Icons.quiz_rounded,
+                    const Color(0xFF0F766E),
+                    () =>
+                        _openModule(AcademicModuleType.exams, 'Bank Soal CBT'),
+                    badge: _exams.isEmpty ? null : '${_exams.length}'),
+                _quickMenuTile(
+                    'Materi Ajar',
+                    Icons.menu_book_rounded,
+                    const Color(0xFF7C3AED),
+                    () => _openModule(
+                        AcademicModuleType.materials, 'Materi Ajar'),
+                    badge: _materials.isEmpty ? null : '${_materials.length}'),
+                _quickMenuTile(
+                    'Izin Siswa',
+                    Icons.event_busy_rounded,
+                    const Color(0xFF0891B2),
+                    () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const TeacherPermissionsScreen()))),
+                _quickMenuTile(
+                    'Laporan Kelas',
+                    Icons.groups_rounded,
+                    const Color(0xFFBE185D),
+                    () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const TeacherClassReportScreen()))),
+                _quickMenuTile(
+                    'AI Kepala Sekolah',
+                    Icons.auto_awesome,
+                    const Color(0xFF0B5D47),
+                    () => AiAssistantSheet.show(context),
+                    badge: 'PRO'),
+              ]),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
           // Data guru & piket (dari /teacher/duty).
           _tSection('Guru & Piket', Icons.groups_rounded),
           Padding(

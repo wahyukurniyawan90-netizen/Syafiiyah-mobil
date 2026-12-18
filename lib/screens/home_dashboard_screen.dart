@@ -1254,6 +1254,26 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
+  /// Grid menu kompak: tinggi ubin mengikuti isi (bukan rasio tetap
+  /// yang menyisakan ruang kosong besar di bawah grid, foto HP Sandi
+  /// 2026-12-18). Label tetap diberi ruang aman 2 baris sesuai skala
+  /// huruf, jadi anti-overflow tanpa pas-pasan.
+  Widget _menuGrid(List<Widget> children) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth < 300 ? 3 : 5;
+        final w = (constraints.maxWidth - 8 * (cols - 1)) / cols;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 10,
+          children: [
+            for (final c in children) SizedBox(width: w, child: c),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _quickMenuTile(
     String label,
     IconData icon,
@@ -1261,71 +1281,80 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     VoidCallback onTap, {
     String? badge,
   }) {
+    // Ruang label selalu 2 baris pada skala huruf saat ini: baris
+    // sejajar rapi dan tidak mungkin overflow di huruf besar.
+    final labelHeight = MediaQuery.textScalerOf(context).scale(9.5) * 1.15 * 2;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                // 42 (bukan 46): ruang aman label 2 baris di grid.
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  // 42 (bukan 46): ruang aman label 2 baris di grid.
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 22),
                 ),
-                child: Icon(icon, color: Colors.white, size: 22),
-              ),
-              if (badge != null)
-                Positioned(
-                  right: -6,
-                  top: -6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.goldLight,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      badge,
-                      style: const TextStyle(
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.emeraldDark,
+                if (badge != null)
+                  Positioned(
+                    right: -6,
+                    top: -6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.goldLight,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        badge,
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.emeraldDark,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-              height: 1.15,
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 5),
+            SizedBox(
+              height: labelHeight,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  height: 1.15,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

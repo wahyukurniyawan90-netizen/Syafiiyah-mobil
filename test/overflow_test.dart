@@ -1,40 +1,50 @@
 // Uji regresi anti-overflow (foto HP Sandi 2026-12-18):
 // panel NIS/ID header siswa overflow 1.00px, grid Layanan Guru
 // overflow 0.652px label 2 baris terpotong, kepsek juga overflow.
-// Meniru persis ukuran ubin grid (ikon 42 + label 9.5/2 baris,
-// childAspectRatio 0.72, 5 kolom) dan panel header (minHeight 58)
+// Meniru persis ukuran ubin grid kompak (ikon 42 + label 9.5
+// ruang aman 2 baris, Wrap tinggi mengikuti isi — bukan rasio
+// tetap yang menyisakan ruang kosong) dan panel header (minHeight 58)
 // pada lebar 320/360/412dp dan skala huruf 1.0 + 1.3.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _tile(String label) {
-  return InkWell(
-    onTap: () {},
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: Colors.green,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child:
-              const Icon(Icons.school_rounded, color: Colors.white, size: 22),
+  return Builder(builder: (context) {
+    final labelHeight = MediaQuery.textScalerOf(context).scale(9.5) * 1.15 * 2;
+    return InkWell(
+      onTap: () {},
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: Colors.green,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(Icons.school_rounded,
+                  color: Colors.white, size: 22),
+            ),
+            const SizedBox(height: 5),
+            SizedBox(
+              height: labelHeight,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 9.5, fontWeight: FontWeight.w700, height: 1.15),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 5),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-              fontSize: 9.5, fontWeight: FontWeight.w700, height: 1.15),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  });
 }
 
 Widget _grid(double width) {
@@ -52,14 +62,16 @@ Widget _grid(double width) {
     'Dokumen Siswa',
     'Versi Aplikasi',
   ];
-  return GridView.count(
-    crossAxisCount: width < 360 ? 3 : 5, // sama seperti grid asli
-    shrinkWrap: true,
-    physics: const NeverScrollableScrollPhysics(),
-    mainAxisSpacing: 8,
-    crossAxisSpacing: 8,
-    childAspectRatio: 0.72,
-    children: [for (final l in labels) _tile(l)],
+  final inner = width - 52;
+  final cols = inner < 300 ? 3 : 5;
+  final w = (inner - 8 * (cols - 1)) / cols;
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 26),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 10,
+      children: [for (final l in labels) SizedBox(width: w, child: _tile(l))],
+    ),
   );
 }
 
@@ -127,27 +139,31 @@ Widget _studentPanel() {
 }
 
 // --- Komponen utama semua peran (audit menyeluruh 2026-12-18) ---
+// Menu bawah pilihan C: bar lengkung minHeight 72, celah tengah 68
+// untuk tombol tengah 60dp, label semua terlihat.
 Widget _bottomNav() => Container(
-      constraints: const BoxConstraints(minHeight: 66),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      constraints: const BoxConstraints(minHeight: 72),
+      padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
       child: Row(children: [
         for (final l in ['Beranda', 'Jadwal']) Expanded(child: _navItem(l)),
-        const SizedBox(width: 56),
+        const SizedBox(width: 68),
         for (final l in ['Notifikasi', 'Profil']) Expanded(child: _navItem(l)),
       ]),
     );
 Widget _navItem(String label) => Container(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 52),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: const Icon(Icons.home_rounded, size: 21)),
-        const SizedBox(height: 2),
+        const Icon(Icons.home_rounded, size: 22),
+        const SizedBox(height: 3),
         Text(label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 10.5, height: 1.15, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 2),
+        Container(width: 14, height: 3, color: Colors.amber),
       ]),
     );
 Widget _liveColumn() => Column(children: [
@@ -353,6 +369,13 @@ void main() {
         );
         expect(tester.takeException(), isNull,
             reason: 'overflow pada lebar $width skala huruf $scale');
+        if (width == 412) {
+          // Kompak: 12 menu/5 kolom = 3 baris mengikuti isi,
+          // bukan rasio tetap lama (~286dp + ruang kosong).
+          final gridHeight = tester.getSize(find.byType(Wrap)).height;
+          expect(gridHeight, lessThan(265),
+              reason: 'grid masih menyisakan ruang kosong: $gridHeight');
+        }
       });
     }
   }

@@ -24,10 +24,12 @@ extension _TeacherView on _HomeDashboardScreenState {
     );
   }
 
-  Widget _tCard(Widget child) => Padding(
+  Widget _tCard(Widget child,
+          {EdgeInsets padding = const EdgeInsets.all(13)}) =>
+      Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Container(
-          padding: const EdgeInsets.all(13),
+          padding: padding,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
@@ -229,8 +231,8 @@ extension _TeacherView on _HomeDashboardScreenState {
           ),
           // Perlu perhatian
           _tSection('Perlu Perhatian', Icons.priority_high_rounded),
-          _tCard(Column(
-            children: [
+          _tCard(
+            Column(children: [
               _attentionRow(
                 Icons.edit_note_rounded,
                 journalPending > 0
@@ -261,88 +263,85 @@ extension _TeacherView on _HomeDashboardScreenState {
                 () =>
                     _openModule(AcademicModuleType.kbmDelegations, 'Titip KBM'),
               ),
-            ],
-          )),
+            ]),
+          ),
           // Layanan guru
           _tSection('Layanan Guru', Icons.apps_rounded),
-          _tCard(GridView.count(
-            crossAxisCount: MediaQuery.of(context).size.width < 360 ? 3 : 5,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 9,
-            crossAxisSpacing: 8,
-            // Anti-overflow label 2 baris (foto HP Sandi: 0.652px):
-            // rasio lebih tinggi = ruang aman, bukan pas-pasan.
-            childAspectRatio: 0.72,
-            children: [
-              _quickMenuTile(
-                  'Ruang Mengajar',
-                  Icons.cast_for_education_rounded,
-                  const Color(0xFF059669),
-                  () => _openModule(
-                      AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
-                  badge: sessions.isEmpty ? null : '${sessions.length}'),
-              _quickMenuTile(
-                  'Piket Guru',
-                  Icons.shield_rounded,
-                  const Color(0xFF2563EB),
-                  () => _openModule(
-                      AcademicModuleType.teacherDuty, 'Piket Guru')),
-              _quickMenuTile(
-                  'Titip KBM',
-                  Icons.forward_to_inbox_rounded,
-                  const Color(0xFFD97706),
-                  () => _openModule(
-                      AcademicModuleType.kbmDelegations, 'Titip KBM')),
-              _quickMenuTile(
-                  'Materi Ajar',
-                  Icons.menu_book_rounded,
-                  const Color(0xFF7C3AED),
-                  () =>
-                      _openModule(AcademicModuleType.materials, 'Materi Ajar'),
-                  badge: _materials.isEmpty ? null : '${_materials.length}'),
-              _quickMenuTile(
-                  'Bank Soal CBT',
-                  Icons.quiz_rounded,
-                  const Color(0xFF0F766E),
-                  () => _openModule(AcademicModuleType.exams, 'Bank Soal CBT'),
-                  badge: _exams.isEmpty ? null : '${_exams.length}'),
-              _quickMenuTile(
-                  'Tugas',
-                  Icons.assignment_rounded,
-                  const Color(0xFFDC2626),
-                  () => _openModule(AcademicModuleType.tasks, 'Tugas'),
-                  badge: _tasks.isEmpty ? null : '${_tasks.length}'),
-              _quickMenuTile(
-                  'Agenda',
-                  Icons.event_note_rounded,
-                  const Color(0xFF4F46E5),
-                  () =>
-                      _openModule(AcademicModuleType.agenda, 'Agenda Sekolah')),
-              _quickMenuTile(
-                  'Izin Siswa',
-                  Icons.event_busy_rounded,
-                  const Color(0xFF0891B2),
-                  () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const TeacherPermissionsScreen()))),
-              _quickMenuTile(
-                  'Laporan Kelas',
-                  Icons.groups_rounded,
-                  const Color(0xFFBE185D),
-                  () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const TeacherClassReportScreen()))),
-              if (_isWaliKelas)
+          _tCard(
+              _menuGrid([
                 _quickMenuTile(
-                    'Kelas Saya',
-                    Icons.groups_rounded,
-                    const Color(0xFF0B5D47),
+                    'Ruang Mengajar',
+                    Icons.cast_for_education_rounded,
+                    const Color(0xFF059669),
+                    () => _openModule(
+                        AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
+                    badge: sessions.isEmpty ? null : '${sessions.length}'),
+                _quickMenuTile(
+                    'Piket Guru',
+                    Icons.shield_rounded,
+                    const Color(0xFF2563EB),
+                    () => _openModule(
+                        AcademicModuleType.teacherDuty, 'Piket Guru')),
+                _quickMenuTile(
+                    'Titip KBM',
+                    Icons.forward_to_inbox_rounded,
+                    const Color(0xFFD97706),
+                    () => _openModule(
+                        AcademicModuleType.kbmDelegations, 'Titip KBM')),
+                _quickMenuTile(
+                    'Materi Ajar',
+                    Icons.menu_book_rounded,
+                    const Color(0xFF7C3AED),
+                    () => _openModule(
+                        AcademicModuleType.materials, 'Materi Ajar'),
+                    badge: _materials.isEmpty ? null : '${_materials.length}'),
+                _quickMenuTile(
+                    'Bank Soal CBT',
+                    Icons.quiz_rounded,
+                    const Color(0xFF0F766E),
+                    () =>
+                        _openModule(AcademicModuleType.exams, 'Bank Soal CBT'),
+                    badge: _exams.isEmpty ? null : '${_exams.length}'),
+                _quickMenuTile(
+                    'Tugas',
+                    Icons.assignment_rounded,
+                    const Color(0xFFDC2626),
+                    () => _openModule(AcademicModuleType.tasks, 'Tugas'),
+                    badge: _tasks.isEmpty ? null : '${_tasks.length}'),
+                _quickMenuTile(
+                    'Agenda',
+                    Icons.event_note_rounded,
+                    const Color(0xFF4F46E5),
+                    () => _openModule(
+                        AcademicModuleType.agenda, 'Agenda Sekolah')),
+                _quickMenuTile(
+                    'Izin Siswa',
+                    Icons.event_busy_rounded,
+                    const Color(0xFF0891B2),
                     () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const HomeroomScreen()))),
-              _quickMenuTile('AI Guru', Icons.auto_awesome,
-                  const Color(0xFF0B5D47), () => AiAssistantSheet.show(context),
-                  badge: 'PRO'),
-            ],
-          )),
+                        builder: (_) => const TeacherPermissionsScreen()))),
+                _quickMenuTile(
+                    'Laporan Kelas',
+                    Icons.groups_rounded,
+                    const Color(0xFFBE185D),
+                    () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const TeacherClassReportScreen()))),
+                if (_isWaliKelas)
+                  _quickMenuTile(
+                      'Kelas Saya',
+                      Icons.groups_rounded,
+                      const Color(0xFF0B5D47),
+                      () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const HomeroomScreen()))),
+                _quickMenuTile(
+                    'AI Guru',
+                    Icons.auto_awesome,
+                    const Color(0xFF0B5D47),
+                    () => AiAssistantSheet.show(context),
+                    badge: 'PRO'),
+              ]),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
           // Ringkasan
           _tSection('Ringkasan', Icons.insights_rounded),
           Padding(
