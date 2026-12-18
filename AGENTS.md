@@ -204,3 +204,7 @@ Aturan pencegahan, berlaku untuk SEMUA perubahan berikutnya:
   GitHub Icol: sumbernya teks base64 di `android/app/sounds-base64/`,
   tugas Gradle `decodeNotificationSounds` di `android/app/build.gradle`
   merakitnya ke `res/raw/` tiap build. Jangan hapus tugas/file itu.
+- Profil: Data Diri terbuka otomatis; Menu Guru/Siswa, Notifikasi,
+  Akun & Keamanan, Aplikasi awalnya TERTUTUP (accordion Buka/Tutup)
+  supaya tidak kepanjangan ke bawah (perintah Sandi 2026-12-18).
+  Label nomor induk guru di profil: **NUPTK** (bukan NIP).
