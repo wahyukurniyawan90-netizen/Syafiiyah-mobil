@@ -422,7 +422,7 @@ Aturan wajib setiap mengubah tampilan:
   Flutter lama Sandi; 4.x/16.x jangan dinaikkan tanpa cek).
   Layanan `lib/core/fcm_service.dart`: init aman (gagal =
   aplikasi tetap jalan), izin notifikasi, channel
-  `syafiiyah_default_v10`, foreground tampil lokal lewat
+  `syafiiyah_default_v11`, foreground tampil lokal lewat
   `ReminderService.showPush`, background handler top-level,
   token refresh + daftar `POST /devices` (`fcm_token`) sesudah
   login dan saat aplikasi dibuka sudah login. Status jujur di
@@ -471,11 +471,11 @@ Aturan wajib setiap mengubah tampilan:
   melodi ORISINAL jangan menjiplak melodi merek lain, beda per jenis
   (pelajaran/ujian/jurnal/tugas) + `bunyi_push` untuk push server,
   file `bunyi_*.wav` dari base64 `android/app/sounds-base64/`
-  (mekanisme lama, jangan dihapus). ID kanal berakhiran `_v10`
-  (`pengingat_*_v10`, `syafiiyah_default_v10`) karena Android
+  (mekanisme lama, jangan dihapus). ID kanal berakhiran `_v11`
+  (`pengingat_*_v11`, `syafiiyah_default_v11`) karena Android
   mengunci bunyi kanal yang sudah terbuat di HP; nada baru wajib
   kanal baru. Server wajib mengirim channel_id
-  `syafiiyah_default_v10` (API_REQUEST.md).
+  `syafiiyah_default_v11` (API_REQUEST.md).
 - Baris Profil "Ingatkan sebelum" wajib `Wrap` + chip kompak
   (overflow kanan 53px di foto HP Sandi 2026-12-18); dilarang
   kembali ke Row kaku.
@@ -488,7 +488,22 @@ Aturan wajib setiap mengubah tampilan:
   selesai!' (`bunyi_selesai_mengajar`) + ingat isi jurnal bila
   belum terisi (tetap bunyi selesai walau jurnal terisi) + susulan
   jurnal +10 menit; melodi beda tiap tahap, gaya jingle vokal awal
-  sinkron sedikit lambat, kanal `_v10`. Siswa tetap pilihan menit,
+  sinkron sedikit lambat, kanal `_v11`. Siswa tetap pilihan menit,
   vokal Pelajaran mulai/selesai. Logika bersama
   `ReminderService.lessonItems`; saklar Pengingat di HP dan Bunyi
   Kustom di Profil wajib tetap dihormati semua tahap.
+
+- Semua notifikasi WAJIB beda vokal+melodi per jenis (perintah
+  Sandi 2026-12-18): push 'Syafiiyah Mobile!', pelajaran,
+  ujian, jurnal, tugas, siap-siap mengajar, saatnya mengajar,
+  pelajaran selesai, istirahat 'Istirahat!', masuk lagi
+  'Masuk lagi!', wali kelas 'Wali kelas!' — 11 file
+  `bunyi_*.wav` beda semua (jangan pakai bunyi jenis lain).
+  Istirahat/masuk lagi dari data jadwal asli `is_break`
+  (`ReminderService.breakItems`; siswa dari jadwal hari ini,
+  guru Live Jadwal hari ini+besok, dedupe istirahat sama
+  3 kelas). Kanal `_v11`/`syafiiyah_default_v11`; server wajib
+  channel_id itu. `API_REQUEST.md` +
+  `PROMPT_ANTIGRAVITY_LANJUTAN.md` HANYA berisi daftar BELUM
+  bernomor; yang terbukti sukses dihapus, yang belum
+  terverifikasi jangan dihapus (perintah Sandi).

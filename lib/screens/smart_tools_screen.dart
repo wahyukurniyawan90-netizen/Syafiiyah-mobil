@@ -517,7 +517,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                       style:
                           TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
                   subtitle: const Text(
-                      'Guru: 15 menit sebelum, tepat mulai & selesai mengajar. Siswa: sebelum (pilihan menit), tepat mulai & selesai. Juga ujian/tugas, walau internet mati.',
+                      'Guru: 15 menit sebelum, tepat mulai, istirahat, masuk lagi & selesai. Siswa: sebelum (pilihan menit), tepat mulai & selesai. Juga ujian/tugas, walau internet mati.',
                       style: TextStyle(fontSize: 11)),
                   value: _enabled,
                   activeColor: AppColors.emeraldMain,

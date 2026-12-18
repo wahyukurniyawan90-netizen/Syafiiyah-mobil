@@ -48,6 +48,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   List<dynamic> _tasks = [];
   List<dynamic> _materials = [];
   List<dynamic> _todaySchedule = [];
+  List<dynamic> _todayBreaks = [];
   List<dynamic> _announcements = [];
   List<dynamic> _agenda = [];
   List<dynamic> _grades = [];
@@ -155,8 +156,17 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             raw['is_break'] != true &&
             raw['type'] != 'break' &&
             (raw['subject_name'] ?? raw['nama_mapel']) != null;
+        bool isBreak(dynamic raw) =>
+            raw is Map &&
+            (raw['is_break'] == true ||
+                raw['type'] == 'break' ||
+                (raw['subject_name'] ?? raw['nama_mapel'] ?? '')
+                    .toString()
+                    .toUpperCase()
+                    .contains('ISTIRAHAT'));
         // 'items' = jadwal hari ini menurut server.
         if (data['items'] is List) {
+          _todayBreaks = (data['items'] as List).where(isBreak).toList();
           return (data['items'] as List).where(isLesson).toList();
         }
         final todayId = DateTime.now().weekday; // Senin=1 .. Minggu=7
@@ -177,6 +187,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       (raw['id_hari'] ?? raw['day_id'] ?? '').toString()) ==
                   todayId));
         }
+        _todayBreaks = items.where(isBreak).toList();
         return items.where(isLesson).toList();
       }
 
@@ -401,6 +412,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               _weekJournalTotal = total;
               _weekJournalLoaded = true;
             });
+            unawaited(_scheduleReminders());
           }
         } catch (_) {}
       }
@@ -752,7 +764,31 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           id: id++, title: title, body: body, when: when, kind: kind));
     }
 
+    void addBreaks(List<dynamic> source, int addDays) {
+      final seen = <String>{};
+      for (final raw in source) {
+        final m = _mapOf(raw);
+        final isBreak = m['is_break'] == true ||
+            m['type'] == 'break' ||
+            _textOf(m, ['subject_name', 'nama_mapel'])
+                .toUpperCase()
+                .contains('ISTIRAHAT');
+        if (!isBreak) continue;
+        final key =
+            '${_textOf(m, ['start_time', 'jam_mulai'])}-${_textOf(m, ['end_time', 'jam_selesai'])}-$addDays';
+        if (!seen.add(key)) continue; // istirahat sama 3 kelas: sekali saja
+        items.addAll(ReminderService.breakItems(
+          idStart: id,
+          start: _todayAt(_textOf(m, ['start_time', 'jam_mulai']), addDays),
+          end: _todayAt(_textOf(m, ['end_time', 'jam_selesai']), addDays),
+        ));
+        id += 2;
+      }
+    }
+
     if (_role == 'guru') {
+      addBreaks(_liveTodayItems, 0);
+      addBreaks(_liveTomorrowItems, 1);
       for (final entry in [
         (_teacherSessions, 0),
         (_teacherTomorrowSessions, 1),
@@ -793,6 +829,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         }
       }
     } else {
+      addBreaks(_todayBreaks, 0);
       for (final raw in _todaySchedule) {
         final m = _mapOf(raw);
         final subject = _textOf(m, ['subject_name', 'nama_mapel'], 'Pelajaran');

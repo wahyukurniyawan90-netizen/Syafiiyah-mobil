@@ -65,6 +65,20 @@ void main() {
     expect(items[2].body, isNot(contains('isi jurnal')));
   });
 
+  test('istirahat + masuk lagi beda kind', () {
+    final items = ReminderService.breakItems(
+      idStart: 5000,
+      start: DateTime(2026, 12, 18, 9, 30),
+      end: DateTime(2026, 12, 18, 9, 45),
+      now: now,
+    );
+    expect(items.length, 2);
+    expect(items[0].kind, 'istirahat');
+    expect(items[0].title, 'Istirahat');
+    expect(items[1].kind, 'masuk_lagi');
+    expect(items[1].title, 'Masuk lagi');
+  });
+
   test('waktu lewat tidak dijadwalkan', () {
     final items = ReminderService.lessonItems(
       idStart: 4000,

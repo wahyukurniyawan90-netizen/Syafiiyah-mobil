@@ -10,7 +10,7 @@ import 'reminder_service.dart';
 /// Handler pesan FCM saat aplikasi di latar belakang / tertutup.
 /// Wajib fungsi top-level + @pragma agar tidak dibuang tree-shaking.
 /// Notifikasi berisi judul/isi ditampilkan sistem sendiri di channel
-/// syafiiyah_default_v10 (meta-data AndroidManifest); di sini cukup
+/// syafiiyah_default_v11 (meta-data AndroidManifest); di sini cukup
 /// inisialisasi Firebase agar handler tidak error.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -32,7 +32,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 class FcmService {
   FcmService._();
 
-  static const channelId = 'syafiiyah_default_v10';
+  static const channelId = 'syafiiyah_default_v11';
 
   static bool _ready = false;
   static bool _starting = false;

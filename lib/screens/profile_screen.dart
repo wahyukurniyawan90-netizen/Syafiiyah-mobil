@@ -731,7 +731,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Icons.alarm_rounded,
                       'Pengingat di HP',
                       isTeacher
-                          ? '15 mnt sebelum, tepat mulai & selesai mengajar'
+                          ? '15 mnt sebelum, tepat mulai, istirahat, masuk lagi & selesai'
                           : 'sebelum, tepat mulai & selesai pelajaran',
                       _reminderOn,
                       (v) async {

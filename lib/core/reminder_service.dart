@@ -131,6 +131,39 @@ class ReminderService {
     return items;
   }
 
+  /// Istirahat dari data jadwal asli (is_break): tepat mulai
+  /// istirahat vokal 'Istirahat!', tepat selesai vokal
+  /// 'Masuk lagi!' — melodi beda dari semua jenis lain.
+  static List<ReminderItem> breakItems({
+    required int idStart,
+    required DateTime? start,
+    required DateTime? end,
+    DateTime? now,
+  }) {
+    if (start == null) return const [];
+    final current = now ?? DateTime.now();
+    final items = <ReminderItem>[];
+    if (start.isAfter(current)) {
+      items.add(ReminderItem(
+        id: idStart,
+        title: 'Istirahat',
+        body: 'Waktunya istirahat',
+        when: start,
+        kind: 'istirahat',
+      ));
+    }
+    if (end != null && end.isAfter(current)) {
+      items.add(ReminderItem(
+        id: idStart + 1,
+        title: 'Masuk lagi',
+        body: 'Istirahat selesai, kembali ke kelas',
+        when: end,
+        kind: 'masuk_lagi',
+      ));
+    }
+    return items;
+  }
+
   /// Bunyi kustom notifikasi pengingat (diatur di halaman Profil).
   static Future<bool> soundEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -144,37 +177,47 @@ class ReminderService {
 
   /// Kanal + bunyi per jenis pengingat. File bunyi ada di
   /// android/app/src/main/res/raw/bunyi_*.wav (jingle vokal ceria: suara perempuan menyebut berirama jenisnya
-  /// (push: 'Syafiiyah Mobile') di atas musik synth pop + marimba orisinal gaya aplikasi bank, beda per jenis). ID kanal berakhiran _v10:
+  /// (push: 'Syafiiyah Mobile') di atas musik synth pop + marimba orisinal gaya aplikasi bank, beda per jenis). ID kanal berakhiran _v11:
   /// Android mengunci bunyi kanal yang sudah terbuat di HP, jadi
   /// nada baru WAJIB kanal baru agar terdengar di HP lama.
   static NotificationDetails _detailsFor(String kind, bool sound) {
     final (channelId, channelName, soundName) = switch (kind) {
-      'ujian' => ('pengingat_ujian_v10', 'Pengingat Ujian', 'bunyi_ujian'),
-      'jurnal' => ('pengingat_jurnal_v10', 'Pengingat Jurnal', 'bunyi_jurnal'),
-      'tugas' => ('pengingat_tugas_v10', 'Pengingat Tugas', 'bunyi_tugas'),
+      'ujian' => ('pengingat_ujian_v11', 'Pengingat Ujian', 'bunyi_ujian'),
+      'jurnal' => ('pengingat_jurnal_v11', 'Pengingat Jurnal', 'bunyi_jurnal'),
+      'tugas' => ('pengingat_tugas_v11', 'Pengingat Tugas', 'bunyi_tugas'),
       'siap_mengajar' => (
-          'pengingat_siap_mengajar_v10',
+          'pengingat_siap_mengajar_v11',
           'Siap-siap Mengajar',
           'bunyi_siap_mengajar'
         ),
       'saatnya_mengajar' => (
-          'pengingat_saatnya_mengajar_v10',
+          'pengingat_saatnya_mengajar_v11',
           'Saatnya Mengajar',
           'bunyi_saatnya_mengajar'
         ),
       'selesai_mengajar' => (
-          'pengingat_selesai_mengajar_v10',
+          'pengingat_selesai_mengajar_v11',
           'Pelajaran Selesai',
           'bunyi_selesai_mengajar'
         ),
       'mengajar' => (
-          'pengingat_saatnya_mengajar_v10',
+          'pengingat_saatnya_mengajar_v11',
           'Saatnya Mengajar',
           'bunyi_saatnya_mengajar'
         ),
-      'wali' => ('pengingat_wali_v10', 'Pengingat Wali Kelas', 'bunyi_jurnal'),
+      'wali' => ('pengingat_wali_v11', 'Pengingat Wali Kelas', 'bunyi_wali'),
+      'istirahat' => (
+          'pengingat_istirahat_v11',
+          'Istirahat',
+          'bunyi_istirahat'
+        ),
+      'masuk_lagi' => (
+          'pengingat_masuk_lagi_v11',
+          'Masuk Lagi',
+          'bunyi_masuk_lagi'
+        ),
       _ => (
-          'pengingat_pelajaran_v10',
+          'pengingat_pelajaran_v11',
           'Pengingat Pelajaran',
           'bunyi_pelajaran'
         ),
@@ -211,7 +254,7 @@ class ReminderService {
 
   /// Tampilkan notifikasi push server saat aplikasi terbuka
   /// (Android tidak menampilkannya sendiri di foreground).
-  /// Channel sama dengan server: syafiiyah_default_v10 (nada push
+  /// Channel sama dengan server: syafiiyah_default_v11 (nada push
   /// jingle vokal 'Syafiiyah Mobile' bunyi_push; server wajib mengirim channel_id ini,
   /// lihat API_REQUEST.md).
   static Future<void> showPush(String title, String body) async {
@@ -224,7 +267,7 @@ class ReminderService {
       body,
       NotificationDetails(
         android: AndroidNotificationDetails(
-          'syafiiyah_default_v10',
+          'syafiiyah_default_v11',
           'Notifikasi Sekolah',
           channelDescription: 'Pengumuman dan info Syafiiyah Mobile',
           importance: Importance.high,
