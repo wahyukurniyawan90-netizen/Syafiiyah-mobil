@@ -83,6 +83,7 @@ class ReminderService {
           'Pengingat Mengajar',
           'bunyi_pelajaran'
         ),
+      'wali' => ('pengingat_wali', 'Pengingat Wali Kelas', 'bunyi_jurnal'),
       _ => ('pengingat_pelajaran', 'Pengingat Pelajaran', 'bunyi_pelajaran'),
     };
     return NotificationDetails(
@@ -157,6 +158,31 @@ class ReminderService {
     if (kIsWeb) return;
     await _init();
     await _plugin.cancelAll();
+  }
+
+  /// Jadwalkan SATU pengingat tambahan (mis. tindak lanjut wali kelas)
+  /// tanpa menghapus pengingat pelajaran/jurnal yang sudah terpasang.
+  /// Mengembalikan false di web / pengingat dimatikan / waktu sudah lewat.
+  static Future<bool> scheduleOne(ReminderItem item) async {
+    if (kIsWeb) return false;
+    if (!await isEnabled()) return false;
+    if (!item.when.isAfter(DateTime.now())) return false;
+    await _init();
+    try {
+      await _plugin.zonedSchedule(
+        item.id,
+        item.title,
+        item.body,
+        tz.TZDateTime.from(item.when, tz.local),
+        _detailsFor(item.kind, await soundEnabled()),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Jadwalkan ulang semua pengingat (yang lama dihapus dulu agar tidak dobel).

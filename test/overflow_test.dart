@@ -337,6 +337,77 @@ Widget _semangatStrip() => Container(
       ]),
     );
 
+/// Komponen wali kelas (2026-12-18): baris Daftar Perhatian,
+/// chip urutan/template WA, tombol sejajar Bagikan/Salin Ringkasan,
+/// baris detail siswa flex 2:3.
+Widget _waliComponents() => Column(children: [
+      Row(children: [
+        const Icon(Icons.person_search_rounded, size: 18),
+        const SizedBox(width: 8),
+        const Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+              Text('Nama Siswa Yang Sangat Panjang Sekali',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+              Text(
+                  'Izin 3 • Sakit 5 • Alpa 12 — ketuk untuk detail & tindak lanjut',
+                  maxLines: 2,
+                  style: TextStyle(fontSize: 10.3)),
+            ])),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: const Text('64.1%',
+              style: TextStyle(fontSize: 9.8, fontWeight: FontWeight.w900)),
+        ),
+      ]),
+      const SizedBox(height: 12),
+      Wrap(spacing: 7, runSpacing: 7, children: [
+        ChoiceChip(
+            label: const Text('Perlu Perhatian <90% (1)'),
+            selected: true,
+            onSelected: (_) {}),
+        ChoiceChip(
+            label: const Text('Hadir Terendah'),
+            selected: false,
+            onSelected: (_) {}),
+        ChoiceChip(
+            label: const Text('Tindak lanjut kehadiran'),
+            selected: false,
+            onSelected: (_) {}),
+      ]),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(
+            child: OutlinedButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.share_rounded, size: 17),
+                label: const Text('Bagikan Ringkasan',
+                    maxLines: 1, overflow: TextOverflow.ellipsis))),
+        const SizedBox(width: 8),
+        Expanded(
+            child: OutlinedButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.copy_rounded, size: 17),
+                label: const Text('Salin Ringkasan',
+                    maxLines: 1, overflow: TextOverflow.ellipsis))),
+      ]),
+      const SizedBox(height: 12),
+      const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+            flex: 2,
+            child: Text('Hadir / Izin / Sakit / Alpa',
+                style: TextStyle(fontSize: 11))),
+        Expanded(
+            flex: 3,
+            child: Text('80 / 3 / 5 / 12',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800))),
+      ]),
+    ]);
+
 void main() {
   for (final width in [320.0, 360.0, 412.0]) {
     for (final scale in [1.0, 1.3]) {
@@ -414,6 +485,8 @@ void main() {
                   _threeButtons(),
                   const SizedBox(height: 16),
                   _semangatStrip(),
+                  const SizedBox(height: 16),
+                  _waliComponents(),
                   const SizedBox(height: 16),
                   _chipsAndDialog(),
                 ]),

@@ -114,8 +114,10 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
   semua kelas + grafik mingguan dari `/principal/*`, menu Pantau
   Sekolah + Buat Pengumuman, Live Jadwal 3 kelas, piket, Izin
   Siswa, Laporan Kelas. Dashboard admin: ringkasan `/admin/summary`
-  + menu Layanan Admin lengkap. Wali kelas (`is_homeroom`): menu
-  Kelas Saya di dashboard guru + Profil.
+  + menu Layanan Admin lengkap. Wali kelas (`is_homeroom`):
+  dashboard khusus Wali Kelas (kelas, rata-rata hadir, izin,
+  kontak orang tua, siswa <90%) + menu Kelas Saya di dashboard
+  guru + Profil.
 
 ## Kompatibilitas Flutter Sandi — wajib
 
@@ -279,3 +281,21 @@ Aturan wajib setiap mengubah tampilan:
    login sampai dashboard, screenshot ke Sandi, push hanya setelah
    Sandi setuju. Batas jujur: tes meniru ukuran komponen asli;
    pembuktian akhir tetap di HP Android Sandi sesudah pull+build.
+
+## Wali kelas lanjutan (2026-12-18)
+
+- Halaman Kelas Saya: Daftar Perhatian (<90% urut terendah, ketuk =
+  detail siswa), grafik kehadiran kelas agregat + ringkasan izin
+  semester, urutan siswa Nama/Hadir Terendah/Tertinggi, Bagikan/
+  Salin Ringkasan kelas teks, template pesan WA orang tua
+  (Kehadiran/Izin-Sakit/Apresiasi/Umum; Kirim WA hanya aktif bila
+  `parent_phone` terisi, Salin selalu bisa), detail siswa ringkas
+  (hadir/izin/sakit/alpa, orang tua, HP), catatan cepat (isian awal
+  catatan, tetap tombol Simpan), pengingat tindak lanjut lokal
+  besok 07.00 (`ReminderService.scheduleOne`, kind `wali`, TIDAK
+  menghapus pengingat lain — jangan pakai scheduleAll untuk ini).
+- Data orang tua/wali lengkap + API kontrol admin + akun admin
+  contoh: diminta di `API_REQUEST.md` bagian 2–3; prompt siap salin
+  untuk Antigravity Sandi ada di luar repo. Menu admin aplikasi
+  sudah tersambung `/admin/*`, jalur positif belum teruji sampai
+  akun admin contoh ada.

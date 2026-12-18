@@ -1,18 +1,23 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/reminder_service.dart';
 import 'api_features_screen.dart';
 
 /// Layar API kepala sekolah / wali kelas / admin — endpoint
 /// /principal/*, /homeroom/*, /admin/* terverifikasi hidup
 /// 2026-12-18 (peran salah 403, tanpa token 401, POST kosong 422).
-/// Jalur positif wali kelas + admin belum bisa dites karena akun
-/// contoh wali kelas aktif dan admin belum ada; parsing dibuat
-/// tahan bentuk data sesuai API_REQUEST.md. Semua data asli,
-/// kosong ditampilkan jujur, tidak ada tombol pajangan.
+/// Jalur positif wali kelas terverifikasi 2026-12-18 dengan akun
+/// wali kelas aktif (TKJ XI, 16 siswa): /homeroom/class, students,
+/// attendance, notes GET hidup, POST catatan kosong 422. Admin
+/// belum dites jalur positifnya. Semua data asli, kosong
+/// ditampilkan jujur, tidak ada tombol pajangan.
 
 Map<String, dynamic> _m(dynamic v) =>
     v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
@@ -511,6 +516,18 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
   Map<String, dynamic> cls = {};
   List<dynamic> students = [];
   List<dynamic> attendance = [];
+  final _search = TextEditingController();
+  bool _onlyAttention = false;
+
+  /// Urutan daftar siswa: nama | rendah (kehadiran terendah dulu) |
+  /// tinggi (kehadiran tertinggi dulu).
+  String _sort = 'nama';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Future<void> load() => run(() async {
@@ -518,8 +535,10 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
         final r = await Future.wait<dynamic>([
           ApiClient.instance.getHomeroomClass(),
           ApiClient.instance.getHomeroomStudents(),
+          // Semester berjalan kira-kira 6 bulan terakhir agar
+          // persen kehadiran bermakna, bukan hanya bulan ini.
           ApiClient.instance.getHomeroomAttendance(
-              startDate: _fmtDate(DateTime(now.year, now.month, 1)),
+              startDate: _fmtDate(DateTime(now.year, now.month - 5, 1)),
               endDate: _fmtDate(now)),
         ]);
         cls = _m(r[0]);
@@ -539,12 +558,324 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
     }
   }
 
+  double _pct(Map<String, dynamic> x) =>
+      double.tryParse('${x['attendance_percent'] ?? ''}') ?? 0;
+
+  Map<String, dynamic> _attOf(dynamic studentId) {
+    for (final a in attendance.map(_m)) {
+      if ('${a['student_id']}' == '$studentId') return a;
+    }
+    return {};
+  }
+
+  /// Ringkasan kelas teks dari data asli, untuk dibagikan/disalin
+  /// wali kelas (mis. ke grup guru/kepala sekolah).
+  String _summaryText() {
+    final list = students.map(_m).toList();
+    final avg = list.isEmpty
+        ? '-'
+        : '${(list.map(_pct).reduce((a, b) => a + b) / list.length).toStringAsFixed(1)}%';
+    final low = list.where((x) => _pct(x) > 0 && _pct(x) < 90).toList()
+      ..sort((a, b) => _pct(a).compareTo(_pct(b)));
+    final contacts =
+        list.where((x) => (x['parent_phone'] ?? '').toString().isNotEmpty).length;
+    final b = StringBuffer()
+      ..writeln('Ringkasan Wali Kelas ${cls['class_name'] ?? ''}')
+      ..writeln('Siswa: ${list.length} • Rata-rata hadir: $avg')
+      ..writeln('Izin menunggu persetujuan: ${cls['permissions_pending'] ?? 0}')
+      ..writeln('Kontak orang tua terisi: $contacts dari ${list.length}');
+    if (low.isEmpty) {
+      b.writeln('Kehadiran semua siswa di atas 90%. Alhamdulillah.');
+    } else {
+      b.writeln('Perlu perhatian (hadir di bawah 90%):');
+      for (final x in low) {
+        b.writeln('- ${x['student_name']} (${_pct(x).toStringAsFixed(1)}%)');
+      }
+    }
+    b.write('— Syafiiyah Mobile');
+    return b.toString();
+  }
+
+  Future<void> _copyText(String text, String msg) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    snack(msg);
+  }
+
+  /// Template pesan WhatsApp untuk orang tua. Tombol kirim hanya
+  /// aktif bila nomor orang tua ada di server; menyalin pesan
+  /// selalu bisa agar wali kelas tetap terbantu.
+  void _waTemplateSheet(Map<String, dynamic> s) {
+    final name = '${s['student_name'] ?? 'Siswa'}';
+    final parent = (s['parent_name'] ?? '').toString().trim();
+    final greet = parent.isEmpty
+        ? 'Assalamu’alaikum Bapak/Ibu,'
+        : 'Assalamu’alaikum Bapak/Ibu $parent,';
+    final pct = _pct(s).toStringAsFixed(1);
+    final templates = <String, String>{
+      'Kehadiran':
+          '$greet saya wali kelas ${cls['class_name'] ?? ''}. Kehadiran ananda $name semester ini $pct%. Mohon bantuan Bapak/Ibu agar ananda lebih rajin masuk. Terima kasih.',
+      'Izin / Sakit':
+          '$greet saya wali kelas ${cls['class_name'] ?? ''}. Bagaimana kabar ananda $name? Semoga lekas sehat dan bisa kembali belajar. Mohon kabari bila ada kendala.',
+      'Apresiasi':
+          '$greet saya wali kelas ${cls['class_name'] ?? ''}. Alhamdulillah ananda $name menunjukkan perkembangan yang baik di sekolah. Mohon dukungan Bapak/Ibu di rumah agar terus semangat.',
+      'Umum':
+          '$greet saya wali kelas ${cls['class_name'] ?? ''} dari ananda $name. Ada hal yang ingin saya sampaikan terkait ananda di sekolah. Terima kasih.',
+    };
+    var selected = 'Kehadiran';
+    final phone = (s['parent_phone'] ?? '').toString().trim();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              16, 14, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SingleChildScrollView(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Pesan WA Orang Tua — $name',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 7, runSpacing: 7, children: [
+                    for (final t in templates.keys)
+                      ChoiceChip(
+                        label: Text(t),
+                        selected: selected == t,
+                        onSelected: (_) => setSheet(() => selected = t),
+                      ),
+                  ]),
+                  const SizedBox(height: 10),
+                  _card(Text(templates[selected]!,
+                      style: const TextStyle(fontSize: 12, height: 1.35))),
+                  if (phone.isEmpty) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                        'Nomor HP orang tua belum terisi di server, jadi tombol Kirim WA belum aktif. Pesan tetap bisa disalin.',
+                        style: TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(
+                        child: OutlinedButton.icon(
+                            onPressed: () => _copyText(
+                                templates[selected]!, 'Pesan disalin'),
+                            icon: const Icon(Icons.copy_rounded, size: 16),
+                            label: const Text('Salin Pesan',
+                                maxLines: 1, overflow: TextOverflow.ellipsis))),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: ElevatedButton.icon(
+                            onPressed: phone.isEmpty
+                                ? null
+                                : () => _open(Uri.parse(
+                                    'https://wa.me/${_waNumber(phone)}?text=${Uri.encodeComponent(templates[selected]!)}')),
+                            icon: const Icon(Icons.chat_rounded, size: 16),
+                            label: const Text('Kirim WA',
+                                maxLines: 1, overflow: TextOverflow.ellipsis))),
+                  ]),
+                ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Pengingat tindak lanjut lokal besok pukul 07.00 di HP wali kelas.
+  Future<void> _followUpReminder(Map<String, dynamic> s) async {
+    final now = DateTime.now();
+    final when = DateTime(now.year, now.month, now.day + 1, 7);
+    final ok = await ReminderService.scheduleOne(ReminderItem(
+      id: 700000 + (_n(s['student_id']) % 90000),
+      title: 'Tindak Lanjut Wali Kelas',
+      body:
+          'Hubungi orang tua ${s['student_name'] ?? 'siswa'} (${cls['class_name'] ?? ''}), kehadiran ${_pct(s).toStringAsFixed(1)}%.',
+      when: when,
+      kind: 'wali',
+    ));
+    snack(ok
+        ? 'Pengingat tindak lanjut dipasang besok pukul 07.00'
+        : 'Pengingat belum bisa dipasang (cek izin/saklar pengingat di Profil)');
+  }
+
+  void _openNotes(Map<String, dynamic> s,
+      {String? initialNote, String? initialType}) {
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => HomeroomNotesScreen(
+              studentId: s['student_id'],
+              studentName: '${s['student_name'] ?? 'Siswa'}',
+              initialNote: initialNote,
+              initialType: initialType,
+            )));
+  }
+
+  /// Detail siswa ringkas dari data asli + jalan pintas tindakan.
+  void _studentDetailSheet(Map<String, dynamic> s) {
+    final att = _attOf(s['student_id']);
+    final phone = (s['parent_phone'] ?? '').toString().trim();
+    Widget row(String label, String value) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+                flex: 2,
+                child: Text(label,
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textSecondary))),
+            Expanded(
+                flex: 3,
+                child: Text(value,
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w800))),
+          ]),
+        );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+        child: SingleChildScrollView(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${s['student_name'] ?? '-'}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 10),
+                _card(Column(children: [
+                  row('NIS / Kelas',
+                      '${s['nis'] ?? '-'} • ${cls['class_name'] ?? '-'}'),
+                  row('Kehadiran', '${_pct(s).toStringAsFixed(1)}% semester ini'),
+                  row('Hadir / Izin / Sakit / Alpa',
+                      '${att['hadir'] ?? '-'} / ${att['izin'] ?? '-'} / ${att['sakit'] ?? '-'} / ${att['alpa'] ?? '-'}'),
+                  row('Rata-rata nilai', '${s['average_final_grade'] ?? 'belum ada'}'),
+                  row('Orang tua',
+                      (s['parent_name'] ?? '').toString().isEmpty
+                          ? 'belum terisi'
+                          : '${s['parent_name']}'),
+                  row('HP orang tua', phone.isEmpty ? 'belum terisi' : phone),
+                ])),
+                const SizedBox(height: 10),
+                const Text('Catatan cepat (tersimpan setelah tombol Simpan):',
+                    style: TextStyle(
+                        fontSize: 11, color: AppColors.textSecondary)),
+                const SizedBox(height: 7),
+                Wrap(spacing: 7, runSpacing: 7, children: [
+                  ActionChip(
+                      label: const Text('Tindak lanjut kehadiran'),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _openNotes(s,
+                            initialType: 'bimbingan',
+                            initialNote:
+                                'Perlu tindak lanjut kehadiran (${_pct(s).toStringAsFixed(1)}%): hubungi orang tua.');
+                      }),
+                  ActionChip(
+                      label: const Text('Prestasi hari ini'),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _openNotes(s,
+                            initialType: 'prestasi',
+                            initialNote: 'Prestasi/perkembangan baik: ');
+                      }),
+                  ActionChip(
+                      label: const Text('Perlu bimbingan'),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _openNotes(s,
+                            initialType: 'bimbingan',
+                            initialNote: 'Perlu bimbingan: ');
+                      }),
+                ]),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                      child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            _waTemplateSheet(s);
+                          },
+                          icon: const Icon(Icons.chat_rounded, size: 16),
+                          label: const Text('Pesan WA',
+                              maxLines: 1, overflow: TextOverflow.ellipsis))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: OutlinedButton.icon(
+                          onPressed: () => _followUpReminder(s),
+                          icon: const Icon(Icons.alarm_rounded, size: 16),
+                          label: const Text('Ingatkan Besok',
+                              maxLines: 1, overflow: TextOverflow.ellipsis))),
+                ]),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _openNotes(s);
+                      },
+                      icon: const Icon(Icons.note_alt_rounded, size: 16),
+                      label: const Text('Catatan Siswa',
+                          maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ),
+              ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final att = _m(cls['attendance_today']);
+    final q = _search.text.trim().toLowerCase();
+    double pctOf(Map<String, dynamic> x) =>
+        double.tryParse('${x['attendance_percent'] ?? ''}') ?? 0;
+    final shown = students.map(_m).where((x) {
+      final name = '${x['student_name'] ?? ''}'.toLowerCase();
+      final nis = '${x['nis'] ?? ''}';
+      if (q.isNotEmpty && !name.contains(q) && !nis.contains(q)) return false;
+      if (_onlyAttention && pctOf(x) >= 90) return false;
+      return true;
+    }).toList()
+      ..sort((a, b) {
+        if (_onlyAttention || _sort == 'rendah') {
+          return pctOf(a).compareTo(pctOf(b));
+        }
+        if (_sort == 'tinggi') return pctOf(b).compareTo(pctOf(a));
+        return '${a['student_name']}'.compareTo('${b['student_name']}');
+      });
+    final contacts = students
+        .map(_m)
+        .where((x) => (x['parent_phone'] ?? '').toString().isNotEmpty)
+        .length;
+    final lowCount =
+        students.map(_m).where((x) => pctOf(x) > 0 && pctOf(x) < 90).length;
     final attById = {
       for (final a in attendance.map(_m)) '${a['student_id']}': a
     };
+    // Agregat kehadiran kelas semester ini (data asli /homeroom/attendance).
+    int sumAtt(String k) =>
+        attendance.map(_m).fold(0, (acc, a) => acc + _n(a[k]));
+    final totHadir = sumAtt('hadir');
+    final totIzin = sumAtt('izin');
+    final totSakit = sumAtt('sakit');
+    final totAlpa = sumAtt('alpa');
+    final totAtt = totHadir + totIzin + totSakit + totAlpa;
+    final attention = students
+        .map(_m)
+        .where((x) => pctOf(x) > 0 && pctOf(x) < 90)
+        .toList()
+      ..sort((a, b) => pctOf(a).compareTo(pctOf(b)));
     return Scaffold(
       appBar: _appBar('Kelas Saya — Wali Kelas'),
       body: ResponsiveContent(
@@ -563,8 +894,10 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
                   AppColors.emeraldSoft),
               const SizedBox(width: 8),
               _kpi(
-                  '${_n(att['hadir'])}',
-                  'Hadir Hari Ini',
+                  students.isEmpty
+                      ? '-'
+                      : '${(students.map(_m).map(pctOf).reduce((a, b) => a + b) / students.length).toStringAsFixed(1)}%',
+                  'Rata-rata Hadir',
                   Icons.fact_check_rounded,
                   const Color(0xFF2563EB),
                   const Color(0xFFEFF6FF)),
@@ -605,33 +938,194 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
                       label: const Text('Nilai & Kehadiran',
                           maxLines: 1, overflow: TextOverflow.ellipsis))),
             ]),
-            _section('Siswa Kelas Saya', Icons.people_rounded),
-            if (students.isEmpty)
-              _card(const Text('Belum ada data siswa dari server.',
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: students.isEmpty
+                          ? null
+                          : () => Share.share(_summaryText(),
+                              subject:
+                                  'Ringkasan Wali Kelas ${cls['class_name'] ?? ''}'),
+                      icon: const Icon(Icons.share_rounded, size: 17),
+                      label: const Text('Bagikan Ringkasan',
+                          maxLines: 1, overflow: TextOverflow.ellipsis))),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: students.isEmpty
+                          ? null
+                          : () => _copyText(
+                              _summaryText(), 'Ringkasan kelas disalin'),
+                      icon: const Icon(Icons.copy_rounded, size: 17),
+                      label: const Text('Salin Ringkasan',
+                          maxLines: 1, overflow: TextOverflow.ellipsis))),
+            ]),
+            _section('Daftar Perhatian', Icons.warning_amber_rounded),
+            if (attention.isEmpty)
+              _card(const Text(
+                  'Alhamdulillah, kehadiran semua siswa di atas 90% semester ini.',
                   style: TextStyle(
                       fontSize: 11.5, color: AppColors.textSecondary)))
             else
-              for (final raw in students.map(_m)) ...[
+              _card(Column(children: [
+                for (final x in attention) ...[
+                  InkWell(
+                    onTap: () => _studentDetailSheet(x),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(children: [
+                        const Icon(Icons.person_search_rounded,
+                            size: 18, color: Color(0xFFDC2626)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Text('${x['student_name'] ?? '-'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900)),
+                              Text(
+                                  'Izin ${attById['${x['student_id']}']?['izin'] ?? '-'} • Sakit ${attById['${x['student_id']}']?['sakit'] ?? '-'} • Alpa ${attById['${x['student_id']}']?['alpa'] ?? '-'} — ketuk untuk detail & tindak lanjut',
+                                  maxLines: 2,
+                                  style: const TextStyle(
+                                      fontSize: 10.3,
+                                      color: AppColors.textSecondary)),
+                            ])),
+                        const SizedBox(width: 8),
+                        _chip('${pctOf(x).toStringAsFixed(1)}%',
+                            const Color(0xFFDC2626), const Color(0xFFFEF2F2)),
+                      ]),
+                    ),
+                  ),
+                ],
+              ])),
+            _section('Grafik Kehadiran Kelas', Icons.bar_chart_rounded),
+            _card(totAtt == 0
+                ? const Text('Belum ada rekap kehadiran semester ini.',
+                    style: TextStyle(
+                        fontSize: 11.5, color: AppColors.textSecondary))
+                : Column(children: [
+                    _barRow('Hadir', totHadir, totAtt, '$totHadir'),
+                    _barRow('Izin', totIzin, totAtt, '$totIzin'),
+                    _barRow('Sakit', totSakit, totAtt, '$totSakit'),
+                    _barRow('Alpa', totAlpa, totAtt, '$totAlpa'),
+                    const SizedBox(height: 2),
+                    Text(
+                        'Semester ini: izin $totIzin, sakit $totSakit, alpa $totAlpa dari $totAtt catatan. Izin menunggu persetujuan: ${cls['permissions_pending'] ?? 0}.',
+                        style: const TextStyle(
+                            fontSize: 10.8, color: AppColors.textSecondary)),
+                  ])),
+            if (contacts < students.length) ...[
+              const SizedBox(height: 8),
+              _card(Row(children: [
+                const Icon(Icons.contact_phone_rounded,
+                    size: 18, color: AppColors.goldDark),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(
+                        'Kontak orang tua baru terisi $contacts dari ${students.length} siswa di server. Tombol WhatsApp/telepon aktif otomatis setelah nomor HP orang tua diisi admin.',
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary))),
+              ])),
+            ],
+            if (cls['average_final_grade'] == null) ...[
+              const SizedBox(height: 8),
+              _card(const Row(children: [
+                Icon(Icons.bar_chart_rounded,
+                    size: 18, color: AppColors.emeraldMain),
+                SizedBox(width: 8),
+                Expanded(
+                    child: Text(
+                        'Rata-rata nilai kelas belum ada dari server. Nilai per mata pelajaran bisa dilihat di Nilai & Kehadiran.',
+                        style: TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary))),
+              ])),
+            ],
+            _section('Siswa Kelas Saya', Icons.people_rounded),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: _dec('Cari nama siswa / NIS').copyWith(
+                  prefixIcon: const Icon(Icons.search_rounded)),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 7, runSpacing: 7, children: [
+              ChoiceChip(
+                label: Text('Semua (${students.length})'),
+                selected: !_onlyAttention,
+                onSelected: (_) => setState(() => _onlyAttention = false),
+              ),
+              ChoiceChip(
+                label: Text('Perlu Perhatian <90% ($lowCount)'),
+                selected: _onlyAttention,
+                onSelected: (_) => setState(() => _onlyAttention = true),
+              ),
+            ]),
+            const SizedBox(height: 7),
+            Wrap(spacing: 7, runSpacing: 7, children: [
+              ChoiceChip(
+                label: const Text('Urut: Nama'),
+                selected: _sort == 'nama',
+                onSelected: (_) => setState(() => _sort = 'nama'),
+              ),
+              ChoiceChip(
+                label: const Text('Hadir Terendah'),
+                selected: _sort == 'rendah',
+                onSelected: (_) => setState(() => _sort = 'rendah'),
+              ),
+              ChoiceChip(
+                label: const Text('Hadir Tertinggi'),
+                selected: _sort == 'tinggi',
+                onSelected: (_) => setState(() => _sort = 'tinggi'),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            if (shown.isEmpty)
+              _card(const Text('Tidak ada siswa yang cocok dengan pencarian/saringan.',
+                  style: TextStyle(
+                      fontSize: 11.5, color: AppColors.textSecondary)))
+            else
+              for (final raw in shown) ...[
                 _card(Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
-                        CircleAvatar(
-                          radius: 19,
-                          backgroundColor: AppColors.emeraldSoft,
-                          child: Text(
-                              (raw['student_name'] ?? '?')
-                                  .toString()
-                                  .trim()
-                                  .split(' ')
-                                  .take(2)
-                                  .map((w) => w.isEmpty ? '' : w[0])
-                                  .join()
-                                  .toUpperCase(),
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.emeraldDeep)),
+                        ClipOval(
+                          child: CachedNetworkImage(
+                            imageUrl: ApiClient.resolveMediaUrl(
+                                raw['photo_url']?.toString()),
+                            width: 38,
+                            height: 38,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => Container(
+                                width: 38,
+                                height: 38,
+                                color: AppColors.emeraldSoft),
+                            errorWidget: (_, __, ___) => Container(
+                              width: 38,
+                              height: 38,
+                              color: AppColors.emeraldSoft,
+                              alignment: Alignment.center,
+                              child: Text(
+                                  (raw['student_name'] ?? '?')
+                                      .toString()
+                                      .trim()
+                                      .split(' ')
+                                      .take(2)
+                                      .map((w) => w.isEmpty ? '' : w[0])
+                                      .join()
+                                      .toUpperCase(),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.emeraldDeep)),
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 9),
                         Expanded(
@@ -664,14 +1158,9 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
                       Row(children: [
                         Expanded(
                             child: OutlinedButton.icon(
-                                onPressed: (raw['parent_phone'] ?? '')
-                                        .toString()
-                                        .isEmpty
-                                    ? null
-                                    : () => _open(Uri.parse(
-                                        'https://wa.me/${_waNumber(raw['parent_phone'].toString())}')),
+                                onPressed: () => _waTemplateSheet(raw),
                                 icon: const Icon(Icons.chat_rounded, size: 16),
-                                label: const Text('WhatsApp Ortu',
+                                label: const Text('WA Ortu',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis))),
                         const SizedBox(width: 7),
@@ -690,25 +1179,18 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
                         const SizedBox(width: 7),
                         Expanded(
                             child: OutlinedButton.icon(
-                                onPressed: () => Navigator.of(context)
-                                    .push(MaterialPageRoute(
-                                        builder: (_) => HomeroomNotesScreen(
-                                              studentId: raw['student_id'],
-                                              studentName:
-                                                  '${raw['student_name'] ?? 'Siswa'}',
-                                            ))),
-                                icon: const Icon(Icons.note_alt_rounded,
-                                    size: 16),
-                                label: const Text('Catatan',
+                                onPressed: () => _studentDetailSheet(raw),
+                                icon: const Icon(Icons.badge_rounded, size: 16),
+                                label: const Text('Detail',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis))),
                       ]),
                     ])),
                 const SizedBox(height: 8),
               ],
-            _section('Kehadiran Bulan Ini', Icons.calendar_month_rounded),
+            _section('Kehadiran Semester Ini', Icons.calendar_month_rounded),
             _card(attendance.isEmpty
-                ? const Text('Belum ada rekap kehadiran bulan ini.',
+                ? const Text('Belum ada rekap kehadiran semester ini.',
                     style: TextStyle(
                         fontSize: 11.5, color: AppColors.textSecondary))
                 : Column(children: [
@@ -732,8 +1214,16 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
 class HomeroomNotesScreen extends StatefulWidget {
   final dynamic studentId;
   final String studentName;
+
+  /// Isian awal dari catatan cepat (wali kelas tetap menekan Simpan).
+  final String? initialNote;
+  final String? initialType;
   const HomeroomNotesScreen(
-      {super.key, required this.studentId, required this.studentName});
+      {super.key,
+      required this.studentId,
+      required this.studentName,
+      this.initialNote,
+      this.initialType});
   @override
   State<HomeroomNotesScreen> createState() => _HomeroomNotesState();
 }
@@ -743,6 +1233,13 @@ class _HomeroomNotesState extends _LoadState<HomeroomNotesScreen> {
   final _note = TextEditingController();
   String _type = 'bimbingan';
   bool _saving = false;
+
+  @override
+  void initState() {
+    if (widget.initialNote != null) _note.text = widget.initialNote!;
+    if (widget.initialType != null) _type = widget.initialType!;
+    super.initState(); // _LoadState: mulai load()
+  }
 
   @override
   void dispose() {

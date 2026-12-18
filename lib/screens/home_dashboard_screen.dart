@@ -71,6 +71,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   bool _principalAttendanceLoaded = false;
   // Admin: ringkasan dari /admin/summary.
   Map<String, dynamic> _adminSummary = {};
+  // Wali kelas: kelas + siswa dari /homeroom/* (terverifikasi
+  // jalur positif 2026-12-18, TKJ XI 16 siswa).
+  Map<String, dynamic> _homeroomClass = {};
+  List<dynamic> _homeroomStudents = [];
+  bool _homeroomLoaded = false;
   // Mode offline: true bila data yang tampil dari cache terakhir.
   bool _offline = false;
   DateTime? _cachedAt;
@@ -261,6 +266,23 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             setState(() => _delegations = Map<String, dynamic>.from(d));
           }
         } catch (_) {}
+        if (_isWaliKelas) {
+          try {
+            final r = await Future.wait<dynamic>([
+              ApiClient.instance.getHomeroomClass(),
+              ApiClient.instance.getHomeroomStudents(),
+            ]);
+            if (mounted) {
+              setState(() {
+                _homeroomClass = r[0] as Map<String, dynamic>;
+                _homeroomStudents = r[1] as List<dynamic>;
+                _homeroomLoaded = true;
+              });
+            }
+          } catch (_) {
+            if (mounted) setState(() => _homeroomLoaded = true);
+          }
+        }
         if (_isPrincipal) {
           // Pantau sekolah dari /principal/*: ringkasan, kehadiran
           // semua kelas hari ini, dan rentang Senin s.d. hari ini

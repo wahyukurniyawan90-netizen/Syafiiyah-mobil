@@ -705,8 +705,8 @@ class ApiClient {
 
   // ---- Kepala sekolah / wali kelas / admin (hidup 2026-12-18) ----
   // Dicek nyata: peran salah 403 JSON, tanpa token 401, POST kosong
-  // 422. Akun admin contoh + akun wali kelas aktif belum ada untuk
-  // tes jalur positifnya; bentuk data mengikuti API_REQUEST.md.
+  // 422. Jalur positif wali kelas terverifikasi 2026-12-18 (kelas,
+  // siswa, kehadiran, catatan); admin belum ada akun contohnya.
 
   Future<Map<String, dynamic>> getPrincipalSummary({String? date}) async {
     final data = await _request('GET', '/principal/summary',

@@ -100,6 +100,9 @@ extension _TeacherView on _HomeDashboardScreenState {
             tp: tp,
             smt: smt,
             journals: '${counts['journals'] ?? 0}',
+            roleLabel: _isWaliKelas
+                ? 'Wali Kelas ${teacher['homeroom_class_name'] ?? _homeroomClass['class_name'] ?? ''} • Kode $code'
+                : null,
           ),
           if (_error != null) _errorBanner(_error!),
           if (_loading)
@@ -118,6 +121,10 @@ extension _TeacherView on _HomeDashboardScreenState {
             child: _semangatStripForRole(),
           ),
           const SizedBox(height: 8),
+          if (_isWaliKelas) ...[
+            _homeroomDashboardSection(),
+            const SizedBox(height: 9),
+          ],
           _liveScheduleCard(sessions),
           const SizedBox(height: 9),
           Padding(
@@ -266,9 +273,19 @@ extension _TeacherView on _HomeDashboardScreenState {
             ]),
           ),
           // Layanan guru
-          _tSection('Layanan Guru', Icons.apps_rounded),
+          _tSection(_isWaliKelas ? 'Layanan Guru & Wali Kelas' : 'Layanan Guru', Icons.apps_rounded),
           _tCard(
               _menuGrid([
+                if (_isWaliKelas)
+                  _quickMenuTile(
+                      'Kelas Saya',
+                      Icons.groups_rounded,
+                      const Color(0xFF0B5D47),
+                      () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const HomeroomScreen())),
+                      badge: _homeroomStudents.isEmpty
+                          ? null
+                          : '${_homeroomStudents.length}'),
                 _quickMenuTile(
                     'Ruang Mengajar',
                     Icons.cast_for_education_rounded,
@@ -326,13 +343,6 @@ extension _TeacherView on _HomeDashboardScreenState {
                     const Color(0xFFBE185D),
                     () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const TeacherClassReportScreen()))),
-                if (_isWaliKelas)
-                  _quickMenuTile(
-                      'Kelas Saya',
-                      Icons.groups_rounded,
-                      const Color(0xFF0B5D47),
-                      () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => const HomeroomScreen()))),
                 _quickMenuTile(
                     'AI Guru',
                     Icons.auto_awesome,
@@ -602,6 +612,129 @@ extension _TeacherView on _HomeDashboardScreenState {
           ),
         ],
       ),
+    );
+  }
+
+
+  /// Dashboard khusus wali kelas: ringkasan kelas wali dari
+  /// /homeroom/* data asli (jumlah siswa, rata-rata kehadiran,
+  /// siswa perlu perhatian <90%, izin menunggu, kontak orang tua).
+  Widget _homeroomDashboardSection() {
+    final cls = _homeroomClass;
+    final students = _homeroomStudents.map(_tMap).toList();
+    double pctOf(Map<String, dynamic> s) =>
+        double.tryParse('${s['attendance_percent'] ?? ''}') ?? 0;
+    final withPct = students.where((s) => pctOf(s) > 0).toList();
+    final avg = withPct.isEmpty
+        ? 0.0
+        : withPct.map(pctOf).reduce((a, b) => a + b) / withPct.length;
+    final attention = [...withPct]..sort((a, b) => pctOf(a).compareTo(pctOf(b)));
+    final low = attention.where((s) => pctOf(s) < 90).toList();
+    final contacts =
+        students.where((s) => (s['parent_phone'] ?? '').toString().isNotEmpty).length;
+    final className =
+        '${cls['class_name'] ?? _tMap(_user['teacher'])['homeroom_class_name'] ?? 'Kelas Saya'}';
+    void openHomeroom() => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const HomeroomScreen()));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _tSection('Wali Kelas — $className', Icons.groups_rounded,
+            trailing: TextButton(
+              onPressed: openHomeroom,
+              child: const Text('Buka Kelas Saya',
+                  style: TextStyle(
+                      fontSize: 10.8, fontWeight: FontWeight.w900)),
+            )),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            _kpiBox(
+                icon: Icons.groups_rounded,
+                value: '${cls['student_count'] ?? students.length}',
+                label: 'Siswa Kelas Saya',
+                bg: AppColors.emeraldSoft,
+                fg: AppColors.emeraldDeep,
+                onTap: openHomeroom),
+            const SizedBox(width: 8),
+            _kpiBox(
+                icon: Icons.fact_check_rounded,
+                value: avg == 0 ? '-' : '${avg.toStringAsFixed(1)}%',
+                label: 'Rata-rata Hadir',
+                bg: const Color(0xFFEFF6FF),
+                fg: const Color(0xFF2563EB),
+                onTap: openHomeroom),
+            const SizedBox(width: 8),
+            _kpiBox(
+                icon: Icons.event_busy_rounded,
+                value: '${cls['permissions_pending'] ?? 0}',
+                label: 'Izin Menunggu',
+                bg: const Color(0xFFECFEFF),
+                fg: const Color(0xFF0891B2),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const TeacherPermissionsScreen()))),
+            const SizedBox(width: 8),
+            _kpiBox(
+                icon: Icons.contact_phone_rounded,
+                value: '$contacts/${students.length}',
+                label: 'Kontak Ortu Ada',
+                bg: const Color(0xFFFFFBEB),
+                fg: AppColors.goldDark,
+                onTap: openHomeroom),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        _tCard(
+          !_homeroomLoaded
+              ? const Text('Memuat data kelas wali…',
+                  style: TextStyle(
+                      fontSize: 11.5, color: AppColors.textSecondary))
+              : Column(children: [
+                  _attentionRow(
+                    Icons.warning_amber_rounded,
+                    low.isEmpty
+                        ? 'Kehadiran kelas aman, tidak ada di bawah 90%'
+                        : '${low.length} siswa kehadirannya di bawah 90%',
+                    low.isEmpty
+                        ? 'Tetap pantau catatan dan izin siswa'
+                        : 'Terendah: ${low.first['student_name']} • ${pctOf(low.first).toStringAsFixed(1)}% — ketuk untuk bimbingan/catatan',
+                    openHomeroom,
+                  ),
+                  const Divider(height: 18),
+                  _attentionRow(
+                    Icons.family_restroom_rounded,
+                    contacts == students.length
+                        ? 'Kontak orang tua lengkap'
+                        : 'Kontak orang tua belum lengkap ($contacts dari ${students.length})',
+                    contacts == students.length
+                        ? 'WhatsApp/telepon orang tua siap dari Kelas Saya'
+                        : 'Nomor HP orang tua masih kosong di server, tombol hubungi aktif setelah data diisi',
+                    openHomeroom,
+                  ),
+                  const Divider(height: 18),
+                  Row(children: [
+                    Expanded(
+                        child: OutlinedButton.icon(
+                            onPressed: openHomeroom,
+                            icon: const Icon(Icons.people_rounded, size: 16),
+                            label: const Text('Siswa & Catatan',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis))),
+                    const SizedBox(width: 7),
+                    Expanded(
+                        child: OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                    builder: (_) =>
+                                        const TeacherClassReportScreen())),
+                            icon: const Icon(Icons.bar_chart_rounded, size: 16),
+                            label: const Text('Nilai & Hadir',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis))),
+                  ]),
+                ]),
+        ),
+      ],
     );
   }
 
