@@ -226,9 +226,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                                     borderRadius: BorderRadius.circular(18),
                                   ),
                                   child: Text(
-                                    _isStudent
-                                        ? 'TUTOR 24/7'
-                                        : 'AI AKTIF',
+                                    _isStudent ? 'TUTOR 24/7' : 'AI AKTIF',
                                     style: TextStyle(
                                       color: _isStudent
                                           ? AppColors.emeraldDark
@@ -265,7 +263,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
               ),
               const SizedBox(height: 8),
               SizedBox(
-                height: 38,
+                height: 48,
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   scrollDirection: Axis.horizontal,

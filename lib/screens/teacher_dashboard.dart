@@ -271,7 +271,9 @@ extension _TeacherView on _HomeDashboardScreenState {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 9,
             crossAxisSpacing: 8,
-            childAspectRatio: 0.82,
+            // Anti-overflow label 2 baris (foto HP Sandi: 0.652px):
+            // rasio lebih tinggi = ruang aman, bukan pas-pasan.
+            childAspectRatio: 0.72,
             children: [
               _quickMenuTile(
                   'Ruang Mengajar',
@@ -329,6 +331,13 @@ extension _TeacherView on _HomeDashboardScreenState {
                   const Color(0xFFBE185D),
                   () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const TeacherClassReportScreen()))),
+              if (_isWaliKelas)
+                _quickMenuTile(
+                    'Kelas Saya',
+                    Icons.groups_rounded,
+                    const Color(0xFF0B5D47),
+                    () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const HomeroomScreen()))),
               _quickMenuTile('AI Guru', Icons.auto_awesome,
                   const Color(0xFF0B5D47), () => AiAssistantSheet.show(context),
                   badge: 'PRO'),
@@ -696,37 +705,39 @@ extension _TeacherView on _HomeDashboardScreenState {
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 9, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(colors: [
-                                        AppColors.goldLight,
-                                        AppColors.goldMain,
-                                      ]),
-                                      borderRadius: BorderRadius.circular(18),
-                                      border: Border.all(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.55),
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: AppColors.goldMain
-                                              .withValues(alpha: 0.35),
-                                          blurRadius: 7,
-                                          offset: const Offset(0, 2),
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 9, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(colors: [
+                                          AppColors.goldLight,
+                                          AppColors.goldMain,
+                                        ]),
+                                        borderRadius: BorderRadius.circular(18),
+                                        border: Border.all(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.55),
                                         ),
-                                      ],
-                                    ),
-                                    child: Text(
-                                      roleLabel ?? 'Pendidik • Kode $code',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: AppColors.emeraldDark,
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.3,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppColors.goldMain
+                                                .withValues(alpha: 0.35),
+                                            blurRadius: 7,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        roleLabel ?? 'Pendidik • Kode $code',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: AppColors.emeraldDark,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.3,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1013,8 +1024,8 @@ extension _TeacherView on _HomeDashboardScreenState {
             ),
           ),
           const SizedBox(height: 3),
-          SizedBox(
-            height: 24,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 30),
             child: Text(
               shortSubject(r.item),
               textAlign: TextAlign.center,
@@ -1028,8 +1039,8 @@ extension _TeacherView on _HomeDashboardScreenState {
             ),
           ),
           const SizedBox(height: 1),
-          SizedBox(
-            height: 19,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 26),
             child: Text(
               shortTeacher(r.item),
               textAlign: TextAlign.center,
@@ -1043,8 +1054,8 @@ extension _TeacherView on _HomeDashboardScreenState {
             ),
           ),
           const SizedBox(height: 2),
-          SizedBox(
-            height: 19,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 24),
             child: Text(
               'Jam ke-$periods\n${r.item['start_time'] ?? ''}–${r.item['end_time'] ?? ''}',
               textAlign: TextAlign.center,

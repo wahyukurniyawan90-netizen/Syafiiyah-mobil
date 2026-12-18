@@ -15,6 +15,7 @@ import 'academic_module_screen.dart';
 import 'api_features_screen.dart';
 import 'documents_screen.dart';
 import 'learning_report_screen.dart';
+import 'role_api_screen.dart';
 import 'smart_tools_screen.dart';
 
 part 'student_dashboard.dart';
@@ -62,11 +63,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Timer? _liveTimer;
   Map<String, dynamic> _teacherDuty = {};
   Map<String, dynamic> _delegations = {};
-  // Kepala sekolah: kehadiran kelas hari ini + grafik mingguan dari
-  // /teacher/classes + /teacher/classes/{id}/attendance (API hidup).
+  // Kepala sekolah: ringkasan + jurnal semua guru + kehadiran semua
+  // kelas dari /principal/* (terverifikasi hidup 2026-12-18).
+  Map<String, dynamic> _principalSummary = {};
   List<Map<String, dynamic>> _principalAttendanceToday = [];
   List<Map<String, dynamic>> _principalWeekAttendance = [];
   bool _principalAttendanceLoaded = false;
+  // Admin: ringkasan dari /admin/summary.
+  Map<String, dynamic> _adminSummary = {};
   // Mode offline: true bila data yang tampil dari cache terakhir.
   bool _offline = false;
   DateTime? _cachedAt;
@@ -258,75 +262,66 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           }
         } catch (_) {}
         if (_isPrincipal) {
-          // Kehadiran semua kelas yang terhubung ke akun kepala
-          // sekolah (hari ini + Senin s.d. hari ini untuk grafik).
+          // Pantau sekolah dari /principal/*: ringkasan, kehadiran
+          // semua kelas hari ini, dan rentang Senin s.d. hari ini
+          // untuk grafik mingguan.
           try {
             String fmt(DateTime d) =>
                 '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-            final classesRaw = await ApiClient.instance.getTeacherClasses();
-            final seen = <String>{};
-            final classes = <Map<String, dynamic>>[];
-            for (final raw in classesRaw) {
-              if (raw is! Map) continue;
-              final c = Map<String, dynamic>.from(raw);
-              if (seen.add('${c['id']}')) classes.add(c);
-            }
-            final now = DateTime.now();
-            final monday = now.subtract(Duration(days: now.weekday - 1));
-            final days = [
-              for (var i = 0; i < now.weekday && i < 6; i++)
-                monday.add(Duration(days: i))
-            ];
             int numOf(dynamic v) =>
                 v is num ? v.round() : int.tryParse('${v ?? ''}') ?? 0;
-            final todayRows = <Map<String, dynamic>>[];
-            final weekRows = <Map<String, dynamic>>[];
-            final allResults = await Future.wait([
-              for (final day in days)
-                for (final c in classes)
-                  ApiClient.instance
-                      .getTeacherClassAttendance(c['id'], fmt(day))
-                      .catchError((_) => <String, dynamic>{}),
+            final now = DateTime.now();
+            final monday = now.subtract(Duration(days: now.weekday - 1));
+            final results = await Future.wait<dynamic>([
+              ApiClient.instance.getPrincipalSummary(),
+              ApiClient.instance.getPrincipalAttendance(),
+              ApiClient.instance.getPrincipalAttendance(
+                  startDate: fmt(monday), endDate: fmt(now)),
             ]);
-            var resultIndex = 0;
-            for (final day in days) {
-              var present = 0;
-              var total = 0;
-              final results =
-                  allResults.sublist(resultIndex, resultIndex + classes.length);
-              resultIndex += classes.length;
-              for (var i = 0; i < classes.length; i++) {
-                final att = results[i];
-                final summary = att['summary'] is Map
-                    ? Map<String, dynamic>.from(att['summary'] as Map)
-                    : <String, dynamic>{};
-                final students =
-                    att['students'] is List ? att['students'] as List : [];
-                final p = numOf(summary['present']) + numOf(summary['late']);
-                final t = students.isNotEmpty
-                    ? students.length
-                    : numOf(summary['present']) +
-                        numOf(summary['sick']) +
-                        numOf(summary['permit']) +
-                        numOf(summary['late']) +
-                        numOf(summary['absent']);
-                present += p;
-                total += t;
-                if (fmt(day) == fmt(now)) {
-                  todayRows.add({
-                    'class_name': classes[i]['class_name'] ?? 'Kelas',
-                    'present': p,
-                    'sick': numOf(summary['sick']),
-                    'permit': numOf(summary['permit']),
-                    'absent': numOf(summary['absent']),
-                    'total': t,
-                  });
-                }
-              }
-              weekRows.add({'date': day, 'present': present, 'total': total});
+            List<Map<String, dynamic>> classesOf(dynamic d) {
+              final list = d is Map && d['classes'] is List
+                  ? d['classes'] as List
+                  : d is List
+                      ? d
+                      : const [];
+              return list
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList();
             }
+
+            final todayRows = [
+              for (final c in classesOf(results[1]))
+                {
+                  'class_name': c['class_name'] ?? 'Kelas',
+                  'present': numOf(c['hadir']),
+                  'sick': numOf(c['sakit']),
+                  'permit': numOf(c['izin']),
+                  'absent': numOf(c['alpa']),
+                  'total': numOf(c['total']),
+                }
+            ];
+            // Grafik mingguan: kelompokkan rentang per tanggal bila
+            // server mengirim field date; bila tidak, grafik kosong
+            // dan tidak ditampilkan (jujur, bukan karangan).
+            final byDate = <String, Map<String, dynamic>>{};
+            for (final c in classesOf(results[2])) {
+              final date = (c['date'] ?? '').toString();
+              final day = DateTime.tryParse(date);
+              if (day == null) continue;
+              final row = byDate.putIfAbsent(
+                  fmt(day), () => {'date': day, 'present': 0, 'total': 0});
+              row['present'] = (row['present'] as int) + numOf(c['hadir']);
+              row['total'] = (row['total'] as int) + numOf(c['total']);
+            }
+            final weekRows = byDate.values.toList()
+              ..sort((a, b) =>
+                  (a['date'] as DateTime).compareTo(b['date'] as DateTime));
             if (mounted) {
               setState(() {
+                _principalSummary = results[0] is Map
+                    ? Map<String, dynamic>.from(results[0] as Map)
+                    : {};
                 _principalAttendanceToday = todayRows;
                 _principalWeekAttendance = weekRows;
                 _principalAttendanceLoaded = true;
@@ -371,6 +366,22 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               _weekJournalFilled = filled;
               _weekJournalTotal = total;
               _weekJournalLoaded = true;
+            });
+          }
+        } catch (_) {}
+      }
+      if (_role == 'admin') {
+        try {
+          final r = await Future.wait<dynamic>([
+            ApiClient.instance.getAdminSummary(),
+            ApiClient.instance.getAnnouncements(),
+            ApiClient.instance.getAgenda(),
+          ]);
+          if (mounted) {
+            setState(() {
+              _adminSummary = r[0] as Map<String, dynamic>;
+              _announcements = r[1] as List<dynamic>;
+              _agenda = r[2] as List<dynamic>;
             });
           }
         } catch (_) {}
@@ -1192,6 +1203,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               const SizedBox(height: 6),
               Text(
                 value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
@@ -1257,8 +1271,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 46,
-                height: 46,
+                // 42 (bukan 46): ruang aman label 2 baris di grid.
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(16),
@@ -1270,7 +1285,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ),
                   ],
                 ),
-                child: Icon(icon, color: Colors.white, size: 24),
+                child: Icon(icon, color: Colors.white, size: 22),
               ),
               if (badge != null)
                 Positioned(
@@ -1297,7 +1312,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             label,
             textAlign: TextAlign.center,

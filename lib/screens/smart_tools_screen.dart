@@ -60,6 +60,8 @@ class SearchEntry {
 
 AppBar _toolsAppBar(String title) => AppBar(
       title: Text(title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
       flexibleSpace: Container(
         decoration: const BoxDecoration(
@@ -248,7 +250,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
 
   Widget _dayCell(int day, DateTime today) {
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    if (day < 1 || day > daysInMonth) return const SizedBox(height: 42);
+    if (day < 1 || day > daysInMonth) return const SizedBox(height: 48);
     final date = DateTime(_month.year, _month.month, day);
     final has = _filtered.any((e) => _sameDay(e.date, date));
     final selected = _sameDay(date, _selected);
@@ -257,7 +259,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
       onTap: () => setState(() => _selected = date),
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        height: 42,
+        constraints: const BoxConstraints(minHeight: 48),
         margin: const EdgeInsets.all(1.5),
         decoration: BoxDecoration(
           color: selected ? AppColors.emeraldDeep : null,

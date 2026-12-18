@@ -150,7 +150,9 @@ class _MainShellState extends State<MainShell> {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  height: 66,
+                  // minHeight (bukan tinggi tetap): label menu bawah ikut
+                  // tumbuh saat huruf HP dibesarkan, anti-overflow.
+                  constraints: const BoxConstraints(minHeight: 66),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -166,11 +168,17 @@ class _MainShellState extends State<MainShell> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _navItem(0, Icons.home_rounded, 'Beranda'),
-                      _navItem(1, Icons.calendar_month_rounded, 'Jadwal'),
+                      Expanded(
+                          child: _navItem(0, Icons.home_rounded, 'Beranda')),
+                      Expanded(
+                          child: _navItem(
+                              1, Icons.calendar_month_rounded, 'Jadwal')),
                       if (_isTeacher || _isStudent) const SizedBox(width: 56),
-                      _navItem(2, Icons.notifications_rounded, 'Notifikasi'),
-                      _navItem(3, Icons.person_rounded, 'Profil'),
+                      Expanded(
+                          child: _navItem(
+                              2, Icons.notifications_rounded, 'Notifikasi')),
+                      Expanded(
+                          child: _navItem(3, Icons.person_rounded, 'Profil')),
                     ],
                   ),
                 ),

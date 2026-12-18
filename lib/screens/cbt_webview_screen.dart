@@ -43,7 +43,10 @@ class _CbtWebViewScreenState extends State<CbtWebViewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: Text(widget.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         actions: [
           IconButton(
             tooltip: 'Kembali',
@@ -74,7 +77,8 @@ class _CbtWebViewScreenState extends State<CbtWebViewScreen> {
                 child: LinearProgressIndicator(
                   value: _progress / 100,
                   backgroundColor: AppColors.emeraldDark,
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppColors.goldLight),
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(AppColors.goldLight),
                 ),
               )
             : null,

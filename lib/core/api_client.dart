@@ -524,10 +524,9 @@ class ApiClient {
   }
 
   /// Edit data diri yang boleh diubah pengguna sendiri (email, no HP).
-  /// API `POST /profile` diminta di API_REQUEST.md bagian 6; sampai
-  /// server menyediakannya, panggilan ini gagal jujur dan aplikasi
-  /// menampilkan bahwa data belum tersimpan (bukan pura-pura berhasil).
-  /// Field resmi sekolah (nama, NIP, kode guru, kelas, NIS) TIDAK
+  /// `POST /profile` terverifikasi hidup 2026-12-18 (validasi 422
+  /// untuk email/no HP salah; field resmi sekolah diabaikan server).
+  /// Field resmi sekolah (nama, NUPTK, kode guru, kelas, NIS) TIDAK
   /// dikirim dari aplikasi.
   Future<Map<String, dynamic>> updateProfile({
     required String email,
@@ -702,6 +701,184 @@ class ApiClient {
         fileField: attachmentBytes != null ? 'attachment' : null,
         fileBytes: attachmentBytes,
         fileName: attachmentName);
+  }
+
+  // ---- Kepala sekolah / wali kelas / admin (hidup 2026-12-18) ----
+  // Dicek nyata: peran salah 403 JSON, tanpa token 401, POST kosong
+  // 422. Akun admin contoh + akun wali kelas aktif belum ada untuk
+  // tes jalur positifnya; bentuk data mengikuti API_REQUEST.md.
+
+  Future<Map<String, dynamic>> getPrincipalSummary({String? date}) async {
+    final data = await _request('GET', '/principal/summary',
+        query: date != null ? {'date': date} : null);
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<List<dynamic>> getPrincipalJournals(
+      {String? date, String? startDate, String? endDate}) async {
+    final data = await _request('GET', '/principal/journals', query: {
+      if (date != null) 'date': date,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+    });
+    return data is List ? data : [];
+  }
+
+  Future<dynamic> getPrincipalAttendance(
+      {String? date, String? startDate, String? endDate}) {
+    return _request('GET', '/principal/attendance', query: {
+      if (date != null) 'date': date,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+    });
+  }
+
+  Future<void> createPrincipalAnnouncement({
+    required String title,
+    required String body,
+    String audience = 'semua',
+    String? expiresAt,
+  }) async {
+    await _request('POST', '/principal/announcements', body: {
+      'title': title.trim(),
+      'body': body.trim(),
+      'audience': audience,
+      'expires_at': expiresAt,
+    });
+  }
+
+  Future<Map<String, dynamic>> getHomeroomClass() async {
+    final data = await _request('GET', '/homeroom/class');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<List<dynamic>> getHomeroomStudents() async {
+    final data = await _request('GET', '/homeroom/students');
+    return data is List ? data : [];
+  }
+
+  Future<List<dynamic>> getHomeroomStudentNotes(dynamic studentId) async {
+    final data = await _request('GET', '/homeroom/students/$studentId/notes');
+    return data is List ? data : [];
+  }
+
+  Future<void> createHomeroomStudentNote(
+      dynamic studentId, String type, String note) async {
+    await _request('POST', '/homeroom/students/$studentId/notes',
+        body: {'type': type, 'note': note.trim()});
+  }
+
+  Future<List<dynamic>> getHomeroomAttendance(
+      {String? startDate, String? endDate}) async {
+    final data = await _request('GET', '/homeroom/attendance', query: {
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+    });
+    return data is List ? data : [];
+  }
+
+  Future<Map<String, dynamic>> getAdminSummary() async {
+    final data = await _request('GET', '/admin/summary');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<List<dynamic>> getAdminUsers(
+      {String? role, String? search, int page = 1, int perPage = 50}) async {
+    final data = await _request('GET', '/admin/users', query: {
+      if (role != null && role.isNotEmpty) 'role': role,
+      if (search != null && search.isNotEmpty) 'search': search,
+      'page': '$page',
+      'per_page': '$perPage',
+    });
+    return data is List ? data : [];
+  }
+
+  Future<void> createAdminAnnouncement({
+    required String title,
+    required String body,
+    String audience = 'semua',
+    String? expiresAt,
+  }) async {
+    await _request('POST', '/admin/announcements', body: {
+      'title': title.trim(),
+      'body': body.trim(),
+      'audience': audience,
+      'expires_at': expiresAt,
+    });
+  }
+
+  Future<void> createAdminAgenda({
+    required String title,
+    required String location,
+    required String startAt,
+    required String endAt,
+    String description = '',
+  }) async {
+    await _request('POST', '/admin/agenda', body: {
+      'title': title.trim(),
+      'location': location.trim(),
+      'start_at': startAt,
+      'end_at': endAt,
+      'description': description.trim(),
+    });
+  }
+
+  Future<List<dynamic>> getAdminDocuments() async {
+    final data = await _request('GET', '/admin/documents');
+    return data is List ? data : [];
+  }
+
+  Future<void> uploadAdminDocument({
+    required dynamic studentId,
+    required String title,
+    required String type,
+    required List<int> fileBytes,
+    required String fileName,
+  }) async {
+    await _multipart('/admin/documents',
+        fields: {
+          'student_id': '$studentId',
+          'title': title.trim(),
+          'type': type,
+        },
+        fileField: 'file',
+        fileBytes: fileBytes,
+        fileName: fileName);
+  }
+
+  Future<Map<String, dynamic>> getAdminPayments(
+      {dynamic classId, String? status}) async {
+    final data = await _request('GET', '/admin/payments', query: {
+      if (classId != null) 'class_id': '$classId',
+      if (status != null && status.isNotEmpty) 'status': status,
+    });
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<Map<String, dynamic>> getAdminAppVersion() async {
+    final data = await _request('GET', '/admin/app-version');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<void> updateAdminAppVersion({
+    required String latestVersion,
+    required String minVersion,
+    required String updateMessage,
+    required bool forceUpdate,
+  }) async {
+    await _request('POST', '/admin/app-version', body: {
+      'latest_version': latestVersion.trim(),
+      'min_version': minVersion.trim(),
+      'update_message': updateMessage.trim(),
+      'force_update': forceUpdate,
+    });
+  }
+
+  Future<List<dynamic>> getAdminCrashReports(
+      {int page = 1, int perPage = 50}) async {
+    final data = await _request('GET', '/admin/crash-reports',
+        query: {'page': '$page', 'per_page': '$perPage'});
+    return data is List ? data : [];
   }
 
   Future<void> reportCrash({

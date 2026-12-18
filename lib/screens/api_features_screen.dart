@@ -123,6 +123,8 @@ Widget _errorState(String error, VoidCallback retry) => ListView(
 
 AppBar _appBar(String title) => AppBar(
       title: Text(title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
     );
 

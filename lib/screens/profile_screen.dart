@@ -18,6 +18,7 @@ import 'learning_report_screen.dart';
 import 'login_screen.dart';
 import 'notifications_screen.dart';
 import 'qr_attendance_screen.dart';
+import 'role_api_screen.dart';
 import 'schedule_screen.dart';
 
 /// Profil & Akun — kompak, menu berkelompok, semua berfungsi data asli.
@@ -500,14 +501,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SizedBox(
-                            width: 128,
+                          Expanded(
+                            flex: 2,
                             child: Text(dataDiri[i].$1,
                                 style: const TextStyle(
                                     fontSize: 11,
                                     color: AppColors.textSecondary)),
                           ),
                           Expanded(
+                            flex: 3,
                             child: Text(dataDiri[i].$2,
                                 style: const TextStyle(
                                     fontSize: 11.6,
@@ -646,6 +648,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ])),
             ],
 
+            if (schoolRole == 'kepala_sekolah')
+              _accordion(
+                  'Menu Kepala Sekolah',
+                  _group([
+                    _tile(
+                        Icons.monitor_heart_rounded,
+                        'Pantau Sekolah',
+                        'jurnal semua guru & kehadiran semua kelas',
+                        () => _open(const PrincipalMonitorScreen())),
+                    _tile(
+                        Icons.campaign_rounded,
+                        'Buat Pengumuman',
+                        'umumkan ke guru/siswa',
+                        () => _open(
+                            const CreateAnnouncementScreen(admin: false))),
+                  ])),
+            if (teacher['is_homeroom'] == true ||
+                (teacher['homeroom_class_name'] ?? '').toString().isNotEmpty)
+              _accordion(
+                  'Menu Wali Kelas',
+                  _group([
+                    _tile(
+                        Icons.groups_rounded,
+                        'Kelas Saya',
+                        'siswa, orang tua, catatan & kehadiran kelas wali',
+                        () => _open(const HomeroomScreen())),
+                  ])),
+            if (role == 'admin')
+              _accordion(
+                  'Menu Admin',
+                  _group([
+                    _tile(
+                        Icons.people_rounded,
+                        'Pengguna',
+                        'daftar & cari pengguna',
+                        () => _open(const AdminUsersScreen())),
+                    _tile(
+                        Icons.campaign_rounded,
+                        'Buat Pengumuman',
+                        'umumkan ke guru/siswa',
+                        () =>
+                            _open(const CreateAnnouncementScreen(admin: true))),
+                    _tile(Icons.event_rounded, 'Buat Agenda', 'agenda sekolah',
+                        () => _open(const AdminAgendaScreen())),
+                    _tile(
+                        Icons.folder_rounded,
+                        'Dokumen Siswa',
+                        'unggah & lihat dokumen',
+                        () => _open(const AdminDocumentsScreen())),
+                    _tile(
+                        Icons.payments_rounded,
+                        'SPP Semua Siswa',
+                        'rekap tagihan sekolah',
+                        () => _open(const AdminPaymentsScreen())),
+                    _tile(
+                        Icons.system_update_rounded,
+                        'Versi Aplikasi',
+                        'atur versi minimum/terbaru',
+                        () => _open(const AdminAppVersionScreen())),
+                    _tile(
+                        Icons.bug_report_rounded,
+                        'Log Error',
+                        'error aplikasi dari HP pengguna',
+                        () => _open(const AdminCrashReportsScreen())),
+                  ])),
+
             _accordion(
                 'Notifikasi',
                 Column(children: [
@@ -713,7 +781,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Text(
                       'Catatan: pengingat di atas dibuat HP sendiri dari jadwal '
                       'asli (tetap bunyi walau internet mati). Notifikasi dorong '
-                      'dari server (push) belum aktif, menunggu server sekolah.',
+                      'dari server (push) tinggal menunggu kunci Firebase '
+                      'dipasang admin di server sekolah.',
                       style: TextStyle(
                           fontSize: 10.4, color: AppColors.textSecondary),
                     ),
@@ -899,8 +968,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 /// pengguna sendiri. Data resmi sekolah (nama, username, peran,
 /// kode guru, NIP, status, wali kelas, kelas, NIS) tampil terkunci;
 /// mengubahnya lewat admin sekolah. Simpan memanggil POST /profile
-/// (diminta di API_REQUEST.md bagian 6); bila server belum
-/// menyediakannya, tampil pesan jujur data belum tersimpan.
+/// (terverifikasi hidup 2026-12-18).
 class EditProfileScreen extends StatefulWidget {
   final String name;
   final String roleLabel;
@@ -948,15 +1016,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (!mounted) return;
-      final belumAda = e.statusCode == 404 ||
-          e.statusCode == 405 ||
-          e.message.contains('tidak valid');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(belumAda
-            ? 'Server sekolah belum menyediakan edit data diri, '
-                'jadi perubahan belum tersimpan. Minta admin '
-                'mengaktifkan API edit profil.'
-            : e.message),
+        content: Text(e.message),
         duration: const Duration(seconds: 5),
       ));
     } catch (e) {
@@ -1103,14 +1164,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             const Icon(Icons.lock_outline_rounded,
                                 size: 14, color: AppColors.textMuted),
                             const SizedBox(width: 7),
-                            SizedBox(
-                              width: 118,
+                            Expanded(
+                              flex: 2,
                               child: Text(widget.locked[i].$1,
                                   style: const TextStyle(
                                       fontSize: 11,
                                       color: AppColors.textSecondary)),
                             ),
                             Expanded(
+                              flex: 3,
                               child: Text(widget.locked[i].$2,
                                   style: const TextStyle(
                                       fontSize: 11.6,

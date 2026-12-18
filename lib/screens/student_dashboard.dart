@@ -410,10 +410,14 @@ extension _StudentView on _HomeDashboardScreenState {
                     // (<360dp) bertumpuk agar tidak sempit/terpotong.
                     LayoutBuilder(
                       builder: (context, constraints) {
+                        // Anti-overflow (foto HP Sandi 2026-12-18:
+                        // overflow bawah 1.00px): JANGAN tinggi tetap
+                        // pas-pasan. Tinggi minimum 58 + padding lega,
+                        // panel tumbuh mengikuti huruf HP.
                         final infoPanel = Container(
-                          height: 50,
+                          constraints: const BoxConstraints(minHeight: 58),
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
+                              horizontal: 12, vertical: 9),
                           alignment: Alignment.centerLeft,
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.08),
@@ -424,6 +428,7 @@ extension _StudentView on _HomeDashboardScreenState {
                             ),
                           ),
                           child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -464,9 +469,9 @@ extension _StudentView on _HomeDashboardScreenState {
                             onTap: () => DigitalCardModal.show(context),
                             borderRadius: BorderRadius.circular(14),
                             child: Container(
-                              height: 50,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
+                              constraints: const BoxConstraints(minHeight: 58),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 9),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
                                   colors: [
@@ -522,12 +527,15 @@ extension _StudentView on _HomeDashboardScreenState {
                             ],
                           );
                         }
-                        return Row(
-                          children: [
-                            Expanded(child: infoPanel),
-                            const SizedBox(width: 10),
-                            cardButton,
-                          ],
+                        return IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: infoPanel),
+                              const SizedBox(width: 10),
+                              cardButton,
+                            ],
+                          ),
                         );
                       },
                     ),

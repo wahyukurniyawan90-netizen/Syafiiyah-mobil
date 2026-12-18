@@ -99,18 +99,23 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
   nilai + kehadiran per kelas guru, submit tugas (POST ada; field
   deadline/status di GET /tasks belum terverifikasi karena tugas
   kosong). Layarnya di `lib/screens/api_features_screen.dart`.
-- Yang BELUM ada di server (dicek ulang 2026-12-18): `/principal/*`
-  (summary/journals/attendance/announcements masih membalas HTML
-  portal, bukan JSON), API wali kelas (`/homeroom/*`), API admin
-  (`/admin/*`), dan pengiriman push FCM dari server. Jangan buat
-  tombol pajangan untuk itu. `API_REQUEST.md` HANYA berisi yang
-  belum ada (yang sudah jadi dihapus dari daftar, perintah Sandi
-  2026-12-18) + ide menu wali kelas/admin.
-- Dashboard kepala sekolah memakai data asli yang ada: Live Jadwal
-  3 kelas, ringkasan KBM/piket, pelajaran per kelas, pantau jurnal
-  pribadi + kehadiran kelas yang terhubung ke akunnya + grafik
-  kehadiran mingguan (dari `/teacher/classes/.../attendance`),
-  Izin Siswa, Laporan Kelas, pengumuman/agenda yang sudah terbit.
+- API kepala sekolah (`/principal/*`), wali kelas (`/homeroom/*`),
+  admin (`/admin/*`), edit data diri (`POST /profile`), `is_homeroom`
+  di `/auth/me`, dan field `GET /tasks` SUDAH hidup + tersambung
+  (dicek nyata 2026-12-18: tanpa token 401, peran salah 403, POST
+  kosong 422). Layarnya di `lib/screens/role_api_screen.dart`
+  (Pantau Sekolah + Buat Pengumuman, Kelas Saya wali kelas,
+  Pengguna/Agenda/Dokumen/SPP/Versi/Log Error admin). Jalur positif
+  wali kelas + admin belum teruji: akun contoh wali kelas aktif dan
+  admin belum ada. Yang BELUM aktif hanya kunci Firebase di server
+  untuk push FCM (helper-nya sudah terpasang); `API_REQUEST.md`
+  HANYA berisi itu (yang sudah jadi dihapus, perintah Sandi).
+- Dashboard kepala sekolah: pantau jurnal semua guru + kehadiran
+  semua kelas + grafik mingguan dari `/principal/*`, menu Pantau
+  Sekolah + Buat Pengumuman, Live Jadwal 3 kelas, piket, Izin
+  Siswa, Laporan Kelas. Dashboard admin: ringkasan `/admin/summary`
+  + menu Layanan Admin lengkap. Wali kelas (`is_homeroom`): menu
+  Kelas Saya di dashboard guru + Profil.
 
 ## Kompatibilitas Flutter Sandi — wajib
 
@@ -192,14 +197,12 @@ Aturan pencegahan, berlaku untuk SEMUA perubahan berikutnya:
 - Bunyi notifikasi kustom pengingat lokal per jenis (pelajaran/mengajar,
   ujian, jurnal, tugas): file `android/app/src/main/res/raw/bunyi_*.wav`,
   kanal terpisah per jenis di `reminder_service.dart`, saklar + tes bunyi
-  di Profil. Ini pengingat lokal HP, BUKAN push server FCM (push server
-  masih belum ada, lihat `API_REQUEST.md`).
+  di Profil. Ini pengingat lokal HP; push server FCM helper-nya sudah
+  ada di server, tinggal kunci Firebase (lihat `API_REQUEST.md`).
 - Edit Data Diri di Profil: hanya email & no. HP yang boleh diubah
-  pengguna sendiri; nama/NIP/kode guru/kelas/NIS terkunci (lewat
-  admin). Simpan memanggil `POST /profile` yang BELUM ada di server
-  (request di `API_REQUEST.md` bagian 6) — aplikasi wajib jujur
-  menampilkan "belum tersimpan" sampai API itu dibuat Sandi,
-  jangan pura-pura berhasil.
+  pengguna sendiri; nama/NUPTK/kode guru/kelas/NIS terkunci (lewat
+  admin). Simpan memanggil `POST /profile` yang SUDAH hidup
+  (terverifikasi 2026-12-18, validasi 422 email/no HP).
 - File bunyi .wav biner tidak bisa dikirim lewat push snapshot
   GitHub Icol: sumbernya teks base64 di `android/app/sounds-base64/`,
   tugas Gradle `decodeNotificationSounds` di `android/app/build.gradle`
@@ -208,3 +211,61 @@ Aturan pencegahan, berlaku untuk SEMUA perubahan berikutnya:
   Akun & Keamanan, Aplikasi awalnya TERTUTUP (accordion Buka/Tutup)
   supaya tidak kepanjangan ke bawah (perintah Sandi 2026-12-18).
   Label nomor induk guru di profil: **NUPTK** (bukan NIP).
+
+## Anti-overflow panel header (2026-12-18)
+
+- Pelajaran foto HP Sandi: panel NIS/ID header siswa overflow bawah
+  1.00px (garis kuning-hitam menimpa teks semester) karena tinggi
+  tetap 50dp pas-pasan untuk label + 2 baris teks.
+- Panel info header (siswa/guru/kepsek) DILARANG tinggi tetap
+  pas-pasan: pakai `BoxConstraints(minHeight: ...)` + padding lega
+  (ruang aman minimal ~8dp dari kebutuhan teks), panel tumbuh
+  mengikuti skala huruf HP. Tombol sejajarnya sama (IntrinsicHeight
+  + stretch bila sebaris).
+- Chip/label di baris header wajib `Flexible` + ellipsis agar huruf
+  besar tidak overflow menyamping.
+- Uji header di skala huruf besar (textScaler 1.3) + lebar 320/412dp
+  sebelum push; tidak boleh ada garis kuning-hitam.
+- Grid menu (Layanan Guru/Kepala Sekolah/Admin): `childAspectRatio`
+  0.72 (bukan 0.82) + ikon ubin 42dp — label 2 baris wajib punya
+  ruang aman (foto HP Sandi 2026-12-18: overflow 0.652px, label
+  Ruang Mengajar/Materi Ajar/Izin Siswa/AI Guru terpotong).
+  Grid siswa Layanan Akademik sudah Wrap + minHeight (tumbuh),
+  jangan diubah jadi tinggi tetap.
+- Menu bawah (`main_shell.dart`): tinggi wadah `minHeight: 66`
+  (bukan tetap), label 1 baris ellipsis — ikut tumbuh saat huruf
+  HP dibesarkan. Uji regresi: `test/overflow_test.dart` (grid +
+  panel header, lebar 320/360/412, skala huruf 1.0 & 1.3) wajib
+  lulus sebelum push perubahan grid/panel.
+
+## Anti-overflow menyeluruh — WAJIB (perintah Sandi 2026-12-18)
+
+Sandi menegaskan: tidak boleh ada lagi menu/teks/kata apa pun yang
+overflow (garis kuning-hitam) di mana pun, semua peran
+(siswa/guru/wali kelas/kepala sekolah/admin).
+
+Aturan wajib setiap mengubah tampilan:
+1. DILARANG tinggi tetap pas-pasan untuk wadah berisi teks/menu:
+   pakai `BoxConstraints(minHeight: ...)` + padding lega (ruang aman
+   minimal ~8dp dari kebutuhan teks pada skala huruf 1.3), wadah
+   tumbuh mengikuti skala huruf HP. Pengecualian hanya kotak
+   ikon/shimmer/grafik tanpa teks dan kanvas kartu CR80 (FittedBox +
+   textScaler dikunci 1.0).
+2. Grid menu: `childAspectRatio` 0.72 + ikon 42dp (label 2 baris).
+   Jangan naikkan rasio tanpa uji skala huruf 1.3.
+3. Setiap `Row` berisi teks panjang + elemen tetap wajib teksnya
+   `Expanded`/`Flexible` + `maxLines` + ellipsis; label kolom tetap
+   (profil) pakai flex, bukan lebar tetap. Menu bawah: tiap item
+   `Expanded`. Judul AppBar/dialog: 1 baris ellipsis / Expanded.
+   Dropdown: `isExpanded: true`. Tombol sejajar: label 1 baris
+   ellipsis. Chip banyak: `Wrap`/gulir horizontal, bukan Row kaku.
+4. Sebelum push WAJIB jalankan `flutter test test/overflow_test.dart`
+   (grid+panel+komponen semua peran: menu bawah, Live Jadwal 3 kolom,
+   KPI, baris profil, kalender, tombol sejajar, strip Semangat,
+   chip, dialog; lebar 320/360/412dp, skala huruf 1.0 & 1.3) dan
+   harus lulus semua. Komponen baru yang berisiko wajib ditambah ke
+   tes itu.
+5. Tetap wajib: analyze bersih error baru, jalankan aplikasi nyata,
+   login sampai dashboard, screenshot ke Sandi, push hanya setelah
+   Sandi setuju. Batas jujur: tes meniru ukuran komponen asli;
+   pembuktian akhir tetap di HP Android Sandi sesudah pull+build.

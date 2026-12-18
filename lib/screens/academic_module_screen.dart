@@ -235,6 +235,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (widget.type == AcademicModuleType.exams ||

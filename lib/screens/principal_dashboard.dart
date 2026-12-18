@@ -1,12 +1,10 @@
 part of 'home_dashboard_screen.dart';
 
 /// Dashboard Kepala Sekolah: terdeteksi dari teacher.school_role ==
-/// 'kepala_sekolah' pada /auth/me. Semua angka dari data asli yang
-/// sudah tersedia: /school-schedule (KBM semua kelas), /teacher/duty
-/// (piket + daftar guru), /agenda, /announcements, /dashboard counts,
-/// sesi/jurnal pribadi. Ringkasan sekolah yang lebih dalam (kehadiran
-/// siswa/guru, jurnal semua guru, keuangan) menunggu API di
-/// API_REQUEST.md — tidak dibuat tombol pajangan.
+/// 'kepala_sekolah' pada /auth/me. Pantau jurnal semua guru +
+/// kehadiran semua kelas dari /principal/* (hidup 2026-12-18),
+/// buat pengumuman POST /principal/announcements, ditambah
+/// /school-schedule, /teacher/duty, /agenda, /announcements.
 extension _PrincipalView on _HomeDashboardScreenState {
   bool get _isPrincipal {
     final teacher = _user['teacher'];
@@ -124,37 +122,41 @@ extension _PrincipalView on _HomeDashboardScreenState {
             child: Row(
               children: [
                 _kpiBox(
-                    icon: Icons.meeting_room_rounded,
-                    value: '${classEntries.length}',
-                    label: 'Kelas KBM',
+                    icon: Icons.groups_rounded,
+                    value: '${_principalSummary['students_total'] ?? '-'}',
+                    label: 'Siswa',
                     bg: AppColors.emeraldSoft,
                     fg: AppColors.emeraldDeep,
-                    onTap: widget.onOpenScheduleTab),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const PrincipalMonitorScreen()))),
                 const SizedBox(width: 8),
                 _kpiBox(
-                    icon: Icons.book_rounded,
-                    value: '${lessons.length}',
-                    label: 'Pelajaran',
+                    icon: Icons.badge_rounded,
+                    value:
+                        '${_principalSummary['teachers_total'] ?? teachersToday.length}',
+                    label: 'Guru',
+                    bg: const Color(0xFFEFF6FF),
+                    fg: const Color(0xFF2563EB),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const PrincipalMonitorScreen()))),
+                const SizedBox(width: 8),
+                _kpiBox(
+                    icon: Icons.meeting_room_rounded,
+                    value:
+                        '${_principalSummary['classes_total'] ?? classEntries.length}',
+                    label: 'Kelas',
                     bg: const Color(0xFFFFFBEB),
                     fg: AppColors.goldDark,
                     onTap: widget.onOpenScheduleTab),
                 const SizedBox(width: 8),
                 _kpiBox(
-                    icon: Icons.badge_rounded,
-                    value: '${teachersToday.length}',
-                    label: 'Guru Mengajar',
-                    bg: const Color(0xFFEFF6FF),
-                    fg: const Color(0xFF2563EB),
-                    onTap: widget.onOpenScheduleTab),
-                const SizedBox(width: 8),
-                _kpiBox(
-                    icon: Icons.shield_rounded,
-                    value: '${dutyTeam.length}',
-                    label: 'Piket Hari Ini',
+                    icon: Icons.event_busy_rounded,
+                    value: '${_principalSummary['permissions_pending'] ?? 0}',
+                    label: 'Izin Menunggu',
                     bg: const Color(0xFFF5F3FF),
                     fg: const Color(0xFF7C3AED),
-                    onTap: () => _openModule(
-                        AcademicModuleType.teacherDuty, 'Piket Guru')),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const TeacherPermissionsScreen()))),
               ],
             ),
           ),
@@ -219,9 +221,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
               ),
             )),
           ],
-          // Pantau jurnal + kehadiran kelas + grafik mingguan.
-          // Jurnal semua guru menunggu /principal/journals (API_REQUEST.md);
-          // yang tampil jurnal pribadi + kehadiran asli per kelas.
+          // Pantau jurnal semua guru + kehadiran semua kelas +
+          // grafik mingguan dari /principal/*.
           _tSection('Pantau Jurnal & Kehadiran', Icons.fact_check_rounded),
           _tCard(Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,8 +234,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _weekJournalLoaded
-                          ? 'Jurnal Anda minggu ini: $_weekJournalFilled dari $_weekJournalTotal sesi terisi'
+                      _principalSummary['journals'] is Map
+                          ? 'Jurnal semua guru hari ini: ${(_principalSummary['journals'] as Map)['filled'] ?? 0} dari ${(_principalSummary['journals'] as Map)['total_sessions'] ?? 0} sesi terisi'
                           : 'Jurnal Anda hari ini: ${sessions.length - journalPending} dari ${sessions.length} sesi terisi',
                       style: const TextStyle(
                           fontSize: 11.5, fontWeight: FontWeight.w900),
@@ -246,12 +247,21 @@ extension _PrincipalView on _HomeDashboardScreenState {
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
-                  value: _weekJournalTotal == 0
-                      ? (sessions.isEmpty
+                  value: _principalSummary['journals'] is Map &&
+                          ((_principalSummary['journals']
+                                      as Map)['total_sessions'] ??
+                                  0) !=
+                              0
+                      ? (((_principalSummary['journals'] as Map)['filled'] ?? 0)
+                                  as num)
+                              .toDouble() /
+                          (((_principalSummary['journals']
+                                  as Map)['total_sessions']) as num)
+                              .toDouble()
+                      : (sessions.isEmpty
                           ? 0
                           : (sessions.length - journalPending) /
-                              sessions.length)
-                      : _weekJournalFilled / _weekJournalTotal,
+                              sessions.length),
                   minHeight: 9,
                   backgroundColor: AppColors.emeraldSoft,
                   valueColor:
@@ -273,7 +283,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                   if (i > 0) const SizedBox(height: 9),
                   InkWell(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const TeacherClassReportScreen())),
+                        builder: (_) => const PrincipalMonitorScreen())),
                     child: Row(
                       children: [
                         SizedBox(
@@ -442,8 +452,23 @@ extension _PrincipalView on _HomeDashboardScreenState {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 9,
             crossAxisSpacing: 8,
-            childAspectRatio: 0.82,
+            // Anti-overflow label 2 baris (foto HP Sandi: 0.652px):
+            // rasio lebih tinggi = ruang aman, bukan pas-pasan.
+            childAspectRatio: 0.72,
             children: [
+              _quickMenuTile(
+                  'Pantau Sekolah',
+                  Icons.monitor_heart_rounded,
+                  const Color(0xFF0B5D47),
+                  () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const PrincipalMonitorScreen()))),
+              _quickMenuTile(
+                  'Buat Pengumuman',
+                  Icons.campaign_rounded,
+                  const Color(0xFFD97706),
+                  () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) =>
+                          const CreateAnnouncementScreen(admin: false)))),
               _quickMenuTile('Jadwal Sekolah', Icons.schedule_rounded,
                   const Color(0xFF059669), widget.onOpenScheduleTab,
                   badge: lessons.isEmpty ? null : '${lessons.length}'),
