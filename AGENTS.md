@@ -413,3 +413,50 @@ Aturan wajib setiap mengubah tampilan:
 - Baris alat pintar dashboard kini 4 ubin (Cari/Kalender/
   Pengingat/Bagikan): Bagikan membagikan ringkasan hari ini dari
   data asli yang sudah termuat (siswa/guru/wali/kepsek).
+
+## Push FCM (2026-12-18)
+
+- Server: kunci Firebase SUDAH terpasang
+  (`firebase_configured: true`). Aplikasi: `firebase_core`
+  **3.6.0** + `firebase_messaging` **15.1.3** dipin (era Dart 3.6 /
+  Flutter lama Sandi; 4.x/16.x jangan dinaikkan tanpa cek).
+  Layanan `lib/core/fcm_service.dart`: init aman (gagal =
+  aplikasi tetap jalan), izin notifikasi, channel
+  `syafiiyah_default`, foreground tampil lokal lewat
+  `ReminderService.showPush`, background handler top-level,
+  token refresh + daftar `POST /devices` (`fcm_token`) sesudah
+  login dan saat aplikasi dibuka sudah login. Status jujur di
+  Profil > Notifikasi > Notifikasi Dorong (Push).
+- `android/app/google-services.json` ada di laptop Sandi
+  (package `id.sch.smksalafiyahsyafiiyah.safiyahmobile`), TIDAK
+  dibuat palsu dan tidak wajib ada di repo: plugin
+  `com.google.gms.google-services` 4.4.2 di settings.gradle
+  hanya di-apply di `android/app/build.gradle` bila file itu ada,
+  jadi build tanpa file tidak rusak (push saja tidak aktif).
+  File itu harus tetap di `android/app/google-services.json`
+  laptop Sandi agar push jalan di HP/build Play Store.
+- Tes push nyata hanya sesudah HP login dengan build FCM
+  (token terdaftar di server); jangan kirim push tes ke semua.
+
+## Dashboard wali + Live Jadwal hidup (2026-12-18)
+
+- Foto HP Sandi: dashboard wali kelas kaku, label tombol
+  terpotong ("Siswa & Cata..."), Live Jadwal polos hijau.
+  Perbaikan: KPI gradasi + ikon lingkaran gradasi + animasi
+  masuk (`_kpiBox`, semua peran), tombol aksi wali gradasi
+  dengan label SELALU utuh (FittedBox scaleDown, dilarang
+  ellipsis pada label tombol aksi), ikon peringatan gradasi emas.
+- Live Jadwal 3 kelas modern (komponen sama guru/wali/kepsek):
+  gradasi emerald-teal + ornamen + glow, kartu kaca per kelas
+  aksen warna beda (teal/emas/biru), chip kelas gradasi,
+  progres waktu pelajaran berlangsung, titik LIVE berdenyut
+  (`_PulseDot`), animasi masuk bertahap per kelas, tanda Anda
+  emas tetap. Label jam/status FittedBox utuh, tanpa overflow.
+- Berita admin = kategori pengumuman (`category: berita`) lewat
+  `POST /admin/announcements`, menu Buat Berita di Informasi Sekolah;
+  sasaran termasuk `orang_tua`. Label Berita tampil di dashboard
+  siswa + notifikasi bila `category == 'berita'`.
+- KPI dashboard (`_kpiBox`, perintah Sandi 2026-12-18): kompak
+  tapi jelas — padding vertikal 8, lingkaran ikon 28/ikon 15,
+  angka 15, label 8,6 dua baris. Jangan dibesarkan lagi;
+  komponen sama untuk wali/guru/kepala sekolah/admin.

@@ -508,6 +508,12 @@ extension _AdminView on _HomeDashboardScreenState {
                 Icons.campaign_rounded,
                 const Color(0xFFD97706),
                 () => open(const CreateAnnouncementScreen(admin: true))),
+            _quickMenuTile(
+                'Buat Berita',
+                Icons.newspaper_rounded,
+                const Color(0xFF0F766E),
+                () => open(const CreateAnnouncementScreen(
+                    admin: true, initialCategory: 'berita'))),
             _quickMenuTile('Buat Agenda', Icons.event_rounded,
                 const Color(0xFF4F46E5), () => open(const AdminAgendaScreen())),
             _quickMenuTile(

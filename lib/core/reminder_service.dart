@@ -116,6 +116,31 @@ class ReminderService {
     return true;
   }
 
+  /// Tampilkan notifikasi push server saat aplikasi terbuka
+  /// (Android tidak menampilkannya sendiri di foreground).
+  /// Channel sama dengan server: syafiiyah_default.
+  static Future<void> showPush(String title, String body) async {
+    if (kIsWeb) return;
+    await _init();
+    final sound = await soundEnabled();
+    await _plugin.show(
+      DateTime.now().millisecondsSinceEpoch % 100000,
+      title,
+      body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          'syafiiyah_default',
+          'Notifikasi Sekolah',
+          channelDescription: 'Pengumuman dan info Syafiiyah Mobile',
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: sound,
+        ),
+        iOS: DarwinNotificationDetails(presentSound: sound),
+      ),
+    );
+  }
+
   static Future<void> _init() async {
     if (_ready || kIsWeb) return;
     tz_data.initializeTimeZones();

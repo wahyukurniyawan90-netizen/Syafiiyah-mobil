@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/biometric_service.dart';
+import '../core/fcm_service.dart';
 import '../core/reminder_service.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
@@ -761,6 +762,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         'Pengumuman & Notifikasi',
                         'info terbaru dari sekolah',
                         () => _open(const NotificationsScreen())),
+                    _tile(
+                        Icons.cloud_done_rounded,
+                        'Notifikasi Dorong (Push)',
+                        FcmService.status,
+                        () async {
+                          await FcmService.start();
+                          if (mounted) setState(() {});
+                          _snack('Push: ${FcmService.status}');
+                        }),
                   ]),
                   Padding(
                     padding: const EdgeInsets.only(top: 7),
@@ -789,8 +799,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Text(
                       'Catatan: pengingat di atas dibuat HP sendiri dari jadwal '
                       'asli (tetap bunyi walau internet mati). Notifikasi dorong '
-                      'dari server (push) tinggal menunggu kunci Firebase '
-                      'dipasang admin di server sekolah.',
+                      'dari server sekolah masuk lewat Firebase (push); ketuk '
+                      'Notifikasi Dorong di atas untuk memeriksa status HP ini.',
                       style: TextStyle(
                           fontSize: 10.4, color: AppColors.textSecondary),
                     ),

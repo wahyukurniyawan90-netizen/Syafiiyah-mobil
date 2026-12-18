@@ -10,7 +10,7 @@ dokumen siswa, perizinan siswa + persetujuan guru, SPP siswa,
 kelas/nilai/kehadiran guru, submit tugas + field `GET /tasks`,
 daftar perangkat (`POST /devices`), penanda `is_homeroom` di
 `/auth/me`, kepala sekolah `/principal/*`, edit data diri
-`POST /profile`, dan helper push FCM HTTP v1 di server.
+`POST /profile`, dan helper push FCM HTTP v1 di server (kunci Firebase SUDAH terpasang, `firebase_configured: true`, dicek live 2026-12-18; aplikasi sudah menyambungkan FCM + daftar token ke `POST /devices`).
 
 Wali kelas — API baru terverifikasi hidup 2026-12-18 dengan akun
 wali kelas aktif (TKJ XI, 16 siswa), semua tersambung ke aplikasi:
@@ -48,66 +48,43 @@ pengumuman aktif 0, agenda depan 0, error hari ini 5; jumlah
 dokumen + pengguna nonaktif tidak ada di summary, aplikasi
 menghitung dari daftar aslinya), `/admin/users` 200 (per_page
 didukung), `/admin/documents` 200 kosong, `/admin/system` 200
-(`firebase_configured: false`).
+(`firebase_configured: true` sesudah kunci Firebase terpasang 2026-12-18).
 
 ---
 
-## 1. Kunci Firebase untuk notifikasi push (FCM) — belum dipasang
+## 1. Data orang tua/wali yang masih kosong di database
 
-Helper server FCM HTTP v1 sudah terpasang (channel
-`syafiiyah_default`, payload `data` serba string, token
-`UNREGISTERED` otomatis dihapus). Agar notifikasi push
-benar-benar terkirim ke HP, tinggal taruh file Firebase Service
-Account JSON di server, di luar folder publik:
+Field API-nya sudah keluar dan validasi nomor HP Indonesia
+(08xx/+62, 9-15 digit, 422 invalid) sudah ada di
+`POST/PUT /admin/students` (dicek live 2026-12-18), tetapi datanya
+masih kosong semua: TKJ X 0/12, TKJ XI 0/16, TKJ XII 0/10.
 
-```text
-/var/www/server-storage/firebase-service-account.json
-```
+- `parent_phone` + `guardian_phone` kosong semua — tombol
+  WhatsApp/telepon + template pesan orang tua belum bisa aktif
+  sampai nomor diisi operator/admin (aktif otomatis begitu terisi).
+- `guardian_relation` juga masih kosong.
+- Nama ayah/ibu + pekerjaan terisi 14/16, alamat 13/16 (TKJ XI) —
+  sisanya tolong dilengkapi dari data sekolah bila ada.
 
-- Permission `chmod 640`, owner `www:kurniyawan`.
-- **Jangan** dimasukkan ke GitHub dan jangan kirim ke aplikasi/chat.
-- Selama file ini belum ada, seluruh API tetap berjalan normal
-  tanpa error; pengumuman tetap tampil di aplikasi, hanya
-  notifikasi dorongnya yang belum terkirim.
-- Isi notifikasi jangan memuat data sensitif (nilai, nominal SPP,
-  alasan izin lengkap). Cukup pemberitahuan umum + `data`
-  (`type`, `id`, `route`) untuk membuka halaman tepat saat diketuk.
-- Push ke wali kelas (siswa mengajukan izin, ringkasan mingguan
-  kehadiran <90%) juga menunggu kunci ini; belum bisa dites
-  sebelum terpasang.
+Ini kekurangan data, bukan API. Mengisinya lewat web/aplikasi admin.
 
-Sesudah kunci terpasang, kabari Icol: pengiriman push dites dari
-pengumuman kepala sekolah/admin/wali kelas ke HP, lalu bagian ini
-dihapus dari dokumen.
-
----
-
-## 2. Data orang tua/wali yang masih kosong di database
-
-Field API-nya sudah keluar (lihat di atas), tetapi datanya masih
-kosong untuk TKJ XI:
-
-- `parent_phone` (WhatsApp orang tua) kosong **16/16** dan
-  `guardian_phone` kosong **16/16** — tombol WhatsApp/telepon +
-  template pesan orang tua di aplikasi belum bisa aktif sampai
-  nomor diisi admin (tombol aktif otomatis begitu terisi).
-- `guardian_relation` (hubungan wali santri) kosong 16/16.
-- Nama ayah/ibu + pekerjaan terisi 14/16, alamat 13/16 — sisanya
-  tolong dilengkapi dari data sekolah bila ada (jangan dikarang).
-
-Ini kekurangan data, bukan API. Mengisinya bisa lewat menu admin
-di aplikasi atau dari portal sekolah.
+Foto siswa juga belum keluar di API admin (`/admin/students`
+tanpa `photo_url`), sehingga kartu pelajar cetak massal masih
+ikon orang. Tolong keluarkan `photo_url` absolut di
+`/admin/students` (+ detail siswa admin) seperti di
+`/homeroom/students`; begitu keluar, foto asli otomatis ikut
+tercetak di PDF/PNG kartu.
 
 
 ---
 
-## 3. API alat admin baru — belum ada (diminta 2026-12-18)
+## 2. API alat admin baru — belum ada (diminta 2026-12-18)
 
 UI aplikasi sudah siap + validasi + konfirmasi; tombol kirim
 menampilkan balasan server apa adanya sampai API ini dibuat.
 Jangan ubah data nyata saat tes; POST kosong/invalid harus 422.
 
-### 3.1 Pengumuman per kelas
+### 2.1 Pengumuman per kelas
 `POST /admin/announcements` tambah sasaran kelas:
 ```json
 {"title":"...","body":"...","audience":"kelas","class_id":3,"expires_at":null}
@@ -115,11 +92,11 @@ Jangan ubah data nyata saat tes; POST kosong/invalid harus 422.
 - audience lama tetap: `semua|guru|siswa`. Baru: `kelas` wajib
   `class_id` valid (422 bila kosong/tidak ada).
 - Pengumuman hanya tampil untuk siswa kelas itu (+ wali kelasnya),
-  push FCM hanya ke perangkat sasaran setelah kunci Firebase ada.
+  push FCM hanya ke perangkat sasaran.
 - Daftar pengumuman admin mengeluarkan `audience` + `class_id` +
   `class_name`.
 
-### 3.2 Kenaikan kelas massal
+### 2.2 Kenaikan kelas massal
 `POST /admin/classes/promote`
 ```json
 {"from_class_id":1,"to_class_id":2,"academic_year":"2027/2028"}
@@ -133,7 +110,7 @@ Jangan ubah data nyata saat tes; POST kosong/invalid harus 422.
 - Dukung `dry_run:true` membalas jumlah tanpa mengubah data,
   untuk pratinjau/tes aman.
 
-### 3.3 Impor akun massal dari CSV
+### 2.3 Impor akun massal dari CSV
 `POST /admin/users/import`
 ```json
 {"role":"siswa","rows":[{"nama":"...","username":"...","nis":"1001","kelas":"TKJ X"}]}
@@ -148,9 +125,35 @@ Jangan ubah data nyata saat tes; POST kosong/invalid harus 422.
 - Balas JSON `{"created":20,"role":"siswa"}` + audit log.
 - Batas wajar mis. maks 500 baris sekali impor.
 
+### 2.4 Berita, sasaran orang tua, agenda bersasaran, push saat terbit
+Admin sekarang bisa buat **Berita** dari aplikasi (menu Buat Berita);
+berita adalah kategori pengumuman, bukan endpoint terpisah:
+```json
+{"title":"...","body":"...","audience":"semua","category":"berita","expires_at":null}
+```
+- `POST /admin/announcements` terima `category: pengumuman|berita`
+  (default pengumuman, 422 bila lain) dan simpan; `GET /announcements`,
+  daftar admin, dan `GET /parent/announcements` mengeluarkan `category`
+  agar aplikasi memberi label Berita/Pengumuman.
+- Audience baru `orang_tua` (selain semua|guru|siswa|kelas):
+  hanya tampil untuk akun orang tua/wali murid.
+- Penyaringan sasaran di server untuk semua pembaca: siswa, guru,
+  wali kelas, kepala sekolah membaca `GET /announcements` +
+  `GET /agenda`; orang tua membaca `GET /parent/announcements`
+  (termasuk berita + agenda sekolah yang sasarannya semua/orang_tua).
+- `POST /admin/agenda` terima `audience: semua|guru|siswa|orang_tua`
+  (default semua); `GET /agenda` hanya mengembalikan agenda sesuai
+  peran pembaca. Agenda tampil di dashboard, kalender, notifikasi.
+- Saat pengumuman/berita/agenda diterbitkan, server kirim push FCM
+  (channel `syafiiyah_default`) hanya ke perangkat sasaran yang
+  tokennya terdaftar di `POST /devices`; judul push = judul isi,
+  data berisi jenis + id agar aplikasi bisa membuka notifikasi.
+- Tes aman: POST kosong/invalid 422, peran bukan admin 403,
+  tanpa token 401. Jangan terbitkan data tes ke pengguna nyata.
+
 ---
 
-## 4. Peran Orang Tua / Wali Murid — API /parent/* belum ada (diminta 2026-12-18)
+## 3. Peran Orang Tua / Wali Murid — API /parent/* belum ada (diminta 2026-12-18)
 
 Dashboard Orang Tua di aplikasi SUDAH jadi dan tersambung ke
 endpoint di bawah. Selama API ini belum dibuat, aplikasi
@@ -159,7 +162,7 @@ Admin sudah bisa membuat akun peran Orang Tua + memilih anak
 terhubung dari form Tambah Akun (mengirim `role:"orang_tua"` +
 `child_ids:[...]` ke `POST/PUT /admin/users`).
 
-### 4.1 Akun & hubungan anak
+### 3.1 Akun & hubungan anak
 - Peran baru `orang_tua` (alias `wali_murid`/`parent` diterima
   aplikasi, tapi pakai `orang_tua` sebagai nama resmi).
 - Satu akun orang tua terhubung ke **1+ siswa** (kakak-adik satu
@@ -176,7 +179,7 @@ terhubung dari form Tambah Akun (mengirim `role:"orang_tua"` +
 - Kata sandi awal dari admin, orang tua wajib ganti saat pertama
   masuk (bila mekanisme itu ada); reset lewat admin seperti biasa.
 
-### 4.2 Endpoint orang tua (khusus peran orang_tua)
+### 3.2 Endpoint orang tua (khusus peran orang_tua)
 Semua endpoint anak WAJIB memeriksa anak itu terhubung ke akun
 login: bukan anaknya = **403**, anak tidak ada = 404, tanpa
 token = 401, peran lain = 403. Orang tua hanya membaca data
@@ -206,11 +209,11 @@ data resmi apa pun.
   Validasi 422 type/date/reason; status awal `menunggu`; masuk
   antrean persetujuan wali kelas/guru yang sama dengan izin siswa
   (`/teacher/permissions`); catat audit log (orang tua, anak,
-  tanggal). Push FCM ke wali kelas setelah kunci Firebase ada.
+  tanggal). Push FCM ke wali kelas.
 - `GET /parent/announcements` — pengumuman untuk orang tua
   (audience semua/orang_tua/kelas anaknya) + agenda sekolah.
 
-### 4.3 Push FCM ke orang tua (setelah kunci Firebase terpasang)
+### 3.3 Push FCM ke orang tua
 - Anak tidak hadir/alpa hari ini → push ke orang tua anak itu.
 - Izin disetujui/ditolak wali kelas → push ke orang tua pengaju.
 - Pengumuman audience orang_tua/kelas → push ke orang tua sasaran.
@@ -218,7 +221,7 @@ data resmi apa pun.
 - Isi push jangan memuat nilai rinci/alasan izin lengkap; cukup
   pemberitahuan umum + `data` (`type`,`child_id`,`route`).
 
-### 4.4 Tes yang diminta
+### 3.4 Tes yang diminta
 - Buat 1 akun orang tua contoh terhubung 1 anak (data uji, bukan
   data nyata diubah-ubah), kabari Icol username-nya saja lewat
   Sandi (kata sandi jangan ditulis di laporan/file).

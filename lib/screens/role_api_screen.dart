@@ -364,8 +364,14 @@ class CreateAnnouncementScreen extends StatefulWidget {
 
   /// Pengumuman khusus kelas wali (/homeroom/announcements).
   final bool homeroom;
+
+  /// 'pengumuman' | 'berita' (berita = kategori pengumuman).
+  final String initialCategory;
   const CreateAnnouncementScreen(
-      {super.key, required this.admin, this.homeroom = false});
+      {super.key,
+      required this.admin,
+      this.homeroom = false,
+      this.initialCategory = 'pengumuman'});
   @override
   State<CreateAnnouncementScreen> createState() => _CreateAnnouncementState();
 }
@@ -375,6 +381,8 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
   final _body = TextEditingController();
   final _form = GlobalKey<FormState>();
   String _audience = 'semua';
+  late String _category = widget.initialCategory;
+  bool get _isBerita => _category == 'berita';
   DateTime? _expires;
   bool _saving = false;
   List<Map<String, dynamic>> _classes = [];
@@ -415,13 +423,15 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
             ? 'guru saja'
             : _audience == 'siswa'
                 ? 'siswa saja'
+                : _audience == 'orang_tua'
+                    ? 'orang tua/wali murid saja'
                 : _audience == 'kelas'
                     ? 'kelas ${_class == null ? '' : (_class!['name'] ?? _class!['class_name'] ?? '')}'
                     : 'semua pengguna';
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Terbitkan pengumuman?'),
+        title: Text(_isBerita ? 'Terbitkan berita?' : 'Terbitkan pengumuman?'),
         content: Text('"${_title.text.trim()}" akan tampil untuk $target.'),
         actions: [
           TextButton(
@@ -446,6 +456,7 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
             title: _title.text,
             body: _body.text,
             audience: _audience,
+            category: _category,
             classId:
                 _audience == 'kelas' && _class != null ? _class!['id'] : null,
             expiresAt: _expires == null ? null : _fmtDate(_expires!));
@@ -458,7 +469,10 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pengumuman berhasil dibuat')));
+          SnackBar(
+              content: Text(_isBerita
+                  ? 'Berita berhasil diterbitkan'
+                  : 'Pengumuman berhasil dibuat')));
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
@@ -473,18 +487,37 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: _appBar(
-          widget.homeroom ? 'Pengumuman Kelas Saya' : 'Buat Pengumuman'),
+      appBar: _appBar(widget.homeroom
+          ? 'Pengumuman Kelas Saya'
+          : _isBerita
+              ? 'Buat Berita'
+              : 'Buat Pengumuman'),
       body: ResponsiveContent(
         child: Form(
           key: _form,
           child: ListView(
             padding: AppResponsive.pagePadding(context),
             children: [
+              if (widget.admin) ...[
+                DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  value: _category,
+                  decoration: _dec('Jenis'),
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'pengumuman', child: Text('Pengumuman')),
+                    DropdownMenuItem(value: 'berita', child: Text('Berita')),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _category = v ?? 'pengumuman'),
+                ),
+                const SizedBox(height: 10),
+              ],
               TextFormField(
                 controller: _title,
                 maxLength: 200,
-                decoration: _dec('Judul pengumuman'),
+                decoration:
+                    _dec(_isBerita ? 'Judul berita' : 'Judul pengumuman'),
                 validator: (v) =>
                     (v ?? '').trim().isEmpty ? 'Judul wajib diisi' : null,
               ),
@@ -492,7 +525,7 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
               TextFormField(
                 controller: _body,
                 maxLines: 5,
-                decoration: _dec('Isi pengumuman'),
+                decoration: _dec(_isBerita ? 'Isi berita' : 'Isi pengumuman'),
                 validator: (v) =>
                     (v ?? '').trim().isEmpty ? 'Isi wajib diisi' : null,
               ),
@@ -509,6 +542,10 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
                         value: 'guru', child: Text('Guru saja')),
                     const DropdownMenuItem(
                         value: 'siswa', child: Text('Siswa saja')),
+                    if (widget.admin)
+                      const DropdownMenuItem(
+                          value: 'orang_tua',
+                          child: Text('Orang tua/wali murid saja')),
                     if (widget.admin)
                       const DropdownMenuItem(
                           value: 'kelas', child: Text('Kelas tertentu')),
@@ -570,14 +607,15 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.campaign_rounded),
-                label: const Text('Terbitkan Pengumuman',
-                    style: TextStyle(fontWeight: FontWeight.w900)),
+                label: Text(
+                    _isBerita ? 'Terbitkan Berita' : 'Terbitkan Pengumuman',
+                    style: const TextStyle(fontWeight: FontWeight.w900)),
               ),
               const SizedBox(height: 8),
               const Text(
-                  'Pengumuman langsung tampil di aplikasi sasaran. '
-                  'Notifikasi dorong ke HP aktif setelah kunci Firebase '
-                  'dipasang di server sekolah.',
+                  'Langsung tampil di dashboard & notifikasi aplikasi '
+                  'sasaran. Server mengirim notifikasi dorong (FCM) '
+                  'ke HP sasaran saat diterbitkan.',
                   style: TextStyle(
                       fontSize: 10.5, color: AppColors.textSecondary)),
             ],

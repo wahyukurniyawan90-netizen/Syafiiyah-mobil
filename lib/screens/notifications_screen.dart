@@ -129,6 +129,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                         '')
                     .toString();
                 final loc = (item['location'] ?? '').toString();
+                final isBerita =
+                    (item['category'] ?? '').toString() == 'berita';
                 return Container(
                   padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
@@ -144,7 +146,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           Icon(
                             isAgenda
                                 ? Icons.event_rounded
-                                : Icons.campaign_rounded,
+                                : isBerita
+                                    ? Icons.newspaper_rounded
+                                    : Icons.campaign_rounded,
                             color: AppColors.emeraldMain,
                             size: 18,
                           ),
@@ -178,7 +182,11 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                       ],
                       const SizedBox(height: 7),
                       Text(
-                        [if (date.isNotEmpty) date, if (loc.isNotEmpty) loc]
+                        [
+                          if (!isAgenda) isBerita ? 'Berita' : 'Pengumuman',
+                          if (date.isNotEmpty) date,
+                          if (loc.isNotEmpty) loc
+                        ]
                             .join(' • '),
                         style: const TextStyle(
                           fontSize: 9.8,

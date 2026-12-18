@@ -4,6 +4,15 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Firebase push (FCM): plugin google-services hanya dipakai bila
+// file aslinya ada di android/app/google-services.json (ada di
+// laptop Sandi, package id.sch.smksalafiyahsyafiiyah.safiyahmobile).
+// Tanpa file itu build tetap jalan, push saja yang tidak aktif.
+// JANGAN membuat google-services.json palsu.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
+
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {

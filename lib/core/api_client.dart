@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fcm_service.dart';
+
 class ApiException implements Exception {
   final String message;
   final int statusCode;
@@ -331,6 +333,9 @@ class ApiClient {
       refreshToken: map['refresh_token'].toString(),
       user: map['user'] is Map ? Map<String, dynamic>.from(map['user']) : null,
     );
+    // Daftarkan token push HP ini ke server; gagal push tidak
+    // boleh menggagalkan login.
+    FcmService.start();
     return map;
   }
 
@@ -480,6 +485,21 @@ class ApiClient {
   Future<List<dynamic>> getDevices() async {
     final data = await _request('GET', '/devices');
     return data is List ? data : [];
+  }
+
+  /// Daftarkan token push FCM HP ini ke server (POST /devices).
+  Future<void> registerDevice({required String fcmToken}) async {
+    await _request('POST', '/devices', body: {
+      'device_id': await _getOrCreateDeviceId(),
+      'device_name': defaultTargetPlatform == TargetPlatform.android
+          ? 'Android Device'
+          : 'Syafiiyah Mobile Client',
+      'platform': defaultTargetPlatform == TargetPlatform.android
+          ? 'android'
+          : defaultTargetPlatform.name,
+      'fcm_token': fcmToken,
+      'app_version': await getAppVersionString(),
+    });
   }
 
   Future<void> updateCredentials({
@@ -820,14 +840,17 @@ class ApiClient {
     String audience = 'semua',
     dynamic classId,
     String? expiresAt,
+    String category = 'pengumuman',
   }) async {
-    // audience: semua | guru | siswa | kelas (+ class_id).
+    // audience: semua | guru | siswa | orang_tua | kelas (+ class_id).
+    // category: pengumuman | berita (berita = kategori pengumuman).
     // Target kelas diminta di API_REQUEST.md; balasan server
     // ditampilkan apa adanya bila belum didukung.
     await _request('POST', '/admin/announcements', body: {
       'title': title.trim(),
       'body': body.trim(),
       'audience': audience,
+      'category': category,
       if (classId != null) 'class_id': classId,
       'expires_at': expiresAt,
     });

@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/api_client.dart';
 import 'core/biometric_service.dart';
+import 'core/fcm_service.dart';
 import 'core/app_theme.dart';
 import 'screens/biometric_lock_screen.dart';
 import 'screens/login_screen.dart';
@@ -16,6 +17,10 @@ Future<void> main() async {
       WidgetsFlutterBinding.ensureInitialized();
       await initializeDateFormatting('id_ID', null);
       await ApiClient.instance.init();
+      // Push FCM: aman bila google-services.json belum ada di build ini.
+      if (ApiClient.instance.isLoggedIn) {
+        FcmService.start();
+      }
       // Kunci sidik jari/Face ID bila pengguna mengaktifkannya di Profil.
       var requireBiometric = false;
       if (ApiClient.instance.isLoggedIn) {

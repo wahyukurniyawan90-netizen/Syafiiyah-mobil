@@ -1267,43 +1267,90 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     required VoidCallback onTap,
   }) {
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          decoration: BoxDecoration(
-            color: bg,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, child) => Opacity(
+          opacity: t,
+          child: Transform.translate(
+              offset: Offset(0, 10 * (1 - t)), child: child),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: fg.withValues(alpha: 0.18)),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, color: fg, size: 20),
-              const SizedBox(height: 6),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: fg,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 5),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [bg, Color.alphaBlend(fg.withValues(alpha: 0.14), bg)],
                 ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: fg.withValues(alpha: 0.28)),
+                boxShadow: [
+                  BoxShadow(
+                      color: fg.withValues(alpha: 0.16),
+                      blurRadius: 9,
+                      offset: const Offset(0, 4)),
+                ],
               ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                  height: 1.2,
-                ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [fg, Color.alphaBlend(Colors.black.withValues(alpha: 0.18), fg)]),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                            color: fg.withValues(alpha: 0.35),
+                            blurRadius: 7,
+                            offset: const Offset(0, 3)),
+                      ],
+                    ),
+                    child: Icon(icon, color: Colors.white, size: 15),
+                  ),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: fg,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 20),
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 8.6,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

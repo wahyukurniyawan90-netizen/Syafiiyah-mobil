@@ -1333,7 +1333,13 @@ extension _StudentView on _HomeDashboardScreenState {
 
   Widget _announcementCard() {
     final combined = <Map<String, dynamic>>[
-      for (final raw in _announcements) {..._asMap(raw), '_kind': 'Pengumuman'},
+      for (final raw in _announcements)
+        {
+          ..._asMap(raw),
+          '_kind': (_asMap(raw)['category'] ?? '').toString() == 'berita'
+              ? 'Berita'
+              : 'Pengumuman'
+        },
       for (final raw in _agenda) {..._asMap(raw), '_kind': 'Agenda'},
     ];
     final now = DateTime.now();
