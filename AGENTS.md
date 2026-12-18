@@ -99,10 +99,18 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
   nilai + kehadiran per kelas guru, submit tugas (POST ada; field
   deadline/status di GET /tasks belum terverifikasi karena tugas
   kosong). Layarnya di `lib/screens/api_features_screen.dart`.
-- Yang BELUM ada di server: `/principal/*` (summary/journals/
-  attendance/announcements masih membalas HTML portal, bukan JSON)
-  dan push FCM dari server. Jangan buat tombol pajangan untuk itu;
-  request-nya tetap di `API_REQUEST.md` bagian 8 dan 11.
+- Yang BELUM ada di server (dicek ulang 2026-12-18): `/principal/*`
+  (summary/journals/attendance/announcements masih membalas HTML
+  portal, bukan JSON), API wali kelas (`/homeroom/*`), API admin
+  (`/admin/*`), dan pengiriman push FCM dari server. Jangan buat
+  tombol pajangan untuk itu. `API_REQUEST.md` HANYA berisi yang
+  belum ada (yang sudah jadi dihapus dari daftar, perintah Sandi
+  2026-12-18) + ide menu wali kelas/admin.
+- Dashboard kepala sekolah memakai data asli yang ada: Live Jadwal
+  3 kelas, ringkasan KBM/piket, pelajaran per kelas, pantau jurnal
+  pribadi + kehadiran kelas yang terhubung ke akunnya + grafik
+  kehadiran mingguan (dari `/teacher/classes/.../attendance`),
+  Izin Siswa, Laporan Kelas, pengumuman/agenda yang sudah terbit.
 
 ## Kompatibilitas Flutter Sandi — wajib
 
@@ -140,3 +148,33 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
   (`teacher.is_homeroom`/`homeroom_class_name`/`school_role`
   mengandung "wali"); field resminya diminta di `API_REQUEST.md`
   bagian 11.5.
+
+## Anti layar merah / error runtime — wajib sebelum push
+
+Pelajaran 2026-12-18: build berhasil BUKAN berarti aplikasi jalan.
+HP Sandi layar merah karena `TextTheme.apply(fontSizeFactor: 0.93)`
+memicu assertion `text_style.dart` (gaya GoogleFonts tanpa fontSize).
+Error seperti ini hanya muncul saat aplikasi dibuka (debug), tidak
+tertangkap analyze/build release.
+
+Aturan pencegahan, berlaku untuk SEMUA perubahan berikutnya:
+
+1. **Dilarang** `TextTheme.apply(fontSizeFactor/fontSizeDelta: ...)`
+   dan `TextStyle.apply(fontSizeFactor/fontSizeDelta: ...)` pada gaya
+   yang fontSize-nya mungkin kosong. Skala huruf tema hanya lewat
+   `_scaledTextTheme` di `lib/core/app_theme.dart`.
+2. Sebelum push WAJIB: `flutter analyze` bersih dari error baru,
+   lalu **jalankan aplikasi nyata** (bukan hanya build) dan buka
+   halaman login + login satu akun uji sampai dashboard tampil.
+   Screenshot bukti dikirim ke Sandi. Bila ada layar merah/error
+   assertion di console, perbaiki dulu, jangan push.
+3. Audit API Flutter baru sebelum push (Flutter Sandi lebih lama):
+   cari `activeThumbColor`, `CardThemeData`, `WidgetState`,
+   `fontSizeFactor`, `fontSizeDelta` di `lib/` — harus kosong
+   (kecuali komentar aturan ini). Pakai API lama yang setara.
+4. Paket baru wajib cek syarat Android-nya (contoh desugaring untuk
+   flutter_local_notifications) sebelum push, bukan sesudah Sandi
+   kena error build.
+5. Perubahan tema/font/layout bersama (app_theme, main) = risiko
+   semua halaman: uji login + dashboard siswa + guru sesudahnya.
+6. Jangan push tanpa persetujuan Sandi sesudah melihat screenshot.

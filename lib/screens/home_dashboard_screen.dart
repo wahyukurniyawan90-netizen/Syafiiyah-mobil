@@ -62,6 +62,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Timer? _liveTimer;
   Map<String, dynamic> _teacherDuty = {};
   Map<String, dynamic> _delegations = {};
+  // Kepala sekolah: kehadiran kelas hari ini + grafik mingguan dari
+  // /teacher/classes + /teacher/classes/{id}/attendance (API hidup).
+  List<Map<String, dynamic>> _principalAttendanceToday = [];
+  List<Map<String, dynamic>> _principalWeekAttendance = [];
+  bool _principalAttendanceLoaded = false;
   // Mode offline: true bila data yang tampil dari cache terakhir.
   bool _offline = false;
   DateTime? _cachedAt;
@@ -252,6 +257,87 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             setState(() => _delegations = Map<String, dynamic>.from(d));
           }
         } catch (_) {}
+        if (_isPrincipal) {
+          // Kehadiran semua kelas yang terhubung ke akun kepala
+          // sekolah (hari ini + Senin s.d. hari ini untuk grafik).
+          try {
+            String fmt(DateTime d) =>
+                '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+            final classesRaw = await ApiClient.instance.getTeacherClasses();
+            final seen = <String>{};
+            final classes = <Map<String, dynamic>>[];
+            for (final raw in classesRaw) {
+              if (raw is! Map) continue;
+              final c = Map<String, dynamic>.from(raw);
+              if (seen.add('${c['id']}')) classes.add(c);
+            }
+            final now = DateTime.now();
+            final monday = now.subtract(Duration(days: now.weekday - 1));
+            final days = [
+              for (var i = 0; i < now.weekday && i < 6; i++)
+                monday.add(Duration(days: i))
+            ];
+            int numOf(dynamic v) =>
+                v is num ? v.round() : int.tryParse('${v ?? ''}') ?? 0;
+            final todayRows = <Map<String, dynamic>>[];
+            final weekRows = <Map<String, dynamic>>[];
+            final allResults = await Future.wait([
+              for (final day in days)
+                for (final c in classes)
+                  ApiClient.instance
+                      .getTeacherClassAttendance(c['id'], fmt(day))
+                      .catchError((_) => <String, dynamic>{}),
+            ]);
+            var resultIndex = 0;
+            for (final day in days) {
+              var present = 0;
+              var total = 0;
+              final results =
+                  allResults.sublist(resultIndex, resultIndex + classes.length);
+              resultIndex += classes.length;
+              for (var i = 0; i < classes.length; i++) {
+                final att = results[i];
+                final summary = att['summary'] is Map
+                    ? Map<String, dynamic>.from(att['summary'] as Map)
+                    : <String, dynamic>{};
+                final students =
+                    att['students'] is List ? att['students'] as List : [];
+                final p = numOf(summary['present']) + numOf(summary['late']);
+                final t = students.isNotEmpty
+                    ? students.length
+                    : numOf(summary['present']) +
+                        numOf(summary['sick']) +
+                        numOf(summary['permit']) +
+                        numOf(summary['late']) +
+                        numOf(summary['absent']);
+                present += p;
+                total += t;
+                if (fmt(day) == fmt(now)) {
+                  todayRows.add({
+                    'class_name': classes[i]['class_name'] ?? 'Kelas',
+                    'present': p,
+                    'sick': numOf(summary['sick']),
+                    'permit': numOf(summary['permit']),
+                    'absent': numOf(summary['absent']),
+                    'total': t,
+                  });
+                }
+              }
+              weekRows.add({'date': day, 'present': present, 'total': total});
+            }
+            if (mounted) {
+              setState(() {
+                _principalAttendanceToday = todayRows;
+                _principalWeekAttendance = weekRows;
+                _principalAttendanceLoaded = true;
+              });
+            }
+          } catch (_) {
+            if (mounted) {
+              setState(() => _principalAttendanceLoaded = true);
+            }
+          }
+        }
         // Sesi besok + ringkasan jurnal minggu ini (Senin s.d. hari ini)
         // dari endpoint sesi yang sama dengan parameter tanggal.
         try {

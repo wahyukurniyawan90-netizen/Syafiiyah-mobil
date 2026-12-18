@@ -22,6 +22,36 @@ class AppColors {
   static const Color borderLight = Color(0xFFE2E8F0);
 }
 
+/// Skala textTheme dengan aman. JANGAN pakai TextTheme.apply(
+/// fontSizeFactor: ...) — gaya tanpa fontSize (mis. dari GoogleFonts
+/// di Flutter Sandi) memicu assertion text_style.dart dan layar merah
+/// di HP walau build berhasil (2026-12-18). Di sini hanya gaya yang
+/// fontSize-nya ada yang diskalakan, sisanya dibiarkan apa adanya.
+TextTheme _scaledTextTheme(TextTheme theme, double factor) {
+  TextStyle? scale(TextStyle? style) {
+    if (style == null || style.fontSize == null) return style;
+    return style.copyWith(fontSize: style.fontSize! * factor);
+  }
+
+  return theme.copyWith(
+    displayLarge: scale(theme.displayLarge),
+    displayMedium: scale(theme.displayMedium),
+    displaySmall: scale(theme.displaySmall),
+    headlineLarge: scale(theme.headlineLarge),
+    headlineMedium: scale(theme.headlineMedium),
+    headlineSmall: scale(theme.headlineSmall),
+    titleLarge: scale(theme.titleLarge),
+    titleMedium: scale(theme.titleMedium),
+    titleSmall: scale(theme.titleSmall),
+    bodyLarge: scale(theme.bodyLarge),
+    bodyMedium: scale(theme.bodyMedium),
+    bodySmall: scale(theme.bodySmall),
+    labelLarge: scale(theme.labelLarge),
+    labelMedium: scale(theme.labelMedium),
+    labelSmall: scale(theme.labelSmall),
+  );
+}
+
 class AppTheme {
   static ThemeData get lightTheme {
     final base = ThemeData(
@@ -36,8 +66,8 @@ class AppTheme {
     );
 
     return base.copyWith(
-      textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme)
-          .apply(fontSizeFactor: 0.93),
+      textTheme: _scaledTextTheme(
+          GoogleFonts.plusJakartaSansTextTheme(base.textTheme), 0.93),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.emeraldDeep,
         foregroundColor: Colors.white,

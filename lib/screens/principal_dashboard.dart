@@ -219,6 +219,170 @@ extension _PrincipalView on _HomeDashboardScreenState {
               ),
             )),
           ],
+          // Pantau jurnal + kehadiran kelas + grafik mingguan.
+          // Jurnal semua guru menunggu /principal/journals (API_REQUEST.md);
+          // yang tampil jurnal pribadi + kehadiran asli per kelas.
+          _tSection('Pantau Jurnal & Kehadiran', Icons.fact_check_rounded),
+          _tCard(Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.edit_note_rounded,
+                      size: 18, color: AppColors.emeraldMain),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _weekJournalLoaded
+                          ? 'Jurnal Anda minggu ini: $_weekJournalFilled dari $_weekJournalTotal sesi terisi'
+                          : 'Jurnal Anda hari ini: ${sessions.length - journalPending} dari ${sessions.length} sesi terisi',
+                      style: const TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 7),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: _weekJournalTotal == 0
+                      ? (sessions.isEmpty
+                          ? 0
+                          : (sessions.length - journalPending) /
+                              sessions.length)
+                      : _weekJournalFilled / _weekJournalTotal,
+                  minHeight: 9,
+                  backgroundColor: AppColors.emeraldSoft,
+                  valueColor:
+                      const AlwaysStoppedAnimation(AppColors.emeraldMain),
+                ),
+              ),
+              const Divider(height: 20),
+              if (!_principalAttendanceLoaded)
+                const Text('Memuat kehadiran kelas…',
+                    style:
+                        TextStyle(fontSize: 11, color: AppColors.textSecondary))
+              else if (_principalAttendanceToday.isEmpty)
+                const Text(
+                    'Kehadiran kelas belum ada data dari server hari ini.',
+                    style:
+                        TextStyle(fontSize: 11, color: AppColors.textSecondary))
+              else
+                for (var i = 0; i < _principalAttendanceToday.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 9),
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const TeacherClassReportScreen())),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 62,
+                          child: Text(
+                              '${_principalAttendanceToday[i]['class_name']}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 11, fontWeight: FontWeight.w900)),
+                        ),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(
+                              value: (_principalAttendanceToday[i]['total'] ??
+                                          0) ==
+                                      0
+                                  ? 0
+                                  : (_principalAttendanceToday[i]['present'] ??
+                                          0) /
+                                      (_principalAttendanceToday[i]['total']),
+                              minHeight: 10,
+                              backgroundColor: AppColors.emeraldSoft,
+                              valueColor: AlwaysStoppedAnimation(i.isEven
+                                  ? AppColors.emeraldMain
+                                  : AppColors.goldMain),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                            '${_principalAttendanceToday[i]['present']}/${_principalAttendanceToday[i]['total']} hadir',
+                            style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.emeraldDeep)),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 62, top: 2),
+                    child: Text(
+                      'Sakit ${_principalAttendanceToday[i]['sick']} • Izin ${_principalAttendanceToday[i]['permit']} • Alpa ${_principalAttendanceToday[i]['absent']}',
+                      style: const TextStyle(
+                          fontSize: 10, color: AppColors.textSecondary),
+                    ),
+                  ),
+                ],
+              if (_principalWeekAttendance.isNotEmpty) ...[
+                const Divider(height: 20),
+                const Text('Grafik kehadiran minggu ini',
+                    style:
+                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final d in _principalWeekAttendance)
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              (d['total'] ?? 0) == 0
+                                  ? '—'
+                                  : '${(((d['present'] ?? 0) / d['total']) * 100).round()}%',
+                              style: const TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.emeraldDeep),
+                            ),
+                            const SizedBox(height: 4),
+                            Container(
+                              height: 8 +
+                                  44.0 *
+                                      ((d['total'] ?? 0) == 0
+                                          ? 0.0
+                                          : ((d['present'] ?? 0) as num)
+                                                  .toDouble() /
+                                              (d['total'] as num).toDouble()),
+                              margin: const EdgeInsets.symmetric(horizontal: 7),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.bottomCenter,
+                                  end: Alignment.topCenter,
+                                  colors: [
+                                    AppColors.emeraldMain,
+                                    AppColors.goldMain
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              DateFormat('EEE', 'id_ID')
+                                  .format(d['date'] as DateTime),
+                              style: const TextStyle(
+                                  fontSize: 9.5,
+                                  color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          )),
           // Perlu perhatian pimpinan.
           _tSection('Perlu Perhatian', Icons.priority_high_rounded),
           _tCard(Column(

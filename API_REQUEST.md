@@ -1,256 +1,75 @@
-# Spesifikasi API Baru Syafiiyah-mobil
+# API yang Masih Belum Ada — Syafiiyah-mobil
 
-Dokumen ini untuk Sandi, pemilik server PHP/CodeIgniter.
-Isinya daftar API baru yang perlu dibuat di server, lengkap dengan contoh
-kirim data (request) dan contoh balasan (response) dalam bentuk JSON.
+Dokumen ini hanya berisi API yang **belum ada / belum terverifikasi**
+di server. Yang sudah jadi sudah dihapus dari daftar ini supaya enak
+dibaca. Terakhir dicek: **2026-12-18**.
 
-Aplikasi HP tidak perlu diubah dulu. Setelah API di server jadi dan dites,
-baru aplikasi disambungkan ke API ini satu per satu.
+Sudah hidup dan tersambung ke aplikasi (tidak perlu dibuat lagi):
+dokumen siswa, perizinan siswa + persetujuan guru, SPP siswa,
+kelas/nilai/kehadiran guru, submit tugas, daftar perangkat
+(`POST /devices`), penanda `homeroom_class_id`/`homeroom_class_name`
+di `/auth/me`.
+
+## Dasar (sama seperti API yang sudah ada)
+
+- Base URL: `https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1`
+- Header: `Authorization: Bearer <token_login>`,
+  `Accept: application/json`, `Content-Type: application/json`
+  (upload file: `multipart/form-data`).
+- Identitas + peran diambil server **dari token**, bukan dari id
+  yang dikirim aplikasi.
+- Balasan sukses: `{ "success": true, "message": "...", "data": ... }`
+- Balasan gagal: `{ "success": false, "message": "...", "errors": {} }`
+- Kode: 200 berhasil, 201 data baru dibuat, 401 token tidak ada/
+  kedaluwarsa, 403 peran tidak boleh, 404 tidak ditemukan,
+  422 data tidak valid.
+- Tanggal `2026-12-18`, tanggal+jam `2026-12-18T08:00:00+07:00` (WIB).
+- Uang angka bulat rupiah, contoh `150000`.
+- Data kosong balas `data: []` / angka 0, **bukan error**, dan
+  balasannya harus JSON (bukan HTML portal).
+- Jangan catat token/password di log. Cek peran di setiap endpoint.
 
 ---
 
-## 1. Dasar yang dipakai semua API
+## 1. Kepala Sekolah (`/principal/*`) — belum ada
 
-**Alamat dasar (base URL):**
+Dicek 2026-12-18: keempat endpoint di bawah masih membalas
+**HTML portal (200)**, bukan JSON. Hanya boleh dibuka akun
+`teacher.school_role = "kepala_sekolah"` atau admin; selain itu 403.
 
-```text
-https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1
-```
+Menu aplikasi yang menunggu API ini: Pantau Jurnal Semua Guru,
+Kehadiran Semua Kelas + Guru, Buat Pengumuman, grafik mingguan
+jurnal/kehadiran sekolah. (Dashboard kepala sekolah sekarang
+sudah memakai data yang ada: jadwal semua kelas, piket, agenda,
+pengumuman yang sudah terbit, kehadiran kelas yang terhubung
+ke akun kepala sekolah, jurnal pribadi.)
 
-**Login / token:** sama seperti API yang sudah ada. Setiap request wajib
-mengirim token di header:
-
-```text
-Authorization: Bearer <token_login>
-Accept: application/json
-Content-Type: application/json
-```
-
-Untuk upload file, `Content-Type` diganti `multipart/form-data`
-(lihat bagian Submit Tugas).
-
-**Aturan penting:**
-
-1. Server mengambil identitas pengguna (siswa/guru/admin) **dari token**,
-   bukan dari `student_id` atau `teacher_id` yang dikirim aplikasi.
-   Ini supaya siswa tidak bisa melihat data siswa lain dengan mengganti angka id.
-2. Tanggal dan jam memakai format `2026-12-20T23:59:00+07:00`
-   (waktu Indonesia Barat / WIB). Tanggal saja memakai `2026-12-20`.
-3. Uang dikirim sebagai angka bulat rupiah, contoh `150000`.
-   Bukan tulisan `"Rp150.000"`. Aplikasi yang akan memformat tampilannya.
-4. Status memakai kata bahasa Inggris huruf kecil yang tetap,
-   contoh `pending`, `approved`, `paid`. Aplikasi yang menerjemahkan
-   ke bahasa Indonesia untuk ditampilkan.
-5. Daftar yang panjang memakai halaman (pagination):
-   `?page=1&per_page=20`. Maksimal `per_page` 100.
-
-**Format balasan sukses:**
+### 1.1 `GET /principal/summary?date=YYYY-MM-DD`
 
 ```json
 {
   "success": true,
   "message": "Berhasil",
-  "data": {}
-}
-```
-
-**Format balasan gagal:**
-
-```json
-{
-  "success": false,
-  "message": "Data tidak valid",
-  "errors": {
-    "file": ["File wajib diunggah"]
-  }
-}
-```
-
-**Kode status HTTP yang dipakai:**
-
-| Kode | Artinya |
-|---|---|
-| 200 | Berhasil |
-| 201 | Berhasil membuat data baru |
-| 400 | Request salah |
-| 401 | Token tidak ada / sudah kedaluwarsa, harus login lagi |
-| 403 | Login benar, tapi peran tidak boleh (mis. siswa membuka API guru) |
-| 404 | Data tidak ditemukan |
-| 422 | Data tidak valid (field kurang / format salah) |
-| 429 | Terlalu sering request, tunggu sebentar |
-| 500 | Kesalahan server |
-
-**Keamanan umum untuk semua API:**
-
-- Hanya HTTPS. Jangan buka versi HTTP.
-- Cek peran di server pada setiap endpoint (siswa / guru / admin).
-- Cek kepemilikan data: siswa hanya boleh data dirinya,
-  guru hanya boleh kelas dan siswa yang dia ajar / dia wali-i.
-- Jangan pernah mencatat (log) token login, password, atau isi file siswa.
-- Beri batas request (rate limit), misalnya 60 request per menit per akun,
-  dan lebih ketat untuk upload file (mis. 10 per menit).
-- Pesan error ke aplikasi cukup umum. Detail error teknis hanya di log server,
-  jangan ditampilkan ke aplikasi.
-
----
-
-## 2. Urutan pengerjaan yang disarankan (prioritas)
-
-| Prioritas | API | Alasan |
-|---|---|---|
-| 1 | Submit tugas siswa | Paling sering dipakai siswa, datanya sudah ada di server |
-| 2 | Perizinan siswa + persetujuan guru | Alur jelas, menggantikan izin lewat chat/kertas |
-| 3 | Dokumen siswa | Hanya membaca data, mudah dibuat |
-| 4 | SPP / pembayaran | Hanya membaca data, tapi perlu data keuangan yang rapi |
-| 5 | Guru: nilai + kehadiran per kelas | Perlu memastikan relasi guru–kelas–mapel benar |
-| 6 | Notifikasi FCM | Perlu setup Firebase dulu; paling enak dibuat terakhir karena isi notifikasinya mengambil dari API nomor 1–5 di atas |
-
-Kerjakan satu nomor sampai selesai dan dites, baru lanjut ke nomor berikutnya.
-Tidak harus semua sekaligus.
-
----
-
-## 3. Prioritas 1 — Submit tugas siswa
-
-### 3.1 Tambahan field di `GET /tasks`
-
-Endpoint tugas yang sudah ada perlu ditambah field berikut pada tiap tugas,
-supaya aplikasi tahu batas waktu dan apakah tugas sudah dikumpulkan.
-
-**Request:**
-
-```text
-GET /api/mobile/v1/tasks?page=1&per_page=20
-Authorization: Bearer <token_login>
-```
-
-**Response contoh:**
-
-```json
-{
-  "success": true,
-  "message": "Berhasil",
-  "data": [
-    {
-      "id": 45,
-      "title": "Tugas Matematika Bab 3",
-      "description": "Kerjakan soal nomor 1 sampai 10 di buku tulis, lalu foto hasilnya.",
-      "subject_name": "Matematika",
-      "teacher_name": "Bu Guru Contoh",
-      "class_name": "X RPL 1",
-      "deadline": "2026-12-20T23:59:00+07:00",
-      "status": "not_submitted",
-      "submitted_at": null,
-      "submission_file_url": null,
-      "score": null,
-      "teacher_note": null,
-      "allow_late": true,
-      "created_at": "2026-12-18T08:00:00+07:00"
-    }
-  ],
-  "meta": {
-    "page": 1,
-    "per_page": 20,
-    "total": 1
-  }
-}
-```
-
-**Arti field baru:**
-
-| Field | Arti |
-|---|---|
-| `deadline` | Batas waktu pengumpulan |
-| `status` | `not_submitted` (belum), `submitted` (sudah, tepat waktu), `late` (sudah, terlambat), `graded` (sudah dinilai) |
-| `submitted_at` | Waktu siswa mengumpulkan, `null` kalau belum |
-| `submission_file_url` | Link file yang dikumpulkan siswa, `null` kalau belum |
-| `score` | Nilai dari guru, `null` kalau belum dinilai |
-| `teacher_note` | Catatan guru, `null` kalau belum ada |
-| `allow_late` | `true` kalau boleh mengumpulkan lewat deadline |
-
-Status dihitung di server per siswa yang login. Tugas yang sama bisa
-berstatus `submitted` untuk siswa A dan `not_submitted` untuk siswa B.
-
-### 3.2 `POST /tasks/{id}/submit` — mengumpulkan tugas
-
-**Siapa boleh:** siswa yang menjadi anggota kelas tugas tersebut.
-
-**Request:** `multipart/form-data`
-
-| Field | Wajib | Keterangan |
-|---|---|---|
-| `file` | Ya | File jawaban. Jenis: `jpg`, `jpeg`, `png`, `pdf`. Maksimal 10 MB |
-| `note` | Tidak | Catatan siswa untuk guru, maksimal 500 huruf |
-
-Contoh tes dengan curl:
-
-```bash
-curl -X POST "https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1/tasks/45/submit" \
-  -H "Authorization: Bearer <token_login>" \
-  -H "Accept: application/json" \
-  -F "file=@jawaban.jpg" \
-  -F "note=Bu, ini tugas saya"
-```
-
-**Response sukses (201):**
-
-```json
-{
-  "success": true,
-  "message": "Tugas berhasil dikumpulkan",
   "data": {
-    "task_id": 45,
-    "status": "submitted",
-    "submitted_at": "2026-12-19T19:30:00+07:00",
-    "is_late": false,
-    "submission_file_url": "https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1/files/submissions/abc123"
+    "date": "2026-12-18",
+    "students_total": 48,
+    "teachers_total": 11,
+    "classes_total": 3,
+    "attendance_students": {"hadir": 45, "izin": 1, "sakit": 1, "alpa": 1, "belum": 0},
+    "attendance_teachers": {"hadir": 10, "izin": 1, "sakit": 0, "alpa": 0, "belum": 0},
+    "journals": {"total_sessions": 8, "filled": 6, "pending": 2},
+    "exams_today": 0,
+    "announcements_active": 2,
+    "permissions_pending": 1
   }
 }
 ```
 
-**Aturan server:**
+### 1.2 `GET /principal/journals?date=YYYY-MM-DD`
 
-- Kalau siswa mengumpulkan lagi sebelum deadline, file lama diganti
-  (atau disimpan sebagai versi lama, tapi yang tampil yang terbaru).
-- Kalau sudah lewat deadline dan `allow_late` = `false`, tolak dengan 422
-  dan pesan `"Sudah lewat batas waktu pengumpulan"`.
-- Kalau sudah lewat deadline dan `allow_late` = `true`, terima tapi
-  `status` menjadi `late` dan `is_late` menjadi `true`.
-- Kalau tugas sudah dinilai (`graded`), pengumpulan ulang ditolak.
-
-**Keamanan upload file (penting):**
-
-- Cek jenis file dari isi file (mime type asli), bukan hanya dari nama
-  berakhiran `.jpg`. File `.php` yang diganti nama jadi `.jpg` harus ditolak.
-- Ganti nama file di server menjadi nama acak, contoh `a91f...c2.jpg`.
-  Jangan pakai nama asli dari HP siswa.
-- Simpan file di folder yang **tidak bisa dibuka langsung dari internet**
-  (di luar folder `public`), lalu file hanya bisa diunduh lewat API
-  yang mengecek token dan kepemilikan. `submission_file_url` di atas
-  adalah contoh link API seperti itu.
-- Batasi ukuran 10 MB di server, bukan hanya di aplikasi.
-
-**Saran tabel database:** `task_submissions`
-(`id`, `task_id`, `student_id`, `file_path`, `note`, `submitted_at`,
-`is_late`, `score`, `teacher_note`). Satu baris per siswa per tugas
-(`task_id` + `student_id` unik).
-
----
-
-## 4. Prioritas 2 — Perizinan siswa
-
-### 4.1 `GET /student/permissions` — daftar izin milik siswa
-
-**Siapa boleh:** siswa (hanya izin miliknya sendiri).
-
-**Request:**
-
-```text
-GET /api/mobile/v1/student/permissions?page=1&per_page=20
-Authorization: Bearer <token_login>
-```
-
-**Response contoh:**
+Jurnal **semua guru** pada tanggal itu (siapa belum mengisi).
+Boleh juga rentang untuk grafik mingguan:
+`?start_date=2026-12-14&end_date=2026-12-18`.
 
 ```json
 {
@@ -258,278 +77,338 @@ Authorization: Bearer <token_login>
   "message": "Berhasil",
   "data": [
     {
-      "id": 12,
-      "type": "sick",
-      "reason": "Demam, istirahat di rumah",
-      "start_date": "2026-12-19",
-      "end_date": "2026-12-20",
-      "attachment_url": "https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1/files/permissions/xyz789",
-      "status": "pending",
-      "reviewer_name": null,
-      "review_note": null,
-      "reviewed_at": null,
-      "created_at": "2026-12-18T20:15:00+07:00"
-    }
-  ],
-  "meta": {
-    "page": 1,
-    "per_page": 20,
-    "total": 1
-  }
-}
-```
-
-**Arti nilai tetap:**
-
-| Field | Nilai yang boleh |
-|---|---|
-| `type` | `sick` (sakit), `permit` (izin keperluan), `other` (lainnya) |
-| `status` | `pending` (menunggu), `approved` (disetujui), `rejected` (ditolak) |
-
-### 4.2 `POST /student/permissions` — mengajukan izin
-
-**Siapa boleh:** siswa.
-
-**Request:** `multipart/form-data` (karena bisa ada lampiran surat dokter).
-
-| Field | Wajib | Keterangan |
-|---|---|---|
-| `type` | Ya | `sick` / `permit` / `other` |
-| `reason` | Ya | Alasan, 5–500 huruf |
-| `start_date` | Ya | Format `2026-12-19` |
-| `end_date` | Ya | Format `2026-12-20`, tidak boleh sebelum `start_date` |
-| `attachment` | Tidak | Foto surat dokter dll. `jpg`, `jpeg`, `png`, `pdf`, maks. 5 MB |
-
-**Response sukses (201):** sama seperti satu item pada daftar di atas,
-dengan `status` = `pending`.
-
-**Aturan server:**
-
-- Tolak kalau tanggal izin tumpang tindih dengan izin lain milik siswa
-  yang sama yang statusnya `pending` atau `approved` pada tanggal yang sama.
-- Lampiran mengikuti aturan keamanan upload yang sama seperti submit tugas.
-
-### 4.3 Persetujuan guru
-
-**`GET /teacher/permissions?status=pending`** — daftar izin siswa
-yang menjadi tanggung jawab guru tersebut (wali kelas / guru piket,
-sesuai aturan sekolah). Filter `status` boleh kosong untuk semua status.
-
-**Response:** sama seperti daftar izin siswa, ditambah data siswanya:
-
-```json
-{
-  "success": true,
-  "message": "Berhasil",
-  "data": [
-    {
-      "id": 12,
-      "student_id": 101,
-      "student_name": "Siswa Contoh",
-      "class_name": "X RPL 1",
-      "type": "sick",
-      "reason": "Demam, istirahat di rumah",
-      "start_date": "2026-12-19",
-      "end_date": "2026-12-20",
-      "attachment_url": "https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1/files/permissions/xyz789",
-      "status": "pending",
-      "created_at": "2026-12-18T20:15:00+07:00"
-    }
-  ],
-  "meta": {
-    "page": 1,
-    "per_page": 20,
-    "total": 1
-  }
-}
-```
-
-**`POST /teacher/permissions/{id}/approve`** — menyetujui izin.
-
-**`POST /teacher/permissions/{id}/reject`** — menolak izin.
-
-**Request (keduanya sama):**
-
-```json
-{
-  "review_note": "Semoga lekas sembuh"
-}
-```
-
-`review_note` tidak wajib saat menyetujui, tapi **wajib saat menolak**
-(supaya siswa tahu alasannya).
-
-**Response sukses (200):**
-
-```json
-{
-  "success": true,
-  "message": "Izin disetujui",
-  "data": {
-    "id": 12,
-    "status": "approved",
-    "reviewer_name": "Pak Guru Contoh",
-    "review_note": "Semoga lekas sembuh",
-    "reviewed_at": "2026-12-18T21:00:00+07:00"
-  }
-}
-```
-
-**Aturan + keamanan:**
-
-- Hanya guru yang berhak atas siswa tersebut yang boleh menyetujui/menolak.
-  Guru kelas lain harus mendapat 403.
-- Izin yang sudah `approved`/`rejected` tidak bisa diputuskan ulang (tolak 422),
-  kecuali admin yang mengubahnya lewat panel web.
-- Catat siapa yang memutuskan dan kapan (`reviewed_by`, `reviewed_at`)
-  sebagai jejak audit.
-- Setelah keputusan, kirim notifikasi ke siswa (lihat bagian FCM).
-
-**Saran tabel database:** `student_permissions`
-(`id`, `student_id`, `type`, `reason`, `start_date`, `end_date`,
-`attachment_path`, `status`, `reviewed_by`, `review_note`,
-`reviewed_at`, `created_at`).
-
----
-
-## 5. Prioritas 3 — Dokumen siswa
-
-### `GET /student/documents`
-
-**Siapa boleh:** siswa (hanya dokumen miliknya sendiri).
-
-Contoh dokumen: rapor, surat keterangan, kartu pelajar, sertifikat.
-
-**Request:**
-
-```text
-GET /api/mobile/v1/student/documents
-Authorization: Bearer <token_login>
-```
-
-**Response contoh:**
-
-```json
-{
-  "success": true,
-  "message": "Berhasil",
-  "data": [
-    {
-      "id": 7,
-      "title": "Rapor Semester Ganjil 2026/2027",
-      "type": "report_card",
-      "file_url": "https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1/files/documents/def456",
-      "mime_type": "application/pdf",
-      "file_size_bytes": 245760,
-      "issued_at": "2026-12-20",
-      "created_at": "2026-12-20T09:00:00+07:00"
+      "date": "2026-12-18",
+      "teacher_name": "Guru Contoh",
+      "teacher_code": "E",
+      "class_name": "TKJ XI",
+      "subject_name": "PPJ",
+      "start_time": "07:30",
+      "end_time": "08:40",
+      "journal_filled": false,
+      "journal_note": null
     }
   ]
 }
 ```
 
-**Arti `type`:** `report_card` (rapor), `certificate` (sertifikat),
-`letter` (surat keterangan), `student_card` (kartu pelajar),
-`other` (lainnya).
+### 1.3 `GET /principal/attendance?date=YYYY-MM-DD`
 
-**Keamanan:**
-
-- `file_url` jangan berupa link file langsung yang bisa ditebak orang lain.
-  Pakai link API yang mengecek token, atau link bertanda tangan
-  (signed URL) yang kedaluwarsa, misalnya berlaku 15 menit.
-- Siswa tidak boleh bisa mengunduh dokumen siswa lain dengan mengganti `id`.
-- API ini hanya membaca. Mengunggah dokumen dilakukan admin lewat panel web.
-
----
-
-## 6. Prioritas 4 — SPP / pembayaran
-
-### `GET /student/payments`
-
-**Siapa boleh:** siswa (hanya tagihannya sendiri).
-API ini **hanya menampilkan** tagihan dan riwayat bayar.
-Pembayaran online dari aplikasi belum termasuk di tahap ini.
-
-**Request:**
-
-```text
-GET /api/mobile/v1/student/payments?school_year=2026/2027
-Authorization: Bearer <token_login>
-```
-
-Parameter `school_year` tidak wajib. Kalau kosong, tampilkan tahun ajaran berjalan.
-
-**Response contoh:**
+Kehadiran siswa **semua kelas** + guru. Boleh rentang tanggal
+(`start_date`/`end_date`) untuk grafik mingguan; kalau rentang,
+tambah field `date` di tiap item kelas.
 
 ```json
 {
   "success": true,
   "message": "Berhasil",
   "data": {
-    "summary": {
-      "total_billed": 1800000,
-      "total_paid": 900000,
-      "total_remaining": 900000,
-      "currency": "IDR"
-    },
+    "date": "2026-12-18",
+    "classes": [
+      {"class_name": "TKJ X", "hadir": 15, "izin": 0, "sakit": 1, "alpa": 0, "total": 16},
+      {"class_name": "TKJ XI", "hadir": 16, "izin": 1, "sakit": 0, "alpa": 0, "total": 17}
+    ],
+    "teachers": {"hadir": 10, "izin": 1, "sakit": 0, "alpa": 0, "total": 11}
+  }
+}
+```
+
+### 1.4 `POST /principal/announcements`
+
+Kepala sekolah membuat pengumuman dari aplikasi.
+
+Request:
+
+```json
+{
+  "title": "Libur semester",
+  "body": "Libur mulai 22 Desember 2026.",
+  "audience": "semua",
+  "expires_at": "2027-01-05"
+}
+```
+
+`audience`: `semua` / `guru` / `siswa`. `expires_at` boleh `null`.
+
+Response 201:
+
+```json
+{
+  "success": true,
+  "message": "Pengumuman dibuat",
+  "data": {
+    "id": 9,
+    "title": "Libur semester",
+    "body": "Libur mulai 22 Desember 2026.",
+    "audience": "semua",
+    "created_at": "2026-12-18T09:00:00+07:00",
+    "expires_at": "2027-01-05"
+  }
+}
+```
+
+Catat siapa membuat pengumuman + kapan (audit). Sesudah dibuat,
+kirim notifikasi push ke sasaran (lihat bagian 4).
+
+---
+
+## 2. Wali Kelas — menu + API yang belum ada
+
+Wali kelas terdeteksi aplikasi dari `homeroom_class_name` di
+`/auth/me` (sudah ada). Menu yang direncanakan: **Kelas Saya,
+Kehadiran Kelas Saya, Nilai Kelas Saya, Izin Kelas Saya,
+Catatan Siswa, Hubungi Orang Tua**.
+
+Yang sudah bisa dari API hidup: kehadiran + nilai kelas yang
+diajar (`/teacher/classes/...`), izin siswa (`/teacher/permissions`).
+Yang masih perlu API baru di bawah ini. Hanya boleh dibuka guru
+yang menjadi wali kelas tersebut; wali kelas lain 403.
+
+### 2.1 `GET /homeroom/class`
+
+Ringkasan kelas wali: jumlah siswa, kehadiran hari ini, izin
+menunggu, rata-rata nilai kelas.
+
+```json
+{
+  "success": true,
+  "message": "Berhasil",
+  "data": {
+    "class_id": 2,
+    "class_name": "TKJ XI",
+    "student_count": 17,
+    "attendance_today": {"hadir": 16, "izin": 1, "sakit": 0, "alpa": 0},
+    "permissions_pending": 1,
+    "average_final_grade": 82.5
+  }
+}
+```
+
+### 2.2 `GET /homeroom/students`
+
+Daftar siswa kelas wali + kontak orang tua (untuk menu
+Hubungi Orang Tua: aplikasi membuka WhatsApp/telepon).
+
+```json
+{
+  "success": true,
+  "message": "Berhasil",
+  "data": [
+    {
+      "student_id": 101,
+      "student_name": "Siswa Contoh",
+      "nis": "2026001",
+      "photo_url": null,
+      "parent_name": "Orang Tua Contoh",
+      "parent_phone": "081234567890",
+      "attendance_percent": 96.5,
+      "average_final_grade": 85
+    }
+  ]
+}
+```
+
+Nomor HP orang tua sensitif: hanya wali kelasnya + admin yang
+boleh melihat, jangan tampilkan di API lain.
+
+### 2.3 `GET /homeroom/students/{id}/notes` + `POST /homeroom/students/{id}/notes`
+
+Catatan wali kelas tentang siswa (prestasi, pelanggaran, bimbingan).
+
+POST request:
+
+```json
+{
+  "type": "prestasi",
+  "note": "Juara 2 lomba jaringan tingkat kabupaten."
+}
+```
+
+`type`: `prestasi` / `pelanggaran` / `bimbingan` / `lainnya`.
+
+Response 201 / item GET:
+
+```json
+{
+  "success": true,
+  "message": "Catatan disimpan",
+  "data": {
+    "id": 5,
+    "student_id": 101,
+    "type": "prestasi",
+    "note": "Juara 2 lomba jaringan tingkat kabupaten.",
+    "created_by": "Wali Kelas Contoh",
+    "created_at": "2026-12-18T10:00:00+07:00"
+  }
+}
+```
+
+Catatan hanya untuk wali kelas + kepala sekolah + admin;
+siswa/orang tua tidak melihat catatan pelanggaran mentah
+kecuali sekolah menghendaki lain.
+
+### 2.4 `GET /homeroom/attendance?start_date=...&end_date=...`
+
+Rekap kehadiran kelas wali per siswa dalam rentang tanggal
+(untuk grafik + siswa yang sering alpa).
+
+```json
+{
+  "success": true,
+  "message": "Berhasil",
+  "data": [
+    {
+      "student_id": 101,
+      "student_name": "Siswa Contoh",
+      "hadir": 40, "izin": 1, "sakit": 1, "alpa": 0,
+      "attendance_percent": 95.2
+    }
+  ]
+}
+```
+
+---
+
+## 3. Admin — menu + API yang belum ada
+
+Dashboard admin sekarang baru ada strip Semangat Mengelola;
+menu penuhnya menunggu API di bawah ini. Hanya akun admin;
+selain itu 403. Menu yang direncanakan: **Ringkasan Sekolah,
+Pengguna, Pengumuman, Agenda, Dokumen, SPP, Versi Aplikasi,
+Log Error**.
+
+### 3.1 `GET /admin/summary`
+
+```json
+{
+  "success": true,
+  "message": "Berhasil",
+  "data": {
+    "students_total": 48,
+    "teachers_total": 11,
+    "classes_total": 3,
+    "users_total": 60,
+    "announcements_active": 2,
+    "agenda_upcoming": 1,
+    "spp": {"total_billed": 7200000, "total_paid": 5400000, "total_remaining": 1800000},
+    "app_version": "2.5.0",
+    "crash_reports_today": 0
+  }
+}
+```
+
+### 3.2 `GET /admin/users?role=siswa&page=1&per_page=20`
+
+Daftar pengguna (cari + saring peran). `role`: `siswa`/`guru`/`admin`,
+boleh kosong untuk semua. Tambah `?search=nama` untuk pencarian.
+
+```json
+{
+  "success": true,
+  "message": "Berhasil",
+  "data": [
+    {
+      "id": 101,
+      "name": "Siswa Contoh",
+      "username": "siswa.contoh",
+      "role": "siswa",
+      "class_name": "TKJ XI",
+      "is_active": true,
+      "last_login_at": "2026-12-18T07:15:00+07:00"
+    }
+  ],
+  "meta": {"page": 1, "per_page": 20, "total": 1}
+}
+```
+
+Jangan pernah kirim password/hash password di API mana pun.
+
+### 3.3 `POST /admin/announcements` + `POST /admin/agenda`
+
+Sama bentuknya dengan pengumuman kepala sekolah (1.4).
+Agenda:
+
+```json
+{
+  "title": "Rapat guru",
+  "location": "Ruang guru",
+  "start_at": "2026-12-20T13:00:00+07:00",
+  "end_at": "2026-12-20T15:00:00+07:00",
+  "description": "Persiapan semester genap."
+}
+```
+
+Response 201: data agenda yang dibuat (`id` + field di atas).
+
+### 3.4 `GET /admin/documents` + `POST /admin/documents`
+
+Admin mengunggah dokumen untuk siswa (rapor, surat, sertifikat)
+supaya muncul di menu Dokumen siswa. POST `multipart/form-data`:
+`student_id`, `title`, `type` (`report_card`/`certificate`/
+`letter`/`student_card`/`other`), `file` (pdf/jpg/png, maks 10 MB).
+Aturan keamanan upload sama seperti submit tugas: cek mime asli,
+nama file acak, simpan di luar folder public, unduh lewat API
+bertoken.
+
+```json
+{
+  "success": true,
+  "message": "Dokumen diunggah",
+  "data": {
+    "id": 7,
+    "student_id": 101,
+    "title": "Rapor Semester Ganjil 2026/2027",
+    "type": "report_card",
+    "issued_at": "2026-12-20"
+  }
+}
+```
+
+### 3.5 `GET /admin/payments?class_id=2&status=unpaid`
+
+Rekap SPP semua siswa / per kelas untuk admin.
+
+```json
+{
+  "success": true,
+  "message": "Berhasil",
+  "data": {
+    "summary": {"total_billed": 2550000, "total_paid": 1700000, "total_remaining": 850000},
     "items": [
       {
-        "id": 301,
-        "title": "SPP Juli 2026",
-        "type": "spp",
-        "amount": 150000,
-        "paid_amount": 150000,
-        "status": "paid",
-        "due_date": "2026-07-10",
-        "paid_at": "2026-07-05T10:20:00+07:00",
-        "payment_method": "transfer",
-        "receipt_url": "https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1/files/receipts/ghi012"
-      },
-      {
-        "id": 302,
+        "student_id": 101,
+        "student_name": "Siswa Contoh",
+        "class_name": "TKJ XI",
         "title": "SPP Desember 2026",
-        "type": "spp",
         "amount": 150000,
         "paid_amount": 0,
         "status": "unpaid",
-        "due_date": "2026-12-10",
-        "paid_at": null,
-        "payment_method": null,
-        "receipt_url": null
+        "due_date": "2026-12-10"
       }
     ]
   }
 }
 ```
 
-**Arti nilai tetap:**
+### 3.6 `GET /admin/app-version` + `POST /admin/app-version`
 
-| Field | Nilai yang boleh |
-|---|---|
-| `type` | `spp`, `registration` (pendaftaran), `exam` (ujian), `other` |
-| `status` | `paid` (lunas), `partial` (bayar sebagian), `unpaid` (belum bayar), `overdue` (lewat jatuh tempo) |
-| `payment_method` | `cash` (tunai), `transfer`, `other`, atau `null` |
+Admin mengatur versi aplikasi minimum/terbaru (aplikasi sudah
+membaca `GET /app-version` publik; ini pintu mengubahnya).
 
-**Aturan + keamanan:**
+POST request:
 
-- Status `overdue` dihitung server: belum lunas dan `due_date` sudah lewat.
-- Angka `summary` dihitung server dari data yang sama dengan `items`,
-  supaya tidak selisih.
-- Data keuangan sensitif: pastikan cek kepemilikan sangat ketat,
-  dan jangan tampilkan data pembayaran di isi notifikasi
-  (notifikasi cukup berbunyi "Ada tagihan SPP baru", tanpa nominal
-  kalau sekolah menghendaki lebih aman).
-- `receipt_url` (bukti bayar) mengikuti aturan link aman seperti dokumen.
+```json
+{
+  "latest_version": "2.6.0",
+  "min_version": "2.5.0",
+  "update_message": "Ada pembaruan aplikasi, silakan perbarui.",
+  "force_update": false
+}
+```
 
----
+### 3.7 `GET /admin/crash-reports?page=1&per_page=20`
 
-## 7. Prioritas 5 — Guru: nilai + kehadiran per kelas
-
-### 7.1 `GET /teacher/classes` — kelas yang diajar guru
-
-**Siapa boleh:** guru.
-
-**Response contoh:**
+Log error aplikasi dari HP pengguna (aplikasi sudah mengirim
+`POST /crash-report`; admin perlu melihat daftarnya).
 
 ```json
 {
@@ -537,402 +416,101 @@ Parameter `school_year` tidak wajib. Kalau kosong, tampilkan tahun ajaran berjal
   "message": "Berhasil",
   "data": [
     {
-      "id": 3,
-      "class_name": "X RPL 1",
-      "subject_id": 9,
-      "subject_name": "Matematika",
-      "student_count": 32,
-      "is_homeroom": true,
-      "school_year": "2026/2027",
-      "semester": "ganjil"
+      "id": 31,
+      "user_name": "Guru Contoh",
+      "app_version": "2.5.0+250",
+      "page": "Flutter framework",
+      "error_type": "FlutterError",
+      "message": "Contoh pesan error",
+      "created_at": "2026-12-18T09:26:00+07:00"
     }
-  ]
+  ],
+  "meta": {"page": 1, "per_page": 20, "total": 1}
 }
 ```
 
-Satu kelas bisa muncul lebih dari sekali kalau guru mengajar dua mata
-pelajaran di kelas yang sama (dibedakan oleh `subject_id`).
-
-### 7.2 `GET /teacher/classes/{id}/grades` — nilai siswa di kelas
-
-**Siapa boleh:** guru yang mengajar kelas + mata pelajaran tersebut.
-
-**Request:**
-
-```text
-GET /api/mobile/v1/teacher/classes/3/grades?subject_id=9&semester=ganjil
-Authorization: Bearer <token_login>
-```
-
-**Response contoh:**
-
-```json
-{
-  "success": true,
-  "message": "Berhasil",
-  "data": {
-    "class_id": 3,
-    "class_name": "X RPL 1",
-    "subject_id": 9,
-    "subject_name": "Matematika",
-    "semester": "ganjil",
-    "students": [
-      {
-        "student_id": 101,
-        "student_name": "Siswa Contoh",
-        "nis": "2026001",
-        "scores": {
-          "assignment_avg": 85,
-          "midterm": 80,
-          "final": null,
-          "final_grade": null
-        }
-      }
-    ]
-  }
-}
-```
-
-Nilai yang belum ada dikirim `null`, bukan `0`, supaya aplikasi bisa
-menampilkan tanda strip (—) dan tidak disangka nilai nol.
-
-### 7.3 `GET /teacher/classes/{id}/attendance` — kehadiran siswa di kelas
-
-**Siapa boleh:** guru yang mengajar / wali kelas tersebut.
-
-**Request:**
-
-```text
-GET /api/mobile/v1/teacher/classes/3/attendance?date=2026-12-18
-Authorization: Bearer <token_login>
-```
-
-Parameter `date` tidak wajib. Kalau kosong, pakai tanggal hari ini (WIB).
-
-Boleh juga ditambah rentang tanggal untuk rekap:
-`?start_date=2026-12-01&end_date=2026-12-18` — kalau ini dipakai,
-response berisi rekap jumlah per siswa. Pilih salah satu cara saja
-di server, jangan dua-duanya membingungkan.
-
-**Response contoh (per tanggal):**
-
-```json
-{
-  "success": true,
-  "message": "Berhasil",
-  "data": {
-    "class_id": 3,
-    "class_name": "X RPL 1",
-    "date": "2026-12-18",
-    "summary": {
-      "present": 29,
-      "sick": 1,
-      "permit": 1,
-      "absent": 1,
-      "late": 0
-    },
-    "students": [
-      {
-        "student_id": 101,
-        "student_name": "Siswa Contoh",
-        "nis": "2026001",
-        "status": "present",
-        "note": null
-      },
-      {
-        "student_id": 102,
-        "student_name": "Siswa Contoh Dua",
-        "nis": "2026002",
-        "status": "sick",
-        "note": "Izin disetujui wali kelas"
-      }
-    ]
-  }
-}
-```
-
-**Arti `status` kehadiran:** `present` (hadir), `sick` (sakit),
-`permit` (izin), `absent` (alpa/tanpa keterangan), `late` (terlambat).
-
-**Keamanan:**
-
-- Guru hanya boleh membuka kelas yang dia ajar atau dia wali-i.
-  Kelas guru lain harus 403, walaupun id-nya ditebak.
-- API ini hanya membaca. Mengubah nilai/kehadiran tetap lewat panel web
-  yang sudah ada, supaya tidak ada dua pintu perubahan data.
+Jangan tampilkan stack trace mentah ke selain admin.
 
 ---
 
-## 8. Prioritas 6 — Notifikasi push (FCM)
+## 4. Notifikasi push dari server (FCM) — belum dibuat
 
-FCM = Firebase Cloud Messaging, layanan Google untuk mengirim
-notifikasi ke HP Android. Alurnya:
+`POST /devices` sudah hidup (aplikasi bisa mendaftarkan HP).
+Yang belum: **server mengirim** notifikasi Firebase saat ada
+pengumuman baru, tugas baru/deadline dekat, jadwal ujian,
+izin disetujui/ditolak, izin baru masuk ke wali kelas.
 
-1. Aplikasi HP meminta izin notifikasi, lalu mendapat kode alamat HP
-   bernama `fcm_token` dari Firebase.
-2. Aplikasi mengirim `fcm_token` itu ke server lewat `POST /devices`.
-3. Saat ada pengumuman / tugas baru / jadwal ujian / keputusan izin,
-   server mengirim notifikasi ke `fcm_token` milik siswa/guru tujuan.
-
-### 8.1 `POST /devices` — mendaftarkan HP
-
-**Siapa boleh:** semua pengguna yang sudah login (siswa/guru/admin).
-
-**Request:**
-
-```json
-{
-  "fcm_token": "contoh-token-panjang-dari-firebase",
-  "platform": "android",
-  "device_name": "HP Siswa Contoh",
-  "app_version": "1.0.0"
-}
-```
-
-| Field | Wajib | Keterangan |
-|---|---|---|
-| `fcm_token` | Ya | Kode dari Firebase, bisa sangat panjang (maks. 4096 huruf) |
-| `platform` | Ya | `android` (nanti bisa `ios`) |
-| `device_name` | Tidak | Nama HP untuk memudahkan admin |
-| `app_version` | Tidak | Versi aplikasi |
-
-**Response sukses (200):**
-
-```json
-{
-  "success": true,
-  "message": "Perangkat terdaftar",
-  "data": {
-    "device_id": 55,
-    "platform": "android"
-  }
-}
-```
-
-**Aturan server:**
-
-- Satu `fcm_token` hanya milik satu akun. Kalau HP yang sama login
-  dengan akun lain, token pindah ke akun yang terakhir login.
-- Aplikasi akan memanggil endpoint ini setiap kali token Firebase berubah
-  dan setiap kali login. Server cukup memperbarui baris yang sudah ada
-  (upsert), bukan membuat baris baru terus-menerus.
-- Simpan `last_seen_at` untuk membersihkan token lama.
-
-**Saran tabel database:** `device_tokens`
-(`id`, `user_id`, `fcm_token` unik, `platform`, `device_name`,
-`app_version`, `last_seen_at`, `created_at`).
-
-### 8.2 `POST /devices/unregister` — melepas HP saat logout
-
-**Request:**
-
-```json
-{
-  "fcm_token": "contoh-token-panjang-dari-firebase"
-}
-```
-
-**Response:** `200` dengan pesan `"Perangkat dilepas"`.
-Setelah ini, HP tersebut tidak menerima notifikasi akun yang logout.
-
-### 8.3 Mengirim notifikasi dari server
-
-Pengiriman dilakukan **oleh server sendiri** saat kejadian terjadi,
-bukan dipanggil dari aplikasi HP siswa. Kejadian pemicunya:
-
-| Kejadian | Penerima | Contoh judul | Contoh isi |
-|---|---|---|---|
-| Pengumuman baru | Siswa/guru sesuai sasaran pengumuman | Pengumuman Baru | Ada pengumuman baru dari sekolah |
-| Tugas baru / deadline dekat | Siswa kelas tugas tersebut | Tugas Baru | Tugas Matematika Bab 3, batas 20 Des 2026 |
-| Jadwal ujian terbit / berubah | Siswa kelas terkait | Jadwal Ujian | Jadwal ujian semester sudah terbit |
-| Izin disetujui / ditolak | Siswa yang mengajukan | Perizinan | Izin sakit Anda disetujui |
-| Izin baru masuk | Guru wali kelas | Izin Baru | Ada pengajuan izin baru dari kelas X RPL 1 |
-
-**Contoh isi kiriman ke Firebase (FCM HTTP v1):**
+- Kunci Firebase (service account JSON) rahasia server: simpan
+  di luar folder public, jangan unggah ke GitHub, jangan kirim
+  ke aplikasi.
+- Isi notifikasi jangan memuat data sensitif (nilai, nominal
+  SPP, alasan izin lengkap). Cukup pemberitahuan umum.
+- Bagian `data` untuk membuka halaman tepat saat diketuk,
+  semua nilai string:
 
 ```json
 {
   "message": {
-    "token": "contoh-token-panjang-dari-firebase",
-    "notification": {
-      "title": "Tugas Baru",
-      "body": "Tugas Matematika Bab 3, batas 20 Des 2026"
-    },
-    "data": {
-      "type": "task",
-      "id": "45",
-      "route": "/tugas/45"
-    },
-    "android": {
-      "priority": "high",
-      "notification": {
-        "channel_id": "syafiiyah_default"
-      }
-    }
+    "token": "<fcm_token_hp_tujuan>",
+    "notification": {"title": "Pengumuman Baru", "body": "Ada pengumuman baru dari sekolah"},
+    "data": {"type": "announcement", "id": "9", "route": "/pengumuman/9"},
+    "android": {"priority": "high", "notification": {"channel_id": "syafiiyah_default"}}
   }
 }
 ```
 
-Bagian `data` dipakai aplikasi untuk membuka halaman yang tepat saat
-notifikasi diketuk. Nilai `type` yang disepakati:
-`announcement`, `task`, `exam_schedule`, `permission`, `payment`.
-Semua nilai di `data` harus berupa tulisan (string), termasuk angka id.
-
-Kalau sekolah butuh tombol "kirim pengumuman" dari panel web,
-pengiriman dilakukan dari panel web itu sendiri. Jangan buat endpoint
-kirim notifikasi yang bisa dipanggil akun siswa.
-
-**Keamanan FCM (penting):**
-
-- File kunci Firebase (service account JSON) adalah rahasia server.
-  Simpan di luar folder `public`, jangan diunggah ke GitHub,
-  dan jangan pernah dikirim ke aplikasi HP.
-- `fcm_token` juga rahasia: jangan ditampilkan di API mana pun,
-  jangan dicatat utuh di log.
-- Kalau Firebase membalas token tidak valid / tidak terdaftar lagi
-  (`UNREGISTERED`), hapus token itu dari tabel `device_tokens`.
-- Isi notifikasi jangan memuat data sensitif: jangan tulis nilai,
-  nominal SPP, atau alasan izin lengkap. Cukup pemberitahuan umum,
-  detailnya dilihat setelah login di aplikasi.
-- Batasi pengiriman massal hanya untuk admin/guru berwenang,
-  dan catat siapa mengirim pengumuman apa dan kapan (audit).
+`type`: `announcement` / `task` / `exam_schedule` / `permission` /
+`payment`. Token yang dibalas Firebase `UNREGISTERED` hapus dari
+tabel perangkat.
 
 ---
 
-## 9. Daftar ringkas semua endpoint baru
+## 5. Kecil, belum terverifikasi
 
-| Method | Endpoint | Siapa |
-|---|---|---|
-| GET | `/tasks` (ditambah field deadline/status) | Siswa |
-| POST | `/tasks/{id}/submit` | Siswa |
-| GET | `/student/permissions` | Siswa |
-| POST | `/student/permissions` | Siswa |
-| GET | `/teacher/permissions` | Guru |
-| POST | `/teacher/permissions/{id}/approve` | Guru |
-| POST | `/teacher/permissions/{id}/reject` | Guru |
-| GET | `/student/documents` | Siswa |
-| GET | `/student/payments` | Siswa |
-| GET | `/teacher/classes` | Guru |
-| GET | `/teacher/classes/{id}/grades` | Guru |
-| GET | `/teacher/classes/{id}/attendance` | Guru |
-| POST | `/devices` | Semua yang login |
-| POST | `/devices/unregister` | Semua yang login |
-
-Semua endpoint di atas memakai alamat dasar
-`https://cbt.smksalafiyahsyafiiyah.sch.id/api/mobile/v1`
-dan header `Authorization: Bearer <token_login>` yang sama
-seperti API yang sudah berjalan.
-
----
-
-## 10. Checklist tes sebelum aplikasi disambungkan
-
-Untuk tiap endpoint, tes minimal hal berikut:
-
-- [ ] Tanpa token → balasan 401
-- [ ] Token siswa membuka API guru → balasan 403
-- [ ] Siswa membuka data siswa lain (ganti id) → 403 atau 404
-- [ ] Data kosong (belum ada tugas/izin/dokumen) → `data: []`, bukan error
-- [ ] Upload file terlalu besar / jenis file salah → 422 dengan pesan jelas
-- [ ] Submit tugas lewat deadline → sesuai aturan `allow_late`
-- [ ] Izin ditolak tanpa catatan → 422
-- [ ] Izin yang sudah diputuskan tidak bisa diputuskan ulang → 422
-- [ ] Tanggal dan jam tampil benar dalam WIB
-- [ ] Contoh response sama persis nama field-nya dengan dokumen ini
-
-Kalau satu prioritas sudah lolos checklist ini, kabari Icol.
-Aplikasi akan disambungkan ke API tersebut, lalu hasilnya dikirim
-berupa screenshot untuk dinilai Sandi sebelum lanjut ke prioritas berikutnya.
-
----
-
-## Status pengecekan 2026-12-18 (API yang sudah Sandi buat)
-
-Sudah hidup, sesuai spesifikasi, dan tersambung ke aplikasi:
-`GET /student/documents`, `GET/POST /student/permissions`,
-`GET /student/payments`, `GET /teacher/permissions` +
-`POST /teacher/permissions/{id}/approve|reject`,
-`GET /teacher/classes` + `.../grades` + `.../attendance`,
-`POST /tasks/{id}/submit` (404 untuk id tidak ada, benar),
-`POST /devices` (422 untuk body kosong, benar).
-Penanda wali kelas: `homeroom_class_id`/`homeroom_class_name`
-sudah ada di `/auth/me` (null bila bukan wali).
-Belum bisa diverifikasi: field baru `GET /tasks`
-(deadline/status/dll) karena data tugas masih kosong.
-Belum dibuat: `/principal/*` di bawah — saat dicek 2026-12-18
-masih membalas HTML portal (200), bukan JSON.
-
-## 11. Kepala Sekolah — ringkasan sekolah (baru, 2026-12-18)
-
-Akun kepala sekolah terdeteksi aplikasi dari `teacher.school_role =
-"kepala_sekolah"` pada `GET /auth/me` (sudah ada, terima kasih).
-Dashboard kepala sekolah sekarang memakai data yang sudah tersedia:
-`/school-schedule`, `/teacher/duty`, `/agenda`, `/announcements`,
-`/dashboard`. Agar pimpinan bisa memantau sekolah lebih dalam,
-mohon API berikut (hanya boleh dibuka akun `kepala_sekolah`/admin,
-selain itu 403):
-
-### 11.1 `GET /principal/summary?date=YYYY-MM-DD`
-
-Ringkasan satu hari untuk dashboard pimpinan.
-
-Contoh response `data`:
+1. **Field baru `GET /tasks`** (`deadline`, `status`,
+   `submitted_at`, `submission_file_url`, `score`, `teacher_note`,
+   `allow_late`): belum terverifikasi karena data tugas akun uji
+   masih kosong. Aplikasi sudah siap menampilkannya. Kalau field
+   ini belum ada di server, mohon ditambahkan:
 
 ```json
 {
-  "date": "2026-12-18",
-  "students_total": 0,
-  "teachers_total": 11,
-  "classes_total": 3,
-  "attendance_students": {"hadir": 0, "izin": 0, "sakit": 0, "alpa": 0, "belum": 0},
-  "attendance_teachers": {"hadir": 0, "izin": 0, "sakit": 0, "alpa": 0, "belum": 0},
-  "journals": {"total_sessions": 0, "filled": 0, "pending": 0},
-  "exams_today": 0,
-  "announcements_active": 0
+  "id": 45,
+  "title": "Tugas Contoh",
+  "deadline": "2026-12-20T23:59:00+07:00",
+  "status": "not_submitted",
+  "submitted_at": null,
+  "submission_file_url": null,
+  "score": null,
+  "teacher_note": null,
+  "allow_late": true
 }
 ```
 
-### 11.2 `GET /principal/journals?date=YYYY-MM-DD`
+`status`: `not_submitted` / `submitted` / `late` / `graded`,
+dihitung server per siswa yang login.
 
-Jurnal semua guru pada tanggal itu, untuk melihat siapa belum mengisi.
+2. **`is_homeroom` di `/auth/me`**: `homeroom_class_name` sudah
+   ada (terima kasih), aplikasi sudah membacanya. Tambahan
+   `"is_homeroom": true/false` di objek `teacher` akan membuat
+   deteksi wali kelas lebih pasti, tapi tidak wajib.
 
-Contoh item `data[]`: `teacher_name`, `teacher_code`, `class_name`,
-`subject_name`, `start_time`, `end_time`, `journal_filled` (bool),
-`journal_note` (boleh kosong).
+3. **Peringatan PHP di depan JSON** (contoh di `/ai/chat`):
+   aplikasi sudah tahan, tapi JSON server sebaiknya murni:
+   tambahkan kunci konfigurasi yang hilang dan matikan
+   `display_errors` di produksi.
 
-### 11.3 `GET /principal/attendance?date=YYYY-MM-DD`
+---
 
-Kehadiran siswa per kelas + guru pada tanggal itu.
+## Checklist tes tiap API baru
 
-Contoh `data`: `{ "classes": [{"class_name": "TKJ X", "hadir": 0,
-"izin": 0, "sakit": 0, "alpa": 0, "total": 0}], "teachers":
-{"hadir": 0, "izin": 0, "sakit": 0, "alpa": 0, "total": 0} }`
+- [ ] Tanpa token → 401 JSON
+- [ ] Peran salah (siswa/guru biasa membuka API kepala sekolah/
+      wali kelas lain/admin) → 403 JSON
+- [ ] Data kosong → `data: []` / angka 0, bukan error, bukan HTML
+- [ ] Nama field sama persis dengan dokumen ini
+- [ ] Tanggal/jam benar dalam WIB
+- [ ] Upload file jenis salah / terlalu besar → 422 pesan jelas
 
-### 11.4 `POST /principal/announcements`
-
-Kepala sekolah membuat pengumuman dari aplikasi.
-Body: `title`, `body`, `audience` (`semua`/`guru`/`siswa`),
-`expires_at` (boleh kosong). Response `data`: pengumuman yang dibuat
-(`id`, `title`, `body`, `audience`, `created_at`).
-
-Catatan: angka contoh di atas hanya bentuknya, isi dari data asli.
-Data kosong balas `data: []`/angka 0, bukan error. Tanpa token 401,
-akun guru/siswa biasa 403.
-
-### 11.5 Penanda wali kelas di `GET /auth/me` (baru, 2026-12-18)
-
-Agar aplikasi bisa membedakan dashboard/strip motivasi wali kelas
-dari guru biasa, mohon tambahkan pada objek `teacher` di
-`GET /auth/me`:
-
-```json
-{
-  "is_homeroom": true,
-  "homeroom_class_name": "TKJ XI"
-}
-```
-
-`is_homeroom: false` dan `homeroom_class_name: null` bila bukan wali
-kelas. Aplikasi sudah siap membaca field ini (juga menerima
-`school_role: "wali_kelas"`); sebelum field ini ada, wali kelas
-tampil sebagai guru biasa.
+Kalau satu bagian selesai, kabari Icol. Aplikasi disambungkan,
+screenshot hasil dikirim ke Sandi untuk dinilai sebelum push.
