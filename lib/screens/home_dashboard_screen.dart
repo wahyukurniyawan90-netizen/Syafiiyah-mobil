@@ -8,6 +8,7 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
 import '../core/reminder_service.dart';
+import '../core/semangat_motivasi.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import 'academic_module_screen.dart';
@@ -17,6 +18,7 @@ import 'smart_tools_screen.dart';
 
 part 'student_dashboard.dart';
 part 'teacher_dashboard.dart';
+part 'principal_dashboard.dart';
 part 'admin_dashboard.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
@@ -73,7 +75,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     // Live jadwal guru: perbarui tampilan tiap 30 detik agar status
     // "sedang berlangsung / berikutnya / sisa waktu" selalu terkini.
     _liveTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted && _role == 'guru') setState(() {});
+      // Guru: status Live Jadwal. Semua peran: kata motivasi strip
+      // Semangat berganti tiap 3 jam walau aplikasi tetap terbuka.
+      if (mounted) setState(() {});
     });
   }
 
@@ -401,7 +405,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       }
     }
 
-    if (_role == 'guru') {
+    if (_isPrincipal) {
+      // Kepala sekolah: kalender berisi KBM semua kelas hari ini + besok.
+      addSchedule(
+          _liveTodayItems
+              .where((e) => e is Map && e['is_break'] != true)
+              .toList(),
+          0);
+      addSchedule(
+          _liveTomorrowItems
+              .where((e) => e is Map && e['is_break'] != true)
+              .toList(),
+          1);
+    } else if (_role == 'guru') {
       addSchedule(_teacherSessions, 0);
       addSchedule(_teacherTomorrowSessions, 1);
     } else {
@@ -512,9 +528,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     // Mapel + guru dari jadwal asli.
     final seenSubjects = <String>{};
     final seenTeachers = <String>{};
-    final scheduleItems = _role == 'guru'
-        ? [..._teacherSessions, ..._liveTodayItems]
-        : _todaySchedule;
+    final scheduleItems = _isPrincipal
+        ? _liveTodayItems
+        : _role == 'guru'
+            ? [..._teacherSessions, ..._liveTodayItems]
+            : _todaySchedule;
     for (final raw in scheduleItems) {
       final m = _mapOf(raw);
       final subject = _textOf(m, ['subject_name', 'nama_mapel', 'subject']);
@@ -694,8 +712,60 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     ));
   }
 
+  /// Wali kelas terdeteksi dari data /auth/me bila server mengirimnya:
+  /// teacher.school_role mengandung "wali", teacher.is_homeroom /
+  /// is_wali_kelas bernilai benar, atau ada nama kelas wali
+  /// (homeroom_class_name / wali_kelas). Bila belum ada datanya, guru
+  /// tampil sebagai guru biasa. Field resminya diminta di API_REQUEST.md.
+  bool get _isWaliKelas {
+    bool truthy(dynamic v) =>
+        v == true || v == 1 || v.toString() == '1' || v.toString() == 'true';
+    bool named(dynamic v) {
+      final t = (v ?? '').toString().trim();
+      return t.isNotEmpty && t != 'null' && t != 'false';
+    }
+
+    for (final raw in [_user['teacher'], _user, _dashboard]) {
+      if (raw is! Map) continue;
+      final m = Map<String, dynamic>.from(raw);
+      final schoolRole = (m['school_role'] ?? '').toString().toLowerCase();
+      if (schoolRole.contains('wali')) return true;
+      if (truthy(m['is_homeroom']) || truthy(m['is_wali_kelas'])) return true;
+      if (named(m['homeroom_class_name']) ||
+          named(m['homeroom_class']) ||
+          named(m['wali_kelas'])) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Peran untuk strip Semangat: beda kalimat per peran.
+  String get _semangatRole {
+    if (_isPrincipal) return SemangatMotivasi.kepalaSekolah;
+    if (_role == 'admin') return SemangatMotivasi.admin;
+    if (_role == 'guru') {
+      return _isWaliKelas ? SemangatMotivasi.waliKelas : SemangatMotivasi.guru;
+    }
+    return SemangatMotivasi.siswa;
+  }
+
+  /// Strip Semangat sesuai peran login (judul + kalimat khas peran,
+  /// berganti tiap 3 jam dan tiap hari).
+  Widget _semangatStripForRole() {
+    final role = _semangatRole;
+    // Benih per orang: id pengguna, bila tidak ada username/nama,
+    // agar sesama siswa/guru kalimatnya beda pada jam yang sama.
+    final seed = (_user['id'] ?? _user['username'] ?? _user['name'] ?? '')
+        .toString();
+    return _semangatStrip(
+      title: SemangatMotivasi.titleFor(role),
+      quote: SemangatMotivasi.quoteFor(role, seed),
+    );
+  }
+
   /// Strip tipis premium pengisi gap di bawah header: judul semangat +
-  /// kata motivasi harian singkat. Menempel header, kompak.
+  /// kata motivasi khas peran. Menempel header, kompak.
   Widget _semangatStrip({required String title, required String quote}) {
     return Container(
       constraints: const BoxConstraints(minHeight: 44),
@@ -876,11 +946,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     return RefreshIndicator(
       onRefresh: _loadAll,
       color: AppColors.emeraldDeep,
-      child: _role == 'guru'
-          ? _buildTeacherDashboard()
-          : _role == 'admin'
-              ? _buildAdminDashboard()
-              : _buildStudentDashboard(),
+      child: _isPrincipal
+          ? _buildPrincipalDashboard()
+          : _role == 'guru'
+              ? _buildTeacherDashboard()
+              : _role == 'admin'
+                  ? _buildAdminDashboard()
+                  : _buildStudentDashboard(),
     );
   }
 

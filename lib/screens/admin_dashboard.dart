@@ -81,6 +81,10 @@ extension _AdminView on _HomeDashboardScreenState {
               ],
             ),
           ),
+          const SizedBox(height: 10),
+          // Semangat Mengelola: kalimat khas admin, beda dari
+          // peran lain, berganti tiap 3 jam dan tiap hari.
+          _semangatStripForRole(),
         ],
       ),
     );

@@ -107,18 +107,13 @@ extension _TeacherView on _HomeDashboardScreenState {
                   child:
                       CircularProgressIndicator(color: AppColors.emeraldMain)),
             ),
-          // Strip Semangat Mengajar mengisi gap di bawah header,
-          // lalu Live jadwal menempel di bawahnya.
+          // Strip Semangat mengisi gap di bawah header (guru:
+          // Semangat Mengajar, wali kelas: Semangat Mendampingi,
+          // kalimatnya beda), lalu Live jadwal menempel di bawahnya.
           const SizedBox(height: 2),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _semangatStrip(
-              title: 'Semangat Mengajar',
-              quote: _StudentView._motivations[DateTime.now()
-                      .difference(DateTime(DateTime.now().year))
-                      .inDays %
-                  _StudentView._motivations.length],
-            ),
+            child: _semangatStripForRole(),
           ),
           const SizedBox(height: 8),
           _liveScheduleCard(sessions),
@@ -602,6 +597,7 @@ extension _TeacherView on _HomeDashboardScreenState {
     required String tp,
     required String smt,
     required String journals,
+    String? roleLabel,
   }) {
     return ClipPath(
       clipper: IslamicHeaderClipper(),
@@ -711,7 +707,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                       ],
                                     ),
                                     child: Text(
-                                      'Pendidik • Kode $code',
+                                      roleLabel ?? 'Pendidik • Kode $code',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(

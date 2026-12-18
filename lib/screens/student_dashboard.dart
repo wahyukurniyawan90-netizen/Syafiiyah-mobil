@@ -1,16 +1,6 @@
 part of 'home_dashboard_screen.dart';
 
 extension _StudentView on _HomeDashboardScreenState {
-  static const _motivations = [
-    'Keberanian bertanya adalah awal dari pemahaman yang lebih dalam.',
-    'Sedikit demi sedikit, lama-lama menjadi bukit ilmu.',
-    'Disiplin hari ini adalah kunci keberhasilan esok hari.',
-    'Belajar dengan ikhlas, hasilnya berkah dan bermanfaat.',
-    'Jangan takut salah, dari salah kita belajar menjadi benar.',
-    'Waktu adalah amanah, gunakan untuk hal yang bermanfaat.',
-    'Kesabaran dalam belajar akan berbuah manis pada waktunya.',
-  ];
-
   Map<String, dynamic> _asMap(dynamic raw) =>
       raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
 
@@ -142,9 +132,6 @@ extension _StudentView on _HomeDashboardScreenState {
     final photoUrl = (_user['photo_url'] ?? '').toString();
     final tp = (period['tp'] ?? '').toString();
     final smt = (period['smt'] ?? period['semester'] ?? '').toString();
-    final now = DateTime.now();
-    final motivation = _motivations[
-        now.difference(DateTime(now.year)).inDays % _motivations.length];
 
     return ListView(
       // Selalu bisa ditarik agar RefreshIndicator bekerja walau isi pendek.
@@ -177,8 +164,7 @@ extension _StudentView on _HomeDashboardScreenState {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // Strip Semangat Belajar mengisi gap di bawah header.
-                      _semangatStrip(
-                          title: 'Semangat Belajar', quote: motivation),
+                      _semangatStripForRole(),
                       const SizedBox(height: 8),
                       _smartToolsRow(),
                       const SizedBox(height: 9),

@@ -98,3 +98,34 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
   `api-baru-syafiiyah-lengkap.md` (push FCM, submit tugas, perizinan,
   SPP, nilai/kehadiran per kelas, dokumen siswa). Jangan buat tombol
   pajangan untuk fitur itu sebelum API-nya ada.
+
+## Kompatibilitas Flutter Sandi — wajib
+
+- Flutter di laptop Sandi lebih lama dari Flutter di komputer Icol.
+  Kode wajib kompatibel dengan Flutter Sandi, bukan hanya lolos
+  analyze/build di komputer Icol.
+- Dilarang memakai API Flutter yang baru: contoh `activeThumbColor`
+  pada `SwitchListTile`/`Switch` (gagal build di Flutter Sandi,
+  2026-12-18) — pakai `activeColor`. `CardThemeData` juga jangan
+  dipakai di repo; repo memakai `CardTheme` (patch CardThemeData
+  hanya di salinan web-run lokal Icol, jangan ikut push).
+- Sebelum push, audit API baru lain (nama parameter/widget yang
+  baru muncul di Flutter terbaru). Bila ragu, pakai API lama yang
+  setara. `withValues` sudah terbukti jalan di HP Sandi, boleh.
+
+## Strip Semangat per peran (2026-12-18)
+
+- Kata motivasi strip di bawah header WAJIB beda per peran:
+  siswa "Semangat Belajar", guru "Semangat Mengajar", wali kelas
+  "Semangat Mendampingi", kepala sekolah "Semangat Memimpin",
+  admin "Semangat Mengelola". Daftar kalimat khas tiap peran ada di
+  `lib/core/semangat_motivasi.dart` (32 kalimat per peran), jangan
+  dicampur/dipakai bersama antarperan.
+- Kalimat acak per orang juga: benih id/username pengguna +
+  tanggal + blok 3 jam, jadi sesama siswa/guru kalimatnya beda
+  pada jam yang sama. Berganti tiap 3 jam dan tiap hari. Dashboard me-refresh tampilan tiap 30 detik agar
+  pergantian terlihat walau aplikasi tetap terbuka.
+- Wali kelas terdeteksi dari data `/auth/me`
+  (`teacher.is_homeroom`/`homeroom_class_name`/`school_role`
+  mengandung "wali"); field resminya diminta di `API_REQUEST.md`
+  bagian 11.5.

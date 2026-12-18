@@ -518,7 +518,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                       'Bunyi sebelum pelajaran/ujian atau jam mengajar, walau internet mati.',
                       style: TextStyle(fontSize: 11)),
                   value: _enabled,
-                  activeThumbColor: AppColors.emeraldMain,
+                  activeColor: AppColors.emeraldMain,
                   onChanged: (v) async {
                     setState(() => _enabled = v);
                     await ReminderService.setEnabled(v);

@@ -190,6 +190,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
 
     final title = (item['title'] ??
+            item['teacher_name'] ??
+            item['nama_guru'] ??
             item['judul_materi'] ??
             item['nama_mapel'] ??
             item['subject_name'] ??
@@ -200,6 +202,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
 
     final subtitleParts = <String>[];
     for (final k in [
+      'day_label',
+      'duty_note',
+      'no_hp',
       'nama_mapel',
       'nama_kelas',
       'class_name',
@@ -357,17 +362,49 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
 List<dynamic> academicItems(dynamic response) {
   if (response is List) return response;
   if (response is Map && response.isNotEmpty) {
+    // Piket guru: tampilkan roster lengkap (bukan assignments yang
+    // bisa kosong), urut hari, dengan label hari bahasa Indonesia.
+    final roster = response['roster'];
+    if (roster is List && roster.isNotEmpty) {
+      const dayNames = {
+        1: 'Senin',
+        2: 'Selasa',
+        3: 'Rabu',
+        4: 'Kamis',
+        5: 'Jumat',
+        6: 'Sabtu',
+        7: 'Minggu',
+      };
+      final today = int.tryParse((response['day'] ?? '').toString());
+      final items = roster.map((raw) {
+        final m =
+            raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+        final day = int.tryParse((m['day'] ?? '').toString());
+        m['day_label'] =
+            'Piket ${dayNames[day] ?? ''}${day != null && day == today ? ' • hari ini' : ''}';
+        return m;
+      }).toList()
+        ..sort((a, b) => (int.tryParse((a['day'] ?? '').toString()) ?? 9)
+            .compareTo(int.tryParse((b['day'] ?? '').toString()) ?? 9));
+      return items;
+    }
     for (final key in [
       'items',
       'sessions',
       'records',
-      'assignments',
+      'requests',
       'delegations',
+      'today_team',
+      'assignments',
       'logs'
     ]) {
-      if (response[key] is List) return response[key] as List;
+      if (response[key] is List && (response[key] as List).isNotEmpty) {
+        return response[key] as List;
+      }
     }
-    return [response];
+    // Semua daftar kosong: jujur kosong, bukan satu kartu mentah.
+    final hasList = response.values.any((v) => v is List);
+    return hasList ? [] : [response];
   }
   return [];
 }

@@ -843,3 +843,80 @@ Untuk tiap endpoint, tes minimal hal berikut:
 Kalau satu prioritas sudah lolos checklist ini, kabari Icol.
 Aplikasi akan disambungkan ke API tersebut, lalu hasilnya dikirim
 berupa screenshot untuk dinilai Sandi sebelum lanjut ke prioritas berikutnya.
+
+---
+
+## 11. Kepala Sekolah — ringkasan sekolah (baru, 2026-12-18)
+
+Akun kepala sekolah terdeteksi aplikasi dari `teacher.school_role =
+"kepala_sekolah"` pada `GET /auth/me` (sudah ada, terima kasih).
+Dashboard kepala sekolah sekarang memakai data yang sudah tersedia:
+`/school-schedule`, `/teacher/duty`, `/agenda`, `/announcements`,
+`/dashboard`. Agar pimpinan bisa memantau sekolah lebih dalam,
+mohon API berikut (hanya boleh dibuka akun `kepala_sekolah`/admin,
+selain itu 403):
+
+### 11.1 `GET /principal/summary?date=YYYY-MM-DD`
+
+Ringkasan satu hari untuk dashboard pimpinan.
+
+Contoh response `data`:
+
+```json
+{
+  "date": "2026-12-18",
+  "students_total": 0,
+  "teachers_total": 11,
+  "classes_total": 3,
+  "attendance_students": {"hadir": 0, "izin": 0, "sakit": 0, "alpa": 0, "belum": 0},
+  "attendance_teachers": {"hadir": 0, "izin": 0, "sakit": 0, "alpa": 0, "belum": 0},
+  "journals": {"total_sessions": 0, "filled": 0, "pending": 0},
+  "exams_today": 0,
+  "announcements_active": 0
+}
+```
+
+### 11.2 `GET /principal/journals?date=YYYY-MM-DD`
+
+Jurnal semua guru pada tanggal itu, untuk melihat siapa belum mengisi.
+
+Contoh item `data[]`: `teacher_name`, `teacher_code`, `class_name`,
+`subject_name`, `start_time`, `end_time`, `journal_filled` (bool),
+`journal_note` (boleh kosong).
+
+### 11.3 `GET /principal/attendance?date=YYYY-MM-DD`
+
+Kehadiran siswa per kelas + guru pada tanggal itu.
+
+Contoh `data`: `{ "classes": [{"class_name": "TKJ X", "hadir": 0,
+"izin": 0, "sakit": 0, "alpa": 0, "total": 0}], "teachers":
+{"hadir": 0, "izin": 0, "sakit": 0, "alpa": 0, "total": 0} }`
+
+### 11.4 `POST /principal/announcements`
+
+Kepala sekolah membuat pengumuman dari aplikasi.
+Body: `title`, `body`, `audience` (`semua`/`guru`/`siswa`),
+`expires_at` (boleh kosong). Response `data`: pengumuman yang dibuat
+(`id`, `title`, `body`, `audience`, `created_at`).
+
+Catatan: angka contoh di atas hanya bentuknya, isi dari data asli.
+Data kosong balas `data: []`/angka 0, bukan error. Tanpa token 401,
+akun guru/siswa biasa 403.
+
+### 11.5 Penanda wali kelas di `GET /auth/me` (baru, 2026-12-18)
+
+Agar aplikasi bisa membedakan dashboard/strip motivasi wali kelas
+dari guru biasa, mohon tambahkan pada objek `teacher` di
+`GET /auth/me`:
+
+```json
+{
+  "is_homeroom": true,
+  "homeroom_class_name": "TKJ XI"
+}
+```
+
+`is_homeroom: false` dan `homeroom_class_name: null` bila bukan wali
+kelas. Aplikasi sudah siap membaca field ini (juga menerima
+`school_role: "wali_kelas"`); sebelum field ini ada, wali kelas
+tampil sebagai guru biasa.
