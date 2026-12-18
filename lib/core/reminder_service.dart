@@ -60,6 +60,77 @@ class ReminderService {
     await prefs.setInt(_kMinutesBefore, value);
   }
 
+  /// Tiga notifikasi satu pelajaran: pengingat sebelum mulai,
+  /// tepat saat mulai, dan tepat saat selesai.
+  /// Guru (perintah Sandi 2026-12-18): selalu 15 menit sebelum
+  /// bunyi vokal 'Siap-siap mengajar!' (siapkan materi/kelas),
+  /// tepat mulai vokal 'Saatnya mengajar!', tepat selesai vokal
+  /// 'Pelajaran selesai!' + ingat isi jurnal bila belum terisi.
+  /// Siswa tetap memakai pilihan menit dan vokal Pelajaran.
+  /// Saklar pengingat/bunyi tetap dihormati scheduleAll/_detailsFor.
+  static List<ReminderItem> lessonItems({
+    required int idStart,
+    required DateTime? start,
+    required DateTime? end,
+    required int minutesBefore,
+    required String subject,
+    required String className,
+    String teacherName = '',
+    required bool isTeacher,
+    bool journalFilled = false,
+    DateTime? now,
+  }) {
+    if (start == null) return const [];
+    final current = now ?? DateTime.now();
+    final place =
+        className.trim().isNotEmpty ? className.trim() : teacherName.trim();
+    final detail = place.isEmpty ? subject : '$subject • $place';
+    final items = <ReminderItem>[];
+
+    final before =
+        start.subtract(Duration(minutes: isTeacher ? 15 : minutesBefore));
+    if (before.isAfter(current)) {
+      items.add(ReminderItem(
+        id: idStart,
+        title: isTeacher
+            ? 'Siap-siap mengajar: $subject'
+            : 'Sebentar lagi: $subject',
+        body: isTeacher
+            ? '15 menit lagi${place.isEmpty ? '' : ' di $place'} • siapkan materi dan kelas'
+            : place.isEmpty
+                ? 'Pelajaran akan segera dimulai'
+                : '$place • pelajaran akan segera dimulai',
+        when: before,
+        kind: isTeacher ? 'siap_mengajar' : 'pelajaran',
+      ));
+    }
+    if (start.isAfter(current)) {
+      items.add(ReminderItem(
+        id: idStart + 1,
+        title: isTeacher
+            ? 'Saatnya mengajar: $subject'
+            : 'Saatnya masuk kelas: $subject',
+        body: detail,
+        when: start,
+        kind: isTeacher ? 'saatnya_mengajar' : 'pelajaran',
+      ));
+    }
+    if (end != null && end.isAfter(current)) {
+      items.add(ReminderItem(
+        id: idStart + 2,
+        title: 'Pelajaran selesai: $subject',
+        body: isTeacher
+            ? journalFilled
+                ? '$detail • pelajaran sudah selesai'
+                : '$detail • jangan lupa isi jurnal'
+            : '$detail • pelajaran sudah selesai',
+        when: end,
+        kind: isTeacher ? 'selesai_mengajar' : 'pelajaran',
+      ));
+    }
+    return items;
+  }
+
   /// Bunyi kustom notifikasi pengingat (diatur di halaman Profil).
   static Future<bool> soundEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -73,21 +144,40 @@ class ReminderService {
 
   /// Kanal + bunyi per jenis pengingat. File bunyi ada di
   /// android/app/src/main/res/raw/bunyi_*.wav (jingle vokal ceria: suara perempuan menyebut berirama jenisnya
-  /// (push: 'Syafiiyah Mobile') di atas musik synth pop + marimba orisinal gaya aplikasi bank, beda per jenis). ID kanal berakhiran _v9:
+  /// (push: 'Syafiiyah Mobile') di atas musik synth pop + marimba orisinal gaya aplikasi bank, beda per jenis). ID kanal berakhiran _v10:
   /// Android mengunci bunyi kanal yang sudah terbuat di HP, jadi
   /// nada baru WAJIB kanal baru agar terdengar di HP lama.
   static NotificationDetails _detailsFor(String kind, bool sound) {
     final (channelId, channelName, soundName) = switch (kind) {
-      'ujian' => ('pengingat_ujian_v9', 'Pengingat Ujian', 'bunyi_ujian'),
-      'jurnal' => ('pengingat_jurnal_v9', 'Pengingat Jurnal', 'bunyi_jurnal'),
-      'tugas' => ('pengingat_tugas_v9', 'Pengingat Tugas', 'bunyi_tugas'),
+      'ujian' => ('pengingat_ujian_v10', 'Pengingat Ujian', 'bunyi_ujian'),
+      'jurnal' => ('pengingat_jurnal_v10', 'Pengingat Jurnal', 'bunyi_jurnal'),
+      'tugas' => ('pengingat_tugas_v10', 'Pengingat Tugas', 'bunyi_tugas'),
+      'siap_mengajar' => (
+          'pengingat_siap_mengajar_v10',
+          'Siap-siap Mengajar',
+          'bunyi_siap_mengajar'
+        ),
+      'saatnya_mengajar' => (
+          'pengingat_saatnya_mengajar_v10',
+          'Saatnya Mengajar',
+          'bunyi_saatnya_mengajar'
+        ),
+      'selesai_mengajar' => (
+          'pengingat_selesai_mengajar_v10',
+          'Pelajaran Selesai',
+          'bunyi_selesai_mengajar'
+        ),
       'mengajar' => (
-          'pengingat_mengajar_v9',
-          'Pengingat Mengajar',
+          'pengingat_saatnya_mengajar_v10',
+          'Saatnya Mengajar',
+          'bunyi_saatnya_mengajar'
+        ),
+      'wali' => ('pengingat_wali_v10', 'Pengingat Wali Kelas', 'bunyi_jurnal'),
+      _ => (
+          'pengingat_pelajaran_v10',
+          'Pengingat Pelajaran',
           'bunyi_pelajaran'
         ),
-      'wali' => ('pengingat_wali_v9', 'Pengingat Wali Kelas', 'bunyi_jurnal'),
-      _ => ('pengingat_pelajaran_v9', 'Pengingat Pelajaran', 'bunyi_pelajaran'),
     };
     return NotificationDetails(
       android: AndroidNotificationDetails(
@@ -121,7 +211,7 @@ class ReminderService {
 
   /// Tampilkan notifikasi push server saat aplikasi terbuka
   /// (Android tidak menampilkannya sendiri di foreground).
-  /// Channel sama dengan server: syafiiyah_default_v9 (nada push
+  /// Channel sama dengan server: syafiiyah_default_v10 (nada push
   /// jingle vokal 'Syafiiyah Mobile' bunyi_push; server wajib mengirim channel_id ini,
   /// lihat API_REQUEST.md).
   static Future<void> showPush(String title, String body) async {
@@ -134,7 +224,7 @@ class ReminderService {
       body,
       NotificationDetails(
         android: AndroidNotificationDetails(
-          'syafiiyah_default_v9',
+          'syafiiyah_default_v10',
           'Notifikasi Sekolah',
           channelDescription: 'Pengumuman dan info Syafiiyah Mobile',
           importance: Importance.high,

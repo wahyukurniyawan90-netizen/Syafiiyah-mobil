@@ -760,17 +760,21 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         for (final raw in entry.$1) {
           final m = _mapOf(raw);
           final subject = _textOf(m, ['subject_name'], 'Mengajar');
-          add(
-            _todayAt(_textOf(m, ['start_time']), entry.$2),
-            'Sebentar lagi mengajar: $subject',
-            '${_textOf(m, ['class_name'])} • mulai ${_textOf(m, [
-                  'start_time'
-                ])}',
-            'mengajar',
-          );
+          items.addAll(ReminderService.lessonItems(
+            idStart: id,
+            start: _todayAt(_textOf(m, ['start_time', 'jam_mulai']), entry.$2),
+            end: _todayAt(_textOf(m, ['end_time', 'jam_selesai']), entry.$2),
+            minutesBefore: 15, // guru selalu 15 menit sebelum (Sandi)
+            subject: subject,
+            className: _textOf(m, ['class_name', 'kelas']),
+            isTeacher: true,
+            journalFilled: m['journal'] != null,
+          ));
+          id += 3;
           if (entry.$2 == 0 && m['journal'] == null) {
-            // Pengingat jurnal: 10 menit setelah sesi selesai.
-            final end = _todayAt(_textOf(m, ['end_time']));
+            // Pengingat jurnal susulan: 10 menit setelah sesi selesai,
+            // bila notifikasi tepat selesai tadi belum ditindaklanjuti.
+            final end = _todayAt(_textOf(m, ['end_time', 'jam_selesai']));
             if (end != null) {
               final when = end.add(const Duration(minutes: 10));
               if (when.isAfter(DateTime.now())) {
@@ -792,14 +796,17 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       for (final raw in _todaySchedule) {
         final m = _mapOf(raw);
         final subject = _textOf(m, ['subject_name', 'nama_mapel'], 'Pelajaran');
-        add(
-          _todayAt(_textOf(m, ['start_time', 'jam_mulai'])),
-          'Sebentar lagi: $subject',
-          'Mulai ${_textOf(m, ['start_time'])} • ${_textOf(m, [
-                'teacher_name',
-                'guru'
-              ])}',
-        );
+        items.addAll(ReminderService.lessonItems(
+          idStart: id,
+          start: _todayAt(_textOf(m, ['start_time', 'jam_mulai'])),
+          end: _todayAt(_textOf(m, ['end_time', 'jam_selesai'])),
+          minutesBefore: minutes,
+          subject: subject,
+          className: _textOf(m, ['class_name', 'kelas']),
+          teacherName: _textOf(m, ['teacher_name', 'guru']),
+          isTeacher: false,
+        ));
+        id += 3;
       }
       for (final raw in _exams) {
         final m = _mapOf(raw);
@@ -1287,7 +1294,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [bg, Color.alphaBlend(fg.withValues(alpha: 0.14), bg)],
+                  colors: [
+                    bg,
+                    Color.alphaBlend(fg.withValues(alpha: 0.14), bg)
+                  ],
                 ),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: fg.withValues(alpha: 0.28)),
@@ -1307,7 +1317,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [fg, Color.alphaBlend(Colors.black.withValues(alpha: 0.18), fg)]),
+                          colors: [
+                            fg,
+                            Color.alphaBlend(
+                                Colors.black.withValues(alpha: 0.18), fg)
+                          ]),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(

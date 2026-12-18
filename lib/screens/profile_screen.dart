@@ -731,8 +731,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Icons.alarm_rounded,
                       'Pengingat di HP',
                       isTeacher
-                          ? 'sebelum mengajar & jurnal belum diisi'
-                          : 'sebelum pelajaran, ujian & tenggat tugas',
+                          ? '15 mnt sebelum, tepat mulai & selesai mengajar'
+                          : 'sebelum, tepat mulai & selesai pelajaran',
                       _reminderOn,
                       (v) async {
                         await ReminderService.setEnabled(v);
@@ -745,7 +745,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _switchTile(
                       Icons.music_note_rounded,
                       'Bunyi Kustom Notifikasi',
-                      'bunyi beda: pelajaran, ujian, jurnal, tugas',
+                      'bunyi beda tiap jenis & tahap mengajar',
                       _soundOn,
                       (v) async {
                         await ReminderService.setSoundEnabled(v);
@@ -762,15 +762,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         'Pengumuman & Notifikasi',
                         'info terbaru dari sekolah',
                         () => _open(const NotificationsScreen())),
-                    _tile(
-                        Icons.cloud_done_rounded,
-                        'Notifikasi Dorong (Push)',
-                        FcmService.status,
-                        () async {
-                          await FcmService.start();
-                          if (mounted) setState(() {});
-                          _snack('Push: ${FcmService.status}');
-                        }),
+                    _tile(Icons.cloud_done_rounded, 'Notifikasi Dorong (Push)',
+                        FcmService.status, () async {
+                      await FcmService.start();
+                      if (mounted) setState(() {});
+                      _snack('Push: ${FcmService.status}');
+                    }),
                   ]),
                   Padding(
                     padding: const EdgeInsets.only(top: 7),
@@ -789,8 +786,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 style: const TextStyle(fontSize: 11)),
                             labelPadding:
                                 const EdgeInsets.symmetric(horizontal: 2),
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
                             selected: _minutesBefore == m,
                             visualDensity: VisualDensity.compact,
                             onSelected: (_) async {

@@ -422,7 +422,7 @@ Aturan wajib setiap mengubah tampilan:
   Flutter lama Sandi; 4.x/16.x jangan dinaikkan tanpa cek).
   Layanan `lib/core/fcm_service.dart`: init aman (gagal =
   aplikasi tetap jalan), izin notifikasi, channel
-  `syafiiyah_default_v9`, foreground tampil lokal lewat
+  `syafiiyah_default_v10`, foreground tampil lokal lewat
   `ReminderService.showPush`, background handler top-level,
   token refresh + daftar `POST /devices` (`fcm_token`) sesudah
   login dan saat aplikasi dibuka sudah login. Status jujur di
@@ -471,11 +471,24 @@ Aturan wajib setiap mengubah tampilan:
   melodi ORISINAL jangan menjiplak melodi merek lain, beda per jenis
   (pelajaran/ujian/jurnal/tugas) + `bunyi_push` untuk push server,
   file `bunyi_*.wav` dari base64 `android/app/sounds-base64/`
-  (mekanisme lama, jangan dihapus). ID kanal berakhiran `_v9`
-  (`pengingat_*_v9`, `syafiiyah_default_v9`) karena Android
+  (mekanisme lama, jangan dihapus). ID kanal berakhiran `_v10`
+  (`pengingat_*_v10`, `syafiiyah_default_v10`) karena Android
   mengunci bunyi kanal yang sudah terbuat di HP; nada baru wajib
   kanal baru. Server wajib mengirim channel_id
-  `syafiiyah_default_v9` (API_REQUEST.md).
+  `syafiiyah_default_v10` (API_REQUEST.md).
 - Baris Profil "Ingatkan sebelum" wajib `Wrap` + chip kompak
   (overflow kanan 53px di foto HP Sandi 2026-12-18); dilarang
   kembali ke Row kaku.
+
+- Notifikasi pelajaran lokal tiga tahap (perintah Sandi 2026-12-18):
+  GURU selalu 15 menit sebelum (abaikan pilihan menit) bunyi vokal
+  'Siap-siap mengajar!' teks siapkan materi/kelas
+  (`bunyi_siap_mengajar`), tepat mulai vokal 'Saatnya mengajar!'
+  (`bunyi_saatnya_mengajar`), tepat selesai vokal 'Pelajaran
+  selesai!' (`bunyi_selesai_mengajar`) + ingat isi jurnal bila
+  belum terisi (tetap bunyi selesai walau jurnal terisi) + susulan
+  jurnal +10 menit; melodi beda tiap tahap, gaya jingle vokal awal
+  sinkron sedikit lambat, kanal `_v10`. Siswa tetap pilihan menit,
+  vokal Pelajaran mulai/selesai. Logika bersama
+  `ReminderService.lessonItems`; saklar Pengingat di HP dan Bunyi
+  Kustom di Profil wajib tetap dihormati semua tahap.

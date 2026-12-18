@@ -36,7 +36,7 @@
         <!-- FCM: channel bawaan notifikasi push server -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="syafiiyah_default_v9" />
+            android:value="syafiiyah_default_v10" />
         <!-- flutter_local_notifications: pengingat terjadwal + setelah restart HP -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">

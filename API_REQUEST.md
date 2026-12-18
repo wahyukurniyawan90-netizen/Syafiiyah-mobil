@@ -145,19 +145,19 @@ berita adalah kategori pengumuman, bukan endpoint terpisah:
   (default semua); `GET /agenda` hanya mengembalikan agenda sesuai
   peran pembaca. Agenda tampil di dashboard, kalender, notifikasi.
 - Saat pengumuman/berita/agenda diterbitkan, server kirim push FCM
-  (channel `syafiiyah_default_v9`) hanya ke perangkat sasaran yang
+  (channel `syafiiyah_default_v10`) hanya ke perangkat sasaran yang
   tokennya terdaftar di `POST /devices`; judul push = judul isi,
   data berisi jenis + id agar aplikasi bisa membuka notifikasi.
 - Tes aman: POST kosong/invalid 422, peran bukan admin 403,
   tanpa token 401. Jangan terbitkan data tes ke pengguna nyata.
 
 
-> **Channel push berubah ke `syafiiyah_default_v9`** (jingle vokal orisinal 'Syafiiyah Mobile' gaya aplikasi bank,
+> **Channel push berubah ke `syafiiyah_default_v10`** (jingle vokal orisinal 'Syafiiyah Mobile' gaya aplikasi bank,
 > karakter/energi ceria seperti versi vokal paling awal yang dipilih Sandi, diperlambat sedikit ±8% dari versi awal (2,60→2,83 dtk)
 > dan vokal sinkron tepat ketukan (±0,49 dtk, grid ±0,24 dtk), baru di aplikasi; Android mengunci bunyi channel lama di HP yang
 > sudah terpasang). Server WAJIB mengirim `channel_id:
-> syafiiyah_default_v9` pada semua push FCM (pengumuman/berita/
-> agenda/tes per pengguna), menggantikan `syafiiyah_default_v8`.
+> syafiiyah_default_v10` pada semua push FCM (pengumuman/berita/
+> agenda/tes per pengguna), menggantikan `syafiiyah_default_v9`.
 
 ### 2.5 Endpoint tes push per pengguna + status token perangkat
 Diminta 2026-12-18 setelah HP Sandi login build FCM: belum ada
@@ -181,7 +181,7 @@ Yang diminta:
   ```
   Boleh juga menerima `username` sebagai pengganti `user_id`
   (salah satu wajib, 422 bila kosong/tidak ditemukan).
-  Server kirim push FCM (channel `syafiiyah_default_v9`) HANYA ke
+  Server kirim push FCM (channel `syafiiyah_default_v10`) HANYA ke
   perangkat aktif milik pengguna itu yang `fcm_token`-nya
   terdaftar; TIDAK membuat pengumuman/agenda, TIDAK tampil ke
   pengguna lain. Balas JSON ringkas tanpa token, mis.
