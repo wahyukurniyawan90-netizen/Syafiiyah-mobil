@@ -187,6 +187,12 @@ class ApiClient {
               body: jsonEncode(body ?? <String, dynamic>{}),
             )
             .timeout(Duration(seconds: timeoutSeconds));
+      } else if (method == 'PUT') {
+        res = await http
+            .put(uri,
+                headers: _headers(auth: auth),
+                body: jsonEncode(body ?? <String, dynamic>{}))
+            .timeout(Duration(seconds: timeoutSeconds));
       } else if (method == 'DELETE') {
         res = await http
             .delete(uri, headers: _headers(auth: auth))
@@ -705,8 +711,14 @@ class ApiClient {
 
   // ---- Kepala sekolah / wali kelas / admin (hidup 2026-12-18) ----
   // Dicek nyata: peran salah 403 JSON, tanpa token 401, POST kosong
-  // 422. Jalur positif wali kelas terverifikasi 2026-12-18 (kelas,
-  // siswa, kehadiran, catatan); admin belum ada akun contohnya.
+  // 422. Jalur positif wali kelas terverifikasi 2026-12-18 termasuk
+  // API baru Antigravity: data orang tua/wali, attendance_today
+  // cocok (16 hadir), grades (rata-rata kelas 77,1), notes semua,
+  // payments, pengumuman kelas (POST kosong 422), edit/hapus
+  // catatan (id tidak ada 404). Endpoint admin kontrol baru ada
+  // (wali kelas 403, tanpa token 401; rute tidak dikenal membalas
+  // HTML portal) tetapi jalur positif admin belum teruji: akun
+  // admin contoh belum diberikan Sandi.
 
   Future<Map<String, dynamic>> getPrincipalSummary({String? date}) async {
     final data = await _request('GET', '/principal/summary',
@@ -879,6 +891,108 @@ class ApiClient {
     final data = await _request('GET', '/admin/crash-reports',
         query: {'page': '$page', 'per_page': '$perPage'});
     return data is List ? data : [];
+  }
+
+  Future<Map<String, dynamic>> getHomeroomGrades() async {
+    final data = await _request('GET', '/homeroom/grades');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<List<dynamic>> getHomeroomAllNotes() async {
+    final data = await _request('GET', '/homeroom/notes');
+    return data is List ? data : [];
+  }
+
+  Future<Map<String, dynamic>> getHomeroomPayments() async {
+    final data = await _request('GET', '/homeroom/payments');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<void> createHomeroomAnnouncement({
+    required String title,
+    required String body,
+    String? expiresAt,
+  }) async {
+    await _request('POST', '/homeroom/announcements', body: {
+      'title': title.trim(),
+      'body': body.trim(),
+      'expires_at': expiresAt,
+    });
+  }
+
+  Future<void> updateHomeroomStudentNote(
+      dynamic studentId, dynamic noteId, String type, String note) async {
+    await _request('PUT', '/homeroom/students/$studentId/notes/$noteId',
+        body: {'type': type, 'note': note.trim()});
+  }
+
+  Future<void> deleteHomeroomStudentNote(
+      dynamic studentId, dynamic noteId) async {
+    await _request('DELETE', '/homeroom/students/$studentId/notes/$noteId');
+  }
+
+  // ---- Admin kontrol (ada 2026-12-18, positif belum teruji) ----
+
+  Future<List<dynamic>> getAdminList(String path) async {
+    final data = await _request('GET', path);
+    if (data is List) return data;
+    if (data is Map) {
+      for (final k in [
+        'items',
+        'data',
+        'students',
+        'teachers',
+        'classes',
+        'subjects',
+        'schedules',
+        'announcements',
+        'agenda',
+        'logs'
+      ]) {
+        if (data[k] is List) return data[k] as List<dynamic>;
+      }
+    }
+    return [];
+  }
+
+  Future<Map<String, dynamic>> getAdminSystem() async {
+    final data = await _request('GET', '/admin/system');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// Buat akun baru (POST /admin/users, ada 2026-12-18; jalur
+  /// positif admin belum teruji sampai akun admin contoh ada).
+  /// Payload disusun form Tambah Akun: name, username, password,
+  /// password_confirmation, role (siswa/guru/admin), school_role
+  /// (guru/wali_kelas/kepala_sekolah untuk guru), email, phone,
+  /// nis + class_id (siswa), teacher_code + nuptk +
+  /// homeroom_class_id/is_homeroom (guru). Field kosong dibuang
+  /// agar server tidak menolak nilai kosong.
+  Future<Map<String, dynamic>> createAdminUser(
+      Map<String, dynamic> payload) async {
+    final body = Map<String, dynamic>.from(payload)
+      ..removeWhere((_, v) => v == null || (v is String && v.trim().isEmpty));
+    final data = await _request('POST', '/admin/users', body: body);
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// Ubah akun (PUT /admin/users/{id}); password hanya dikirim
+  /// bila admin mengisi kata sandi baru di form.
+  Future<Map<String, dynamic>> updateAdminUser(
+      dynamic userId, Map<String, dynamic> payload) async {
+    final body = Map<String, dynamic>.from(payload)
+      ..removeWhere((_, v) => v == null || (v is String && v.trim().isEmpty));
+    final data = await _request('PUT', '/admin/users/$userId', body: body);
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<void> adminUserAction(dynamic userId, String action) async {
+    // action: activate | deactivate | reset-password
+    await _request('POST', '/admin/users/$userId/$action');
+  }
+
+  Future<void> resolveAdminCrashReport(dynamic id) async {
+    await _request('POST', '/admin/crash-reports/$id/resolve');
   }
 
   Future<void> reportCrash({

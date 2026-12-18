@@ -299,3 +299,70 @@ Aturan wajib setiap mengubah tampilan:
   untuk Antigravity Sandi ada di luar repo. Menu admin aplikasi
   sudah tersambung `/admin/*`, jalur positif belum teruji sampai
   akun admin contoh ada.
+
+## API wali/admin baru Antigravity (dicek nyata 2026-12-18)
+
+- Wali kelas: data orang tua/wali lengkap keluar di
+  `/homeroom/students` (ayah/ibu/pekerjaan 14/16, wali 2/16,
+  alamat 13/16; HP orang tua + HP wali + hubungan wali masih
+  kosong 16/16 — kekurangan data, tombol WA aktif otomatis
+  setelah nomor diisi). `attendance_today` sudah cocok (16
+  hadir), rata-rata nilai kelas 77,1. `/homeroom/grades`,
+  `/homeroom/notes`, `/homeroom/payments`,
+  `POST /homeroom/announcements` (kosong 422), edit/hapus catatan
+  (id tidak ada 404) hidup + tersambung: menu Nilai Kelas, SPP
+  Kelas, Info Kelas, Semua Catatan di Kelas Saya; detail siswa
+  menampilkan ayah/ibu/wali/alamat/pekerjaan.
+- Admin: endpoint kontrol baru ada (data induk siswa/guru/kelas/
+  mapel/jadwal, daftar pengumuman/agenda, kehadiran/jurnal semua,
+  audit-log, system, users CRUD/reset/activate, payments
+  catat/ubah, crash resolve) — terbukti 401 tanpa token + 403
+  untuk wali kelas (rute tidak dikenal membalas HTML portal).
+  Menu Layanan Admin tersambung (`AdminListScreen` generik +
+  `AdminSystemScreen` + aksi pengguna + tandai log ditangani).
+  Jalur positif BELUM teruji: akun admin contoh belum diberikan
+  Sandi; jangan menebak kata sandi admin.
+- `ApiClient._request` mendukung PUT (untuk edit catatan/admin).
+- `API_REQUEST.md` kini hanya: kunci Firebase, data HP orang
+  tua/wali yang masih kosong, akun admin contoh.
+
+## Dashboard admin fokus pengelolaan (2026-12-18)
+
+- Perintah Sandi: dashboard admin bagus/rapi/cocok admin, TIDAK
+  usah banyak jadwal, fokus fitur pengelolaan saja. Jangan
+  tambahkan Live Jadwal/jadwal menonjol ke admin lagi.
+- Isi dashboard admin: header premium (chip ADMINISTRATOR +
+  Pengelolaan Sekolah, nama, lonceng, KPI Pengguna/Siswa/Guru/
+  Kelas), strip Semangat Mengelola, Perlu Perhatian (log error /
+  sisa SPP / pengguna nonaktif — hanya dari angka /admin/summary
+  yang ada, kosong jujur), Ringkasan Pengelolaan (pengumuman,
+  agenda, dokumen, error hari ini, kartu SPP), menu berkelompok:
+  Pengguna & Data Induk (Pengguna, Data Siswa/Guru/Kelas, Mata
+  Pelajaran, Jadwal Pelajaran sebagai data induk kecil),
+  Informasi & Keuangan (Buat Pengumuman/Agenda, Dokumen, SPP),
+  Pantau & Sistem (Kehadiran/Jurnal Semua, Audit Log, Status
+  Sistem, Versi Aplikasi, Log Error, AI Admin). Semua tombol
+  layar asli /admin/*.
+- Menu bawah admin: tab kedua Pengguna (AdminUsersScreen), bukan
+  Jadwal; tombol tengah AI. Peran lain tetap Jadwal.
+- Akun admin contoh belum diberikan Sandi: jalur positif admin +
+  bentuk /admin/summary belum teruji, angka dibaca fleksibel
+  beberapa nama field, kosong '-'. Screenshot admin sebelum akun
+  ada = pratinjau data contoh berlabel jelas, bukan data asli.
+
+## Tanpa SPP + form akun admin (2026-12-18)
+
+- Perintah Sandi: di sekolah TIDAK ada SPP. DILARANG menampilkan
+  SPP di mana pun: Perlu Perhatian/ringkasan/menu dashboard admin,
+  menu siswa, SPP Kelas wali kelas, menu Profil semua peran.
+  API/layar SPP boleh tetap ada di kode/server tetapi tidak boleh
+  ada pintu masuknya dari tampilan.
+- Form Tambah/Edit Akun admin di Pengguna (tombol + Tambah Akun,
+  menu titik tiga Edit Akun): peran Siswa/Guru/Wali Kelas/Kepala
+  Sekolah/Admin, field sesuai peran (NIS+kelas siswa; kode guru/
+  NUPTK/kelas wali guru), kata sandi + ulangi dengan lihat/
+  sembunyi, validasi, konfirmasi sebelum kirim, error server
+  tampil apa adanya, sukses daftar pengguna dimuat ulang.
+  Sambung POST /admin/users + PUT /admin/users/{id}; jalur
+  positif belum teruji sampai akun admin contoh ada, jangan buat
+  akun nyata untuk tes.

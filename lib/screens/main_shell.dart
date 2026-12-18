@@ -9,6 +9,7 @@ import 'home_dashboard_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
 import 'qr_attendance_screen.dart';
+import 'role_api_screen.dart';
 import 'schedule_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -24,6 +25,7 @@ class _MainShellState extends State<MainShell> {
 
   bool get _isTeacher => ApiClient.instance.currentRole == 'guru';
   bool get _isStudent => ApiClient.instance.currentRole == 'siswa';
+  bool get _isAdmin => ApiClient.instance.currentRole == 'admin';
 
   @override
   void initState() {
@@ -101,7 +103,9 @@ class _MainShellState extends State<MainShell> {
         onOpenScheduleTab: () => setState(() => _index = 1),
         onOpenNotificationsTab: () => setState(() => _index = 2),
       ),
-      const ScheduleScreen(),
+      // Admin fokus pengelolaan (Sandi 2026-12-18): tab kedua bukan
+      // Jadwal, melainkan Pengguna. Peran lain tetap Jadwal.
+      _isAdmin ? const AdminUsersScreen() : const ScheduleScreen(),
       const NotificationsScreen(),
       const ProfileScreen(),
     ];
@@ -144,8 +148,11 @@ class _MainShellState extends State<MainShell> {
                             child: _navItem(0, Icons.home_outlined,
                                 Icons.home_rounded, 'Beranda')),
                         Expanded(
-                            child: _navItem(1, Icons.calendar_month_outlined,
-                                Icons.calendar_month_rounded, 'Jadwal')),
+                            child: _isAdmin
+                                ? _navItem(1, Icons.people_outline_rounded,
+                                    Icons.people_rounded, 'Pengguna')
+                                : _navItem(1, Icons.calendar_month_outlined,
+                                    Icons.calendar_month_rounded, 'Jadwal')),
                         const SizedBox(width: 68),
                         Expanded(
                             child: _navItem(2, Icons.notifications_none_rounded,
@@ -191,8 +198,8 @@ class _MainShellState extends State<MainShell> {
         onTapUp: (_) => setState(() => _centerPressed = false),
         onTap: () {
           if (_isStudent) {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const QrAttendanceScreen()));
+            Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const QrAttendanceScreen()));
           } else if (_isTeacher) {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const AcademicModuleScreen(
@@ -335,8 +342,7 @@ class _CurvedNavPainter extends CustomPainter {
       ..lineTo(size.width - r, 0)
       ..quadraticBezierTo(size.width, 0, size.width, r)
       ..lineTo(size.width, size.height - r)
-      ..quadraticBezierTo(
-          size.width, size.height, size.width - r, size.height)
+      ..quadraticBezierTo(size.width, size.height, size.width - r, size.height)
       ..lineTo(r, size.height)
       ..quadraticBezierTo(0, size.height, 0, size.height - r)
       ..close();

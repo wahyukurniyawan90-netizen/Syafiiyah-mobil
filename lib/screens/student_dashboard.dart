@@ -1296,15 +1296,6 @@ extension _StudentView on _HomeDashboardScreenState {
         ),
       ),
       item(
-        Icons.payments_rounded,
-        'SPP',
-        'tagihan saya',
-        const [Color(0xFF15803D), Color(0xFF4ADE80)],
-        () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const StudentPaymentsScreen()),
-        ),
-      ),
-      item(
         Icons.bar_chart_rounded,
         'Laporan',
         'grafik belajar',
@@ -1323,7 +1314,7 @@ extension _StudentView on _HomeDashboardScreenState {
           const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
-              // HP kecil 3 kolom, umum/besar 5 kolom x 2 baris (10 menu).
+              // HP kecil 3 kolom, umum/besar 5 kolom (9 menu, tanpa SPP).
               final cols = constraints.maxWidth < 300 ? 3 : 5;
               final w = (constraints.maxWidth - 8 * (cols - 1)) / cols;
               return Wrap(

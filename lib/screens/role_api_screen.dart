@@ -14,10 +14,14 @@ import 'api_features_screen.dart';
 /// /principal/*, /homeroom/*, /admin/* terverifikasi hidup
 /// 2026-12-18 (peran salah 403, tanpa token 401, POST kosong 422).
 /// Jalur positif wali kelas terverifikasi 2026-12-18 dengan akun
-/// wali kelas aktif (TKJ XI, 16 siswa): /homeroom/class, students,
-/// attendance, notes GET hidup, POST catatan kosong 422. Admin
-/// belum dites jalur positifnya. Semua data asli, kosong
-/// ditampilkan jujur, tidak ada tombol pajangan.
+/// wali kelas aktif (TKJ XI, 16 siswa) termasuk API baru
+/// Antigravity: data orang tua/wali, attendance_today cocok,
+/// /homeroom/grades + notes + payments hidup, pengumuman kelas
+/// 422 bila kosong, edit/hapus catatan 404 bila id tidak ada.
+/// Endpoint admin kontrol baru ada (403 untuk wali, 401 tanpa
+/// token) tetapi jalur positif admin belum teruji (akun admin
+/// contoh belum ada). Semua data asli, kosong ditampilkan jujur,
+/// tidak ada tombol pajangan.
 
 Map<String, dynamic> _m(dynamic v) =>
     v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
@@ -357,7 +361,11 @@ class _PrincipalMonitorState extends _LoadState<PrincipalMonitorScreen> {
 
 class CreateAnnouncementScreen extends StatefulWidget {
   final bool admin;
-  const CreateAnnouncementScreen({super.key, required this.admin});
+
+  /// Pengumuman khusus kelas wali (/homeroom/announcements).
+  final bool homeroom;
+  const CreateAnnouncementScreen(
+      {super.key, required this.admin, this.homeroom = false});
   @override
   State<CreateAnnouncementScreen> createState() => _CreateAnnouncementState();
 }
@@ -381,7 +389,12 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      if (widget.admin) {
+      if (widget.homeroom) {
+        await ApiClient.instance.createHomeroomAnnouncement(
+            title: _title.text,
+            body: _body.text,
+            expiresAt: _expires == null ? null : _fmtDate(_expires!));
+      } else if (widget.admin) {
         await ApiClient.instance.createAdminAnnouncement(
             title: _title.text,
             body: _body.text,
@@ -411,7 +424,8 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: _appBar('Buat Pengumuman'),
+      appBar: _appBar(
+          widget.homeroom ? 'Pengumuman Kelas Saya' : 'Buat Pengumuman'),
       body: ResponsiveContent(
         child: Form(
           key: _form,
@@ -434,17 +448,18 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
                     (v ?? '').trim().isEmpty ? 'Isi wajib diisi' : null,
               ),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                value: _audience,
-                decoration: _dec('Sasaran'),
-                items: const [
-                  DropdownMenuItem(value: 'semua', child: Text('Semua')),
-                  DropdownMenuItem(value: 'guru', child: Text('Guru saja')),
-                  DropdownMenuItem(value: 'siswa', child: Text('Siswa saja')),
-                ],
-                onChanged: (v) => setState(() => _audience = v ?? 'semua'),
-              ),
+              if (!widget.homeroom)
+                DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  value: _audience,
+                  decoration: _dec('Sasaran'),
+                  items: const [
+                    DropdownMenuItem(value: 'semua', child: Text('Semua')),
+                    DropdownMenuItem(value: 'guru', child: Text('Guru saja')),
+                    DropdownMenuItem(value: 'siswa', child: Text('Siswa saja')),
+                  ],
+                  onChanged: (v) => setState(() => _audience = v ?? 'semua'),
+                ),
               const SizedBox(height: 10),
               _card(Row(children: [
                 const Icon(Icons.event_rounded,
@@ -577,8 +592,11 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
         : '${(list.map(_pct).reduce((a, b) => a + b) / list.length).toStringAsFixed(1)}%';
     final low = list.where((x) => _pct(x) > 0 && _pct(x) < 90).toList()
       ..sort((a, b) => _pct(a).compareTo(_pct(b)));
-    final contacts =
-        list.where((x) => (x['parent_phone'] ?? '').toString().isNotEmpty).length;
+    final contacts = list
+        .where((x) =>
+            (x['parent_phone'] ?? '').toString().isNotEmpty ||
+            (x['guardian_phone'] ?? '').toString().isNotEmpty)
+        .length;
     final b = StringBuffer()
       ..writeln('Ringkasan Wali Kelas ${cls['class_name'] ?? ''}')
       ..writeln('Siswa: ${list.length} • Rata-rata hadir: $avg')
@@ -606,7 +624,13 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
   /// selalu bisa agar wali kelas tetap terbantu.
   void _waTemplateSheet(Map<String, dynamic> s) {
     final name = '${s['student_name'] ?? 'Siswa'}';
-    final parent = (s['parent_name'] ?? '').toString().trim();
+    var parent = (s['parent_name'] ?? '').toString().trim();
+    if (parent.isEmpty) {
+      parent =
+          (s['father_name'] ?? s['mother_name'] ?? s['guardian_name'] ?? '')
+              .toString()
+              .trim();
+    }
     final greet = parent.isEmpty
         ? 'Assalamu’alaikum Bapak/Ibu,'
         : 'Assalamu’alaikum Bapak/Ibu $parent,';
@@ -622,7 +646,8 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
           '$greet saya wali kelas ${cls['class_name'] ?? ''} dari ananda $name. Ada hal yang ingin saya sampaikan terkait ananda di sekolah. Terima kasih.',
     };
     var selected = 'Kehadiran';
-    final phone = (s['parent_phone'] ?? '').toString().trim();
+    var phone = (s['parent_phone'] ?? '').toString().trim();
+    if (phone.isEmpty) phone = (s['guardian_phone'] ?? '').toString().trim();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -719,7 +744,8 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
   /// Detail siswa ringkas dari data asli + jalan pintas tindakan.
   void _studentDetailSheet(Map<String, dynamic> s) {
     final att = _attOf(s['student_id']);
-    final phone = (s['parent_phone'] ?? '').toString().trim();
+    var phone = (s['parent_phone'] ?? '').toString().trim();
+    if (phone.isEmpty) phone = (s['guardian_phone'] ?? '').toString().trim();
     Widget row(String label, String value) => Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -756,15 +782,32 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
                 _card(Column(children: [
                   row('NIS / Kelas',
                       '${s['nis'] ?? '-'} • ${cls['class_name'] ?? '-'}'),
-                  row('Kehadiran', '${_pct(s).toStringAsFixed(1)}% semester ini'),
+                  row('Kehadiran',
+                      '${_pct(s).toStringAsFixed(1)}% semester ini'),
                   row('Hadir / Izin / Sakit / Alpa',
                       '${att['hadir'] ?? '-'} / ${att['izin'] ?? '-'} / ${att['sakit'] ?? '-'} / ${att['alpa'] ?? '-'}'),
-                  row('Rata-rata nilai', '${s['average_final_grade'] ?? 'belum ada'}'),
-                  row('Orang tua',
-                      (s['parent_name'] ?? '').toString().isEmpty
+                  row('Rata-rata nilai',
+                      '${s['average_final_grade'] ?? 'belum ada'}'),
+                  row(
+                      'Ayah',
+                      (s['father_name'] ?? s['parent_name'] ?? '')
+                              .toString()
+                              .isEmpty
                           ? 'belum terisi'
-                          : '${s['parent_name']}'),
+                          : '${s['father_name'] ?? s['parent_name']}${(s['father_job'] ?? '').toString().isEmpty ? '' : ' • ${s['father_job']}'}'),
+                  row(
+                      'Ibu',
+                      (s['mother_name'] ?? '').toString().isEmpty
+                          ? 'belum terisi'
+                          : '${s['mother_name']}${(s['mother_job'] ?? '').toString().isEmpty ? '' : ' • ${s['mother_job']}'}'),
+                  if ((s['guardian_name'] ?? '').toString().isNotEmpty)
+                    row('Wali santri',
+                        '${s['guardian_name']}${(s['guardian_relation'] ?? '').toString().isEmpty ? '' : ' (${s['guardian_relation']})'}'),
+                  if ((s['parent_address'] ?? '').toString().isNotEmpty)
+                    row('Alamat orang tua', '${s['parent_address']}'),
                   row('HP orang tua', phone.isEmpty ? 'belum terisi' : phone),
+                  if ((s['guardian_phone'] ?? '').toString().isNotEmpty)
+                    row('HP wali', '${s['guardian_phone']}'),
                 ])),
                 const SizedBox(height: 10),
                 const Text('Catatan cepat (tersimpan setelah tombol Simpan):',
@@ -856,7 +899,9 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
       });
     final contacts = students
         .map(_m)
-        .where((x) => (x['parent_phone'] ?? '').toString().isNotEmpty)
+        .where((x) =>
+            (x['parent_phone'] ?? '').toString().isNotEmpty ||
+            (x['guardian_phone'] ?? '').toString().isNotEmpty)
         .length;
     final lowCount =
         students.map(_m).where((x) => pctOf(x) > 0 && pctOf(x) < 90).length;
@@ -961,6 +1006,38 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
                       label: const Text('Salin Ringkasan',
                           maxLines: 1, overflow: TextOverflow.ellipsis))),
             ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const HomeroomGradesScreen())),
+                      icon: const Icon(Icons.school_rounded, size: 17),
+                      label: const Text('Nilai Kelas',
+                          maxLines: 1, overflow: TextOverflow.ellipsis))),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const CreateAnnouncementScreen(
+                                  admin: false, homeroom: true))),
+                      icon: const Icon(Icons.campaign_rounded, size: 17),
+                      label: const Text('Info Kelas',
+                          maxLines: 1, overflow: TextOverflow.ellipsis))),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const HomeroomAllNotesScreen())),
+                      icon: const Icon(Icons.note_alt_rounded, size: 17),
+                      label: const Text('Semua Catatan',
+                          maxLines: 1, overflow: TextOverflow.ellipsis))),
+            ]),
             _section('Daftar Perhatian', Icons.warning_amber_rounded),
             if (attention.isEmpty)
               _card(const Text(
@@ -1041,7 +1118,7 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
                 SizedBox(width: 8),
                 Expanded(
                     child: Text(
-                        'Rata-rata nilai kelas belum ada dari server. Nilai per mata pelajaran bisa dilihat di Nilai & Kehadiran.',
+                        'Rata-rata nilai kelas belum ada dari server. Nilai per mata pelajaran bisa dilihat di Nilai Kelas.',
                         style: TextStyle(
                             fontSize: 11, color: AppColors.textSecondary))),
               ])),
@@ -1050,8 +1127,8 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
             TextField(
               controller: _search,
               onChanged: (_) => setState(() {}),
-              decoration: _dec('Cari nama siswa / NIS').copyWith(
-                  prefixIcon: const Icon(Icons.search_rounded)),
+              decoration: _dec('Cari nama siswa / NIS')
+                  .copyWith(prefixIcon: const Icon(Icons.search_rounded)),
             ),
             const SizedBox(height: 8),
             Wrap(spacing: 7, runSpacing: 7, children: [
@@ -1086,7 +1163,8 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
             ]),
             const SizedBox(height: 8),
             if (shown.isEmpty)
-              _card(const Text('Tidak ada siswa yang cocok dengan pencarian/saringan.',
+              _card(const Text(
+                  'Tidak ada siswa yang cocok dengan pencarian/saringan.',
                   style: TextStyle(
                       fontSize: 11.5, color: AppColors.textSecondary)))
             else
@@ -1233,6 +1311,7 @@ class _HomeroomNotesState extends _LoadState<HomeroomNotesScreen> {
   final _note = TextEditingController();
   String _type = 'bimbingan';
   bool _saving = false;
+  dynamic _editingId;
 
   @override
   void initState() {
@@ -1260,10 +1339,17 @@ class _HomeroomNotesState extends _LoadState<HomeroomNotesScreen> {
     }
     setState(() => _saving = true);
     try {
-      await ApiClient.instance
-          .createHomeroomStudentNote(widget.studentId, _type, _note.text);
+      if (_editingId != null) {
+        await ApiClient.instance.updateHomeroomStudentNote(
+            widget.studentId, _editingId, _type, _note.text);
+        snack('Catatan diperbarui');
+      } else {
+        await ApiClient.instance
+            .createHomeroomStudentNote(widget.studentId, _type, _note.text);
+        snack('Catatan tersimpan');
+      }
       _note.clear();
-      snack('Catatan tersimpan');
+      _editingId = null;
       await load();
     } catch (e) {
       snack('$e');
@@ -1344,9 +1430,454 @@ class _HomeroomNotesState extends _LoadState<HomeroomNotesScreen> {
                       const SizedBox(height: 6),
                       Text('${raw['note'] ?? ''}',
                           style: const TextStyle(fontSize: 12)),
+                      Row(children: [
+                        TextButton.icon(
+                            onPressed: () => setState(() {
+                                  _editingId = raw['id'];
+                                  _type = '${raw['type'] ?? 'bimbingan'}';
+                                  _note.text = '${raw['note'] ?? ''}';
+                                }),
+                            icon: const Icon(Icons.edit_rounded, size: 15),
+                            label: const Text('Ubah')),
+                        TextButton.icon(
+                            onPressed: () async {
+                              final ok = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                        title: const Text('Hapus catatan?'),
+                                        content: const Text(
+                                            'Catatan ini akan dihapus dari server.'),
+                                        actions: [
+                                          TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(false),
+                                              child: const Text('Batal')),
+                                          TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(true),
+                                              child: const Text('Hapus')),
+                                        ],
+                                      ));
+                              if (ok != true) return;
+                              try {
+                                await ApiClient.instance
+                                    .deleteHomeroomStudentNote(
+                                        widget.studentId, raw['id']);
+                                snack('Catatan dihapus');
+                                await load();
+                              } catch (e) {
+                                snack('$e');
+                              }
+                            },
+                            icon: const Icon(Icons.delete_rounded, size: 15),
+                            label: const Text('Hapus')),
+                      ]),
                     ])),
                 const SizedBox(height: 8),
               ],
+          ],
+        )),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------
+// Wali kelas: nilai semua mapel, SPP kelas, semua catatan
+// (API baru Antigravity, terverifikasi hidup 2026-12-18)
+// ------------------------------------------------------------------
+
+class HomeroomGradesScreen extends StatefulWidget {
+  const HomeroomGradesScreen({super.key});
+  @override
+  State<HomeroomGradesScreen> createState() => _HomeroomGradesState();
+}
+
+class _HomeroomGradesState extends _LoadState<HomeroomGradesScreen> {
+  Map<String, dynamic> data = {};
+  @override
+  Future<void> load() => run(() async {
+        data = await ApiClient.instance.getHomeroomGrades();
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final students = (data['students'] is List)
+        ? (data['students'] as List).map(_m).toList()
+        : <Map<String, dynamic>>[];
+    return Scaffold(
+      appBar: _appBar('Nilai Kelas ${data['class_name'] ?? ''}'),
+      body: ResponsiveContent(
+        child: body(ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
+          children: [
+            Row(children: [
+              _kpi(
+                  '${data['class_average'] ?? '-'}',
+                  'Rata-rata Kelas',
+                  Icons.bar_chart_rounded,
+                  AppColors.goldDark,
+                  const Color(0xFFFFFBEB)),
+              const SizedBox(width: 8),
+              _kpi('${students.length}', 'Siswa', Icons.groups_rounded,
+                  AppColors.emeraldDeep, AppColors.emeraldSoft),
+              const SizedBox(width: 8),
+              _kpi(
+                  '${data['semester'] ?? '-'}',
+                  'Semester',
+                  Icons.calendar_month_rounded,
+                  const Color(0xFF2563EB),
+                  const Color(0xFFEFF6FF)),
+            ]),
+            _section('Nilai per Siswa', Icons.school_rounded),
+            if (students.isEmpty)
+              _card(const Text('Belum ada data nilai kelas dari server.',
+                  style: TextStyle(
+                      fontSize: 11.5, color: AppColors.textSecondary)))
+            else
+              for (final st in students) ...[
+                _card(Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Expanded(
+                            child: Text('${st['student_name'] ?? '-'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w900))),
+                        _chip('Rata-rata ${st['average_grade'] ?? '-'}',
+                            AppColors.emeraldDeep, AppColors.emeraldSoft),
+                      ]),
+                      const SizedBox(height: 6),
+                      if (st['subjects'] is List)
+                        for (final sub in (st['subjects'] as List).map(_m))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(children: [
+                              Expanded(
+                                  child: Text('${sub['subject_name'] ?? '-'}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 11))),
+                              Text(
+                                  'Tugas ${sub['assignment_avg'] ?? '-'} • UTS ${sub['midterm'] ?? '-'} • UAS ${sub['final'] ?? '-'} • ${sub['effective_score'] ?? sub['final_grade'] ?? '-'}',
+                                  style: const TextStyle(
+                                      fontSize: 10.3,
+                                      color: AppColors.textSecondary)),
+                            ]),
+                          ),
+                    ])),
+                const SizedBox(height: 8),
+              ],
+          ],
+        )),
+      ),
+    );
+  }
+}
+
+class HomeroomPaymentsScreen extends StatefulWidget {
+  const HomeroomPaymentsScreen({super.key});
+  @override
+  State<HomeroomPaymentsScreen> createState() => _HomeroomPaymentsState();
+}
+
+class _HomeroomPaymentsState extends _LoadState<HomeroomPaymentsScreen> {
+  Map<String, dynamic> data = {};
+  @override
+  Future<void> load() => run(() async {
+        data = await ApiClient.instance.getHomeroomPayments();
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = _m(data['summary']);
+    final students = (data['students'] is List)
+        ? (data['students'] as List).map(_m).toList()
+        : <Map<String, dynamic>>[];
+    return Scaffold(
+      appBar: _appBar('SPP Kelas ${data['class_name'] ?? ''}'),
+      body: ResponsiveContent(
+        child: body(ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
+          children: [
+            Row(children: [
+              _kpi(
+                  '${summary['paid_count'] ?? 0}',
+                  'Lunas',
+                  Icons.check_circle_rounded,
+                  AppColors.emeraldDeep,
+                  AppColors.emeraldSoft),
+              const SizedBox(width: 8),
+              _kpi(
+                  '${summary['unpaid_count'] ?? 0}',
+                  'Belum Lunas',
+                  Icons.hourglass_bottom_rounded,
+                  AppColors.goldDark,
+                  const Color(0xFFFFFBEB)),
+              const SizedBox(width: 8),
+              _kpi(
+                  '${summary['overdue_count'] ?? 0}',
+                  'Terlambat',
+                  Icons.warning_amber_rounded,
+                  const Color(0xFFDC2626),
+                  const Color(0xFFFEF2F2)),
+            ]),
+            _section('Status SPP per Siswa', Icons.payments_rounded),
+            if (students.isEmpty)
+              _card(const Text('Belum ada data SPP kelas dari server.',
+                  style: TextStyle(
+                      fontSize: 11.5, color: AppColors.textSecondary)))
+            else
+              for (final st in students) ...[
+                _card(Row(children: [
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Text('${st['student_name'] ?? '-'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w900)),
+                        Text(
+                            'NIS ${st['nis'] ?? '-'} • tagihan lunas ${st['paid_bills'] ?? 0} • belum ${st['unpaid_bills'] ?? 0}',
+                            maxLines: 2,
+                            style: const TextStyle(
+                                fontSize: 10.5,
+                                color: AppColors.textSecondary)),
+                      ])),
+                  _n(st['unpaid_bills']) > 0
+                      ? _chip('Belum Lunas', AppColors.goldDark,
+                          const Color(0xFFFFFBEB))
+                      : _chip('Lunas / Belum Ada Tagihan',
+                          AppColors.emeraldDeep, AppColors.emeraldSoft),
+                ])),
+                const SizedBox(height: 8),
+              ],
+          ],
+        )),
+      ),
+    );
+  }
+}
+
+class HomeroomAllNotesScreen extends StatefulWidget {
+  const HomeroomAllNotesScreen({super.key});
+  @override
+  State<HomeroomAllNotesScreen> createState() => _HomeroomAllNotesState();
+}
+
+class _HomeroomAllNotesState extends _LoadState<HomeroomAllNotesScreen> {
+  List<dynamic> notes = [];
+  @override
+  Future<void> load() => run(() async {
+        notes = await ApiClient.instance.getHomeroomAllNotes();
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: _appBar('Semua Catatan Kelas'),
+      body: ResponsiveContent(
+        child: body(ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
+          children: [
+            if (notes.isEmpty)
+              _card(const Text(
+                  'Belum ada catatan siswa di kelas ini. Catatan dibuat dari Detail siswa di Kelas Saya.',
+                  style: TextStyle(
+                      fontSize: 11.5, color: AppColors.textSecondary)))
+            else
+              for (final raw in notes.map(_m)) ...[
+                _card(Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Expanded(
+                            child: Text(
+                                '${raw['student_name'] ?? raw['student_id'] ?? '-'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w900))),
+                        _chip('${raw['type'] ?? 'lainnya'}',
+                            AppColors.emeraldMain, AppColors.emeraldSoft),
+                      ]),
+                      const SizedBox(height: 5),
+                      Text('${raw['note'] ?? ''}',
+                          style: const TextStyle(fontSize: 11.5)),
+                      const SizedBox(height: 4),
+                      Text(
+                          '${raw['created_by'] ?? ''} • ${fmtDateId(raw['created_at'])}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 10, color: AppColors.textSecondary)),
+                    ])),
+                const SizedBox(height: 8),
+              ],
+          ],
+        )),
+      ),
+    );
+  }
+}
+
+/// Daftar admin generik dari /admin/* (data induk, kehadiran,
+/// jurnal, audit log, pengumuman/agenda daftar). Bentuk respons
+/// jalur positif belum teruji (akun admin belum ada), jadi
+/// tampilan membaca field umum secara aman.
+class AdminListScreen extends StatefulWidget {
+  final String title;
+  final String path;
+  final IconData icon;
+  const AdminListScreen(
+      {super.key,
+      required this.title,
+      required this.path,
+      this.icon = Icons.list_rounded});
+  @override
+  State<AdminListScreen> createState() => _AdminListState();
+}
+
+class _AdminListState extends _LoadState<AdminListScreen> {
+  List<dynamic> items = [];
+  @override
+  Future<void> load() => run(() async {
+        items = await ApiClient.instance.getAdminList(widget.path);
+      });
+
+  String _titleOf(Map<String, dynamic> x) =>
+      '${x['name'] ?? x['title'] ?? x['student_name'] ?? x['teacher_name'] ?? x['class_name'] ?? x['subject_name'] ?? x['action'] ?? x['username'] ?? '-'}';
+
+  String _subOf(Map<String, dynamic> x) {
+    const skip = {
+      'id',
+      'name',
+      'title',
+      'student_name',
+      'teacher_name',
+      'class_name',
+      'subject_name',
+      'action',
+      'username',
+      'photo_url',
+      'password',
+      'password_hash'
+    };
+    final parts = <String>[];
+    for (final e in x.entries) {
+      if (skip.contains(e.key) || e.value == null || '${e.value}'.isEmpty) {
+        continue;
+      }
+      if (e.value is Map || e.value is List) continue;
+      parts.add('${e.key}: ${e.value}');
+      if (parts.length >= 4) break;
+    }
+    return parts.join(' • ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: _appBar(widget.title),
+      body: ResponsiveContent(
+        child: body(ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
+          children: [
+            if (items.isEmpty)
+              _card(Text('Belum ada data ${widget.title} dari server.',
+                  style: const TextStyle(
+                      fontSize: 11.5, color: AppColors.textSecondary)))
+            else
+              for (final raw in items.map(_m)) ...[
+                _card(Row(children: [
+                  Icon(widget.icon, size: 19, color: AppColors.emeraldMain),
+                  const SizedBox(width: 9),
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Text(_titleOf(raw),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w900)),
+                        if (_subOf(raw).isNotEmpty)
+                          Text(_subOf(raw),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: AppColors.textSecondary)),
+                      ])),
+                ])),
+                const SizedBox(height: 8),
+              ],
+          ],
+        )),
+      ),
+    );
+  }
+}
+
+class AdminSystemScreen extends StatefulWidget {
+  const AdminSystemScreen({super.key});
+  @override
+  State<AdminSystemScreen> createState() => _AdminSystemState();
+}
+
+class _AdminSystemState extends _LoadState<AdminSystemScreen> {
+  Map<String, dynamic> data = {};
+  @override
+  Future<void> load() => run(() async {
+        data = await ApiClient.instance.getAdminSystem();
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: _appBar('Status Sistem'),
+      body: ResponsiveContent(
+        child: body(ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
+          children: [
+            if (data.isEmpty)
+              _card(const Text('Status sistem belum tersedia dari server.',
+                  style: TextStyle(
+                      fontSize: 11.5, color: AppColors.textSecondary)))
+            else
+              _card(Column(children: [
+                for (final e in data.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                              flex: 2,
+                              child: Text(e.key,
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary))),
+                          Expanded(
+                              flex: 3,
+                              child: Text('${e.value ?? '-'}',
+                                  style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800))),
+                        ]),
+                  ),
+              ])),
           ],
         )),
       ),
@@ -1386,6 +1917,22 @@ class _AdminUsersState extends _LoadState<AdminUsersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: _appBar('Pengguna'),
+      // Diangkat di atas menu bawah lengkung shell (extendBody).
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 104),
+        child: FloatingActionButton.extended(
+        backgroundColor: AppColors.emeraldMain,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.person_add_alt_1_rounded),
+        label: const Text('Tambah Akun',
+            style: TextStyle(fontWeight: FontWeight.w800)),
+        onPressed: () async {
+          final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+              builder: (_) => const AdminUserFormScreen()));
+          if (ok == true) load();
+        },
+        ),
+      ),
       body: ResponsiveContent(
         child: Column(children: [
           Padding(
@@ -1432,7 +1979,7 @@ class _AdminUsersState extends _LoadState<AdminUsersScreen> {
                 : ListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding:
-                        AppResponsive.pagePadding(context).copyWith(bottom: 32),
+                        AppResponsive.pagePadding(context).copyWith(bottom: 96),
                     itemCount: users.length,
                     itemBuilder: (_, i) {
                       final u = _m(users[i]);
@@ -1471,12 +2018,560 @@ class _AdminUsersState extends _LoadState<AdminUsersScreen> {
                                   const Color(0xFFFEF2F2))
                               : _chip('Aktif', AppColors.emeraldMain,
                                   AppColors.emeraldSoft),
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert_rounded),
+                            onSelected: (action) async {
+                              if (action == 'edit') {
+                                final ok = await Navigator.of(context)
+                                    .push<bool>(MaterialPageRoute(
+                                        builder: (_) => AdminUserFormScreen(
+                                            existing: u)));
+                                if (ok == true) load();
+                                return;
+                              }
+                              try {
+                                await ApiClient.instance
+                                    .adminUserAction(u['id'], action);
+                                snack('Berhasil: $action');
+                                await load();
+                              } catch (e) {
+                                snack('$e');
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                  value: 'edit', child: Text('Edit Akun')),
+                              if (u['is_active'] == false)
+                                const PopupMenuItem(
+                                    value: 'activate', child: Text('Aktifkan')),
+                              if (u['is_active'] != false)
+                                const PopupMenuItem(
+                                    value: 'deactivate',
+                                    child: Text('Nonaktifkan')),
+                              const PopupMenuItem(
+                                  value: 'reset-password',
+                                  child: Text('Reset Kata Sandi')),
+                            ],
+                          ),
                         ])),
                       );
                     },
                   )),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------
+// Admin: form Tambah / Edit Akun
+// ------------------------------------------------------------------
+
+/// Form akun admin: Siswa, Guru, Wali Kelas, Kepala Sekolah, Admin.
+/// POST /admin/users (baru) / PUT /admin/users/{id} (edit) — endpoint
+/// ada 2026-12-18, jalur positif belum teruji (akun admin contoh
+/// belum ada); error server ditampilkan apa adanya.
+class AdminUserFormScreen extends StatefulWidget {
+  final Map<String, dynamic>? existing;
+  const AdminUserFormScreen({super.key, this.existing});
+  @override
+  State<AdminUserFormScreen> createState() => _AdminUserFormState();
+}
+
+class _AdminUserFormState extends State<AdminUserFormScreen> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _nis = TextEditingController();
+  final _teacherCode = TextEditingController();
+  final _nuptk = TextEditingController();
+  final _classIdManual = TextEditingController();
+
+  // siswa | guru | wali_kelas | kepala_sekolah | admin
+  String _roleChoice = 'siswa';
+  bool _showPass = false;
+  bool _showConfirm = false;
+  bool _saving = false;
+  String? _serverError;
+  List<Map<String, dynamic>> _classes = [];
+  bool _classesLoading = true;
+  String? _classId; // kelas siswa / kelas wali
+  String? _className;
+
+  bool get _editing => widget.existing != null;
+  bool get _isStudent => _roleChoice == 'siswa';
+  bool get _isTeacher =>
+      _roleChoice == 'guru' ||
+      _roleChoice == 'wali_kelas' ||
+      _roleChoice == 'kepala_sekolah';
+  bool get _needsClass => _isStudent || _roleChoice == 'wali_kelas';
+
+  static const _roles = [
+    ('siswa', 'Siswa', Icons.school_rounded),
+    ('guru', 'Guru', Icons.badge_rounded),
+    ('wali_kelas', 'Wali Kelas', Icons.groups_rounded),
+    ('kepala_sekolah', 'Kepala Sekolah', Icons.workspace_premium_rounded),
+    ('admin', 'Admin', Icons.admin_panel_settings_rounded),
+  ];
+
+  String get _roleLabel =>
+      _roles.firstWhere((r) => r.$1 == _roleChoice, orElse: () => _roles[0]).$2;
+
+  @override
+  void initState() {
+    super.initState();
+    final u = widget.existing;
+    if (u != null) {
+      _name.text = '${u['name'] ?? ''}';
+      _username.text = '${u['username'] ?? ''}';
+      _email.text = '${u['email'] ?? ''}';
+      _phone.text = '${u['phone'] ?? u['phone_number'] ?? ''}';
+      _nis.text = '${u['nis'] ?? ''}';
+      _teacherCode.text = '${u['teacher_code'] ?? u['kode_guru'] ?? ''}';
+      _nuptk.text = '${u['nuptk'] ?? ''}';
+      final role = '${u['role'] ?? ''}'.toLowerCase();
+      final school = '${u['school_role'] ?? ''}'.toLowerCase();
+      if (role == 'siswa' || role == 'admin') {
+        _roleChoice = role;
+      } else if (school == 'wali_kelas' || school == 'kepala_sekolah') {
+        _roleChoice = school;
+      } else {
+        _roleChoice = 'guru';
+      }
+      final cid = u['class_id'] ?? u['homeroom_class_id'];
+      if (cid != null && '$cid'.isNotEmpty && '$cid' != 'null') {
+        _classId = '$cid';
+        _classIdManual.text = '$cid';
+      }
+      _className = (u['class_name'] ?? u['homeroom_class_name'])?.toString();
+    }
+    _loadClasses();
+  }
+
+  Future<void> _loadClasses() async {
+    try {
+      final list = await ApiClient.instance.getAdminList('/admin/classes');
+      if (!mounted) return;
+      setState(() {
+        _classes = list.map(_m).where((c) => c['id'] != null).toList();
+        _classesLoading = false;
+        // Samakan pilihan awal edit dengan daftar kelas asli.
+        if (_classId != null &&
+            !_classes.any((c) => '${c['id']}' == _classId)) {
+          _classId = null;
+        }
+      });
+    } catch (_) {
+      // Daftar kelas gagal dimuat: form tetap bisa dipakai dengan
+      // isian ID kelas manual, error kirim tampil apa adanya.
+      if (mounted) setState(() => _classesLoading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _name, _username, _password, _confirm, _email, _phone,
+      _nis, _teacherCode, _nuptk, _classIdManual,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _required(String? v, String label) =>
+      (v ?? '').trim().isEmpty ? '$label wajib diisi' : null;
+
+  Map<String, dynamic> _payload() {
+    final classId = _classes.isNotEmpty
+        ? (int.tryParse(_classId ?? '') ?? _classId)
+        : (int.tryParse(_classIdManual.text.trim()) ??
+            (_classIdManual.text.trim().isEmpty
+                ? null
+                : _classIdManual.text.trim()));
+    return {
+      'name': _name.text.trim(),
+      'username': _username.text.trim(),
+      if (_password.text.isNotEmpty) 'password': _password.text,
+      if (_password.text.isNotEmpty)
+        'password_confirmation': _confirm.text,
+      'role': _isStudent
+          ? 'siswa'
+          : _roleChoice == 'admin'
+              ? 'admin'
+              : 'guru',
+      if (_isTeacher) 'school_role': _roleChoice,
+      'email': _email.text.trim(),
+      'phone': _phone.text.trim(),
+      if (_isStudent) 'nis': _nis.text.trim(),
+      if (_isStudent) 'class_id': classId,
+      if (_isTeacher) 'teacher_code': _teacherCode.text.trim(),
+      if (_isTeacher) 'nuptk': _nuptk.text.trim(),
+      if (_roleChoice == 'wali_kelas') 'is_homeroom': true,
+      if (_roleChoice == 'wali_kelas') 'homeroom_class_id': classId,
+      if (_roleChoice == 'wali_kelas') 'class_id': classId,
+    };
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    if (_needsClass &&
+        _classes.isNotEmpty &&
+        (_classId == null || _classId!.isEmpty)) {
+      setState(() => _serverError =
+          _isStudent ? 'Pilih kelas siswa dulu.' : 'Pilih kelas wali dulu.');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Row(children: [
+          const Icon(Icons.person_add_alt_1_rounded,
+              color: AppColors.emeraldMain),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(_editing ? 'Simpan Perubahan?' : 'Buat Akun Ini?',
+                  maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ]),
+        content: Text(
+            '${_name.text.trim()} (@${_username.text.trim()}) sebagai $_roleLabel'
+            '${_needsClass && (_className ?? '').isNotEmpty ? ' — $_className' : ''}.'
+            '${_editing && _password.text.isEmpty ? '\nKata sandi tidak diubah.' : ''}'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Batal')),
+          ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(_editing ? 'Simpan' : 'Buat Akun')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _saving = true;
+      _serverError = null;
+    });
+    try {
+      if (_editing) {
+        await ApiClient.instance
+            .updateAdminUser(widget.existing!['id'], _payload());
+      } else {
+        await ApiClient.instance.createAdminUser(_payload());
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_editing
+              ? 'Akun ${_name.text.trim()} berhasil diubah'
+              : 'Akun ${_name.text.trim()} ($_roleLabel) berhasil dibuat')));
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _serverError = '$e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _field(
+    TextEditingController c,
+    String label, {
+    String? hint,
+    IconData? icon,
+    TextInputType? keyboard,
+    bool obscure = false,
+    bool show = false,
+    VoidCallback? onToggleShow,
+    String? Function(String?)? validator,
+    bool enabled = true,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: TextFormField(
+          controller: c,
+          enabled: enabled,
+          obscureText: obscure && !show,
+          keyboardType: keyboard,
+          textInputAction: TextInputAction.next,
+          decoration: _dec(label, hint: hint).copyWith(
+            prefixIcon: icon == null ? null : Icon(icon, size: 19),
+            suffixIcon: onToggleShow == null
+                ? null
+                : IconButton(
+                    tooltip: show ? 'Sembunyikan' : 'Lihat',
+                    onPressed: onToggleShow,
+                    icon: Icon(
+                        show
+                            ? Icons.visibility_off_rounded
+                            : Icons.visibility_rounded,
+                        size: 20)),
+          ),
+          validator: validator,
+        ),
+      );
+
+  Widget _classPicker() {
+    if (_classesLoading) {
+      return const Padding(
+        padding: EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2)),
+          SizedBox(width: 10),
+          Expanded(child: Text('Memuat daftar kelas…')),
+        ]),
+      );
+    }
+    if (_classes.isEmpty) {
+      return _field(_classIdManual,
+          _isStudent ? 'ID Kelas Siswa' : 'ID Kelas Wali',
+          hint: 'Daftar kelas belum termuat, isi ID kelas',
+          icon: Icons.meeting_room_rounded,
+          keyboard: TextInputType.number,
+          validator: (v) => _required(v, 'Kelas'));
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DropdownButtonFormField<String>(
+        value: _classId,
+        isExpanded: true,
+        decoration: _dec(_isStudent ? 'Kelas Siswa' : 'Kelas Wali')
+            .copyWith(prefixIcon: const Icon(Icons.meeting_room_rounded, size: 19)),
+        items: [
+          for (final c in _classes)
+            DropdownMenuItem(
+              value: '${c['id']}',
+              child: Text(
+                  '${c['name'] ?? c['class_name'] ?? 'Kelas ${c['id']}'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (v) => setState(() {
+          _classId = v;
+          final hit = _classes.where((c) => '${c['id']}' == v);
+          _className = hit.isEmpty
+              ? null
+              : '${hit.first['name'] ?? hit.first['class_name'] ?? ''}';
+        }),
+        validator: (v) =>
+            (v == null || v.isEmpty) ? 'Kelas wajib dipilih' : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: _appBar(_editing ? 'Edit Akun' : 'Tambah Akun'),
+      body: ResponsiveContent(
+        child: Form(
+          key: _form,
+          child: ListView(
+            padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
+            children: [
+              _card(Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [
+                        AppColors.emeraldMain,
+                        AppColors.emeraldDeep
+                      ]),
+                      borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.person_add_alt_1_rounded,
+                      color: Colors.white, size: 23),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(_editing ? 'Edit Akun Pengguna' : 'Akun Baru',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w900)),
+                      const Text(
+                          'Pilih peran, isi data, lalu konfirmasi sebelum dikirim ke server.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.textSecondary,
+                              height: 1.25)),
+                    ])),
+              ])),
+              _section('Peran Akun', Icons.switch_account_rounded),
+              Wrap(spacing: 7, runSpacing: 7, children: [
+                for (final r in _roles)
+                  ChoiceChip(
+                    avatar: Icon(r.$3,
+                        size: 16,
+                        color: _roleChoice == r.$1
+                            ? Colors.white
+                            : AppColors.emeraldMain),
+                    label: Text(r.$2),
+                    selected: _roleChoice == r.$1,
+                    selectedColor: AppColors.emeraldMain,
+                    labelStyle: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: _roleChoice == r.$1
+                            ? Colors.white
+                            : AppColors.textPrimary),
+                    onSelected: (_) => setState(() {
+                      _roleChoice = r.$1;
+                      _serverError = null;
+                    }),
+                  ),
+              ]),
+              _section('Data Akun', Icons.badge_rounded),
+              _field(_name, 'Nama Lengkap',
+                  icon: Icons.person_rounded,
+                  validator: (v) => _required(v, 'Nama')),
+              _field(_username, 'Username',
+                  hint: 'Tanpa spasi, contoh: budi123',
+                  icon: Icons.alternate_email_rounded,
+                  validator: (v) {
+                    final t = (v ?? '').trim();
+                    if (t.isEmpty) return 'Username wajib diisi';
+                    if (t.contains(' ')) return 'Username tidak boleh ada spasi';
+                    if (t.length < 3) return 'Username minimal 3 huruf';
+                    return null;
+                  }),
+              _field(_password,
+                  _editing ? 'Kata Sandi Baru (kosongkan bila tetap)' : 'Kata Sandi',
+                  icon: Icons.lock_rounded,
+                  obscure: true,
+                  show: _showPass,
+                  onToggleShow: () => setState(() => _showPass = !_showPass),
+                  validator: (v) {
+                    final t = v ?? '';
+                    if (!_editing && t.isEmpty) {
+                      return 'Kata sandi wajib diisi';
+                    }
+                    if (t.isNotEmpty && t.length < 6) {
+                      return 'Kata sandi minimal 6 huruf';
+                    }
+                    return null;
+                  }),
+              _field(_confirm, 'Ulangi Kata Sandi',
+                  icon: Icons.lock_outline_rounded,
+                  obscure: true,
+                  show: _showConfirm,
+                  onToggleShow: () =>
+                      setState(() => _showConfirm = !_showConfirm),
+                  validator: (v) {
+                    if (_password.text.isEmpty) return null;
+                    if ((v ?? '') != _password.text) {
+                      return 'Ulangi kata sandi tidak sama';
+                    }
+                    return null;
+                  }),
+              _field(_email, 'Email (boleh kosong)',
+                  icon: Icons.mail_rounded,
+                  keyboard: TextInputType.emailAddress,
+                  validator: (v) {
+                    final t = (v ?? '').trim();
+                    if (t.isEmpty) return null;
+                    if (!t.contains('@') || !t.contains('.')) {
+                      return 'Format email belum benar';
+                    }
+                    return null;
+                  }),
+              _field(_phone, 'No. HP / WhatsApp (boleh kosong)',
+                  icon: Icons.phone_rounded,
+                  keyboard: TextInputType.phone,
+                  validator: (v) {
+                    final t = (v ?? '').trim().replaceAll(RegExp(r'[\s-]'), '');
+                    if (t.isEmpty) return null;
+                    if (!RegExp(r'^\+?\d{9,15}$').hasMatch(t)) {
+                      return 'No. HP 9–15 digit';
+                    }
+                    return null;
+                  }),
+              if (_isStudent) ...[
+                _section('Data Siswa', Icons.school_rounded),
+                _field(_nis, 'NIS',
+                    icon: Icons.numbers_rounded,
+                    keyboard: TextInputType.number,
+                    validator: (v) => _required(v, 'NIS')),
+                _classPicker(),
+              ],
+              if (_isTeacher) ...[
+                _section('Data Guru', Icons.co_present_rounded),
+                _field(_teacherCode, 'Kode Guru (boleh kosong)',
+                    icon: Icons.badge_rounded),
+                _field(_nuptk, 'NUPTK (boleh kosong)',
+                    icon: Icons.numbers_rounded,
+                    keyboard: TextInputType.number),
+                if (_roleChoice == 'wali_kelas') _classPicker(),
+              ],
+              if (_serverError != null) ...[
+                const SizedBox(height: 4),
+                Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFFCA5A5))),
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.error_outline_rounded,
+                            color: Color(0xFFDC2626), size: 19),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: Text(_serverError!,
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.3,
+                                    color: Color(0xFF991B1B)))),
+                      ]),
+                ),
+              ],
+              const SizedBox(height: 14),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: _saving ? null : _save,
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.emeraldMain,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14))),
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : Icon(_editing
+                          ? Icons.save_rounded
+                          : Icons.person_add_alt_1_rounded),
+                  label: Text(
+                      _saving
+                          ? 'Mengirim…'
+                          : _editing
+                              ? 'Simpan Perubahan'
+                              : 'Buat Akun $_roleLabel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w900, fontSize: 13)),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2130,6 +3225,25 @@ class _AdminCrashReportsState extends _LoadState<AdminCrashReportsScreen> {
                                 style: const TextStyle(
                                     fontSize: 10,
                                     color: AppColors.textSecondary)),
+                          if (r['resolved_at'] == null &&
+                              r['is_resolved'] != true)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                  onPressed: () async {
+                                    try {
+                                      await ApiClient.instance
+                                          .resolveAdminCrashReport(r['id']);
+                                      snack('Log ditandai sudah ditangani');
+                                      await load();
+                                    } catch (e) {
+                                      snack('$e');
+                                    }
+                                  },
+                                  icon: const Icon(Icons.check_circle_rounded,
+                                      size: 15),
+                                  label: const Text('Tandai Ditangani')),
+                            ),
                         ])),
                   );
                 },

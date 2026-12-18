@@ -345,18 +345,17 @@ Widget _waliComponents() => Column(children: [
         const Icon(Icons.person_search_rounded, size: 18),
         const SizedBox(width: 8),
         const Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-              Text('Nama Siswa Yang Sangat Panjang Sekali',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-              Text(
-                  'Izin 3 • Sakit 5 • Alpa 12 — ketuk untuk detail & tindak lanjut',
-                  maxLines: 2,
-                  style: TextStyle(fontSize: 10.3)),
-            ])),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Nama Siswa Yang Sangat Panjang Sekali',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+          Text(
+              'Izin 3 • Sakit 5 • Alpa 12 — ketuk untuk detail & tindak lanjut',
+              maxLines: 2,
+              style: TextStyle(fontSize: 10.3)),
+        ])),
         const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -406,6 +405,136 @@ Widget _waliComponents() => Column(children: [
             child: Text('80 / 3 / 5 / 12',
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800))),
       ]),
+    ]);
+
+/// Komponen dashboard admin (2026-12-18): header chip peran +
+/// nama panjang + lonceng, baris Perlu Perhatian, KPI pengelolaan.
+Widget _adminComponents() => Column(children: [
+      Row(children: [
+        Container(width: 50, height: 50, color: Colors.amber),
+        const SizedBox(width: 11),
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: const Text('ADMINISTRATOR',
+                    style:
+                        TextStyle(fontSize: 9, fontWeight: FontWeight.w900))),
+            Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: const Text('Pengelolaan Sekolah',
+                    style:
+                        TextStyle(fontSize: 9, fontWeight: FontWeight.w800))),
+          ]),
+          const SizedBox(height: 5),
+          const Text('Nama Administrator Sekolah Yang Panjang Sekali',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 17.5, fontWeight: FontWeight.w900, height: 1.15)),
+          const Text('@administrator • Jumat, 18 Des 2026',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.3)),
+        ])),
+        const SizedBox(width: 8),
+        Container(width: 42, height: 42, color: Colors.green),
+      ]),
+      const SizedBox(height: 12),
+      Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(children: [
+          Container(width: 34, height: 34, color: Colors.red),
+          const SizedBox(width: 10),
+          const Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text('Sisa tagihan SPP Rp123.456.789',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontSize: 11.8, fontWeight: FontWeight.w900)),
+                Text('Ketuk untuk rincian SPP per siswa dan pencatatan.',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.3, height: 1.25)),
+              ])),
+          const SizedBox(width: 6),
+          const Icon(Icons.chevron_right_rounded, size: 20),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _grid(360),
+    ]);
+
+
+/// Komponen form Tambah Akun admin (2026-12-18): chip peran,
+/// field kata sandi + ikon lihat, dropdown kelas, tombol kirim,
+/// banner error server.
+Widget _adminFormComponents() => Column(children: [
+      Wrap(spacing: 7, runSpacing: 7, children: [
+        for (final l in ['Siswa', 'Guru', 'Wali Kelas', 'Kepala Sekolah', 'Admin'])
+          ChoiceChip(label: Text(l), selected: l == 'Wali Kelas', onSelected: (_) {}),
+      ]),
+      const SizedBox(height: 12),
+      TextFormField(
+        obscureText: true,
+        decoration: InputDecoration(
+          labelText: 'Kata Sandi',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          isDense: true,
+          prefixIcon: const Icon(Icons.lock_rounded, size: 19),
+          suffixIcon: IconButton(
+              onPressed: () {}, icon: const Icon(Icons.visibility_rounded)),
+        ),
+      ),
+      const SizedBox(height: 10),
+      DropdownButtonFormField<String>(
+        value: '1',
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: 'Kelas Wali',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          isDense: true,
+        ),
+        items: const [
+          DropdownMenuItem(
+              value: '1',
+              child: Text('TKJ XI — Teknik Komputer dan Jaringan',
+                  maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: (_) {},
+      ),
+      const SizedBox(height: 12),
+      Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.all(11),
+        child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline_rounded, size: 19),
+              SizedBox(width: 8),
+              Expanded(
+                  child: Text(
+                      'Username sudah dipakai pengguna lain, silakan ganti username akun ini.',
+                      style: TextStyle(fontSize: 11.5, height: 1.3))),
+            ]),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 50,
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          onPressed: () {},
+          icon: const Icon(Icons.person_add_alt_1_rounded),
+          label: const Text('Buat Akun Kepala Sekolah',
+              maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
     ]);
 
 void main() {
@@ -487,6 +616,10 @@ void main() {
                   _semangatStrip(),
                   const SizedBox(height: 16),
                   _waliComponents(),
+                  const SizedBox(height: 16),
+                  _adminComponents(),
+                  const SizedBox(height: 16),
+                  _adminFormComponents(),
                   const SizedBox(height: 16),
                   _chipsAndDialog(),
                 ]),

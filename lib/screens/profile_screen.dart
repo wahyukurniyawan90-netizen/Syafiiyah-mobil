@@ -24,7 +24,7 @@ import 'schedule_screen.dart';
 /// Profil & Akun — kompak, menu berkelompok, semua berfungsi data asli.
 /// Guru: data diri (kode/NIP/status/wali), jadwal mengajar, ruang
 /// mengajar/jurnal, piket, titip KBM, materi, bank soal, laporan kelas,
-/// izin siswa, agenda. Siswa: kartu pelajar, scan QR, dokumen, SPP,
+/// izin siswa, agenda. Siswa: kartu pelajar, scan QR, dokumen,
 /// perizinan, laporan pembelajaran. Semua peran: foto, kata sandi,
 /// sidik jari/Face ID, notifikasi + bunyi kustom, portal CBT, AI,
 /// tentang/versi, keluar.
@@ -627,11 +627,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         () => _open(const ScheduleScreen())),
                     _tile(Icons.folder_open_rounded, 'Dokumen', 'berkas siswa',
                         () => _open(const DocumentsScreen())),
-                    _tile(
-                        Icons.payments_rounded,
-                        'SPP & Pembayaran',
-                        'tagihan saya',
-                        () => _open(const StudentPaymentsScreen())),
                     _tile(Icons.fact_check_rounded, 'Perizinan', 'izin & sakit',
                         () => _open(const StudentPermissionsScreen())),
                     _tile(
@@ -697,11 +692,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         'Dokumen Siswa',
                         'unggah & lihat dokumen',
                         () => _open(const AdminDocumentsScreen())),
-                    _tile(
-                        Icons.payments_rounded,
-                        'SPP Semua Siswa',
-                        'rekap tagihan sekolah',
-                        () => _open(const AdminPaymentsScreen())),
                     _tile(
                         Icons.system_update_rounded,
                         'Versi Aplikasi',

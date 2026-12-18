@@ -1,106 +1,370 @@
 part of 'home_dashboard_screen.dart';
 
-/// Dashboard Admin dari /admin/* (terverifikasi hidup 2026-12-18:
-/// peran selain admin 403). Menu: Pengguna, Buat Pengumuman,
-/// Buat Agenda, Dokumen, SPP, Versi Aplikasi, Log Error — semua
-/// membuka layar asli di role_api_screen.dart. Akun admin contoh
-/// belum ada, jadi jalur positifnya belum bisa dites di sini;
-/// angka ringkasan tampil jujur dari /admin/summary bila ada,
-/// cadangan counts /dashboard.
+/// Dashboard Admin — fokus PENGELOLAAN (perintah Sandi 2026-12-18):
+/// tidak ada Live Jadwal/jadwal menonjol; isinya ringkasan
+/// pengelolaan, perlu perhatian, dan menu berkelompok (pengguna &
+/// data induk, informasi & keuangan, pantau & sistem). Semua tombol
+/// membuka layar asli /admin/* di role_api_screen.dart (endpoint
+/// ada: 401 tanpa token, 403 peran salah). Akun admin contoh belum
+/// diberikan Sandi, jadi jalur positif + bentuk /admin/summary
+/// belum teruji: angka dibaca fleksibel dari beberapa nama field,
+/// kosong ditampilkan jujur ('-'), tidak dikarang.
 extension _AdminView on _HomeDashboardScreenState {
+  num? _adminNum(List<String> keys) {
+    for (final k in keys) {
+      final v = _adminSummary[k];
+      if (v is num) return v;
+      final parsed = num.tryParse('${v ?? ''}');
+      if (parsed != null) return parsed;
+    }
+    return null;
+  }
+
+  Widget _adminAttentionRow({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withValues(alpha: 0.30)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, color: Colors.white, size: 19),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11.8, fontWeight: FontWeight.w900)),
+                  Text(subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10.3,
+                          color: AppColors.textSecondary,
+                          height: 1.25)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right_rounded,
+                size: 20, color: AppColors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildAdminDashboard() {
     final counts = _dashboard['counts'] is Map
         ? Map<String, dynamic>.from(_dashboard['counts'])
         : <String, dynamic>{};
     final summary = _adminSummary;
-    final spp = summary['spp'] is Map
-        ? Map<String, dynamic>.from(summary['spp'] as Map)
-        : <String, dynamic>{};
     dynamic pick(String summaryKey, String countsKey) =>
         summary[summaryKey] ?? counts[countsKey] ?? '-';
+    final name = (_user['name'] ?? 'Administrator').toString();
+    final username = (_user['username'] ?? '').toString();
+    final photoUrl = (_user['photo_url'] ?? '').toString();
+    final todayStr =
+        DateFormat('EEEE, d MMM yyyy', 'id_ID').format(DateTime.now());
+    final crashToday =
+        _adminNum(['crash_reports_today', 'crash_today', 'errors_today']);
+    final crashOpen = _adminNum(
+        ['crash_reports_open', 'crash_open', 'unresolved_crash_reports']);
+    final docsTotal = _adminNum(['documents_total', 'documents']);
+    final usersInactive =
+        _adminNum(['users_inactive', 'inactive_users', 'users_disabled']);
 
     void open(Widget screen) => Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => screen))
         .then((_) => _loadAll());
+
+    // Perlu perhatian: hanya dari angka ringkasan yang benar-benar
+    // ada; tidak mengarang masalah bila datanya belum termuat.
+    final attention = <Widget>[
+      if ((crashOpen ?? crashToday ?? 0) > 0)
+        _adminAttentionRow(
+          icon: Icons.bug_report_rounded,
+          color: const Color(0xFFDC2626),
+          title:
+              '${(crashOpen ?? crashToday)!.round()} log error perlu ditangani',
+          subtitle: 'Ketuk untuk membuka Log Error dan menandai ditangani.',
+          onTap: () => open(const AdminCrashReportsScreen()),
+        ),
+      if ((usersInactive ?? 0) > 0)
+        _adminAttentionRow(
+          icon: Icons.person_off_rounded,
+          color: const Color(0xFF7C3AED),
+          title: '${usersInactive!.round()} pengguna tidak aktif',
+          subtitle: 'Ketuk untuk memeriksa dan mengaktifkan kembali.',
+          onTap: () => open(const AdminUsersScreen()),
+        ),
+    ];
+
+    Widget group(String title, IconData icon, List<Widget> tiles) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tSection(title, icon),
+          _tCard(_menuGrid(tiles),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
+        ],
+      );
+    }
 
     return ResponsiveContent(
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 110),
         children: [
+          // Header premium admin: identitas + chip peran + lonceng,
+          // tanpa jadwal. KPI pengelolaan menempel di header.
           Container(
             margin: EdgeInsets.fromLTRB(
                 16, MediaQuery.of(context).padding.top + 12, 16, 0),
-            padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [AppColors.emeraldDark, AppColors.emeraldMain],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppColors.emeraldDark,
+                  AppColors.emeraldDeep,
+                  AppColors.emeraldMain,
+                ],
               ),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'DASHBOARD ADMIN',
-                  style: TextStyle(
-                    color: AppColors.goldLight,
-                    fontSize: 10.3,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  (_user['name'] ?? 'Administrator').toString(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    _kpiBox(
-                      icon: Icons.groups_rounded,
-                      value: '${pick('students_total', 'students')}',
-                      label: 'Siswa',
-                      bg: Colors.white,
-                      fg: AppColors.emeraldDeep,
-                      onTap: () => open(const AdminUsersScreen()),
-                    ),
-                    const SizedBox(width: 8),
-                    _kpiBox(
-                      icon: Icons.badge_rounded,
-                      value: '${pick('teachers_total', 'teachers')}',
-                      label: 'Guru',
-                      bg: Colors.white,
-                      fg: const Color(0xFF2563EB),
-                      onTap: () => open(const AdminUsersScreen()),
-                    ),
-                    const SizedBox(width: 8),
-                    _kpiBox(
-                      icon: Icons.meeting_room_rounded,
-                      value: '${pick('classes_total', 'classes')}',
-                      label: 'Kelas',
-                      bg: Colors.white,
-                      fg: const Color(0xFFD97706),
-                      onTap: widget.onOpenScheduleTab,
-                    ),
-                    const SizedBox(width: 8),
-                    _kpiBox(
-                      icon: Icons.people_rounded,
-                      value: '${summary['users_total'] ?? '-'}',
-                      label: 'Pengguna',
-                      bg: Colors.white,
-                      fg: const Color(0xFF7C3AED),
-                      onTap: () => open(const AdminUsersScreen()),
-                    ),
-                  ],
+              borderRadius: BorderRadius.circular(24),
+              border:
+                  Border.all(color: AppColors.goldMain.withValues(alpha: 0.45)),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.emeraldDark.withValues(alpha: 0.28),
+                  blurRadius: 16,
+                  offset: const Offset(0, 7),
                 ),
               ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -34,
+                    top: -44,
+                    child: Container(
+                      width: 130,
+                      height: 130,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: AppColors.goldMain.withValues(alpha: 0.35),
+                            width: 1.4),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 26,
+                    top: 34,
+                    child: Transform.rotate(
+                      angle: 0.785398,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: AppColors.goldMain.withValues(alpha: 0.8),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            _avatarWidget(photoUrl, name: name, size: 50),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                              colors: [
+                                                AppColors.goldLight,
+                                                AppColors.goldMain
+                                              ]),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
+                                        child: const Text(
+                                          'ADMINISTRATOR',
+                                          style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 0.6,
+                                              color: AppColors.emeraldDark),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                          border: Border.all(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.30)),
+                                        ),
+                                        child: const Text(
+                                          'Pengelolaan Sekolah',
+                                          style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w800,
+                                              color: Colors.white),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 17.5,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                  Text(
+                                    [
+                                      if (username.isNotEmpty) '@$username',
+                                      todayStr,
+                                    ].join(' • '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.82),
+                                      fontSize: 10.3,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            InkWell(
+                              onTap: widget.onOpenNotificationsTab,
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.30)),
+                                ),
+                                child: const Icon(Icons.notifications_rounded,
+                                    color: AppColors.goldLight, size: 21),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            _kpiBox(
+                              icon: Icons.people_rounded,
+                              value: '${summary['users_total'] ?? '-'}',
+                              label: 'Pengguna',
+                              bg: Colors.white,
+                              fg: const Color(0xFF7C3AED),
+                              onTap: () => open(const AdminUsersScreen()),
+                            ),
+                            const SizedBox(width: 8),
+                            _kpiBox(
+                              icon: Icons.groups_rounded,
+                              value: '${pick('students_total', 'students')}',
+                              label: 'Siswa',
+                              bg: Colors.white,
+                              fg: AppColors.emeraldDeep,
+                              onTap: () => open(const AdminListScreen(
+                                  title: 'Data Siswa',
+                                  path: '/admin/students',
+                                  icon: Icons.groups_rounded)),
+                            ),
+                            const SizedBox(width: 8),
+                            _kpiBox(
+                              icon: Icons.badge_rounded,
+                              value: '${pick('teachers_total', 'teachers')}',
+                              label: 'Guru',
+                              bg: Colors.white,
+                              fg: const Color(0xFF2563EB),
+                              onTap: () => open(const AdminListScreen(
+                                  title: 'Data Guru',
+                                  path: '/admin/teachers',
+                                  icon: Icons.badge_rounded)),
+                            ),
+                            const SizedBox(width: 8),
+                            _kpiBox(
+                              icon: Icons.meeting_room_rounded,
+                              value: '${pick('classes_total', 'classes')}',
+                              label: 'Kelas',
+                              bg: Colors.white,
+                              fg: const Color(0xFFD97706),
+                              onTap: () => open(const AdminListScreen(
+                                  title: 'Data Kelas',
+                                  path: '/admin/classes',
+                                  icon: Icons.meeting_room_rounded)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           if (_error != null) _errorBanner(_error!),
@@ -117,12 +381,39 @@ extension _AdminView on _HomeDashboardScreenState {
             // Semangat Mengelola: kalimat khas admin, beda peran lain.
             child: _semangatStripForRole(),
           ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _smartToolsRow(),
+
+          _tSection('Perlu Perhatian', Icons.priority_high_rounded),
+          _tCard(
+            attention.isEmpty
+                ? Row(
+                    children: [
+                      const Icon(Icons.verified_rounded,
+                          size: 20, color: AppColors.emeraldMain),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          summary.isEmpty
+                              ? 'Ringkasan pengelolaan belum termuat. Tarik ke bawah untuk memuat ulang.'
+                              : 'Semua aman. Tidak ada log error atau pengguna nonaktif yang perlu ditangani.',
+                          style: const TextStyle(
+                              fontSize: 11.3,
+                              color: AppColors.textSecondary,
+                              height: 1.3),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      for (var i = 0; i < attention.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        attention[i],
+                      ],
+                    ],
+                  ),
           ),
-          _tSection('Ringkasan Sekolah', Icons.insights_rounded),
+
+          _tSection('Ringkasan Pengelolaan', Icons.insights_rounded),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
@@ -146,113 +437,127 @@ extension _AdminView on _HomeDashboardScreenState {
                     onTap: () => open(const AdminAgendaScreen())),
                 const SizedBox(width: 8),
                 _kpiBox(
+                    icon: Icons.folder_rounded,
+                    value: docsTotal == null ? '-' : '${docsTotal.round()}',
+                    label: 'Dokumen',
+                    bg: const Color(0xFFF0FDF9),
+                    fg: const Color(0xFF0F766E),
+                    onTap: () => open(const AdminDocumentsScreen())),
+                const SizedBox(width: 8),
+                _kpiBox(
                     icon: Icons.bug_report_rounded,
-                    value: '${summary['crash_reports_today'] ?? 0}',
+                    value: crashToday == null ? '-' : '${crashToday.round()}',
                     label: 'Error Hari Ini',
                     bg: const Color(0xFFFEF2F2),
                     fg: const Color(0xFFDC2626),
                     onTap: () => open(const AdminCrashReportsScreen())),
-                const SizedBox(width: 8),
-                _kpiBox(
-                    icon: Icons.system_update_rounded,
-                    value: '${summary['app_version'] ?? '-'}',
-                    label: 'Versi Aplikasi',
-                    bg: AppColors.emeraldSoft,
-                    fg: AppColors.emeraldDeep,
-                    onTap: () => open(const AdminAppVersionScreen())),
               ],
             ),
           ),
-          if (spp.isNotEmpty) ...[
-            _tSection('SPP Sekolah', Icons.payments_rounded),
-            _tCard(InkWell(
-              onTap: () => open(const AdminPaymentsScreen()),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                      'Dibayar ${fmtRupiah(spp['total_paid'])} dari ${fmtRupiah(spp['total_billed'])}',
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 7),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: (spp['total_billed'] ?? 0) == 0
-                          ? 0
-                          : ((spp['total_paid'] ?? 0) as num).toDouble() /
-                              ((spp['total_billed']) as num).toDouble(),
-                      minHeight: 9,
-                      backgroundColor: AppColors.emeraldSoft,
-                      valueColor:
-                          const AlwaysStoppedAnimation(AppColors.emeraldMain),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                      'Sisa tagihan ${fmtRupiah(spp['total_remaining'])} • ketuk untuk rincian per siswa',
-                      style: const TextStyle(
-                          fontSize: 10.5, color: AppColors.textSecondary)),
-                ],
-              ),
-            )),
-          ],
-          _tSection('Layanan Admin', Icons.apps_rounded),
-          _tCard(
-              _menuGrid([
-                _quickMenuTile(
-                    'Pengguna',
-                    Icons.people_rounded,
-                    const Color(0xFF2563EB),
-                    () => open(const AdminUsersScreen())),
-                _quickMenuTile(
-                    'Buat Pengumuman',
-                    Icons.campaign_rounded,
-                    const Color(0xFFD97706),
-                    () => open(const CreateAnnouncementScreen(admin: true))),
-                _quickMenuTile(
-                    'Buat Agenda',
-                    Icons.event_rounded,
-                    const Color(0xFF4F46E5),
-                    () => open(const AdminAgendaScreen())),
-                _quickMenuTile(
-                    'Dokumen',
-                    Icons.folder_rounded,
-                    const Color(0xFF0F766E),
-                    () => open(const AdminDocumentsScreen())),
-                _quickMenuTile(
-                    'SPP',
-                    Icons.payments_rounded,
-                    const Color(0xFF059669),
-                    () => open(const AdminPaymentsScreen())),
-                _quickMenuTile(
-                    'Versi Aplikasi',
-                    Icons.system_update_rounded,
-                    const Color(0xFF0B5D47),
-                    () => open(const AdminAppVersionScreen())),
-                _quickMenuTile(
-                    'Log Error',
-                    Icons.bug_report_rounded,
-                    const Color(0xFFDC2626),
-                    () => open(const AdminCrashReportsScreen())),
-                _quickMenuTile('Jadwal Sekolah', Icons.schedule_rounded,
-                    const Color(0xFF0891B2), widget.onOpenScheduleTab),
-                _quickMenuTile(
-                    'Agenda Sekolah',
-                    Icons.event_note_rounded,
-                    const Color(0xFF7C3AED),
-                    () => _openModule(
-                        AcademicModuleType.agenda, 'Agenda Sekolah')),
-                _quickMenuTile(
-                    'AI Admin',
-                    Icons.auto_awesome,
-                    const Color(0xFF0B5D47),
-                    () => AiAssistantSheet.show(context),
-                    badge: 'PRO'),
-              ]),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
-          _tSection('Pengumuman & Agenda', Icons.campaign_rounded),
+
+          group('Pengguna & Data Induk', Icons.admin_panel_settings_rounded, [
+            _quickMenuTile('Pengguna', Icons.people_rounded,
+                const Color(0xFF2563EB), () => open(const AdminUsersScreen())),
+            _quickMenuTile(
+                'Data Siswa',
+                Icons.groups_rounded,
+                const Color(0xFF0B5D47),
+                () => open(const AdminListScreen(
+                    title: 'Data Siswa',
+                    path: '/admin/students',
+                    icon: Icons.groups_rounded))),
+            _quickMenuTile(
+                'Data Guru',
+                Icons.badge_rounded,
+                const Color(0xFF0F766E),
+                () => open(const AdminListScreen(
+                    title: 'Data Guru',
+                    path: '/admin/teachers',
+                    icon: Icons.badge_rounded))),
+            _quickMenuTile(
+                'Data Kelas',
+                Icons.meeting_room_rounded,
+                const Color(0xFFD97706),
+                () => open(const AdminListScreen(
+                    title: 'Data Kelas',
+                    path: '/admin/classes',
+                    icon: Icons.meeting_room_rounded))),
+            _quickMenuTile(
+                'Mata Pelajaran',
+                Icons.menu_book_rounded,
+                const Color(0xFF7C3AED),
+                () => open(const AdminListScreen(
+                    title: 'Mata Pelajaran',
+                    path: '/admin/subjects',
+                    icon: Icons.menu_book_rounded))),
+            _quickMenuTile(
+                'Jadwal Pelajaran',
+                Icons.calendar_month_rounded,
+                const Color(0xFF0891B2),
+                () => open(const AdminListScreen(
+                    title: 'Jadwal Pelajaran',
+                    path: '/admin/schedules',
+                    icon: Icons.calendar_month_rounded))),
+          ]),
+
+          group('Informasi Sekolah', Icons.campaign_rounded, [
+            _quickMenuTile(
+                'Buat Pengumuman',
+                Icons.campaign_rounded,
+                const Color(0xFFD97706),
+                () => open(const CreateAnnouncementScreen(admin: true))),
+            _quickMenuTile('Buat Agenda', Icons.event_rounded,
+                const Color(0xFF4F46E5), () => open(const AdminAgendaScreen())),
+            _quickMenuTile(
+                'Dokumen',
+                Icons.folder_rounded,
+                const Color(0xFF0F766E),
+                () => open(const AdminDocumentsScreen())),
+          ]),
+
+          group('Pantau & Sistem', Icons.monitor_heart_rounded, [
+            _quickMenuTile(
+                'Kehadiran Semua',
+                Icons.fact_check_rounded,
+                const Color(0xFF059669),
+                () => open(const AdminListScreen(
+                    title: 'Kehadiran Semua Kelas',
+                    path: '/admin/attendance',
+                    icon: Icons.fact_check_rounded))),
+            _quickMenuTile(
+                'Jurnal Semua',
+                Icons.book_rounded,
+                const Color(0xFF4F46E5),
+                () => open(const AdminListScreen(
+                    title: 'Jurnal Semua Guru',
+                    path: '/admin/journals',
+                    icon: Icons.book_rounded))),
+            _quickMenuTile(
+                'Audit Log',
+                Icons.history_rounded,
+                const Color(0xFF475569),
+                () => open(const AdminListScreen(
+                    title: 'Audit Log',
+                    path: '/admin/audit-log',
+                    icon: Icons.history_rounded))),
+            _quickMenuTile('Status Sistem', Icons.monitor_heart_rounded,
+                const Color(0xFF0B5D47), () => open(const AdminSystemScreen())),
+            _quickMenuTile(
+                'Versi Aplikasi',
+                Icons.system_update_rounded,
+                const Color(0xFF0891B2),
+                () => open(const AdminAppVersionScreen())),
+            _quickMenuTile(
+                'Log Error',
+                Icons.bug_report_rounded,
+                const Color(0xFFDC2626),
+                () => open(const AdminCrashReportsScreen())),
+            _quickMenuTile('AI Admin', Icons.auto_awesome,
+                const Color(0xFF0B5D47), () => AiAssistantSheet.show(context),
+                badge: 'PRO'),
+          ]),
+
+          _tSection('Pengumuman & Agenda Terakhir', Icons.campaign_rounded),
           _tCard(
             _announcements.isEmpty && _agenda.isEmpty
                 ? const Text('Belum ada pengumuman atau agenda.',
