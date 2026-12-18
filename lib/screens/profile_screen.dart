@@ -774,14 +774,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ]),
                   Padding(
                     padding: const EdgeInsets.only(top: 7),
-                    child: Row(
+                    // Wrap, bukan Row kaku: di HP Sandi baris ini
+                    // overflow kanan 53px (foto 2026-12-18).
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text('Ingatkan sebelum: ',
+                        const Text('Ingatkan sebelum:',
                             style: TextStyle(fontSize: 11.4)),
-                        for (final m in [5, 10, 15, 30]) ...[
+                        for (final m in [5, 10, 15, 30])
                           ChoiceChip(
                             label: Text('$m mnt',
                                 style: const TextStyle(fontSize: 11)),
+                            labelPadding:
+                                const EdgeInsets.symmetric(horizontal: 2),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 6),
                             selected: _minutesBefore == m,
                             visualDensity: VisualDensity.compact,
                             onSelected: (_) async {
@@ -789,8 +798,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               if (mounted) setState(() => _minutesBefore = m);
                             },
                           ),
-                          const SizedBox(width: 6),
-                        ],
                       ],
                     ),
                   ),

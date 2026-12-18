@@ -145,11 +145,59 @@ berita adalah kategori pengumuman, bukan endpoint terpisah:
   (default semua); `GET /agenda` hanya mengembalikan agenda sesuai
   peran pembaca. Agenda tampil di dashboard, kalender, notifikasi.
 - Saat pengumuman/berita/agenda diterbitkan, server kirim push FCM
-  (channel `syafiiyah_default`) hanya ke perangkat sasaran yang
+  (channel `syafiiyah_default_v9`) hanya ke perangkat sasaran yang
   tokennya terdaftar di `POST /devices`; judul push = judul isi,
   data berisi jenis + id agar aplikasi bisa membuka notifikasi.
 - Tes aman: POST kosong/invalid 422, peran bukan admin 403,
   tanpa token 401. Jangan terbitkan data tes ke pengguna nyata.
+
+
+> **Channel push berubah ke `syafiiyah_default_v9`** (jingle vokal orisinal 'Syafiiyah Mobile' gaya aplikasi bank,
+> karakter/energi ceria seperti versi vokal paling awal yang dipilih Sandi, diperlambat sedikit ±8% dari versi awal (2,60→2,83 dtk)
+> dan vokal sinkron tepat ketukan (±0,49 dtk, grid ±0,24 dtk), baru di aplikasi; Android mengunci bunyi channel lama di HP yang
+> sudah terpasang). Server WAJIB mengirim `channel_id:
+> syafiiyah_default_v9` pada semua push FCM (pengumuman/berita/
+> agenda/tes per pengguna), menggantikan `syafiiyah_default_v8`.
+
+### 2.5 Endpoint tes push per pengguna + status token perangkat
+Diminta 2026-12-18 setelah HP Sandi login build FCM: belum ada
+jalur aman mengirim SATU notifikasi tes hanya ke satu akun
+(tanpa menerbitkan pengumuman ke semua/guru/siswa/kelas).
+Dicek nyata 2026-12-18: kandidat rute tes
+(`/admin/notifications/test`, `/admin/push/test`,
+`/admin/test-notification`, `/devices/test`, `/notifications/test`,
+`/admin/users/{id}/test-notification`, dsb.) semuanya membalas
+HTML portal (rute tidak ada), sedangkan rute asli
+`GET /devices` + `GET /admin/system` membalas 401 JSON tanpa
+token. `GET /devices` akun wali kelas juga TIDAK mengeluarkan
+status token FCM (tidak ada field token/`has_fcm_token`), jadi
+dari API belum bisa dipastikan token HP-nya sudah tersimpan,
+walaupun perangkat Android-nya tercatat aktif hari itu.
+
+Yang diminta:
+- `POST /admin/notifications/test` khusus admin:
+  ```json
+  {"user_id":123,"title":"Tes Notifikasi","body":"Notifikasi tes Syafiiyah Mobile berhasil masuk."}
+  ```
+  Boleh juga menerima `username` sebagai pengganti `user_id`
+  (salah satu wajib, 422 bila kosong/tidak ditemukan).
+  Server kirim push FCM (channel `syafiiyah_default_v9`) HANYA ke
+  perangkat aktif milik pengguna itu yang `fcm_token`-nya
+  terdaftar; TIDAK membuat pengumuman/agenda, TIDAK tampil ke
+  pengguna lain. Balas JSON ringkas tanpa token, mis.
+  `{"sent":1,"failed":0,"devices":1,"username":"..."}`.
+  Bila pengguna belum punya token, balas jujur
+  `{"sent":0,"devices":0,...}` (bukan pura-pura berhasil).
+  Catat audit log (admin pengirim, pengguna sasaran, waktu,
+  jumlah terkirim/gagal). Tanpa token 401, bukan admin 403,
+  isi kosong 422. Token UNREGISTERED dari FCM dihapus/dinonaktifkan.
+- `GET /devices` (milik sendiri) dan daftar perangkat admin bila
+  ada: tambah `has_fcm_token` (boolean) + `fcm_token_updated_at`
+  per perangkat, TANPA mengeluarkan nilai tokennya, agar status
+  push HP bisa dicek dari aplikasi/API dengan aman.
+- `GET /admin/system`: pastikan mengeluarkan
+  `firebase_configured` + jumlah `device_tokens` aktif (angka
+  saja, tanpa nilai token), agar tes push bisa diverifikasi.
 
 ---
 

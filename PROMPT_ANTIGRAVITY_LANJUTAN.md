@@ -21,6 +21,7 @@ Lanjutkan pekerjaan API Syafiiyah Mobile. API wali kelas dan admin sebelumnya su
 - Pengumuman per kelas: POST /admin/announcements audience=kelas + class_id wajib valid, hanya tampil/push ke kelas itu.
 - Kenaikan kelas: POST /admin/classes/promote {from_class_id,to_class_id,academic_year} transaksi + audit log + dry_run untuk pratinjau tanpa mengubah data.
 - Impor akun CSV: POST /admin/users/import {role,rows[]} validasi per baris, transaksi (ada error = tidak ada akun dibuat), kata sandi awal acak dari server + wajib ganti, dry_run untuk cek.
+- Tes push per pengguna: POST /admin/notifications/test {user_id atau username,title,body} khusus admin, kirim FCM channel syafiiyah_default_v9 HANYA ke perangkat pengguna itu (tanpa membuat pengumuman), balas {sent,failed,devices} tanpa nilai token, audit log. GET /devices tambah has_fcm_token + fcm_token_updated_at (tanpa nilai token); GET /admin/system keluarkan firebase_configured + jumlah device_tokens aktif.
 - Tes aman hanya POST kosong/invalid (harus 422) dan dry_run; jangan ubah data nyata untuk tes.
 
 ATURAN UMUM

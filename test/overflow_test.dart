@@ -708,6 +708,29 @@ void main() {
                   _chipsAndDialog(),
                   const SizedBox(height: 16),
                   _parentComponents(),
+                  const SizedBox(height: 16),
+                  // Baris Profil "Ingatkan sebelum" (overflow kanan
+                  // 53px di foto HP Sandi): Wrap + chip kompak.
+                  Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text('Ingatkan sebelum:',
+                            style: TextStyle(fontSize: 11.4)),
+                        for (final m in [5, 10, 15, 30])
+                          ChoiceChip(
+                            label: Text('$m mnt',
+                                style: const TextStyle(fontSize: 11)),
+                            labelPadding:
+                                const EdgeInsets.symmetric(horizontal: 2),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 6),
+                            selected: m == 15,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (_) {},
+                          ),
+                      ]),
                 ]),
               ),
             ),
