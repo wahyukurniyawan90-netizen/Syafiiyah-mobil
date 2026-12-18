@@ -537,6 +537,90 @@ Widget _adminFormComponents() => Column(children: [
       ),
     ]);
 
+// Komponen dashboard Orang Tua: pemilih anak (chip Wrap), KPI 4
+// kolom, baris kontak WA/telepon sejajar, banner pratinjau.
+Widget _parentComponents() => Column(children: [
+      Wrap(spacing: 7, runSpacing: 7, children: [
+        for (final label in ['Contoh Siswa Panjang • TKJ XI', 'Adik • TKJ X'])
+          ChoiceChip(
+            avatar: const Icon(Icons.school_rounded, size: 16),
+            label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            selected: label.startsWith('Contoh'),
+            onSelected: (_) {},
+          ),
+      ]),
+      const SizedBox(height: 12),
+      Row(children: [
+        for (var i = 0; i < 4; i++) ...[
+          if (i > 0) const SizedBox(width: 7),
+          Expanded(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 74),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.fact_check_rounded, size: 19),
+                const SizedBox(height: 4),
+                const Text('belum ada data',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                const Text('Hadir Hari Ini',
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 9.5, height: 1.15)),
+              ]),
+            ),
+          ),
+        ],
+      ]),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(
+            child: ElevatedButton.icon(
+                onPressed: () {},
+                style: ElevatedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48)),
+                icon: const Icon(Icons.chat_rounded, size: 18),
+                label: const Text('WhatsApp',
+                    maxLines: 1, overflow: TextOverflow.ellipsis))),
+        const SizedBox(width: 8),
+        Expanded(
+            child: OutlinedButton.icon(
+                onPressed: () {},
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48)),
+                icon: const Icon(Icons.call_rounded, size: 18),
+                label: const Text('Telepon',
+                    maxLines: 1, overflow: TextOverflow.ellipsis))),
+      ]),
+      const SizedBox(height: 12),
+      // Baris alat pintar kini 4 ubin: Cari/Kalender/Pengingat/Bagikan.
+      Row(children: [
+        for (final label in ['Cari', 'Kalender', 'Pengingat', 'Bagikan']) ...[
+          if (label != 'Cari') const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Icon(Icons.search_rounded, size: 18),
+                const SizedBox(width: 6),
+                Flexible(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w900))),
+              ]),
+            ),
+          ),
+        ],
+      ]),
+    ]);
+
+
 void main() {
   for (final width in [320.0, 360.0, 412.0]) {
     for (final scale in [1.0, 1.3]) {
@@ -622,6 +706,8 @@ void main() {
                   _adminFormComponents(),
                   const SizedBox(height: 16),
                   _chipsAndDialog(),
+                  const SizedBox(height: 16),
+                  _parentComponents(),
                 ]),
               ),
             ),

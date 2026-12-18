@@ -2181,6 +2181,11 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
       _roleChoice == 'wali_kelas' ||
       _roleChoice == 'kepala_sekolah';
   bool get _needsClass => _isStudent || _roleChoice == 'wali_kelas';
+  bool get _isParent => _roleChoice == 'orang_tua';
+  // Anak terhubung untuk akun orang tua (1+ siswa).
+  List<Map<String, dynamic>> _students = [];
+  bool _studentsLoading = false;
+  final Set<String> _childIds = {};
 
   static const _roles = [
     ('siswa', 'Siswa', Icons.school_rounded),
@@ -2188,6 +2193,7 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
     ('wali_kelas', 'Wali Kelas', Icons.groups_rounded),
     ('kepala_sekolah', 'Kepala Sekolah', Icons.workspace_premium_rounded),
     ('admin', 'Admin', Icons.admin_panel_settings_rounded),
+    ('orang_tua', 'Orang Tua', Icons.family_restroom_rounded),
   ];
 
   String get _roleLabel =>
@@ -2207,7 +2213,15 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
       _nuptk.text = '${u['nuptk'] ?? ''}';
       final role = '${u['role'] ?? ''}'.toLowerCase();
       final school = '${u['school_role'] ?? ''}'.toLowerCase();
-      if (role == 'siswa' || role == 'admin') {
+      if (role == 'orang_tua' || role == 'wali_murid' || role == 'parent') {
+        _roleChoice = 'orang_tua';
+        final kids = u['children'] ?? u['child_ids'] ?? u['student_ids'];
+        if (kids is List) {
+          for (final k in kids) {
+            _childIds.add('${k is Map ? (k['id'] ?? k['student_id']) : k}');
+          }
+        }
+      } else if (role == 'siswa' || role == 'admin') {
         _roleChoice = role;
       } else if (school == 'wali_kelas' || school == 'kepala_sekolah') {
         _roleChoice = school;
@@ -2222,6 +2236,7 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
       _className = (u['class_name'] ?? u['homeroom_class_name'])?.toString();
     }
     _loadClasses();
+    _loadStudents();
   }
 
   Future<void> _loadClasses() async {
@@ -2243,6 +2258,100 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
       if (mounted) setState(() => _classesLoading = false);
     }
   }
+
+  Future<void> _loadStudents() async {
+    setState(() => _studentsLoading = true);
+    try {
+      final list = await ApiClient.instance.getAdminList('/admin/students');
+      if (!mounted) return;
+      setState(() {
+        _students = list.map(_m).where((e) => e['id'] != null).toList();
+        _studentsLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _studentsLoading = false);
+    }
+  }
+
+  Widget _childPicker() {
+    if (_studentsLoading) {
+      return const Padding(
+        padding: EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2)),
+          SizedBox(width: 10),
+          Expanded(child: Text('Memuat daftar siswa…')),
+        ]),
+      );
+    }
+    if (_students.isEmpty) {
+      return _bannerText(
+          'Daftar siswa belum termuat dari server. Akun orang tua tetap bisa dibuat, anak dihubungkan admin sesudahnya lewat Edit Akun.');
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Pilih Anak Terhubung (${_childIds.length} dipilih)',
+            style:
+                const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Container(
+          constraints: const BoxConstraints(maxHeight: 240),
+          decoration: BoxDecoration(
+              border: Border.all(color: AppColors.borderLight),
+              borderRadius: BorderRadius.circular(14)),
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: _students.length,
+            itemBuilder: (_, i) {
+              final st = _students[i];
+              final id = '${st['id']}';
+              return CheckboxListTile(
+                dense: true,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _childIds.contains(id),
+                title: Text('${st['name'] ?? st['nama'] ?? 'Siswa'}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                    'NIS ${st['nis'] ?? '-'} • ${st['class_name'] ?? st['kelas'] ?? ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                onChanged: (v) => setState(() {
+                  if (v == true) {
+                    _childIds.add(id);
+                  } else {
+                    _childIds.remove(id);
+                  }
+                }),
+              );
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _bannerText(String text) => Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.all(11),
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+            color: AppColors.goldSoft,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.goldMain)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.info_outline_rounded,
+              color: AppColors.goldDark, size: 19),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(text,
+                  style: const TextStyle(
+                      fontSize: 11.5, height: 1.3, color: AppColors.goldDark))),
+        ]),
+      );
 
   @override
   void dispose() {
@@ -2282,7 +2391,11 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
           ? 'siswa'
           : _roleChoice == 'admin'
               ? 'admin'
-              : 'guru',
+              : _isParent
+                  ? 'orang_tua'
+                  : 'guru',
+      if (_isParent)
+        'child_ids': _childIds.map((e) => int.tryParse(e) ?? e).toList(),
       if (_isTeacher) 'school_role': _roleChoice,
       'email': _email.text.trim(),
       'phone': _phone.text.trim(),
@@ -2298,6 +2411,11 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    if (_isParent && _students.isNotEmpty && _childIds.isEmpty) {
+      setState(() => _serverError =
+          'Pilih minimal satu anak yang terhubung ke akun orang tua ini.');
+      return;
+    }
     if (_needsClass &&
         _classes.isNotEmpty &&
         (_classId == null || _classId!.isEmpty)) {
@@ -2318,7 +2436,8 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
         ]),
         content: Text(
             '${_name.text.trim()} (@${_username.text.trim()}) sebagai $_roleLabel'
-            '${_needsClass && (_className ?? '').isNotEmpty ? ' — $_className' : ''}.'
+            '${_needsClass && (_className ?? '').isNotEmpty ? ' — $_className' : ''}'
+            '${_isParent ? ' — ${_childIds.length} anak terhubung' : ''}.'
             '${_editing && _password.text.isEmpty ? '\nKata sandi tidak diubah.' : ''}'),
         actions: [
           TextButton(
@@ -2565,11 +2684,17 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
                 }
                 return null;
               }),
-              _field(_phone, 'No. HP / WhatsApp (boleh kosong)',
+              _field(
+                  _phone,
+                  _isParent
+                      ? 'No. HP / WhatsApp (wajib)'
+                      : 'No. HP / WhatsApp (boleh kosong)',
                   icon: Icons.phone_rounded,
                   keyboard: TextInputType.phone, validator: (v) {
                 final t = (v ?? '').trim().replaceAll(RegExp(r'[\s-]'), '');
-                if (t.isEmpty) return null;
+                if (t.isEmpty) {
+                  return _isParent ? 'No. HP orang tua wajib diisi' : null;
+                }
                 if (!RegExp(r'^\+?\d{9,15}$').hasMatch(t)) {
                   return 'No. HP 9–15 digit';
                 }
@@ -2591,6 +2716,12 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
                     icon: Icons.numbers_rounded,
                     keyboard: TextInputType.number),
                 if (_roleChoice == 'wali_kelas') _classPicker(),
+              ],
+              if (_isParent) ...[
+                _section('Anak Terhubung', Icons.family_restroom_rounded),
+                _bannerText(
+                    'Orang tua hanya bisa melihat data anak yang dipilih di sini. No. HP/WhatsApp di atas wajib diisi agar bisa dihubungi wali kelas.'),
+                _childPicker(),
               ],
               if (_serverError != null) ...[
                 const SizedBox(height: 4),

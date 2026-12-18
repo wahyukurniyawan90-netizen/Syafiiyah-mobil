@@ -14,6 +14,7 @@ class SemangatMotivasi {
   static const String waliKelas = 'wali_kelas';
   static const String kepalaSekolah = 'kepala_sekolah';
   static const String admin = 'admin';
+  static const String orangTua = 'orang_tua';
 
   static const Map<String, String> _titles = {
     siswa: 'Semangat Belajar',
@@ -21,6 +22,7 @@ class SemangatMotivasi {
     waliKelas: 'Semangat Mendampingi',
     kepalaSekolah: 'Semangat Memimpin',
     admin: 'Semangat Mengelola',
+    orangTua: 'Semangat Mendampingi Anak',
   };
 
   static const Map<String, List<String>> _quotes = {
@@ -193,6 +195,40 @@ class SemangatMotivasi {
       'Jaga meja layanan tetap rapi dan siap menyambut tamu.',
       'Pelajari fitur sistem baru, pekerjaanmu jadi lebih ringan.',
       'Koordinasi yang jelas dengan guru mencegah data ganda.',
+    ],
+    orangTua: [
+      'Doa orang tua adalah bekal terkuat anak dalam belajar.',
+      'Anak yang didampingi di rumah lebih berani berprestasi di sekolah.',
+      'Tanyakan kabar belajar anak hari ini, bukan hanya nilainya.',
+      'Kehadiran orang tua di momen kecil membekas seumur hidup anak.',
+      'Disiplin anak lahir dari teladan orang tua di rumah.',
+      'Apresiasi usaha anak, bukan hanya hasil akhirnya.',
+      'Anak yang merasa didengar akan terbuka bercerita.',
+      'Dampingi anak mengulang pelajaran sebentar tiap malam.',
+      'Jaga jam tidur anak, badan segar membuat otak siap belajar.',
+      'Batasi gawai anak dengan kesepakatan, bukan hanya larangan.',
+      'Komunikasi baik dengan wali kelas membantu anak bertumbuh.',
+      'Setiap anak punya kelebihan, tugas kita menampakkannya.',
+      'Kebiasaan berdoa bersama menenangkan hati anak.',
+      'Rapikan jadwal anak di rumah agar pagi tidak tergesa.',
+      'Anak meniru cara orang tua menghadapi masalah.',
+      'Sediakan sudut belajar yang tenang dan terang untuk anak.',
+      'Jangan bandingkan anak dengan saudaranya, tiap anak istimewa.',
+      'Kehadiran anak di sekolah dimulai dari kesiapan di rumah.',
+      'Bacakan kisah teladan, anak belajar akhlak dari cerita.',
+      'Tegur anak dengan lembut, arahkan dengan tegas dan kasih.',
+      'Pantau tugas anak tanpa mengerjakannya untuk mereka.',
+      'Sarapan yang cukup membuat anak fokus di kelas.',
+      'Rayakan kemajuan kecil anak agar semangatnya tumbuh.',
+      'Jaga silaturahmi dengan guru, anak ikut merasa aman.',
+      'Anak yang jujur di rumah akan jujur di sekolah.',
+      'Luangkan waktu tanpa HP untuk benar-benar bersama anak.',
+      'Bantu anak menyusun target belajar yang masuk akal.',
+      'Kesabaran orang tua adalah sekolah pertama bagi anak.',
+      'Perhatikan perubahan sikap anak, itu sinyal untuk didekati.',
+      'Biasakan anak pamit dan berdoa sebelum berangkat sekolah.',
+      'Dukung minat baik anak, di situlah prestasinya bersinar.',
+      'Orang tua yang terus belajar memberi teladan terbaik.',
     ],
   };
 

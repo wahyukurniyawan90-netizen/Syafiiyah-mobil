@@ -50,7 +50,16 @@ class ApiClient {
   int _session = 0;
 
   Map<String, dynamic>? get currentUser => _cachedUser;
-  String get currentRole => (_cachedUser?['role'] ?? 'siswa').toString();
+  String get currentRole {
+    final r = (_cachedUser?['role'] ?? 'siswa').toString().toLowerCase();
+    // Alias peran orang tua dari server disamakan jadi satu nama.
+    if (r == 'wali_murid' || r == 'parent' || r == 'orangtua') {
+      return 'orang_tua';
+    }
+    return r;
+  }
+
+  bool get isParent => currentRole == 'orang_tua';
   bool get isLoggedIn => _accessToken != null && _accessToken!.isNotEmpty;
 
   Future<void> init() async {
@@ -1022,6 +1031,82 @@ class ApiClient {
 
   Future<void> resolveAdminCrashReport(dynamic id) async {
     await _request('POST', '/admin/crash-reports/$id/resolve');
+  }
+
+  // ===== Orang Tua / Wali Murid (/parent/*, diminta 2026-12-18) =====
+  // Spesifikasi lengkap di API_REQUEST.md bagian 4. Server wajib
+  // hanya mengeluarkan anak yang terhubung ke akun ini (403 bila
+  // bukan anaknya). Bentuk respons fleksibel: list langsung atau
+  // map berisi data/children/items.
+  List<dynamic> _listOf(dynamic data) {
+    if (data is List) return data;
+    if (data is Map) {
+      for (final k in ['data', 'children', 'items', 'results']) {
+        if (data[k] is List) return data[k] as List;
+      }
+    }
+    return [];
+  }
+
+  Future<List<Map<String, dynamic>>> getParentChildren() async {
+    final data = await _request('GET', '/parent/children');
+    return _listOf(data)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> getParentChildSummary(dynamic childId) async {
+    final data = await _request('GET', '/parent/children/$childId/summary');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<List<dynamic>> getParentChildAttendance(dynamic childId,
+      {String? startDate, String? endDate}) async {
+    final data =
+        await _request('GET', '/parent/children/$childId/attendance', query: {
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+    });
+    return _listOf(data);
+  }
+
+  Future<List<dynamic>> getParentChildSchedule(dynamic childId,
+      {String? date}) async {
+    final data = await _request('GET', '/parent/children/$childId/schedule',
+        query: {if (date != null) 'date': date});
+    return _listOf(data);
+  }
+
+  Future<List<dynamic>> getParentChildGrades(dynamic childId) async {
+    final data = await _request('GET', '/parent/children/$childId/grades');
+    return _listOf(data);
+  }
+
+  Future<List<dynamic>> getParentChildTasks(dynamic childId) async {
+    final data = await _request('GET', '/parent/children/$childId/tasks');
+    return _listOf(data);
+  }
+
+  Future<List<dynamic>> getParentChildPermissions(dynamic childId) async {
+    final data = await _request('GET', '/parent/children/$childId/permissions');
+    return _listOf(data);
+  }
+
+  Future<Map<String, dynamic>> createParentPermission(
+    dynamic childId, {
+    required String type,
+    required String date,
+    required String reason,
+  }) async {
+    final data = await _request('POST', '/parent/children/$childId/permissions',
+        body: {'type': type, 'date': date, 'reason': reason});
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<List<dynamic>> getParentAnnouncements() async {
+    final data = await _request('GET', '/parent/announcements');
+    return _listOf(data);
   }
 
   Future<void> reportCrash({

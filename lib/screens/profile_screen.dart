@@ -17,6 +17,7 @@ import 'documents_screen.dart';
 import 'learning_report_screen.dart';
 import 'login_screen.dart';
 import 'notifications_screen.dart';
+import 'parent_dashboard_screen.dart';
 import 'qr_attendance_screen.dart';
 import 'role_api_screen.dart';
 import 'schedule_screen.dart';
@@ -351,7 +352,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ? 'Guru'
             : role == 'siswa'
                 ? 'Siswa'
-                : role.toUpperCase();
+                : role == 'orang_tua'
+                    ? 'Orang Tua / Wali Murid'
+                    : role.toUpperCase();
 
     // Data diri asli dari /auth/me (yang kosong tidak ditampilkan).
     final dataDiri = <(String, String)>[
@@ -643,6 +646,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ])),
             ],
 
+            if (role == 'orang_tua')
+              _accordion(
+                  'Menu Orang Tua',
+                  _group([
+                    _tile(
+                        Icons.family_restroom_rounded,
+                        'Anak Saya',
+                        'kehadiran, jadwal, nilai, tugas & izin anak',
+                        () => _open(const ParentDashboardScreen())),
+                    _tile(
+                        Icons.campaign_rounded,
+                        'Pengumuman Sekolah',
+                        'info terbaru dari sekolah',
+                        () => _open(const ParentDashboardScreen())),
+                  ])),
             if (schoolRole == 'kepala_sekolah')
               _accordion(
                   'Menu Kepala Sekolah',

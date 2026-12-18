@@ -147,3 +147,82 @@ Jangan ubah data nyata saat tes; POST kosong/invalid harus 422.
   pertama masuk; jangan balas kata sandi di respons/laporan.
 - Balas JSON `{"created":20,"role":"siswa"}` + audit log.
 - Batas wajar mis. maks 500 baris sekali impor.
+
+---
+
+## 4. Peran Orang Tua / Wali Murid — API /parent/* belum ada (diminta 2026-12-18)
+
+Dashboard Orang Tua di aplikasi SUDAH jadi dan tersambung ke
+endpoint di bawah. Selama API ini belum dibuat, aplikasi
+menampilkan jujur "menunggu server" + pratinjau contoh berlabel.
+Admin sudah bisa membuat akun peran Orang Tua + memilih anak
+terhubung dari form Tambah Akun (mengirim `role:"orang_tua"` +
+`child_ids:[...]` ke `POST/PUT /admin/users`).
+
+### 4.1 Akun & hubungan anak
+- Peran baru `orang_tua` (alias `wali_murid`/`parent` diterima
+  aplikasi, tapi pakai `orang_tua` sebagai nama resmi).
+- Satu akun orang tua terhubung ke **1+ siswa** (kakak-adik satu
+  akun). Tabel penghubung mis. `parent_students(parent_user_id,
+  student_id, relation)`; `relation` ayah/ibu/wali.
+- `POST/PUT /admin/users` menerima `role:"orang_tua"` +
+  `child_ids` (array id siswa valid, 422 bila ada id tidak ada);
+  daftar/detail pengguna admin mengeluarkan `children`/`child_ids`
+  untuk akun orang tua. No. HP orang tua wajib (validasi 9–15
+  digit, format 08xx/+62) — dipakai wali kelas menghubungi.
+- Login orang tua sama seperti peran lain; `GET /auth/me`
+  membalas `role:"orang_tua"` + nama + no. HP (+ `children`
+  ringkas bila mudah).
+- Kata sandi awal dari admin, orang tua wajib ganti saat pertama
+  masuk (bila mekanisme itu ada); reset lewat admin seperti biasa.
+
+### 4.2 Endpoint orang tua (khusus peran orang_tua)
+Semua endpoint anak WAJIB memeriksa anak itu terhubung ke akun
+login: bukan anaknya = **403**, anak tidak ada = 404, tanpa
+token = 401, peran lain = 403. Orang tua hanya membaca data
+anaknya + mengajukan izin; tidak bisa mengubah nilai/kehadiran/
+data resmi apa pun.
+
+- `GET /parent/children` — daftar anak terhubung:
+  `[{id,name,nis,class_id,class_name,photo_url,relation,
+  homeroom_teacher_name,homeroom_teacher_phone}]`
+- `GET /parent/children/{id}/summary` —
+  `{attendance_today:"hadir|izin|sakit|alpa|belum",
+  attendance_percent, average_grade, pending_tasks,
+  pending_permissions, homeroom_teacher_name,
+  homeroom_teacher_phone}`
+- `GET /parent/children/{id}/attendance?start_date&end_date` —
+  riwayat kehadiran anak (tanggal, status, jam masuk).
+- `GET /parent/children/{id}/schedule?date=YYYY-MM-DD` — jadwal
+  kelas anak hari itu (mapel, jam, guru), bawaan hari ini.
+- `GET /parent/children/{id}/grades` — nilai per mata pelajaran
+  anak (final_grade + komponen bila ada).
+- `GET /parent/children/{id}/tasks` — tugas anak (judul, mapel,
+  deadline, status kumpul, nilai/catatan guru bila sudah dinilai).
+- `GET /parent/children/{id}/permissions` — riwayat izin anak.
+- `POST /parent/children/{id}/permissions`
+  `{"type":"izin|sakit","date":"YYYY-MM-DD","reason":"..."}`
+  (boleh tambah `end_date` + foto surat keterangan opsional).
+  Validasi 422 type/date/reason; status awal `menunggu`; masuk
+  antrean persetujuan wali kelas/guru yang sama dengan izin siswa
+  (`/teacher/permissions`); catat audit log (orang tua, anak,
+  tanggal). Push FCM ke wali kelas setelah kunci Firebase ada.
+- `GET /parent/announcements` — pengumuman untuk orang tua
+  (audience semua/orang_tua/kelas anaknya) + agenda sekolah.
+
+### 4.3 Push FCM ke orang tua (setelah kunci Firebase terpasang)
+- Anak tidak hadir/alpa hari ini → push ke orang tua anak itu.
+- Izin disetujui/ditolak wali kelas → push ke orang tua pengaju.
+- Pengumuman audience orang_tua/kelas → push ke orang tua sasaran.
+- Ringkasan mingguan (kehadiran + tugas belum) opsional.
+- Isi push jangan memuat nilai rinci/alasan izin lengkap; cukup
+  pemberitahuan umum + `data` (`type`,`child_id`,`route`).
+
+### 4.4 Tes yang diminta
+- Buat 1 akun orang tua contoh terhubung 1 anak (data uji, bukan
+  data nyata diubah-ubah), kabari Icol username-nya saja lewat
+  Sandi (kata sandi jangan ditulis di laporan/file).
+- Tes: orang tua membuka anaknya 200; membuka anak orang lain
+  403; siswa/guru/admin membuka /parent/* 403; tanpa token 401;
+  POST izin kosong 422. Jangan ubah data nyata untuk tes selain
+  akun contoh + izin contoh yang bisa dihapus.

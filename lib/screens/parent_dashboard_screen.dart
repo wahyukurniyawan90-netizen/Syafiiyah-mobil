@@ -1,0 +1,732 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/api_client.dart';
+import '../core/app_theme.dart';
+import '../core/semangat_motivasi.dart';
+
+/// Dashboard Orang Tua / Wali Murid (peran baru 2026-12-18).
+///
+/// Tersambung API /parent/* (spesifikasi lengkap di API_REQUEST.md
+/// bagian 4). Selama API server belum dibuat, layar menampilkan
+/// keadaan jujur "menunggu server" + tombol pratinjau contoh
+/// berlabel jelas; tidak ada data karangan yang mengaku asli.
+/// Satu akun orang tua bisa terhubung ke 1+ anak; pemilih anak di
+/// atas. Keamanan hanya-anaknya ditegakkan server (403 bila bukan
+/// anaknya), aplikasi tidak pernah meminta data anak lain.
+class ParentDashboardScreen extends StatefulWidget {
+  /// true hanya untuk pratinjau/screenshot: data contoh berlabel.
+  final bool previewSample;
+  const ParentDashboardScreen({super.key, this.previewSample = false});
+
+  @override
+  State<ParentDashboardScreen> createState() => _ParentDashboardState();
+}
+
+class _ParentDashboardState extends State<ParentDashboardScreen> {
+  bool _loading = true;
+  bool _sample = false;
+  String? _waiting; // pesan jujur bila API /parent/* belum ada
+  List<Map<String, dynamic>> _children = [];
+  int _childIndex = 0;
+  Map<String, dynamic> _summary = {};
+  List<dynamic> _schedule = [];
+  List<dynamic> _grades = [];
+  List<dynamic> _tasks = [];
+  List<dynamic> _permissions = [];
+  List<dynamic> _announcements = [];
+
+  Map<String, dynamic> get _child => _children.isEmpty
+      ? {}
+      : _children[_childIndex.clamp(0, _children.length - 1)];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.previewSample) {
+      _loadSample();
+    } else {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _waiting = null;
+      _sample = false;
+    });
+    try {
+      final kids = await ApiClient.instance.getParentChildren();
+      if (!mounted) return;
+      setState(() => _children = kids);
+      if (kids.isEmpty) {
+        setState(() {
+          _loading = false;
+          _waiting =
+              'Akun ini belum terhubung ke anak mana pun. Minta admin sekolah menghubungkan akun Anda ke data anak.';
+        });
+        return;
+      }
+      await _loadChild();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _waiting =
+            'Fitur Orang Tua menunggu server sekolah. API /parent/* belum aktif ($e). Begitu server siap, data anak Anda tampil di sini otomatis.';
+      });
+    }
+  }
+
+  Future<void> _loadChild() async {
+    final id = _child['id'] ?? _child['student_id'];
+    if (id == null) return;
+    setState(() => _loading = true);
+    Future<T> safe<T>(Future<T> f, T fallback) async {
+      try {
+        return await f;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    final r = await Future.wait<dynamic>([
+      safe(ApiClient.instance.getParentChildSummary(id), <String, dynamic>{}),
+      safe(ApiClient.instance.getParentChildSchedule(id), <dynamic>[]),
+      safe(ApiClient.instance.getParentChildGrades(id), <dynamic>[]),
+      safe(ApiClient.instance.getParentChildTasks(id), <dynamic>[]),
+      safe(ApiClient.instance.getParentChildPermissions(id), <dynamic>[]),
+      safe(ApiClient.instance.getParentAnnouncements(), <dynamic>[]),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _summary = r[0] as Map<String, dynamic>;
+      _schedule = r[1] as List<dynamic>;
+      _grades = r[2] as List<dynamic>;
+      _tasks = r[3] as List<dynamic>;
+      _permissions = r[4] as List<dynamic>;
+      _announcements = r[5] as List<dynamic>;
+      _loading = false;
+    });
+  }
+
+  void _loadSample() {
+    setState(() {
+      _sample = true;
+      _waiting = null;
+      _loading = false;
+      _children = [
+        {
+          'id': 1,
+          'name': 'Contoh Siswa',
+          'class_name': 'TKJ XI',
+          'nis': '1001',
+          'homeroom_teacher_name': 'Contoh Wali Kelas',
+          'homeroom_teacher_phone': '',
+        },
+        {
+          'id': 2,
+          'name': 'Contoh Adik',
+          'class_name': 'TKJ X',
+          'nis': '1002',
+          'homeroom_teacher_name': 'Contoh Wali Kelas',
+          'homeroom_teacher_phone': '',
+        },
+      ];
+      _summary = {
+        'attendance_today': 'hadir',
+        'attendance_percent': 96.4,
+        'average_grade': 82.5,
+        'pending_tasks': 2,
+        'pending_permissions': 1,
+      };
+      _schedule = [
+        {
+          'subject_name': 'Matematika',
+          'start_time': '07:00',
+          'end_time': '08:30',
+          'teacher_name': 'Guru A'
+        },
+        {
+          'subject_name': 'Bahasa Inggris',
+          'start_time': '08:30',
+          'end_time': '10:00',
+          'teacher_name': 'Guru B'
+        },
+        {
+          'subject_name': 'Pemrograman Dasar',
+          'start_time': '10:15',
+          'end_time': '11:45',
+          'teacher_name': 'Guru C'
+        },
+      ];
+      _grades = [
+        {'subject_name': 'Matematika', 'final_grade': 85},
+        {'subject_name': 'Bahasa Indonesia', 'final_grade': 88},
+        {'subject_name': 'Pemrograman Dasar', 'final_grade': 90},
+      ];
+      _tasks = [
+        {
+          'title': 'Latihan soal bab 3',
+          'subject_name': 'Matematika',
+          'deadline': 'Besok',
+          'status': 'belum'
+        },
+        {
+          'title': 'Membuat program kasir sederhana',
+          'subject_name': 'Pemrograman',
+          'deadline': 'Jumat',
+          'status': 'belum'
+        },
+      ];
+      _permissions = [
+        {'type': 'sakit', 'date': 'Hari ini', 'status': 'menunggu'},
+      ];
+      _announcements = [
+        {
+          'title': 'Pengambilan raport semester',
+          'body': 'Orang tua diharap hadir sesuai jadwal kelas masing-masing.'
+        },
+      ];
+    });
+  }
+
+  String _s(dynamic v, [String fallback = '-']) {
+    final t = (v ?? '').toString().trim();
+    return t.isEmpty || t == 'null' ? fallback : t;
+  }
+
+  Future<void> _contactHomeroom({required bool whatsapp}) async {
+    final phone = _s(
+        _summary['homeroom_teacher_phone'] ?? _child['homeroom_teacher_phone'],
+        '');
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Nomor wali kelas belum tersedia dari server. Hubungi lewat sekolah dulu.')));
+      return;
+    }
+    var digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (digits.startsWith('0')) digits = '62${digits.substring(1)}';
+    digits = digits.replaceAll('+', '');
+    final uri = whatsapp
+        ? Uri.parse(
+            'https://wa.me/$digits?text=${Uri.encodeComponent("Assalamu'alaikum, saya orang tua ${_s(_child['name'])} kelas ${_s(_child['class_name'])}.")}')
+        : Uri.parse('tel:+$digits');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+        mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tidak bisa membuka aplikasi tujuan.')));
+    }
+  }
+
+  Future<void> _requestPermission() async {
+    if (_sample) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content:
+              Text('Ini pratinjau contoh, izin tidak benar-benar terkirim.')));
+      return;
+    }
+    final reason = TextEditingController();
+    var type = 'izin';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Ajukan Izin Anak',
+              maxLines: 1, overflow: TextOverflow.ellipsis),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Wrap(spacing: 7, children: [
+              for (final t in const ['izin', 'sakit'])
+                ChoiceChip(
+                  label: Text(t == 'izin' ? 'Izin' : 'Sakit'),
+                  selected: type == t,
+                  onSelected: (_) => setLocal(() => type = t),
+                ),
+            ]),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reason,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                  labelText: 'Alasan', border: OutlineInputBorder()),
+            ),
+          ]),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Kirim ke Wali Kelas')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    if (reason.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Alasan wajib diisi.')));
+      return;
+    }
+    try {
+      await ApiClient.instance.createParentPermission(
+        _child['id'] ?? _child['student_id'],
+        type: type,
+        date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+        reason: reason.text.trim(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Izin terkirim, menunggu persetujuan wali kelas.')));
+      _loadChild();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal mengirim izin: $e')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ApiClient.instance.currentUser ?? {};
+    final name = _sample ? 'Contoh Orang Tua' : _s(user['name'], 'Orang Tua');
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _sample ? () async {} : _load,
+        color: AppColors.emeraldDeep,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            _header(name),
+            ResponsiveContent(
+              child: Padding(
+                padding: AppResponsive.pagePadding(context)
+                    .copyWith(top: 10, bottom: 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_sample) ...[
+                      _banner(
+                        Icons.visibility_rounded,
+                        'PRATINJAU DATA CONTOH — bukan data anak asli. Data asli tampil setelah API /parent/* aktif di server.',
+                        const Color(0xFFFFF7ED),
+                        const Color(0xFF9A3412),
+                      ),
+                      const SizedBox(height: 9),
+                    ],
+                    _semangat(name),
+                    const SizedBox(height: 9),
+                    if (_loading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 36),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_waiting != null) ...[
+                      _banner(Icons.hourglass_top_rounded, _waiting!,
+                          AppColors.goldSoft, AppColors.goldDark),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: _loadSample,
+                        icon: const Icon(Icons.visibility_rounded),
+                        label: const Text('Lihat Pratinjau Contoh'),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _load,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Coba Lagi'),
+                      ),
+                    ] else ...[
+                      _childPicker(),
+                      const SizedBox(height: 9),
+                      _kpiRow(),
+                      const SizedBox(height: 9),
+                      _section(
+                          'Jadwal Anak Hari Ini',
+                          Icons.schedule_rounded,
+                          _schedule,
+                          (m) => _row(_s(m['subject_name'] ?? m['nama_mapel']),
+                              '${_s(m['start_time'] ?? m['jam_mulai'], '')}–${_s(m['end_time'] ?? m['jam_selesai'], '')} • ${_s(m['teacher_name'] ?? m['guru'], '')}')),
+                      _section(
+                          'Nilai Terbaru',
+                          Icons.grade_rounded,
+                          _grades,
+                          (m) => _row(_s(m['subject_name'] ?? m['nama_mapel']),
+                              'Nilai ${_s(m['final_grade'] ?? m['nilai'] ?? m['score'])}')),
+                      _section(
+                          'Tugas Anak',
+                          Icons.assignment_rounded,
+                          _tasks,
+                          (m) => _row(_s(m['title'] ?? m['judul']),
+                              '${_s(m['subject_name'], '')} • Tenggat ${_s(m['deadline'] ?? m['due_date'])} • ${_s(m['status'], 'belum')}')),
+                      _permissionsCard(),
+                      _section(
+                          'Pengumuman Sekolah',
+                          Icons.campaign_rounded,
+                          _announcements,
+                          (m) => _row(_s(m['title'] ?? m['judul']),
+                              _s(m['body'] ?? m['isi'], ''))),
+                      _contactCard(),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(String name) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+          16, MediaQuery.of(context).padding.top + 14, 16, 16),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.emeraldDark, AppColors.emeraldMain],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+      ),
+      child: ResponsiveContent(
+        child: Row(children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                  colors: [AppColors.goldLight, AppColors.goldMain]),
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+            child: const Icon(Icons.family_restroom_rounded,
+                color: AppColors.emeraldDark, size: 27),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('ORANG TUA / WALI MURID',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: AppColors.goldLight,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.6)),
+                  Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          height: 1.2)),
+                  Text(
+                    _children.isEmpty
+                        ? 'Pantau belajar anak dari rumah'
+                        : 'Memantau ${_children.length} anak terhubung',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 11),
+                  ),
+                ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _semangat(String name) {
+    final seed = (ApiClient.instance.currentUser?['id'] ?? name).toString();
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            colors: [AppColors.emeraldDeep, AppColors.emeraldMain]),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.goldMain.withValues(alpha: 0.55)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.auto_awesome_rounded,
+            color: AppColors.goldLight, size: 19),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(SemangatMotivasi.titleFor(SemangatMotivasi.orangTua),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: AppColors.goldLight,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900)),
+                Text(SemangatMotivasi.quoteFor(SemangatMotivasi.orangTua, seed),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        fontSize: 10.3,
+                        fontStyle: FontStyle.italic,
+                        height: 1.25)),
+              ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _banner(IconData icon, String text, Color bg, Color fg) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: fg.withValues(alpha: 0.4))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: fg, size: 19),
+        const SizedBox(width: 8),
+        Expanded(
+            child: Text(text,
+                style: TextStyle(fontSize: 11.5, height: 1.3, color: fg))),
+      ]),
+    );
+  }
+
+  Widget _childPicker() {
+    return Wrap(spacing: 7, runSpacing: 7, children: [
+      for (var i = 0; i < _children.length; i++)
+        ChoiceChip(
+          avatar: Icon(Icons.school_rounded,
+              size: 16,
+              color: i == _childIndex ? Colors.white : AppColors.emeraldMain),
+          label: Text(
+              '${_s(_children[i]['name'])} • ${_s(_children[i]['class_name'], '')}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+          selected: i == _childIndex,
+          selectedColor: AppColors.emeraldMain,
+          labelStyle: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: i == _childIndex ? Colors.white : AppColors.textPrimary),
+          onSelected: (_) {
+            setState(() => _childIndex = i);
+            if (!_sample) _loadChild();
+          },
+        ),
+    ]);
+  }
+
+  Widget _kpiRow() {
+    final today = _s(_summary['attendance_today'] ?? _child['attendance_today'],
+        'belum ada data');
+    final items = <(IconData, String, String)>[
+      (Icons.fact_check_rounded, today, 'Hadir Hari Ini'),
+      (
+        Icons.percent_rounded,
+        '${_s(_summary['attendance_percent'], '-')}%',
+        'Kehadiran'
+      ),
+      (Icons.grade_rounded, _s(_summary['average_grade']), 'Rata-rata Nilai'),
+      (
+        Icons.assignment_late_rounded,
+        _s(_summary['pending_tasks'], '${_tasks.length}'),
+        'Tugas Belum'
+      ),
+    ];
+    return Row(children: [
+      for (var i = 0; i < items.length; i++) ...[
+        if (i > 0) const SizedBox(width: 7),
+        Expanded(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 74),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+            decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.borderLight)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(items[i].$1, size: 19, color: AppColors.emeraldMain),
+              const SizedBox(height: 4),
+              Text(items[i].$2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w900)),
+              Text(items[i].$3,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 9.5,
+                      color: AppColors.textSecondary,
+                      height: 1.15)),
+            ]),
+          ),
+        ),
+      ],
+    ]);
+  }
+
+  Widget _card(Widget child) => Container(
+        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: 9),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.borderLight)),
+        child: child,
+      );
+
+  Widget _row(String title, String subtitle) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(children: [
+          Container(
+              width: 7,
+              height: 7,
+              decoration: const BoxDecoration(
+                  color: AppColors.goldMain, shape: BoxShape.circle)),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w800)),
+                  if (subtitle.trim().isNotEmpty)
+                    Text(subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.textSecondary,
+                            height: 1.25)),
+                ]),
+          ),
+        ]),
+      );
+
+  Widget _section(String title, IconData icon, List<dynamic> items,
+      Widget Function(Map<String, dynamic>) rowOf) {
+    return _card(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(children: [
+            Icon(icon, size: 18, color: AppColors.emeraldMain),
+            const SizedBox(width: 7),
+            Expanded(
+                child: Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w900))),
+          ]),
+          const SizedBox(height: 4),
+          if (items.isEmpty)
+            const Text('Belum ada data dari server.',
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary))
+          else
+            for (final raw in items.take(5))
+              if (raw is Map) rowOf(Map<String, dynamic>.from(raw)),
+        ]));
+  }
+
+  Widget _permissionsCard() {
+    return _card(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(children: [
+            const Icon(Icons.event_busy_rounded,
+                size: 18, color: AppColors.emeraldMain),
+            const SizedBox(width: 7),
+            const Expanded(
+                child: Text('Izin / Sakit Anak',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
+            TextButton.icon(
+              onPressed: _requestPermission,
+              icon: const Icon(Icons.add_rounded, size: 17),
+              label: const Text('Ajukan'),
+            ),
+          ]),
+          if (_permissions.isEmpty)
+            const Text('Belum ada riwayat izin.',
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary))
+          else
+            for (final raw in _permissions.take(5))
+              if (raw is Map)
+                _row(
+                    '${_s(raw['type'], 'izin')} • ${_s(raw['date'] ?? raw['start_date'])}',
+                    'Status: ${_s(raw['status'], 'menunggu')}'),
+        ]));
+  }
+
+  Widget _contactCard() {
+    final teacher = _s(
+        _summary['homeroom_teacher_name'] ?? _child['homeroom_teacher_name'],
+        'Wali Kelas');
+    return _card(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(children: [
+            const Icon(Icons.support_agent_rounded,
+                size: 18, color: AppColors.emeraldMain),
+            const SizedBox(width: 7),
+            Expanded(
+                child: Text('Hubungi Wali Kelas — $teacher',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w900))),
+          ]),
+          const SizedBox(height: 9),
+          Row(children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () => _contactHomeroom(whatsapp: true),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.emeraldMain,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48)),
+                icon: const Icon(Icons.chat_rounded, size: 18),
+                label: const Text('WhatsApp',
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _contactHomeroom(whatsapp: false),
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48)),
+                icon: const Icon(Icons.call_rounded, size: 18),
+                label: const Text('Telepon',
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ]),
+        ]));
+  }
+}

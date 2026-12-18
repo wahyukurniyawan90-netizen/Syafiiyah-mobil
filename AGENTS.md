@@ -390,3 +390,26 @@ Aturan wajib setiap mengubah tampilan:
   Sampai API itu ada, kirim menampilkan balasan server apa
   adanya; jangan pura-pura berhasil, jangan ubah data nyata
   untuk tes (POST invalid/dry_run saja).
+
+## Peran Orang Tua / Wali Murid (2026-12-18)
+
+- Peran baru `orang_tua` (alias wali_murid/parent dinormalisasi
+  di ApiClient.currentRole): dashboard premium
+  `lib/screens/parent_dashboard_screen.dart` (anak terhubung 1+,
+  pemilih anak, KPI hadir hari ini/kehadiran/rata-rata/tugas,
+  jadwal, nilai, tugas, izin + ajukan izin, pengumuman, hubungi
+  wali kelas WA/telepon), menu bawah tab Anak Saya + tombol
+  tengah Anak Saya, menu Profil Orang Tua, strip Semangat
+  Mendampingi Anak (32 kalimat khas orang tua).
+- Tersambung API `/parent/*` (spesifikasi API_REQUEST.md bagian
+  4). Selama server belum membuat API itu, layar jujur
+  "menunggu server" + tombol pratinjau contoh BERLABEL
+  "PRATINJAU DATA CONTOH"; jangan tampilkan data contoh sebagai
+  data asli. Keamanan hanya-anaknya ditegakkan server (403).
+- Admin form Tambah/Edit Akun: peran Orang Tua + pilih anak
+  terhubung (checkbox dari /admin/students, kirim
+  `role:"orang_tua"` + `child_ids`), no. HP wajib untuk orang
+  tua. Peran lama tidak berubah.
+- Baris alat pintar dashboard kini 4 ubin (Cari/Kalender/
+  Pengingat/Bagikan): Bagikan membagikan ringkasan hari ini dari
+  data asli yang sudah termuat (siswa/guru/wali/kepsek).

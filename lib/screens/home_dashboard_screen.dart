@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
@@ -16,6 +17,7 @@ import 'admin_tools_screen.dart';
 import 'api_features_screen.dart';
 import 'documents_screen.dart';
 import 'learning_report_screen.dart';
+import 'parent_dashboard_screen.dart';
 import 'role_api_screen.dart';
 import 'smart_tools_screen.dart';
 
@@ -108,6 +110,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   Future<void> _loadAll() async {
+    if (_role == 'orang_tua') {
+      // Dashboard orang tua memuat datanya sendiri dari /parent/*.
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -127,7 +134,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         }
       }
 
-      final isStudent = _role != 'guru' && _role != 'admin';
+      final isStudent = _role == 'siswa';
       Future<dynamic> sectionDyn(
         String name,
         Future<dynamic> request,
@@ -884,6 +891,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   String get _semangatRole {
     if (_isPrincipal) return SemangatMotivasi.kepalaSekolah;
     if (_role == 'admin') return SemangatMotivasi.admin;
+    if (_role == 'orang_tua') return SemangatMotivasi.orangTua;
     if (_role == 'guru') {
       return _isWaliKelas ? SemangatMotivasi.waliKelas : SemangatMotivasi.guru;
     }
@@ -1067,10 +1075,44 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             tile(Icons.calendar_month_rounded, 'Kalender', _openCalendar),
             const SizedBox(width: 8),
             tile(Icons.alarm_rounded, 'Pengingat', () => _openReminders()),
+            const SizedBox(width: 8),
+            tile(Icons.share_rounded, 'Bagikan', _shareTodaySummary),
           ],
         ),
       ],
     );
+  }
+
+  /// Bagikan ringkasan hari ini (data asli yang sudah termuat)
+  /// ke WhatsApp/catatan: berguna siswa, guru, wali, kepsek.
+  void _shareTodaySummary() {
+    final now = DateTime.now();
+    final b = StringBuffer()
+      ..writeln(
+          'Ringkasan Hari Ini — ${DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now)}')
+      ..writeln('Syafiiyah Mobile');
+    if (_role == 'siswa') {
+      b
+        ..writeln('Pelajaran hari ini: ${_todaySchedule.length}')
+        ..writeln('Tugas tercatat: ${_tasks.length}')
+        ..writeln('Ujian tercatat: ${_exams.length}')
+        ..writeln('Materi terbaru: ${_materials.length}');
+    } else if (_role == 'guru') {
+      final unfilled = _teacherSessions
+          .where((e) => e is Map && e['journal'] == null)
+          .length;
+      b
+        ..writeln('Sesi mengajar hari ini: ${_teacherSessions.length}')
+        ..writeln('Jurnal belum diisi: $unfilled')
+        ..writeln(
+            'Jurnal minggu ini: $_weekJournalFilled dari $_weekJournalTotal terisi');
+      if (_isWaliKelas && _homeroomLoaded) {
+        b.writeln('Siswa kelas wali: ${_homeroomStudents.length}');
+      }
+    }
+    b.writeln(
+        'Pengumuman: ${_announcements.length} • Agenda: ${_agenda.length}');
+    Share.share(b.toString(), subject: 'Ringkasan Hari Ini');
   }
 
   void _openModule(AcademicModuleType type, String title) {
@@ -1086,13 +1128,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     return RefreshIndicator(
       onRefresh: _loadAll,
       color: AppColors.emeraldDeep,
-      child: _isPrincipal
-          ? _buildPrincipalDashboard()
-          : _role == 'guru'
-              ? _buildTeacherDashboard()
-              : _role == 'admin'
-                  ? _buildAdminDashboard()
-                  : _buildStudentDashboard(),
+      child: _role == 'orang_tua'
+          ? const ParentDashboardScreen()
+          : _isPrincipal
+              ? _buildPrincipalDashboard()
+              : _role == 'guru'
+                  ? _buildTeacherDashboard()
+                  : _role == 'admin'
+                      ? _buildAdminDashboard()
+                      : _buildStudentDashboard(),
     );
   }
 

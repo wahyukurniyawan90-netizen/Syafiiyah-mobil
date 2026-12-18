@@ -12,13 +12,21 @@ Lanjutkan pekerjaan API Syafiiyah Mobile. API wali kelas dan admin sebelumnya su
 - Kalau memang belum diisi: jangan mengarang nomor. Laporkan berapa siswa yang kosong per kelas, dan siapkan cara admin mengisinya (lewat portal/API admin yang sudah ada). Format nomor Indonesia 08xx atau +62, validasi 9-15 digit.
 - Tes: login wali kelas, GET data siswa kelasnya, pastikan field HP keluar (atau kosong jujur bila memang belum diisi). Peran lain harus 403.
 
-2. API ALAT ADMIN BARU (detail lengkap di API_REQUEST.md bagian 3)
+2. PERAN ORANG TUA / WALI MURID (detail lengkap di API_REQUEST.md bagian 4)
+- Dashboard Orang Tua di aplikasi sudah jadi dan tersambung API /parent/*; tinggal servernya. Admin juga sudah bisa membuat akun Orang Tua + memilih anak terhubung (role orang_tua + child_ids) dari aplikasi.
+- Buat peran orang_tua, tabel penghubung parent_students (satu akun bisa 1+ anak, ada relation ayah/ibu/wali), POST/PUT /admin/users menerima role orang_tua + child_ids valid (422 bila id siswa tidak ada), no. HP orang tua wajib 9-15 digit.
+- Endpoint khusus orang tua: GET /parent/children, /parent/children/{id}/summary, /attendance, /schedule, /grades, /tasks, /permissions (GET+POST ajukan izin type izin|sakit + date + reason, status menunggu, masuk antrean persetujuan wali kelas), GET /parent/announcements.
+- KEAMANAN PALING PENTING: orang tua hanya boleh membuka data anak yang terhubung ke akunnya. Anak orang lain harus 403, tanpa token 401, peran lain 403, POST izin kosong 422. Orang tua tidak bisa mengubah nilai/kehadiran/data resmi.
+- Buat 1 akun orang tua contoh terhubung 1 anak untuk tes Icol; laporkan username-nya saja, kata sandi jangan ditulis di laporan/file/chat (Sandi yang menyampaikan ke Icol).
+- Push FCM ke orang tua (anak alpa, izin disetujui/ditolak, pengumuman orang tua/kelas) menyusul setelah kunci Firebase terpasang; isi push jangan memuat nilai rinci/alasan izin lengkap.
+
+3. API ALAT ADMIN BARU (detail lengkap di API_REQUEST.md bagian 3)
 - Pengumuman per kelas: POST /admin/announcements audience=kelas + class_id wajib valid, hanya tampil/push ke kelas itu.
 - Kenaikan kelas: POST /admin/classes/promote {from_class_id,to_class_id,academic_year} transaksi + audit log + dry_run untuk pratinjau tanpa mengubah data.
 - Impor akun CSV: POST /admin/users/import {role,rows[]} validasi per baris, transaksi (ada error = tidak ada akun dibuat), kata sandi awal acak dari server + wajib ganti, dry_run untuk cek.
 - Tes aman hanya POST kosong/invalid (harus 422) dan dry_run; jangan ubah data nyata untuk tes.
 
-3. KUNCI FIREBASE UNTUK PUSH NOTIFIKASI (FCM)
+4. KUNCI FIREBASE UNTUK PUSH NOTIFIKASI (FCM)
 - Helper push FCM di server sudah ada, tetapi belum bisa mengirim karena file Firebase Service Account JSON belum dipasang.
 - Pandu saya menaruh file itu di server di luar folder publik pada path yang sudah disiapkan, permission 640, owner yang benar. File itu jangan dimasukkan ke GitHub dan jangan dikirim lewat chat.
 - Setelah terpasang, tes kirim satu push percobaan ke satu perangkat uji saja, laporkan berhasil/gagalnya tanpa menampilkan isi kunci atau token.
@@ -33,7 +41,8 @@ ATURAN UMUM
 
 LAPORAN AKHIR (format ini saja)
 1. HP orang tua/wali: sudah keluar di API atau masih kosong, berapa siswa terisi per kelas.
-2. API alat admin: pengumuman kelas/kenaikan/impor hasil tes 422 + dry_run.
-3. Firebase: sudah terpasang dan tes push berhasil/gagal, atau langkah yang masih harus saya lakukan.
-4. Endpoint yang diubah/ditambah, bila ada.
+2. Orang tua: endpoint /parent/* hasil tes (anak sendiri 200, anak orang lain 403, peran lain 403, izin kosong 422) + username akun contoh.
+3. API alat admin: pengumuman kelas/kenaikan/impor hasil tes 422 + dry_run.
+4. Firebase: sudah terpasang dan tes push berhasil/gagal, atau langkah yang masih harus saya lakukan.
+5. Endpoint yang diubah/ditambah, bila ada.
 ```

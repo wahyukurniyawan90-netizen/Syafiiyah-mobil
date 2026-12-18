@@ -7,6 +7,7 @@ import '../widgets/ai_assistant_sheet.dart';
 import 'academic_module_screen.dart';
 import 'home_dashboard_screen.dart';
 import 'notifications_screen.dart';
+import 'parent_dashboard_screen.dart';
 import 'profile_screen.dart';
 import 'qr_attendance_screen.dart';
 import 'role_api_screen.dart';
@@ -26,6 +27,7 @@ class _MainShellState extends State<MainShell> {
   bool get _isTeacher => ApiClient.instance.currentRole == 'guru';
   bool get _isStudent => ApiClient.instance.currentRole == 'siswa';
   bool get _isAdmin => ApiClient.instance.currentRole == 'admin';
+  bool get _isParent => ApiClient.instance.isParent;
 
   @override
   void initState() {
@@ -105,7 +107,11 @@ class _MainShellState extends State<MainShell> {
       ),
       // Admin fokus pengelolaan (Sandi 2026-12-18): tab kedua bukan
       // Jadwal, melainkan Pengguna. Peran lain tetap Jadwal.
-      _isAdmin ? const AdminUsersScreen() : const ScheduleScreen(),
+      _isAdmin
+          ? const AdminUsersScreen()
+          : _isParent
+              ? const ParentDashboardScreen()
+              : const ScheduleScreen(),
       const NotificationsScreen(),
       const ProfileScreen(),
     ];
@@ -151,8 +157,17 @@ class _MainShellState extends State<MainShell> {
                             child: _isAdmin
                                 ? _navItem(1, Icons.people_outline_rounded,
                                     Icons.people_rounded, 'Pengguna')
-                                : _navItem(1, Icons.calendar_month_outlined,
-                                    Icons.calendar_month_rounded, 'Jadwal')),
+                                : _isParent
+                                    ? _navItem(
+                                        1,
+                                        Icons.family_restroom_rounded,
+                                        Icons.family_restroom_rounded,
+                                        'Anak Saya')
+                                    : _navItem(
+                                        1,
+                                        Icons.calendar_month_outlined,
+                                        Icons.calendar_month_rounded,
+                                        'Jadwal')),
                         const SizedBox(width: 68),
                         Expanded(
                             child: _navItem(2, Icons.notifications_none_rounded,
@@ -183,12 +198,16 @@ class _MainShellState extends State<MainShell> {
         ? 'Scan QR presensi'
         : _isTeacher
             ? 'Ruang Mengajar'
-            : 'Tanya Safiyah AI';
+            : _isParent
+                ? 'Anak Saya'
+                : 'Tanya Safiyah AI';
     final icon = _isStudent
         ? Icons.qr_code_scanner_rounded
         : _isTeacher
             ? Icons.school_rounded
-            : Icons.auto_awesome_rounded;
+            : _isParent
+                ? Icons.family_restroom_rounded
+                : Icons.auto_awesome_rounded;
     return Semantics(
       button: true,
       label: label,
@@ -200,6 +219,8 @@ class _MainShellState extends State<MainShell> {
           if (_isStudent) {
             Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const QrAttendanceScreen()));
+          } else if (_isParent) {
+            setState(() => _index = 1);
           } else if (_isTeacher) {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const AcademicModuleScreen(
