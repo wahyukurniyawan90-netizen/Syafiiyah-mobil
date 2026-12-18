@@ -44,7 +44,7 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: const Row(
             children: [
               Icon(Icons.check_circle_rounded,
@@ -75,7 +75,7 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: const Row(
             children: [
               Icon(Icons.error_outline_rounded,
@@ -139,7 +139,7 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
               height: (MediaQuery.sizeOf(context).shortestSide * 0.72)
                   .clamp(180.0, 300.0),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: AppColors.goldLight, width: 3),
               ),
             ),
@@ -153,7 +153,7 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   decoration: BoxDecoration(
                     color: AppColors.emeraldDark.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(18),
@@ -172,7 +172,7 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
                               : 'Arahkan kamera ke QR Code Presensi yang ditampilkan guru di kelas.',
                           style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 11.8,
+                              fontSize: 11.1,
                               height: 1.35),
                         ),
                       ),

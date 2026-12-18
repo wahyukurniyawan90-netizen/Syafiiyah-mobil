@@ -101,10 +101,10 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           ? ListView(
               padding: const EdgeInsets.all(32),
               children: [
-                const SizedBox(height: 60),
+                const SizedBox(height: 58),
                 const Icon(Icons.notifications_off_outlined,
                     size: 52, color: AppColors.textMuted),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
                   isAgenda
                       ? 'Belum ada agenda sekolah.'
@@ -117,7 +117,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           : ListView.separated(
               padding: AppResponsive.pagePadding(context),
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (_, i) {
                 final item = Map<String, dynamic>.from(items[i] as Map);
                 final title = (item['title'] ?? 'Informasi').toString();
@@ -130,7 +130,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                     .toString();
                 final loc = (item['location'] ?? '').toString();
                 return Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(18),
@@ -156,7 +156,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
-                                fontSize: 14,
+                                fontSize: 13,
                                 color: AppColors.textPrimary,
                               ),
                             ),
@@ -170,18 +170,18 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 11.8,
+                            fontSize: 11.1,
                             color: AppColors.textSecondary,
                             height: 1.4,
                           ),
                         ),
                       ],
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 7),
                       Text(
                         [if (date.isNotEmpty) date, if (loc.isNotEmpty) loc]
                             .join(' • '),
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 9.8,
                           fontWeight: FontWeight.w700,
                           color: AppColors.emeraldMain,
                         ),

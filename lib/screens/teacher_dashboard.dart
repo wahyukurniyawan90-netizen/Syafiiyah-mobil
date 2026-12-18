@@ -6,7 +6,7 @@ extension _TeacherView on _HomeDashboardScreenState {
 
   Widget _tSection(String title, IconData icon, {Widget? trailing}) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 7),
       child: Row(
         children: [
           Icon(icon, size: 18, color: AppColors.emeraldMain),
@@ -14,7 +14,7 @@ extension _TeacherView on _HomeDashboardScreenState {
           Expanded(
             child: Text(title,
                 style: const TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w900,
                     color: AppColors.textPrimary)),
           ),
@@ -108,20 +108,21 @@ extension _TeacherView on _HomeDashboardScreenState {
                       CircularProgressIndicator(color: AppColors.emeraldMain)),
             ),
           // Live jadwal satu baris: 3 kelas sejajar dalam satu kartu.
-          const SizedBox(height: 14),
+          // Menempel header: gap terlihat ~6dp (lengkungan header 4dp + 2dp).
+          const SizedBox(height: 2),
           _liveScheduleCard(sessions),
           // Mengajar hari ini
           _tSection('Mengajar Hari Ini', Icons.cast_for_education_rounded,
               trailing: Text('${sessions.length} sesi',
                   style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 10.8,
                       fontWeight: FontWeight.w800,
                       color: AppColors.emeraldMain))),
           _tCard(
             sessions.isEmpty
                 ? const Text('Tidak ada jadwal mengajar hari ini.',
                     style: TextStyle(
-                        fontSize: 12.5, color: AppColors.textSecondary))
+                        fontSize: 11.5, color: AppColors.textSecondary))
                 : Column(
                     children: [
                       for (var i = 0; i < sessions.length; i++) ...[
@@ -144,7 +145,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                   '${sessions[i]['start_time'] ?? ''}\n${sessions[i]['end_time'] ?? ''}',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: 9.8,
                                       height: 1.25,
                                       fontWeight: FontWeight.w900,
                                       color: AppColors.emeraldDeep),
@@ -159,14 +160,14 @@ extension _TeacherView on _HomeDashboardScreenState {
                                         (sessions[i]['subject_name'] ?? '-')
                                             .toString(),
                                         style: const TextStyle(
-                                            fontSize: 13,
+                                            fontSize: 12,
                                             fontWeight: FontWeight.w800,
                                             color: AppColors.textPrimary)),
                                     const SizedBox(height: 2),
                                     Text(
                                       '${sessions[i]['class_name'] ?? ''} • Jam ke-${(sessions[i]['periods'] as List?)?.join('-') ?? ''}',
                                       style: const TextStyle(
-                                          fontSize: 11.5,
+                                          fontSize: 10.8,
                                           color: AppColors.textSecondary),
                                     ),
                                     const SizedBox(height: 5),
@@ -177,14 +178,14 @@ extension _TeacherView on _HomeDashboardScreenState {
                                         color: sessions[i]['journal'] == null
                                             ? const Color(0xFFFEF3C7)
                                             : AppColors.emeraldSoft,
-                                        borderRadius: BorderRadius.circular(20),
+                                        borderRadius: BorderRadius.circular(18),
                                       ),
                                       child: Text(
                                         sessions[i]['journal'] == null
                                             ? 'Jurnal belum diisi'
                                             : 'Jurnal sudah diisi',
                                         style: TextStyle(
-                                            fontSize: 10,
+                                            fontSize: 9.5,
                                             fontWeight: FontWeight.w800,
                                             color:
                                                 sessions[i]['journal'] == null
@@ -246,9 +247,9 @@ extension _TeacherView on _HomeDashboardScreenState {
             crossAxisCount: MediaQuery.of(context).size.width < 360 ? 3 : 4,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
+            mainAxisSpacing: 9,
             crossAxisSpacing: 8,
-            childAspectRatio: 0.82,
+            childAspectRatio: 0.90,
             children: [
               _quickMenuTile(
                   'Ruang Mengajar',
@@ -357,7 +358,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         child: Text(
                           '$_weekJournalFilled dari $_weekJournalTotal sesi minggu ini jurnalnya sudah diisi',
                           style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                               color: AppColors.textPrimary),
                         ),
@@ -365,13 +366,13 @@ extension _TeacherView on _HomeDashboardScreenState {
                       Text(
                         '${(_weekJournalFilled / _weekJournalTotal * 100).round()}%',
                         style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: FontWeight.w900,
                             color: AppColors.emeraldMain),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 7),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
@@ -383,11 +384,11 @@ extension _TeacherView on _HomeDashboardScreenState {
                     ),
                   ),
                   if (_weekJournalFilled < _weekJournalTotal) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 7),
                     Text(
                       '${_weekJournalTotal - _weekJournalFilled} jurnal belum diisi. Ketuk untuk membuka Ruang Mengajar.',
                       style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.goldDark),
+                          fontSize: 10.8, color: AppColors.goldDark),
                     ),
                   ],
                 ],
@@ -398,14 +399,14 @@ extension _TeacherView on _HomeDashboardScreenState {
             _tSection('Jadwal Besok', Icons.calendar_month_rounded,
                 trailing: Text('${_teacherTomorrowSessions.length} sesi',
                     style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 10.8,
                         fontWeight: FontWeight.w800,
                         color: AppColors.emeraldMain))),
             _tCard(
               _teacherTomorrowSessions.isEmpty
                   ? const Text('Besok tidak ada jadwal mengajar.',
                       style: TextStyle(
-                          fontSize: 12.5, color: AppColors.textSecondary))
+                          fontSize: 11.5, color: AppColors.textSecondary))
                   : Column(
                       children: [
                         for (var i = 0;
@@ -426,7 +427,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                   child: Text(
                                     '${ses['start_time'] ?? ''} - ${ses['end_time'] ?? ''}',
                                     style: const TextStyle(
-                                        fontSize: 10.5,
+                                        fontSize: 9.8,
                                         fontWeight: FontWeight.w900,
                                         color: AppColors.emeraldDeep),
                                   ),
@@ -441,13 +442,13 @@ extension _TeacherView on _HomeDashboardScreenState {
                                           (ses['subject_name'] ?? '-')
                                               .toString(),
                                           style: const TextStyle(
-                                              fontSize: 12.5,
+                                              fontSize: 11.5,
                                               fontWeight: FontWeight.w800,
                                               color: AppColors.textPrimary)),
                                       Text(
                                         '${ses['class_name'] ?? ''} • Jam ke-${(ses['periods'] as List?)?.join('-') ?? ''}',
                                         style: const TextStyle(
-                                            fontSize: 11,
+                                            fontSize: 10.3,
                                             color: AppColors.textSecondary),
                                       ),
                                     ],
@@ -467,16 +468,16 @@ extension _TeacherView on _HomeDashboardScreenState {
             _announcements.isEmpty && agendaSorted.isEmpty
                 ? const Text('Belum ada pengumuman atau agenda.',
                     style: TextStyle(
-                        fontSize: 12.5, color: AppColors.textSecondary))
+                        fontSize: 11.5, color: AppColors.textSecondary))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (_announcements.isEmpty)
                         const Text('Pengumuman: belum ada dari server.',
                             style: TextStyle(
-                                fontSize: 12, color: AppColors.textSecondary)),
+                                fontSize: 11, color: AppColors.textSecondary)),
                       for (final a in _announcements.map(_tMap).take(2)) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 7),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -491,7 +492,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                       (a['title'] ?? a['judul'] ?? 'Pengumuman')
                                           .toString(),
                                       style: const TextStyle(
-                                          fontSize: 12.5,
+                                          fontSize: 11.5,
                                           fontWeight: FontWeight.w800,
                                           color: AppColors.textPrimary)),
                                   if ((a['body'] ?? a['isi'] ?? '')
@@ -502,7 +503,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 10.3,
                                           color: AppColors.textSecondary),
                                     ),
                                 ],
@@ -512,7 +513,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         ),
                       ],
                       for (final a in agendaSorted.take(3)) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 7),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -525,7 +526,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                 children: [
                                   Text((a['title'] ?? '-').toString(),
                                       style: const TextStyle(
-                                          fontSize: 12.5,
+                                          fontSize: 11.5,
                                           fontWeight: FontWeight.w800,
                                           color: AppColors.textPrimary)),
                                   Text(
@@ -534,7 +535,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 10.3,
                                         color: AppColors.textSecondary),
                                   ),
                                 ],
@@ -552,7 +553,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               '“Satu contoh yang relevan sering lebih bermakna daripada banyak teori tanpa konteks.”',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 10.8,
                   fontStyle: FontStyle.italic,
                   color: AppColors.textSecondary),
             ),
@@ -592,6 +593,13 @@ extension _TeacherView on _HomeDashboardScreenState {
         ),
         child: Stack(
           children: [
+            // Ornamen premium senada header siswa: garis lengkung emas,
+            // pola geometri Islami halus, titik emas.
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _TeacherHeaderOrnamentPainter()),
+              ),
+            ),
             Positioned(
               right: -40,
               top: -52,
@@ -604,7 +612,7 @@ extension _TeacherView on _HomeDashboardScreenState {
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                  16, MediaQuery.of(context).padding.top + 12, 16, 34),
+                  14, MediaQuery.of(context).padding.top + 10, 14, 6),
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
                 duration: const Duration(milliseconds: 650),
@@ -622,7 +630,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        _avatarWidget(photoUrl, name: name, size: 54),
+                        _avatarWidget(photoUrl, name: name, size: 50),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -634,7 +642,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 11.3,
+                                  fontSize: 10.6,
                                   height: 1.1,
                                 ),
                               ),
@@ -644,7 +652,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 16.5,
+                                  fontSize: 15.5,
                                   fontWeight: FontWeight.w900,
                                   height: 1.15,
                                   letterSpacing: 0.2,
@@ -661,7 +669,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                         AppColors.goldLight,
                                         AppColors.goldMain,
                                       ]),
-                                      borderRadius: BorderRadius.circular(20),
+                                      borderRadius: BorderRadius.circular(18),
                                       border: Border.all(
                                         color: Colors.white
                                             .withValues(alpha: 0.55),
@@ -681,7 +689,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: AppColors.emeraldDark,
-                                        fontSize: 10,
+                                        fontSize: 9.5,
                                         fontWeight: FontWeight.w900,
                                         letterSpacing: 0.3,
                                       ),
@@ -739,10 +747,10 @@ extension _TeacherView on _HomeDashboardScreenState {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 9),
+                          horizontal: 11, vertical: 8),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(14),
@@ -755,23 +763,51 @@ extension _TeacherView on _HomeDashboardScreenState {
                               size: 15, color: AppColors.goldLight),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text(
-                              '$todayStr • TA $tp • Semester $smt',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  todayStr,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10.3,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w800),
+                                ),
+                                Text(
+                                  'TA $tp • Semester $smt',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.85),
+                                      fontSize: 9.8,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w700),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            '$journals Jurnal',
-                            style: const TextStyle(
-                                color: AppColors.goldLight,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.goldMain.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                  color: AppColors.goldLight
+                                      .withValues(alpha: 0.5)),
+                            ),
+                            child: Text(
+                              '$journals Jurnal',
+                              style: const TextStyle(
+                                  color: AppColors.goldLight,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900),
+                            ),
                           ),
                         ],
                       ),
@@ -928,7 +964,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               color: mine
                   ? AppColors.goldMain
                   : Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(18),
               border:
                   Border.all(color: AppColors.goldLight.withValues(alpha: 0.5)),
             ),
@@ -937,7 +973,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               maxLines: 1,
               style: TextStyle(
                   color: mine ? AppColors.emeraldDark : Colors.white,
-                  fontSize: 9.5,
+                  fontSize: 9,
                   fontWeight: FontWeight.w900),
             ),
           ),
@@ -951,7 +987,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 10.5,
+                  fontSize: 9.8,
                   fontWeight: FontWeight.w900,
                   height: 1.15),
             ),
@@ -1010,7 +1046,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                         colors: [AppColors.goldLight, AppColors.goldMain]),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(18),
                   ),
                   child: const Text(
                     'Anda',
@@ -1064,7 +1100,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         'LIVE',
                         style: TextStyle(
                             color: Color(0xFFF87171),
-                            fontSize: 9.5,
+                            fontSize: 9,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.6),
                       ),
@@ -1076,7 +1112,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 10.5,
+                              fontSize: 9.8,
                               fontWeight: FontWeight.w900),
                         ),
                       ),
@@ -1087,7 +1123,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         clock,
                         style: const TextStyle(
                             color: AppColors.goldLight,
-                            fontSize: 11,
+                            fontSize: 10.3,
                             fontWeight: FontWeight.w900),
                       ),
                     ],
@@ -1117,7 +1153,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         'Belum ada jadwal pelajaran dari server untuk hari ini dan besok.',
                         style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.85),
-                            fontSize: 11.5,
+                            fontSize: 10.8,
                             fontWeight: FontWeight.w700),
                       ),
                     )
@@ -1171,14 +1207,14 @@ extension _TeacherView on _HomeDashboardScreenState {
               children: [
                 Text(title,
                     style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary)),
                 Text(subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary)),
+                        fontSize: 10.3, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -1188,4 +1224,156 @@ extension _TeacherView on _HomeDashboardScreenState {
       ),
     );
   }
+}
+
+class _TeacherHeaderOrnamentPainter extends CustomPainter {
+  const _TeacherHeaderOrnamentPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 1) Tiga lengkung emas menyapu diagonal (kanan atas -> tengah).
+    final curves = <(double, double, double)>[
+      // (geserY, alpha, lebar garis)
+      (0.0, 0.55, 1.9),
+      (16.0, 0.38, 1.5),
+      (32.0, 0.24, 1.2),
+    ];
+    for (final (dy, alpha, width) in curves) {
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..color = AppColors.goldLight.withValues(alpha: alpha);
+      final path = Path()
+        ..moveTo(size.width * 0.30, -8 + dy * 0.4)
+        ..quadraticBezierTo(
+          size.width * 0.72,
+          size.height * 0.18 + dy,
+          size.width + 10,
+          size.height * 0.46 + dy,
+        );
+      canvas.drawPath(path, paint);
+    }
+    // Lengkung pendamping di kiri bawah, lebih samar.
+    final paint2 = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..color = AppColors.goldLight.withValues(alpha: 0.22);
+    final path2 = Path()
+      ..moveTo(-10, size.height * 0.55)
+      ..quadraticBezierTo(
+        size.width * 0.26,
+        size.height * 0.96,
+        size.width * 0.66,
+        size.height + 6,
+      );
+    canvas.drawPath(path2, paint2);
+
+    // 1b) Pola geometri Islami sangat halus: belah ketupat saling kunci
+    // di sudut kanan atas dan kiri bawah, transparan agar tidak ramai.
+    void diamondLattice(Offset origin, int cols, int rows, double step) {
+      final stroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = AppColors.goldLight.withValues(alpha: 0.13);
+      for (var r = 0; r < rows; r++) {
+        for (var c = 0; c < cols; c++) {
+          final cx = origin.dx + c * step + (r.isOdd ? step / 2 : 0);
+          final cy = origin.dy + r * step * 0.72;
+          final d = step * 0.52;
+          final path = Path()
+            ..moveTo(cx, cy - d)
+            ..lineTo(cx + d, cy)
+            ..lineTo(cx, cy + d)
+            ..lineTo(cx - d, cy)
+            ..close();
+          canvas.drawPath(path, stroke);
+          canvas.drawCircle(
+            Offset(cx, cy),
+            1.1,
+            Paint()..color = AppColors.goldLight.withValues(alpha: 0.16),
+          );
+        }
+      }
+    }
+
+    diamondLattice(Offset(size.width - 118, 6), 4, 3, 30);
+    diamondLattice(Offset(-14, size.height - 64), 3, 2, 30);
+
+    // 2) Pola titik emas teratur (grid miring) di kanan atas.
+    const cols = 5;
+    const rows = 3;
+    const gap = 15.0;
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final x = size.width - 26 - c * gap - r * 5;
+        final y = 20.0 + r * gap + c * 2.5;
+        final fade = 1.0 - (c + r) / (cols + rows);
+        canvas.drawCircle(
+          Offset(x, y),
+          1.7,
+          Paint()
+            ..color = AppColors.goldLight.withValues(alpha: 0.18 + 0.38 * fade),
+        );
+      }
+    }
+    // Titik teratur kecil di kiri bawah.
+    for (var r = 0; r < 2; r++) {
+      for (var c = 0; c < 4; c++) {
+        canvas.drawCircle(
+          Offset(22.0 + c * gap, size.height - 46 + r * gap),
+          1.5,
+          Paint()
+            ..color =
+                AppColors.goldLight.withValues(alpha: 0.30 - 0.05 * (c + r)),
+        );
+      }
+    }
+
+    // 3) Garis emas mengikuti lengkungan tepi bawah (IslamicHeaderClipper),
+    // dua lapis: utama jelas + pendamping samar di atasnya.
+    Path bottomEdge(double lift) {
+      final baseH = size.height - 4 - lift;
+      return Path()
+        ..moveTo(0, baseH - 12)
+        ..quadraticBezierTo(0, baseH, 24, baseH)
+        ..lineTo(size.width * 0.36, baseH)
+        ..quadraticBezierTo(
+            size.width * 0.44, baseH, size.width * 0.50, baseH - 18)
+        ..quadraticBezierTo(size.width * 0.56, baseH, size.width * 0.64, baseH)
+        ..lineTo(size.width - 24, baseH)
+        ..quadraticBezierTo(size.width, baseH, size.width, baseH - 12);
+    }
+
+    canvas.drawPath(
+      bottomEdge(7),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..color = AppColors.goldLight.withValues(alpha: 0.35),
+    );
+    canvas.drawPath(
+      bottomEdge(1.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = AppColors.goldMain.withValues(alpha: 0.85),
+    );
+
+    // 4) Berlian emas kecil di kanan bawah, di atas garis tepi.
+    final c = Offset(size.width * 0.86, size.height - 44);
+    const d = 4.5;
+    final diamond = Path()
+      ..moveTo(c.dx, c.dy - d)
+      ..lineTo(c.dx + d, c.dy)
+      ..lineTo(c.dx, c.dy + d)
+      ..lineTo(c.dx - d, c.dy)
+      ..close();
+    canvas.drawPath(
+      diamond,
+      Paint()..color = AppColors.goldMain.withValues(alpha: 0.85),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -17,7 +17,7 @@ extension _AdminView on _HomeDashboardScreenState {
           if (_loading) const LinearProgressIndicator(),
           if (_error != null) _errorBanner(_error!),
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [AppColors.emeraldDark, AppColors.emeraldMain],
@@ -31,7 +31,7 @@ extension _AdminView on _HomeDashboardScreenState {
                   'EXECUTIVE DASHBOARD',
                   style: TextStyle(
                     color: AppColors.goldLight,
-                    fontSize: 11,
+                    fontSize: 10.3,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -40,11 +40,11 @@ extension _AdminView on _HomeDashboardScreenState {
                   (_user['name'] ?? 'Administrator').toString(),
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 20,
+                    fontSize: 19,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     _kpiBox(

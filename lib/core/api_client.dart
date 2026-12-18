@@ -164,6 +164,7 @@ class ApiClient {
     Map<String, String>? query,
     bool auth = true,
     bool allowRetry = true,
+    int timeoutSeconds = 35,
   }) async {
     final sentToken = _accessToken;
     final session = _session;
@@ -185,7 +186,7 @@ class ApiClient {
               headers: _headers(auth: auth),
               body: jsonEncode(body ?? <String, dynamic>{}),
             )
-            .timeout(const Duration(seconds: 35));
+            .timeout(Duration(seconds: timeoutSeconds));
       } else if (method == 'DELETE') {
         res = await http
             .delete(uri, headers: _headers(auth: auth))
@@ -210,13 +211,20 @@ class ApiClient {
           query: query,
           auth: auth,
           allowRetry: false,
+          timeoutSeconds: timeoutSeconds,
         );
       }
     }
 
     Map<String, dynamic> decoded;
     try {
-      final parsed = jsonDecode(res.body);
+      var rawBody = res.body.trim();
+      if (!rawBody.startsWith('{') && !rawBody.startsWith('[')) {
+        final start = rawBody.indexOf('{');
+        final end = rawBody.lastIndexOf('}');
+        if (start >= 0 && end > start) rawBody = rawBody.substring(start, end + 1);
+      }
+      final parsed = jsonDecode(rawBody);
       decoded = parsed is Map<String, dynamic>
           ? parsed
           : <String, dynamic>{'success': res.statusCode < 300, 'data': parsed};
@@ -412,17 +420,31 @@ class ApiClient {
 
   Future<String> askAiAssistant(String message) async {
     final user = _cachedUser ?? {};
-    final data = await _request(
-      'POST',
-      '/ai/chat',
-      body: {
-        'message': message,
-        'context': {
-          'role': currentRole,
-          'student_name': user['name'] ?? '',
-        },
-      },
-    );
+    dynamic data;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        data = await _request(
+          'POST',
+          '/ai/chat',
+          timeoutSeconds: 90,
+          body: {
+            'message': message,
+            'context': {
+              'role': currentRole,
+              'student_name': user['name'] ?? '',
+            },
+          },
+        );
+        break;
+      } on ApiException catch (e) {
+        final transient = e.statusCode == 0 ||
+            e.statusCode == 502 ||
+            e.statusCode == 503 ||
+            e.statusCode == 504;
+        if (!transient || attempt == 1) rethrow;
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }
     if (data is Map) {
       return (data['answer'] ?? data['reply'] ?? data['message'] ?? '')
           .toString();
@@ -477,7 +499,7 @@ class ApiClient {
     request.headers['Accept'] = 'application/json';
     request.files.add(await http.MultipartFile.fromPath('photo', filePath));
 
-    final streamed = await request.send().timeout(const Duration(seconds: 35));
+    final streamed = await request.send().timeout(Duration(seconds: 35));
     final res = await http.Response.fromStream(streamed);
     final decoded = jsonDecode(res.body);
     if (res.statusCode >= 200 &&

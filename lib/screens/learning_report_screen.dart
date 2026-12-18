@@ -208,7 +208,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
       appBar: AppBar(
         title: const Text(
           'Laporan Pembelajaran',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
         ),
       ),
       body: ResponsiveContent(
@@ -231,7 +231,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
                   child: Text(
                     'Gagal memuat laporan: $_error',
                     style: const TextStyle(
-                        fontSize: 11.5, color: AppColors.textSecondary),
+                        fontSize: 10.8, color: AppColors.textSecondary),
                   ),
                 )
               else ...[
@@ -245,7 +245,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
                     _summaryChip('Ujian mendatang', '$upcomingExams'),
                   ],
                 ),
-                const SizedBox(height: 11),
+                const SizedBox(height: 9),
                 // Grafik kehadiran per status
                 _card(
                   child: Column(
@@ -253,7 +253,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
                     children: [
                       _title(Icons.fact_check_rounded, 'Kehadiran',
                           total == 0 ? '' : '$pct% hadir dari $total catatan'),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       if (total == 0)
                         _emptyText('Belum ada catatan kehadiran dari server.')
                       else ...[
@@ -283,16 +283,16 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
                             '${counts['Alpa']}'),
                       ],
                       if (perMonth.isNotEmpty) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         const Text(
                           'Hadir per bulan',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 10.8,
                             fontWeight: FontWeight.w900,
                             color: AppColors.emeraldDark,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 7),
                         for (final e in perMonth.entries)
                           _bar(
                             e.key,
@@ -307,7 +307,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 11),
+                const SizedBox(height: 9),
                 // Grafik nilai per mata pelajaran
                 _card(
                   child: Column(
@@ -319,7 +319,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
                           gradeBars.isEmpty
                               ? ''
                               : 'rata-rata ${(gradeBars.map((b) => b.$2).reduce((a, b) => a + b) / gradeBars.length).toStringAsFixed(1).replaceAll('.', ',')}'),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       if (gradeBars.isEmpty)
                         _emptyText(
                             'Belum ada nilai. Grafik muncul setelah nilai masuk dari guru.')
@@ -352,7 +352,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
             Text(
               value,
               style: const TextStyle(
-                fontSize: 16,
+                fontSize: 15,
                 fontWeight: FontWeight.w900,
                 color: AppColors.emeraldDeep,
               ),
@@ -363,7 +363,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 10,
+                fontSize: 9.5,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textSecondary,
               ),
@@ -395,7 +395,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
           child: Text(
             text,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: FontWeight.w900,
               color: AppColors.emeraldDark,
             ),
@@ -405,7 +405,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
           Text(
             sub,
             style: const TextStyle(
-              fontSize: 10.5,
+              fontSize: 9.8,
               fontWeight: FontWeight.w800,
               color: AppColors.goldDark,
             ),
@@ -418,7 +418,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
     return Text(
       text,
       style: const TextStyle(
-        fontSize: 11.5,
+        fontSize: 10.8,
         height: 1.45,
         color: AppColors.textSecondary,
       ),
@@ -440,7 +440,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 10.3,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
@@ -475,7 +475,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
               valueLabel,
               textAlign: TextAlign.right,
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 10.3,
                 fontWeight: FontWeight.w900,
                 color: AppColors.emeraldDark,
               ),

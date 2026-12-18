@@ -18,7 +18,7 @@ class DocumentsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'Dokumen',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
         ),
       ),
       body: ResponsiveContent(
@@ -26,7 +26,7 @@ class DocumentsScreen extends StatelessWidget {
           padding: AppResponsive.pagePadding(context, bottom: 24),
           children: [
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
@@ -44,7 +44,7 @@ class DocumentsScreen extends StatelessWidget {
                         child: Text(
                           'Dokumen dari sekolah',
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: FontWeight.w900,
                             color: AppColors.emeraldDark,
                           ),
@@ -58,7 +58,7 @@ class DocumentsScreen extends StatelessWidget {
                     'Bila sekolah sudah mengunggah dokumen untukmu, '
                     'dokumen itu akan tampil di sini.',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 10.8,
                       height: 1.45,
                       color: AppColors.textSecondary,
                     ),
@@ -66,13 +66,13 @@ class DocumentsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             InkWell(
               onTap: () => DigitalCardModal.show(context),
               borderRadius: BorderRadius.circular(18),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 64),
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [AppColors.emeraldDark, AppColors.emeraldMain],
@@ -95,7 +95,7 @@ class DocumentsScreen extends StatelessWidget {
                             'Kartu Pelajar Digital',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 13,
+                              fontSize: 12,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
@@ -104,7 +104,7 @@ class DocumentsScreen extends StatelessWidget {
                             'Dokumen yang sudah tersedia • buka & unduh PNG HD',
                             style: TextStyle(
                               color: Colors.white70,
-                              fontSize: 11,
+                              fontSize: 10.3,
                             ),
                           ),
                         ],

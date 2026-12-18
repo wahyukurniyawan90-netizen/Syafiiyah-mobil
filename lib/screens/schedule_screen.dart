@@ -130,17 +130,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             Text(
                 _isTeacher ? 'Jadwal Mengajar 1 Minggu' : 'Jadwal KBM 1 Minggu',
                 style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             if (_isTeacher)
               const Text(
                 'Jadwal pribadi Anda',
-                style: TextStyle(fontSize: 11.3, color: AppColors.goldLight),
+                style: TextStyle(fontSize: 10.6, color: AppColors.goldLight),
               )
             else if (_className != null && _className!.isNotEmpty)
               Text(
                 'Kelas $_className',
                 style:
-                    const TextStyle(fontSize: 11.3, color: AppColors.goldLight),
+                    const TextStyle(fontSize: 10.6, color: AppColors.goldLight),
               ),
           ],
         ),
@@ -166,7 +166,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     padding: const EdgeInsets.only(right: 8),
                     child: InkWell(
                       onTap: () => setState(() => _selectedDayId = id),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(18),
                       child: Container(
                         constraints: const BoxConstraints(minHeight: 48),
                         padding: const EdgeInsets.symmetric(
@@ -177,7 +177,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           color: active
                               ? AppColors.goldLight
                               : Colors.white.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(18),
                           border: Border.all(
                             color: active
                                 ? AppColors.goldMain
@@ -227,7 +227,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             padding: const EdgeInsets.all(24),
                             children: [
                               Text(_error!, textAlign: TextAlign.center),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               Center(
                                 child: ElevatedButton(
                                     onPressed: _load,
@@ -239,10 +239,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             ? ListView(
                                 padding: const EdgeInsets.all(32),
                                 children: [
-                                  SizedBox(height: 48),
+                                  SizedBox(height: 46),
                                   Icon(Icons.event_available_rounded,
                                       size: 54, color: AppColors.textMuted),
-                                  SizedBox(height: 12),
+                                  SizedBox(height: 10),
                                   Text(
                                     _isTeacher
                                         ? 'Tidak ada jadwal mengajar pada hari ini.'
@@ -250,7 +250,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                         color: AppColors.textSecondary,
-                                        fontSize: 14),
+                                        fontSize: 13),
                                   ),
                                 ],
                               )
@@ -258,7 +258,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                 padding: AppResponsive.pagePadding(context),
                                 itemCount: items.length,
                                 separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 10),
+                                    const SizedBox(height: 8),
                                 itemBuilder: (_, i) {
                                   final item = Map<String, dynamic>.from(
                                       items[i] as Map);
@@ -290,7 +290,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                           : '';
 
                                   return Container(
-                                    padding: const EdgeInsets.all(14),
+                                    padding: const EdgeInsets.all(9),
                                     decoration: BoxDecoration(
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(18),
@@ -322,7 +322,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                               Text(
                                                 jamKe,
                                                 style: const TextStyle(
-                                                  fontSize: 16,
+                                                  fontSize: 15,
                                                   fontWeight: FontWeight.w900,
                                                   color: AppColors.emeraldDeep,
                                                 ),
@@ -341,7 +341,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
-                                                  fontSize: 13.5,
+                                                  fontSize: 12.5,
                                                   fontWeight: FontWeight.w800,
                                                   color: AppColors.textPrimary,
                                                 ),
@@ -358,7 +358,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: const TextStyle(
-                                                    fontSize: 11.3,
+                                                    fontSize: 10.6,
                                                     color:
                                                         AppColors.textSecondary,
                                                   ),
@@ -369,7 +369,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                                 Text(
                                                   waktu,
                                                   style: const TextStyle(
-                                                    fontSize: 10.8,
+                                                    fontSize: 10.1,
                                                     fontWeight: FontWeight.w700,
                                                     color:
                                                         AppColors.emeraldMain,

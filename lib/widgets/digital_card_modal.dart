@@ -446,6 +446,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                       color: Colors.white,
                                       fontFamily: 'serif',
                                       fontSize: 9.4,
+                                      height: 1.15,
                                       fontWeight: FontWeight.w900,
                                       letterSpacing: 0.3,
                                     ),
@@ -459,6 +460,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11.2,
+                                height: 1.15,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.3,
                               ),
@@ -472,7 +474,9 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  color: Colors.white70, fontSize: 5.9),
+                                  color: Colors.white70,
+                                  fontSize: 5.9,
+                                  height: 1.15),
                             ),
                             const SizedBox(height: 0.5),
                             Text(
@@ -485,6 +489,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                                 color:
                                     AppColors.goldLight.withValues(alpha: 0.85),
                                 fontSize: 5.7,
+                                height: 1.15,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.3,
                               ),
@@ -536,138 +541,146 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 5, 12, 4),
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 3),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Column(
-                          children: [
-                            // Foto berbingkai emas gradasi.
-                            Container(
-                              padding: const EdgeInsets.all(2.5),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    AppColors.goldLight,
-                                    AppColors.goldMain,
+                        // FittedBox scaleDown: kolom kiri tidak akan pernah
+                        // overflow walau metrik font HP lebih tinggi.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.topCenter,
+                          child: Column(
+                            children: [
+                              // Foto berbingkai emas gradasi.
+                              Container(
+                                padding: const EdgeInsets.all(2.5),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      AppColors.goldLight,
+                                      AppColors.goldMain,
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(11),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.goldMain
+                                          .withValues(alpha: 0.40),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
                                   ],
                                 ),
-                                borderRadius: BorderRadius.circular(11),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.goldMain
-                                        .withValues(alpha: 0.40),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 3),
+                                child: Container(
+                                  width: 63,
+                                  height: 80,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFDC2626),
+                                    borderRadius: BorderRadius.circular(8.5),
                                   ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: photoUrl.isNotEmpty
+                                      ? Image.network(
+                                          photoUrl,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(
+                                            Icons.person,
+                                            color: Colors.white,
+                                            size: 42,
+                                          ),
+                                        )
+                                      : const Icon(Icons.person,
+                                          color: Colors.white, size: 42),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                width: 73,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: AppColors.emeraldSoft,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: AppColors.goldMain
+                                        .withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                child: Text(
+                                  (c['validity'] ?? 'Berlaku selama siswa')
+                                      .toString(),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 6.5,
+                                    height: 1.15,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.emeraldDeep,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                width: 73,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 3),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      AppColors.emeraldMain,
+                                      AppColors.emeraldLight,
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: AppColors.goldMain
+                                        .withValues(alpha: 0.65),
+                                  ),
+                                ),
+                                child: Text(
+                                  (c['status'] ?? 'SANTRI AKTIF').toString(),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 6.3,
+                                    height: 1.15,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.4,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                      width: 22,
+                                      height: 1.1,
+                                      color: AppColors.goldMain
+                                          .withValues(alpha: 0.55)),
+                                  const SizedBox(width: 5),
+                                  Transform.rotate(
+                                    angle: 0.785,
+                                    child: Container(
+                                        width: 5,
+                                        height: 5,
+                                        color: AppColors.goldMain),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Container(
+                                      width: 22,
+                                      height: 1.1,
+                                      color: AppColors.goldMain
+                                          .withValues(alpha: 0.55)),
                                 ],
                               ),
-                              child: Container(
-                                width: 63,
-                                height: 80,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDC2626),
-                                  borderRadius: BorderRadius.circular(8.5),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: photoUrl.isNotEmpty
-                                    ? Image.network(
-                                        photoUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) =>
-                                            const Icon(
-                                          Icons.person,
-                                          color: Colors.white,
-                                          size: 42,
-                                        ),
-                                      )
-                                    : const Icon(Icons.person,
-                                        color: Colors.white, size: 42),
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Container(
-                              width: 73,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 3.5),
-                              decoration: BoxDecoration(
-                                color: AppColors.emeraldSoft,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: AppColors.goldMain
-                                      .withValues(alpha: 0.55),
-                                ),
-                              ),
-                              child: Text(
-                                (c['validity'] ?? 'Berlaku selama siswa')
-                                    .toString(),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 6.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.emeraldDeep,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Container(
-                              width: 73,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 3.5),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    AppColors.emeraldMain,
-                                    AppColors.emeraldLight,
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: AppColors.goldMain
-                                      .withValues(alpha: 0.65),
-                                ),
-                              ),
-                              child: Text(
-                                (c['status'] ?? 'SANTRI AKTIF').toString(),
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 6.3,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.4,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 9),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                    width: 22,
-                                    height: 1.1,
-                                    color: AppColors.goldMain
-                                        .withValues(alpha: 0.55)),
-                                const SizedBox(width: 5),
-                                Transform.rotate(
-                                  angle: 0.785,
-                                  child: Container(
-                                      width: 5,
-                                      height: 5,
-                                      color: AppColors.goldMain),
-                                ),
-                                const SizedBox(width: 5),
-                                Container(
-                                    width: 22,
-                                    height: 1.1,
-                                    color: AppColors.goldMain
-                                        .withValues(alpha: 0.55)),
-                              ],
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -683,108 +696,121 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                               _row('KEAHLIAN',
                                   (c['major_name'] ?? 'TKJ').toString(),
                                   color: AppColors.emeraldMain, bold: true),
-                              const Spacer(),
+                              const SizedBox(height: 2),
                               // Blok tanda tangan di pojok kanan bawah,
                               // isinya RATA TENGAH satu sumbu (permintaan
                               // Sandi): tanggal, Kepala Sekolah, QR, nama
                               // kepala sekolah di bawah QR, keterangan.
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: SizedBox(
-                                  // Lebar dipersempit agar sumbu tengah
-                                  // blok (QR + tanda tangan) bergeser
-                                  // sedikit ke kanan, tepi kanan tetap
-                                  // aman dari pinggir kartu.
-                                  width: 136,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        (c['issue_date'] ??
-                                                'Sumenep, 14 Juli 2026')
-                                            .toString(),
-                                        textAlign: TextAlign.center,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            fontSize: 7.2,
-                                            height: 1.1,
-                                            color: AppColors.textSecondary),
-                                      ),
-                                      const Text(
-                                        'Kepala Sekolah',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                            fontSize: 7.2,
-                                            height: 1.1,
-                                            color: AppColors.textSecondary),
-                                      ),
-                                      const SizedBox(height: 1.5),
-                                      Container(
-                                        padding: const EdgeInsets.all(5),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius:
-                                              BorderRadius.circular(9),
-                                          border: Border.all(
-                                            color: AppColors.goldMain,
-                                            width: 1.4,
+                              // Flexible+FittedBox: blok QR/TTD menyusut
+                              // halus bila ruang kurang (metrik font
+                              // Android lebih tinggi) — tidak overflow.
+                              Flexible(
+                                child: Align(
+                                  alignment: Alignment.bottomRight,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.bottomCenter,
+                                    child: SizedBox(
+                                      // Lebar dipersempit agar sumbu tengah
+                                      // blok (QR + tanda tangan) bergeser
+                                      // sedikit ke kanan, tepi kanan tetap
+                                      // aman dari pinggir kartu.
+                                      width: 136,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            (c['issue_date'] ??
+                                                    'Sumenep, 14 Juli 2026')
+                                                .toString(),
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 7.2,
+                                                height: 1.1,
+                                                color: AppColors.textSecondary),
                                           ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: AppColors.goldMain
-                                                  .withValues(alpha: 0.30),
-                                              blurRadius: 7,
-                                              offset: const Offset(0, 3),
+                                          const Text(
+                                            'Kepala Sekolah',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                                fontSize: 7.2,
+                                                height: 1.1,
+                                                color: AppColors.textSecondary),
+                                          ),
+                                          const SizedBox(height: 1),
+                                          Container(
+                                            padding: const EdgeInsets.all(4),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(9),
+                                              border: Border.all(
+                                                color: AppColors.goldMain,
+                                                width: 1.4,
+                                              ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: AppColors.goldMain
+                                                      .withValues(alpha: 0.30),
+                                                  blurRadius: 7,
+                                                  offset: const Offset(0, 3),
+                                                ),
+                                              ],
                                             ),
-                                          ],
-                                        ),
-                                        child: QrImageView(
-                                          data: verifyUrl,
-                                          size: 45,
-                                          padding: EdgeInsets.zero,
-                                        ),
+                                            child: QrImageView(
+                                              data: verifyUrl,
+                                              size: 45,
+                                              padding: EdgeInsets.zero,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 0.5),
+                                          const Text(
+                                            'Scan untuk verifikasi',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 6.2,
+                                              height: 1.1,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppColors.emeraldDeep,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 0.5),
+                                          Text(
+                                            (c['principal_name'] ??
+                                                    'NUR JAMIK, S.Pd')
+                                                .toString(),
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 8.2,
+                                              height: 1.15,
+                                              fontWeight: FontWeight.w900,
+                                              color: AppColors.emeraldDark,
+                                              decoration:
+                                                  TextDecoration.underline,
+                                              decorationColor:
+                                                  AppColors.goldMain,
+                                              decorationThickness: 1.6,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 0.5),
+                                          const Text(
+                                            'Ditandatangani secara elektronik',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 5.8,
+                                              height: 1.15,
+                                              fontStyle: FontStyle.italic,
+                                              color: AppColors.emeraldMain,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      const SizedBox(height: 1),
-                                      const Text(
-                                        'Scan untuk verifikasi',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 6.2,
-                                          height: 1.1,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.emeraldDeep,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 1),
-                                      Text(
-                                        (c['principal_name'] ??
-                                                'NUR JAMIK, S.Pd')
-                                            .toString(),
-                                        textAlign: TextAlign.center,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 8.2,
-                                          fontWeight: FontWeight.w900,
-                                          color: AppColors.emeraldDark,
-                                          decoration: TextDecoration.underline,
-                                          decorationColor: AppColors.goldMain,
-                                          decorationThickness: 1.6,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 1),
-                                      const Text(
-                                        'Ditandatangani secara elektronik',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 5.8,
-                                          fontStyle: FontStyle.italic,
-                                          color: AppColors.emeraldMain,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -841,7 +867,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                 ),
                 Padding(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   child: Row(
                     children: [
                       _logoBadge('assets/images/logo-smk-salafiyah.png'),
@@ -911,7 +937,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -957,7 +983,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                               ),
                             ],
                           ),
-                          if (i < rules.length - 1) const SizedBox(height: 4.5),
+                          if (i < rules.length - 1) const SizedBox(height: 3.5),
                         ],
                         const Spacer(),
                         Container(
@@ -1021,7 +1047,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
   Widget _row(String label, String value,
       {bool bold = false, bool big = false, Color? color}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 0.9),
+      padding: const EdgeInsets.only(bottom: 0.6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1033,6 +1059,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                 label,
                 style: const TextStyle(
                   fontSize: 7.0,
+                  height: 1.15,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 0.5,
                   color: AppColors.goldDark,
@@ -1041,7 +1068,8 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
             ),
           ),
           const Text(': ',
-              style: TextStyle(fontSize: 8.5, color: AppColors.goldDark)),
+              style: TextStyle(
+                  fontSize: 8.5, height: 1.15, color: AppColors.goldDark)),
           Expanded(
             child: Text(
               value,
@@ -1051,7 +1079,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                 fontSize: big ? 9.6 : 8.1,
                 fontWeight: bold ? FontWeight.w900 : FontWeight.w600,
                 color: color ?? AppColors.textPrimary,
-                height: 1.22,
+                height: 1.15,
               ),
             ),
           ),

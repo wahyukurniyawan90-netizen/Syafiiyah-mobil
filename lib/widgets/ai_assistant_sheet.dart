@@ -59,7 +59,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
       isUser: false,
       text: _isStudent
           ? 'Assalamu\'alaikum **$_userName**!\n\nSaya **Safiyah AI Santri (Tutor 24/7)** siap membimbing kamu:\n- Memahami konsep pelajaran TKJ & umum\n- Strategi mengerjakan PR & tugas mandiri\n- Latihan soal dan persiapan ujian CBT\n\nKetik pertanyaanmu atau pilih tombol cepat di atas!'
-          : 'Assalamu\'alaikum Wr. Wb. Pak/Bu **$_userName**!\n\nSaya **Syafiiyah AI Guru (Didukung Google Gemini Pro)** siap membantu Bapak/Ibu dalam:\n- **Pembuatan Presentasi PPT Interaktif**\n- **Penyusunan Bank Soal CBT & Kunci Jawaban Lengkap**\n- **Modul Ajar Kurikulum Merdeka & Administrasi KBM**\n\nSilakan ketik materi atau klik menu cepat di bawah!',
+          : 'Assalamu\'alaikum Wr. Wb. Pak/Bu **$_userName**!\n\nSaya **Syafiiyah AI Guru** siap membantu Bapak/Ibu dalam:\n- **Pembuatan Presentasi PPT Interaktif**\n- **Penyusunan Bank Soal CBT & Kunci Jawaban Lengkap**\n- **Modul Ajar Kurikulum Merdeka & Administrasi KBM**\n\nSilakan ketik materi atau klik menu cepat di bawah!',
     ));
     if (widget.initialPrompt != null &&
         widget.initialPrompt!.trim().isNotEmpty) {
@@ -101,7 +101,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
       if (!mounted) return;
       setState(() {
         _messages.add(_ChatMessage(
-          text: 'Terjadi kendala koneksi AI: $e',
+          text: _friendlyError(e),
           isUser: false,
         ));
       });
@@ -111,6 +111,21 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
         _scrollToBottom();
       }
     }
+  }
+
+  String _friendlyError(Object e) {
+    if (e is ApiException) {
+      if (e.statusCode == 401 || e.statusCode == 403) {
+        return 'Sesi Anda berakhir. Silakan masuk kembali, lalu coba lagi.';
+      }
+      if (e.statusCode == 429) {
+        return 'AI sedang ramai dipakai. Tunggu sebentar, lalu coba lagi.';
+      }
+      if (e.statusCode >= 500) {
+        return 'Server AI sedang bermasalah. Coba lagi beberapa saat lagi.';
+      }
+    }
+    return 'Maaf, AI belum bisa menjawab. Periksa koneksi internet, lalu coba lagi.';
   }
 
   void _scrollToBottom() {
@@ -140,7 +155,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
           ),
           child: Column(
             children: [
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Container(
                 width: 44,
                 height: 4,
@@ -149,17 +164,17 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [AppColors.emeraldDark, AppColors.emeraldMain],
                     ),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(18),
                   ),
                   child: Row(
                     children: [
@@ -195,7 +210,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w800,
-                                      fontSize: 15,
+                                      fontSize: 14,
                                     ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -208,18 +223,18 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                                     color: _isStudent
                                         ? AppColors.goldLight
                                         : const Color(0xFF9333EA),
-                                    borderRadius: BorderRadius.circular(20),
+                                    borderRadius: BorderRadius.circular(18),
                                   ),
                                   child: Text(
                                     _isStudent
                                         ? 'TUTOR 24/7'
-                                        : 'GEMINI PRO AKTIF',
+                                        : 'AI AKTIF',
                                     style: TextStyle(
                                       color: _isStudent
                                           ? AppColors.emeraldDark
                                           : Colors.white,
                                       fontWeight: FontWeight.w800,
-                                      fontSize: 9.5,
+                                      fontSize: 9,
                                     ),
                                   ),
                                 ),
@@ -229,10 +244,10 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                             Text(
                               _isStudent
                                   ? 'Asisten Belajar Cerdas • $_userName'
-                                  : 'Didukung Google Gemini SMK Salafiyah Syafi\'iyah',
+                                  : 'Asisten AI SMK Salafiyah Syafi\'iyah',
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.82),
-                                fontSize: 11.5,
+                                fontSize: 10.8,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -248,7 +263,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               SizedBox(
                 height: 38,
                 child: ListView.separated(
@@ -262,11 +277,11 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                       backgroundColor: Colors.white,
                       side: const BorderSide(color: AppColors.borderLight),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20)),
+                          borderRadius: BorderRadius.circular(18)),
                       label: Text(
                         prompt,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: AppColors.emeraldDeep,
                         ),
@@ -276,7 +291,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                   },
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 7),
               Expanded(
                 child: ListView.builder(
                   controller: _scrollController,
@@ -311,7 +326,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                               Text(
                                 'Sedang menyiapkan jawaban...',
                                 style: TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 12,
                                     color: AppColors.textSecondary),
                               ),
                             ],
@@ -335,7 +350,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                             msg.text,
                             style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 13.5,
+                                fontSize: 12.5,
                                 height: 1.4),
                           ),
                         ),
@@ -343,7 +358,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                     }
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12, right: 16),
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
@@ -362,7 +377,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                                     ? 'Safiyah AI Santri'
                                     : 'Syafiiyah AI Guru',
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.emeraldDeep,
                                 ),
@@ -385,13 +400,13 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 7),
                           MarkdownBody(
                             data: msg.text,
                             selectable: true,
                             styleSheet: MarkdownStyleSheet(
                               p: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 12.5,
                                 height: 1.48,
                                 color: AppColors.textPrimary,
                               ),
@@ -425,13 +440,13 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                               ? 'Tanyakan materi, PR, atau latihan CBT...'
                               : 'Tanyakan materi, slide PPT, atau modul ajar...',
                           hintStyle: const TextStyle(
-                              fontSize: 13.5, color: AppColors.textMuted),
+                              fontSize: 12.5, color: AppColors.textMuted),
                           filled: true,
                           fillColor: AppColors.surfaceBg,
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 12),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(18),
                             borderSide: BorderSide.none,
                           ),
                         ),

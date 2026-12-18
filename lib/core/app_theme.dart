@@ -36,7 +36,8 @@ class AppTheme {
     );
 
     return base.copyWith(
-      textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme),
+      textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme)
+          .apply(fontSizeFactor: 0.93),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.emeraldDeep,
         foregroundColor: Colors.white,
@@ -47,7 +48,7 @@ class AppTheme {
         color: AppColors.cardWhite,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: AppColors.borderLight, width: 0.8),
         ),
       ),
@@ -68,10 +69,21 @@ class AppTheme {
               const BorderSide(color: AppColors.emeraldDeep, width: 1.5),
         ),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
     );
   }
+}
+
+/// Pola kompak bersama semua halaman (permintaan Sandi: tampilan lebih
+/// kecil dan rapi, tidak banyak gap/kosong). Font dasar turun ~1pt lewat
+/// textTheme 0.93 + ukuran eksplisit halaman, padding kartu 10-13,
+/// jarak antarbagian 8-10, ubin layanan ramping. Target sentuh tetap
+/// minimal 48dp dan textScaler HP besar tetap dibatasi wajar.
+class AppCompact {
+  static const double cardPadding = 12;
+  static const double sectionGap = 9;
+  static const double tileIcon = 38;
 }
 
 /// Pola responsif bersama semua halaman (lihat AGENTS.md).
@@ -87,13 +99,13 @@ class AppResponsive {
   static double horizontalPadding(BuildContext context) {
     final w = widthOf(context);
     if (w < 360) return 12;
-    if (w < 600) return 16;
-    return 24;
+    if (w < 600) return 14;
+    return 20;
   }
 
   static EdgeInsets pagePadding(
     BuildContext context, {
-    double top = 16,
+    double top = 12,
     double bottom = 110,
   }) {
     final h = horizontalPadding(context);
@@ -170,7 +182,7 @@ class IslamicHeaderClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final path = Path();
-    final baseH = size.height - 22;
+    final baseH = size.height - 4;
     path.lineTo(0, baseH - 12);
     path.quadraticBezierTo(0, baseH, 24, baseH);
     path.lineTo(size.width * 0.36, baseH);

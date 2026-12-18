@@ -448,7 +448,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               Text(
                 value,
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: 18,
                   fontWeight: FontWeight.w900,
                   color: fg,
                 ),
@@ -458,7 +458,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 label,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 9.5,
+                  fontSize: 9,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
                   height: 1.2,
@@ -490,7 +490,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
+        style: const TextStyle(fontSize: 9.8, fontWeight: FontWeight.w800),
       ),
     );
   }
@@ -559,7 +559,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 9.5,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
               height: 1.15,
@@ -574,7 +574,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(9),
         decoration: BoxDecoration(
           color: const Color(0xFFFEF2F2),
           borderRadius: BorderRadius.circular(14),
@@ -582,7 +582,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ),
         child: Text(
           msg,
-          style: const TextStyle(color: Color(0xFF991B1B), fontSize: 11.3),
+          style: const TextStyle(color: Color(0xFF991B1B), fontSize: 10.6),
         ),
       ),
     );
@@ -615,11 +615,11 @@ class _PressScaleState extends State<_PressScale> {
         curve: Curves.easeOut,
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: widget.onTap,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(18),
             child: widget.child,
           ),
         ),

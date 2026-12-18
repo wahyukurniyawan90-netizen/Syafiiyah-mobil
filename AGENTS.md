@@ -25,6 +25,19 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
 - Menu cepat dan baris kartu harus menyesuaikan: di layar sempit boleh
   menjadi 2 kolom / bertumpuk, di layar lebar sejajar.
 
+## Tampilan kompak — semua halaman
+
+- Tampilan wajib kompak dan rapi di semua halaman: font dasar kecil
+  (textTheme 0.93, ukuran eksplisit halaman sudah diturunkan ~1pt),
+  padding kartu 10–13dp, jarak antarbagian 8–10dp, header dashboard
+  ringkas, ubin Layanan ramping. Jangan membuat halaman baru yang
+  font/padding-nya besar sendiri; ikuti token `AppCompact` di
+  `lib/core/app_theme.dart`.
+- Kompak bukan berarti sempit: target sentuh tetap minimal 48dp,
+  tidak overflow di 320/412dp, dan textScaler HP besar tetap rapi.
+- Kartu pelajar dan halaman login punya aturan sendiri di bawah;
+  pola kompak halaman tidak mengubah keduanya tanpa perintah Sandi.
+
 ## Gaya tampilan premium
 
 - Warna utama hijau emerald + emas (lihat `AppColors` di

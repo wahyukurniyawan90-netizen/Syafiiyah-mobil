@@ -133,12 +133,12 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   ? ListView(
                       padding: const EdgeInsets.all(24),
                       children: [
-                        const SizedBox(height: 60),
+                        const SizedBox(height: 58),
                         const Icon(Icons.cloud_off_rounded,
                             size: 52, color: AppColors.textMuted),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Center(
                           child: ElevatedButton(
                               onPressed: _load,
@@ -150,18 +150,18 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                       ? ListView(
                           padding: const EdgeInsets.all(24),
                           children: [
-                            const SizedBox(height: 80),
+                            const SizedBox(height: 78),
                             const Icon(Icons.inbox_rounded,
                                 size: 56, color: AppColors.textMuted),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             Text(
                               'Belum ada data ${widget.title.toLowerCase()} saat ini.',
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                  color: AppColors.textSecondary, fontSize: 14),
+                                  color: AppColors.textSecondary, fontSize: 13),
                             ),
                             if (widget.type == AcademicModuleType.exams) ...[
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 14),
                               Center(
                                 child: ElevatedButton.icon(
                                   onPressed: _openWebPortal,
@@ -177,7 +177,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                               AppResponsive.pagePadding(context, bottom: 32),
                           itemCount: _items.length,
                           separatorBuilder: (_, __) =>
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                           itemBuilder: (_, i) => _buildItemCard(_items[i]),
                         ),
         ),
@@ -226,7 +226,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         (item['link_file'] ?? item['youtube'] ?? item['file_url'])?.toString();
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -255,7 +255,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 14,
+                    fontSize: 13,
                     color: AppColors.textPrimary,
                   ),
                 ),
@@ -266,7 +266,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 11.3, color: AppColors.textSecondary),
+                        fontSize: 10.6, color: AppColors.textSecondary),
                   ),
                 ],
                 if (item['nilai'] != null || item['akhir'] != null) ...[
@@ -274,14 +274,14 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   Text(
                     'Pengetahuan: ${item['nilai'] ?? '-'}  |  Akhir: ${item['akhir'] ?? '-'}',
                     style: const TextStyle(
-                      fontSize: 11.3,
+                      fontSize: 10.6,
                       fontWeight: FontWeight.w700,
                       color: AppColors.emeraldMain,
                     ),
                   ),
                 ],
                 if (link != null && link.startsWith('http')) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 7),
                   InkWell(
                     onTap: () => launchUrl(Uri.parse(link),
                         mode: LaunchMode.externalApplication),
@@ -291,7 +291,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                       child: const Text(
                         'Buka Tautan Materi →',
                         style: TextStyle(
-                          fontSize: 11.3,
+                          fontSize: 10.6,
                           fontWeight: FontWeight.w700,
                           color: AppColors.emeraldMain,
                         ),
@@ -309,7 +309,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: AppColors.goldSoft,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: AppColors.goldLight),
                 ),
                 child: Text(
@@ -318,7 +318,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 9.8,
                     fontWeight: FontWeight.w800,
                     color: AppColors.goldDark,
                   ),

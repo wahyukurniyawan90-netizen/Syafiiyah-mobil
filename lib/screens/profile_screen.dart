@@ -63,15 +63,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(13),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
                 'Ubah Foto Profil',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               ListTile(
                 leading: const Icon(Icons.camera_alt_rounded,
                     color: AppColors.emeraldDeep),
@@ -112,7 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               obscureText: true,
               decoration: const InputDecoration(labelText: 'Kata Sandi Lama'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             TextField(
               controller: newCtrl,
               obscureText: true,
@@ -233,7 +233,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               initials,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 22,
+                fontSize: 21,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 0.5,
               ),
@@ -259,7 +259,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: AppResponsive.pagePadding(context),
           children: [
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(15),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [AppColors.emeraldDark, AppColors.emeraldMain],
@@ -344,7 +344,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 17,
+                            fontSize: 16,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -354,13 +354,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              color: AppColors.goldLight, fontSize: 11.8),
+                              color: AppColors.goldLight, fontSize: 11.1),
                         ),
                         const SizedBox(height: 2),
                         const Text(
                           'Ketuk foto untuk ganti foto profil',
                           style:
-                              TextStyle(color: Colors.white70, fontSize: 10.5),
+                              TextStyle(color: Colors.white70, fontSize: 9.8),
                         ),
                       ],
                     ),
@@ -368,7 +368,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             if (role == 'siswa') ...[
               _menuTile(
                 icon: Icons.qr_code_scanner_rounded,
@@ -413,7 +413,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               subtitle: 'Versi terpasang: $_versionLabel (Golden Edition)',
               onTap: _checkUpdate,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
@@ -463,8 +463,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           title: Text(title,
               style:
-                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          subtitle: Text(subtitle, style: const TextStyle(fontSize: 11.3)),
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          subtitle: Text(subtitle, style: const TextStyle(fontSize: 10.6)),
           trailing: const Icon(Icons.chevron_right_rounded,
               color: AppColors.textMuted),
           onTap: onTap,
