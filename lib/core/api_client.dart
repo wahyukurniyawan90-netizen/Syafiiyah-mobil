@@ -523,6 +523,34 @@ class ApiClient {
     throw ApiException(msg, statusCode: res.statusCode);
   }
 
+  /// Edit data diri yang boleh diubah pengguna sendiri (email, no HP).
+  /// API `POST /profile` diminta di API_REQUEST.md bagian 6; sampai
+  /// server menyediakannya, panggilan ini gagal jujur dan aplikasi
+  /// menampilkan bahwa data belum tersimpan (bukan pura-pura berhasil).
+  /// Field resmi sekolah (nama, NIP, kode guru, kelas, NIS) TIDAK
+  /// dikirim dari aplikasi.
+  Future<Map<String, dynamic>> updateProfile({
+    required String email,
+    required String phone,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/profile',
+      body: {'email': email.trim(), 'phone': phone.trim()},
+    );
+    if (data is Map) {
+      final map = Map<String, dynamic>.from(data);
+      // Server boleh membalas objek user lengkap atau hanya field berubah.
+      if (map.containsKey('username') || map.containsKey('role')) {
+        _cachedUser = map;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_kUserJson, jsonEncode(map));
+        return map;
+      }
+    }
+    return fetchMe();
+  }
+
   // ---- API baru dari Sandi (terverifikasi hidup 2026-12-18) ----
 
   Future<List<dynamic>> getStudentDocuments() async {

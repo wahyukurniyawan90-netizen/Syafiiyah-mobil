@@ -502,6 +502,50 @@ dihitung server per siswa yang login.
 
 ---
 
+## 6. Edit data diri sendiri (`POST /profile`) — belum ada
+
+Dicek 2026-12-18: aplikasi baru punya ganti foto
+(`POST /profile/photo`) dan ganti kata sandi
+(`POST /auth/credentials`); edit data diri lain belum ada API-nya.
+Form **Edit Data Diri** di halaman Profil sudah siap dan langsung
+memanggil endpoint ini; sebelum API-nya dibuat, aplikasi
+menampilkan pesan jujur bahwa perubahan belum tersimpan.
+
+Hanya field yang boleh diubah pengguna sendiri:
+
+### `POST /profile`
+
+Request (identitas dari token, bukan id kiriman):
+
+```json
+{
+  "email": "guru.contoh@email.com",
+  "phone": "081234567890"
+}
+```
+
+Aturan:
+
+- `email`: boleh kosong/`null`, kalau diisi format email valid,
+  unik antar pengguna (kalau dipakai akun lain → 422).
+- `phone`: boleh kosong/`null`, 9–15 angka (boleh diawali `+62`).
+- Field resmi sekolah **tidak boleh** bisa diubah lewat endpoint
+  ini walaupun dikirim: nama, username, peran, kode guru, NIP,
+  status kepegawaian, wali kelas, kelas, NIS/NISN. Abaikan atau
+  balas 422; mengubahnya hanya lewat admin.
+- Berlaku semua peran login (siswa, guru, kepala sekolah, admin);
+  simpan ke tabel yang sama dengan yang dibaca `/auth/me`
+  (`teacher.email`/`teacher.phone` atau `user.email`/`user.phone`)
+  supaya sesudah simpan, `/auth/me` langsung menampilkan nilai baru.
+- Catat audit siapa mengubah + kapan (tanpa mencatat kata sandi).
+
+Response 200: objek user lengkap sama bentuknya dengan
+`GET /auth/me` (aplikasi langsung memakainya), atau minimal
+`data: {"email": "...", "phone": "..."}` — aplikasi akan
+mengambil ulang `/auth/me` sesudahnya.
+
+---
+
 ## Checklist tes tiap API baru
 
 - [ ] Tanpa token → 401 JSON

@@ -1,15 +1,32 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/biometric_service.dart';
+import '../core/reminder_service.dart';
+import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
+import 'academic_module_screen.dart';
+import 'api_features_screen.dart';
 import 'cbt_webview_screen.dart';
+import 'documents_screen.dart';
+import 'learning_report_screen.dart';
 import 'login_screen.dart';
+import 'notifications_screen.dart';
 import 'qr_attendance_screen.dart';
+import 'schedule_screen.dart';
 
+/// Profil & Akun — kompak, menu berkelompok, semua berfungsi data asli.
+/// Guru: data diri (kode/NIP/status/wali), jadwal mengajar, ruang
+/// mengajar/jurnal, piket, titip KBM, materi, bank soal, laporan kelas,
+/// izin siswa, agenda. Siswa: kartu pelajar, scan QR, dokumen, SPP,
+/// perizinan, laporan pembelajaran. Semua peran: foto, kata sandi,
+/// sidik jari/Face ID, notifikasi + bunyi kustom, portal CBT, AI,
+/// tentang/versi, keluar.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -20,6 +37,13 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   String _versionLabel = 'v2.5.0';
   bool _uploadingPhoto = false;
+  bool _biometricOn = false;
+  bool _reminderOn = true;
+  bool _soundOn = true;
+  int _minutesBefore = 15;
+
+  String get _username =>
+      (ApiClient.instance.currentUser?['username'] ?? '').toString();
 
   @override
   void initState() {
@@ -27,6 +51,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ApiClient.instance.getAppVersionString().then((v) {
       if (mounted) setState(() => _versionLabel = 'v$v');
     });
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final bio = await BiometricService.isEnabledFor(_username);
+    final rem = await ReminderService.isEnabled();
+    final sound = await ReminderService.soundEnabled();
+    final minutes = await ReminderService.minutesBefore();
+    if (!mounted) return;
+    setState(() {
+      _biometricOn = bio;
+      _reminderOn = rem;
+      _soundOn = sound;
+      _minutesBefore = minutes;
+    });
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _toggleBiometric(bool value) async {
+    if (!value) {
+      await BiometricService.setEnabledFor(_username, false);
+      if (mounted) setState(() => _biometricOn = false);
+      _snack('Kunci sidik jari dimatikan');
+      return;
+    }
+    if (kIsWeb) {
+      _snack('Sidik jari/Face ID hanya bisa di HP Android/iPhone, bukan web');
+      return;
+    }
+    if (!await BiometricService.canUse()) {
+      _snack(
+          'HP ini belum punya sidik jari/wajah terdaftar. Daftarkan dulu di Pengaturan HP, lalu aktifkan di sini.');
+      return;
+    }
+    final ok = await BiometricService.authenticate(
+        'Tempelkan sidik jari untuk mengaktifkan kunci aplikasi');
+    if (!ok) {
+      _snack('Sidik jari belum cocok, kunci belum diaktifkan');
+      return;
+    }
+    await BiometricService.setEnabledFor(_username, true);
+    if (mounted) setState(() => _biometricOn = true);
+    _snack(
+        'Kunci sidik jari aktif. Aplikasi dibuka lagi akan minta sidik jari.');
+  }
+
+  Future<void> _testSound() async {
+    final ok = await ReminderService.showTest();
+    _snack(ok
+        ? 'Notifikasi tes dikirim, dengarkan bunyinya'
+        : 'Tes bunyi hanya bisa di HP, bukan web');
   }
 
   Future<void> _pickAndUploadPhoto(ImageSource source) async {
@@ -41,15 +120,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await ApiClient.instance.uploadProfilePhoto(picked.path);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Foto profil berhasil diperbarui!')),
-      );
+      _snack('Foto profil berhasil diperbarui!');
       setState(() {});
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
-      }
+      _snack('$e');
     } finally {
       if (mounted) setState(() => _uploadingPhoto = false);
     }
@@ -67,10 +141,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Ubah Foto Profil',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-              ),
+              const Text('Ubah Foto Profil',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               const SizedBox(height: 10),
               ListTile(
                 leading: const Icon(Icons.camera_alt_rounded,
@@ -136,16 +208,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           currentPassword: currentCtrl.text,
           newPassword: newCtrl.text,
         );
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Kata sandi berhasil diperbarui')),
-          );
-        }
+        _snack('Kata sandi berhasil diperbarui');
       } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('$e')));
-        }
+        _snack('$e');
       }
     }
     currentCtrl.dispose();
@@ -157,16 +222,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final currentBuild = await ApiClient.instance.getBuildNumber();
     if (!mounted) return;
     if (info == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal mengecek pembaruan ke server')),
-      );
+      _snack('Gagal mengecek pembaruan ke server');
       return;
     }
     final latestBuild =
         int.tryParse((info['latest_build'] ?? '0').toString()) ?? 0;
     final latestVer = (info['latest_version'] ?? '2.5.0').toString();
     final apkUrl = (info['apk_url'] ?? '').toString();
-
     if (latestBuild > currentBuild && apkUrl.isNotEmpty) {
       showDialog(
         context: context,
@@ -190,11 +252,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text('Aplikasi sudah versi terbaru ($_versionLabel)')),
-      );
+      _snack('Aplikasi sudah versi terbaru ($_versionLabel)');
     }
+  }
+
+  void _showAbout() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tentang Syafiiyah Mobile'),
+        content: Text(
+          'Aplikasi akademik SMK Salafiyah Syafi\'iyah & Pondok Pesantren '
+          'Salafiyah Syafi\'iyah Al-Fadly, Rubaru, Sumenep.\n\n'
+          'Versi terpasang: $_versionLabel (Golden Edition)\n'
+          'Server: cbt.smksalafiyahsyafiiyah.sch.id\n\n'
+          'Butuh bantuan? Hubungi admin sekolah lewat WhatsApp '
+          '081703372221 atau email info@smksalafiyahsyafiiyah.sch.id.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => launchUrl(
+              Uri.parse('https://wa.me/6281703372221'),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: const Text('WhatsApp Admin'),
+          ),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+        ],
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -206,7 +293,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Fallback foto profil: inisial nama di lingkaran gradasi emas-hijau.
+  void _open(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+  void _openModule(AcademicModuleType type, String title) =>
+      _open(AcademicModuleScreen(type: type, title: title));
+
   Widget _profileInitials(String name) {
     final words =
         name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
@@ -228,16 +320,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       alignment: Alignment.center,
       child: initials.isEmpty
-          ? const Icon(Icons.person_rounded, size: 34, color: Colors.white)
-          : Text(
-              initials,
+          ? const Icon(Icons.person_rounded, size: 28, color: Colors.white)
+          : Text(initials,
               style: const TextStyle(
-                color: Colors.white,
-                fontSize: 21,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
-              ),
-            ),
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900)),
     );
   }
 
@@ -245,26 +333,67 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final user = ApiClient.instance.currentUser ?? {};
     final role = ApiClient.instance.currentRole;
+    final isTeacher = role == 'guru';
     final name = (user['name'] ?? 'Pengguna').toString();
     final username = (user['username'] ?? '-').toString();
     final photoUrl = (user['photo_url'] ?? '').toString();
+    final teacher = user['teacher'] is Map
+        ? Map<String, dynamic>.from(user['teacher'] as Map)
+        : const <String, dynamic>{};
+    final student = user['student'] is Map
+        ? Map<String, dynamic>.from(user['student'] as Map)
+        : const <String, dynamic>{};
+    final schoolRole = (teacher['school_role'] ?? '').toString();
+    final roleLabel = schoolRole == 'kepala_sekolah'
+        ? 'Kepala Sekolah'
+        : isTeacher
+            ? 'Guru'
+            : role == 'siswa'
+                ? 'Siswa'
+                : role.toUpperCase();
+
+    // Data diri asli dari /auth/me (yang kosong tidak ditampilkan).
+    final dataDiri = <(String, String)>[
+      ('Nama', name),
+      ('Username', username),
+      ('Peran', roleLabel),
+      if ((teacher['code'] ?? '').toString().isNotEmpty)
+        ('Kode Guru', teacher['code'].toString()),
+      if ((teacher['nip'] ?? '').toString().isNotEmpty)
+        ('NUPTK', teacher['nip'].toString()),
+      if ((teacher['employment_status'] ?? '').toString().isNotEmpty)
+        ('Status Kepegawaian', teacher['employment_status'].toString()),
+      if ((teacher['active_status'] ?? '').toString().isNotEmpty)
+        ('Status Aktif', teacher['active_status'].toString()),
+      if ((teacher['homeroom_class_name'] ?? '').toString().isNotEmpty)
+        ('Wali Kelas', teacher['homeroom_class_name'].toString()),
+      if ((student['class_name'] ?? '').toString().isNotEmpty)
+        ('Kelas', student['class_name'].toString()),
+      if ((student['nis'] ?? '').toString().isNotEmpty)
+        ('NIS', student['nis'].toString()),
+      if ((teacher['email'] ?? user['email'] ?? '').toString().isNotEmpty)
+        ('Email', (teacher['email'] ?? user['email']).toString()),
+      if ((teacher['phone'] ?? user['phone'] ?? '').toString().isNotEmpty)
+        ('No. HP', (teacher['phone'] ?? user['phone']).toString()),
+    ];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profil & Akun',
-            style: TextStyle(fontWeight: FontWeight.w800)),
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
       ),
       body: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context),
           children: [
+            // Kepala profil kompak
             Container(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [AppColors.emeraldDark, AppColors.emeraldMain],
                 ),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Row(
                 children: [
@@ -273,8 +402,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Stack(
                       children: [
                         Container(
-                          width: 68,
-                          height: 68,
+                          width: 56,
+                          height: 56,
                           padding: const EdgeInsets.all(2.5),
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
@@ -316,116 +445,316 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           right: 0,
                           bottom: 0,
                           child: Container(
-                            padding: const EdgeInsets.all(6),
+                            padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
                               color: AppColors.goldLight,
                               shape: BoxShape.circle,
                               border: Border.all(
                                   color: AppColors.emeraldDark, width: 1.5),
                             ),
-                            child: const Icon(
-                              Icons.camera_alt_rounded,
-                              size: 16,
-                              color: AppColors.emeraldDark,
-                            ),
+                            child: const Icon(Icons.camera_alt_rounded,
+                                size: 13, color: AppColors.emeraldDark),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '@$username • ${role.toUpperCase()}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: AppColors.goldLight, fontSize: 11.1),
-                        ),
+                        Text(name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w900)),
                         const SizedBox(height: 2),
-                        const Text(
-                          'Ketuk foto untuk ganti foto profil',
-                          style:
-                              TextStyle(color: Colors.white70, fontSize: 9.8),
-                        ),
+                        Text('@$username • $roleLabel',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: AppColors.goldLight, fontSize: 10.6)),
+                        const Text('Ketuk foto untuk ganti foto profil',
+                            style: TextStyle(
+                                color: Colors.white70, fontSize: 9.4)),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            if (role == 'siswa') ...[
-              _menuTile(
-                icon: Icons.qr_code_scanner_rounded,
-                title: 'Scan QR Presensi KBM',
-                subtitle:
-                    'Catat kehadiran kelas secara real-time dengan kamera',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const QrAttendanceScreen()),
-                ),
+            const SizedBox(height: 10),
+
+            _section('Data Diri'),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: _cardDeco(),
+              child: Column(
+                children: [
+                  for (var i = 0; i < dataDiri.length; i++) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 128,
+                            child: Text(dataDiri[i].$1,
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary)),
+                          ),
+                          Expanded(
+                            child: Text(dataDiri[i].$2,
+                                style: const TextStyle(
+                                    fontSize: 11.6,
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (i < dataDiri.length - 1)
+                      const Divider(height: 1, color: AppColors.borderLight),
+                  ],
+                ],
               ),
-              _menuTile(
-                icon: Icons.badge_rounded,
-                title: 'Kartu Pelajar Digital (CR80)',
-                subtitle: 'Tampilkan & unduh PNG HD dengan verifikasi QR',
-                onTap: () => DigitalCardModal.show(context),
-              ),
+            ),
+
+            const SizedBox(height: 8),
+            _group([
+              _tile(
+                  Icons.edit_note_rounded,
+                  'Edit Data Diri',
+                  'email & no. HP bisa diubah; data resmi sekolah terkunci',
+                  () => _open(EditProfileScreen(
+                        name: name,
+                        roleLabel: roleLabel,
+                        email: (teacher['email'] ?? user['email'] ?? '')
+                            .toString(),
+                        phone: (teacher['phone'] ?? user['phone'] ?? '')
+                            .toString(),
+                        locked: dataDiri
+                            .where((e) =>
+                                e.$1 != 'Email' && e.$1 != 'No. HP')
+                            .toList(),
+                      ))),
+            ]),
+
+            if (isTeacher) ...[
+              _section('Menu Guru'),
+              _group([
+                _tile(
+                    Icons.schedule_rounded,
+                    'Jadwal Mengajar',
+                    'jadwal pribadi 1 minggu',
+                    () => _open(const ScheduleScreen())),
+                _tile(
+                    Icons.cast_for_education_rounded,
+                    'Ruang Mengajar & Jurnal',
+                    'sesi hari ini, isi jurnal',
+                    () => _openModule(
+                        AcademicModuleType.teacherSessions, 'Ruang Mengajar')),
+                _tile(
+                    Icons.shield_rounded,
+                    'Piket Guru',
+                    'jadwal & tim piket',
+                    () => _openModule(
+                        AcademicModuleType.teacherDuty, 'Piket Guru')),
+                _tile(
+                    Icons.forward_to_inbox_rounded,
+                    'Titip KBM',
+                    'delegasi mengajar',
+                    () => _openModule(
+                        AcademicModuleType.kbmDelegations, 'Titip KBM')),
+                _tile(
+                    Icons.menu_book_rounded,
+                    'Materi Ajar',
+                    'materi untuk siswa',
+                    () => _openModule(
+                        AcademicModuleType.materials, 'Materi Ajar')),
+                _tile(
+                    Icons.quiz_rounded,
+                    'Bank Soal CBT',
+                    'bank soal ujian',
+                    () =>
+                        _openModule(AcademicModuleType.exams, 'Bank Soal CBT')),
+                _tile(Icons.assignment_rounded, 'Tugas & PR', 'tugas siswa',
+                    () => _openModule(AcademicModuleType.tasks, 'Tugas & PR')),
+                _tile(
+                    Icons.bar_chart_rounded,
+                    'Laporan Kelas',
+                    'nilai & kehadiran per kelas',
+                    () => _open(const TeacherClassReportScreen())),
+                _tile(
+                    Icons.fact_check_rounded,
+                    'Izin Siswa',
+                    'setujui/tolak izin siswa',
+                    () => _open(const TeacherPermissionsScreen())),
+                _tile(
+                    Icons.event_rounded,
+                    'Agenda Sekolah',
+                    'agenda & kegiatan',
+                    () => _openModule(
+                        AcademicModuleType.agenda, 'Agenda Sekolah')),
+              ]),
+            ] else if (role == 'siswa') ...[
+              _section('Menu Siswa'),
+              _group([
+                _tile(
+                    Icons.badge_rounded,
+                    'Kartu Pelajar',
+                    'tampilkan & unduh PNG HD',
+                    () => DigitalCardModal.show(context)),
+                _tile(
+                    Icons.qr_code_scanner_rounded,
+                    'Scan QR Presensi',
+                    'catat kehadiran dengan kamera',
+                    () => _open(const QrAttendanceScreen())),
+                _tile(Icons.schedule_rounded, 'Jadwal Pelajaran',
+                    'jadwal KBM seminggu', () => _open(const ScheduleScreen())),
+                _tile(Icons.folder_open_rounded, 'Dokumen', 'berkas siswa',
+                    () => _open(const DocumentsScreen())),
+                _tile(Icons.payments_rounded, 'SPP & Pembayaran',
+                    'tagihan saya', () => _open(const StudentPaymentsScreen())),
+                _tile(Icons.fact_check_rounded, 'Perizinan', 'izin & sakit',
+                    () => _open(const StudentPermissionsScreen())),
+                _tile(
+                    Icons.bar_chart_rounded,
+                    'Laporan Pembelajaran',
+                    'grafik kehadiran & nilai',
+                    () => _open(const LearningReportScreen())),
+                _tile(
+                    Icons.event_rounded,
+                    'Agenda Sekolah',
+                    'agenda & kegiatan',
+                    () => _openModule(
+                        AcademicModuleType.agenda, 'Agenda Sekolah')),
+              ]),
             ],
-            _menuTile(
-              icon: Icons.camera_alt_outlined,
-              title: 'Ubah Foto Profil',
-              subtitle: 'Unggah foto baru dari kamera atau galeri',
-              onTap: _showPhotoSourceSheet,
-            ),
-            _menuTile(
-              icon: Icons.language_rounded,
-              title: 'Portal Web SyafiiyahCBT (In-App)',
-              subtitle:
-                  'Buka ujian CBT & ruang belajar langsung di dalam aplikasi',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CbtWebViewScreen()),
+
+            _section('Notifikasi'),
+            _group([
+              _switchTile(
+                Icons.alarm_rounded,
+                'Pengingat di HP',
+                isTeacher
+                    ? 'sebelum mengajar & jurnal belum diisi'
+                    : 'sebelum pelajaran, ujian & tenggat tugas',
+                _reminderOn,
+                (v) async {
+                  await ReminderService.setEnabled(v);
+                  if (mounted) setState(() => _reminderOn = v);
+                  _snack(v
+                      ? 'Pengingat aktif, dipasang ulang saat Beranda dibuka'
+                      : 'Pengingat dimatikan');
+                },
+              ),
+              _switchTile(
+                Icons.music_note_rounded,
+                'Bunyi Kustom Notifikasi',
+                'bunyi beda: pelajaran, ujian, jurnal, tugas',
+                _soundOn,
+                (v) async {
+                  await ReminderService.setSoundEnabled(v);
+                  if (mounted) setState(() => _soundOn = v);
+                  _snack(v
+                      ? 'Bunyi kustom aktif untuk pengingat berikutnya'
+                      : 'Bunyi kustom mati, pakai bunyi bawaan HP');
+                },
+              ),
+              _tile(Icons.volume_up_rounded, 'Tes Bunyi Notifikasi',
+                  'dengarkan bunyi pengingat sekarang', _testSound),
+              _tile(
+                  Icons.notifications_rounded,
+                  'Pengumuman & Notifikasi',
+                  'info terbaru dari sekolah',
+                  () => _open(const NotificationsScreen())),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: Row(
+                children: [
+                  const Text('Ingatkan sebelum: ',
+                      style: TextStyle(fontSize: 11.4)),
+                  for (final m in [5, 10, 15, 30]) ...[
+                    ChoiceChip(
+                      label:
+                          Text('$m mnt', style: const TextStyle(fontSize: 11)),
+                      selected: _minutesBefore == m,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) async {
+                        await ReminderService.setMinutesBefore(m);
+                        if (mounted) setState(() => _minutesBefore = m);
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
               ),
             ),
-            _menuTile(
-              icon: Icons.lock_reset_rounded,
-              title: 'Ganti Kata Sandi',
-              subtitle: 'Perbarui keamanan akun Anda',
-              onTap: _showChangePasswordDialog,
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Catatan: pengingat di atas dibuat HP sendiri dari jadwal '
+                'asli (tetap bunyi walau internet mati). Notifikasi dorong '
+                'dari server (push) belum aktif, menunggu server sekolah.',
+                style:
+                    TextStyle(fontSize: 10.4, color: AppColors.textSecondary),
+              ),
             ),
-            _menuTile(
-              icon: Icons.system_update_rounded,
-              title: 'Cek Pembaruan Aplikasi',
-              subtitle: 'Versi terpasang: $_versionLabel (Golden Edition)',
-              onTap: _checkUpdate,
-            ),
+
+            _section('Akun & Keamanan'),
+            _group([
+              _switchTile(
+                Icons.fingerprint_rounded,
+                'Login Sidik Jari / Face ID',
+                'kunci aplikasi, buka pakai sidik jari/wajah',
+                _biometricOn,
+                _toggleBiometric,
+              ),
+              _tile(Icons.camera_alt_outlined, 'Ubah Foto Profil',
+                  'dari kamera atau galeri', _showPhotoSourceSheet),
+              _tile(Icons.lock_reset_rounded, 'Ganti Kata Sandi',
+                  'perbarui keamanan akun', _showChangePasswordDialog),
+              _tile(
+                  Icons.language_rounded,
+                  'Portal Web SyafiiyahCBT',
+                  'ujian CBT di dalam aplikasi',
+                  () => _open(const CbtWebViewScreen())),
+              _tile(Icons.auto_awesome, 'AI Asisten Sekolah',
+                  'tanya AI sekolah', () => AiAssistantSheet.show(context)),
+            ]),
+
+            _section('Aplikasi'),
+            _group([
+              _tile(Icons.system_update_rounded, 'Cek Pembaruan',
+                  'versi terpasang $_versionLabel', _checkUpdate),
+              _tile(Icons.info_outline_rounded, 'Tentang & Bantuan',
+                  'info aplikasi, WhatsApp admin', _showAbout),
+            ]),
+
             const SizedBox(height: 12),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: _logout,
-              icon: const Icon(Icons.logout_rounded),
+              icon: const Icon(Icons.logout_rounded, size: 19),
               label: const Text('Keluar Akun',
                   style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: Text('Syafiiyah Mobile $_versionLabel • Golden Edition',
+                  style: const TextStyle(
+                      fontSize: 10, color: AppColors.textMuted)),
             ),
           ],
         ),
@@ -433,41 +762,363 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _menuTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
+  BoxDecoration _cardDeco() => BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: ListTile(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          leading: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.emeraldSoft,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: AppColors.emeraldDeep),
+      );
+
+  Widget _section(String title) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 6),
+        child: Text(title,
+            style: const TextStyle(
+                fontSize: 12.6,
+                fontWeight: FontWeight.w900,
+                color: AppColors.emeraldDeep)),
+      );
+
+  Widget _group(List<Widget> tiles) => Container(
+        decoration: _cardDeco(),
+        child: Column(
+          children: [
+            for (var i = 0; i < tiles.length; i++) ...[
+              tiles[i],
+              if (i < tiles.length - 1)
+                const Divider(
+                    height: 1, indent: 52, color: AppColors.borderLight),
+            ],
+          ],
+        ),
+      );
+
+  Widget _tile(
+      IconData icon, String title, String subtitle, VoidCallback onTap) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 19, color: AppColors.emeraldDeep),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 12.6)),
+                    Text(subtitle,
+                        style: const TextStyle(
+                            fontSize: 10.4, color: AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded,
+                  size: 19, color: AppColors.textMuted),
+            ],
           ),
-          title: Text(title,
-              style:
-                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-          subtitle: Text(subtitle, style: const TextStyle(fontSize: 10.6)),
-          trailing: const Icon(Icons.chevron_right_rounded,
-              color: AppColors.textMuted),
-          onTap: onTap,
+        ),
+      ),
+    );
+  }
+
+  Widget _switchTile(IconData icon, String title, String subtitle, bool value,
+      ValueChanged<bool> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 19, color: AppColors.goldDark),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 12.6)),
+                Text(subtitle,
+                    style: const TextStyle(
+                        fontSize: 10.4, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            activeColor: AppColors.emeraldMain,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Form Edit Data Diri — hanya email & no. HP yang boleh diubah
+/// pengguna sendiri. Data resmi sekolah (nama, username, peran,
+/// kode guru, NIP, status, wali kelas, kelas, NIS) tampil terkunci;
+/// mengubahnya lewat admin sekolah. Simpan memanggil POST /profile
+/// (diminta di API_REQUEST.md bagian 6); bila server belum
+/// menyediakannya, tampil pesan jujur data belum tersimpan.
+class EditProfileScreen extends StatefulWidget {
+  final String name;
+  final String roleLabel;
+  final String email;
+  final String phone;
+  final List<(String, String)> locked;
+
+  const EditProfileScreen({
+    super.key,
+    required this.name,
+    required this.roleLabel,
+    required this.email,
+    required this.phone,
+    required this.locked,
+  });
+
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  late final _emailCtrl = TextEditingController(text: widget.email);
+  late final _phoneCtrl = TextEditingController(text: widget.phone);
+  final _formKey = GlobalKey<FormState>();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      await ApiClient.instance.updateProfile(
+        email: _emailCtrl.text,
+        phone: _phoneCtrl.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Data diri berhasil diperbarui')));
+      Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final belumAda = e.statusCode == 404 ||
+          e.statusCode == 405 ||
+          e.message.contains('tidak valid');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(belumAda
+            ? 'Server sekolah belum menyediakan edit data diri, '
+                'jadi perubahan belum tersimpan. Minta admin '
+                'mengaktifkan API edit profil.'
+            : e.message),
+        duration: const Duration(seconds: 5),
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Edit Data Diri',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+      ),
+      body: ResponsiveContent(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: AppResponsive.pagePadding(context),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [
+                    AppColors.emeraldDark,
+                    AppColors.emeraldMain,
+                  ]),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.edit_note_rounded,
+                        color: AppColors.goldLight, size: 26),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(widget.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w900)),
+                          Text(
+                              '${widget.roleLabel} • ubah email & no. HP saja',
+                              style: const TextStyle(
+                                  color: AppColors.goldLight, fontSize: 10.6)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text('Bisa Diubah Sendiri',
+                  style: TextStyle(
+                      fontSize: 12.6,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.emeraldDeep)),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  hintText: 'nama@email.com',
+                  prefixIcon: Icon(Icons.mail_outline_rounded),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  final s = (v ?? '').trim();
+                  if (s.isEmpty) return null;
+                  final ok = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                      .hasMatch(s);
+                  return ok ? null : 'Format email belum benar';
+                },
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'No. HP / WhatsApp',
+                  hintText: '08xxxxxxxxxx',
+                  prefixIcon: Icon(Icons.phone_outlined),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  final digits =
+                      (v ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
+                  if (digits.isEmpty) return null;
+                  return digits.length >= 9 && digits.length <= 15
+                      ? null
+                      : 'No. HP harus 9-15 angka';
+                },
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.emeraldMain,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.2, color: Colors.white))
+                    : const Icon(Icons.save_rounded, size: 19),
+                label: Text(_saving ? 'Menyimpan...' : 'Simpan Perubahan',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 16),
+              const Text('Data Resmi Sekolah (Terkunci)',
+                  style: TextStyle(
+                      fontSize: 12.6,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.emeraldDeep)),
+              const SizedBox(height: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.borderLight),
+                ),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < widget.locked.length; i++) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.lock_outline_rounded,
+                                size: 14, color: AppColors.textMuted),
+                            const SizedBox(width: 7),
+                            SizedBox(
+                              width: 118,
+                              child: Text(widget.locked[i].$1,
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary)),
+                            ),
+                            Expanded(
+                              child: Text(widget.locked[i].$2,
+                                  style: const TextStyle(
+                                      fontSize: 11.6,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (i < widget.locked.length - 1)
+                        const Divider(
+                            height: 1, color: AppColors.borderLight),
+                    ],
+                  ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Nama, NUPTK, kode guru, kelas, dan NIS adalah data '
+                  'resmi sekolah. Bila ada yang salah, minta admin '
+                  'sekolah memperbaikinya.',
+                  style: TextStyle(
+                      fontSize: 10.4, color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

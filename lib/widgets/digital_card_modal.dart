@@ -93,7 +93,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
       await file.writeAsBytes(byteData.buffer.asUint8List());
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'Kartu Pelajar Digital CR80 - SMK Salafiyah Syafi\'iyah',
+        text: 'Kartu Pelajar Digital - SMK Salafiyah Syafi\'iyah',
       );
     } catch (e) {
       if (mounted) {
@@ -521,6 +521,49 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
             ),
           ),
           _goldLine(),
+          // Judul kartu di bawah kop, sebelum nama siswa (permintaan
+          // Sandi): KARTU PELAJAR kapital semua, pita emas premium
+          // dengan berlian kecil di kedua sisi.
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.goldMain,
+                  AppColors.goldLight,
+                  AppColors.goldMain,
+                ],
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 2.5),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Transform.rotate(
+                  angle: 0.785,
+                  child: Container(
+                      width: 5, height: 5, color: AppColors.emeraldDeep),
+                ),
+                const SizedBox(width: 10),
+                const Text(
+                  'KARTU PELAJAR',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.15,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 3.2,
+                    color: AppColors.emeraldDark,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Transform.rotate(
+                  angle: 0.785,
+                  child: Container(
+                      width: 5, height: 5, color: AppColors.emeraldDeep),
+                ),
+              ],
+            ),
+          ),
           // Badan kartu: krem kehijauan lembut + lengkung emas + watermark.
           Expanded(
             child: Container(
@@ -901,7 +944,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                             ),
                             SizedBox(height: 2),
                             Text(
-                              "SMK Salafiyah Syafi'iyah • Kartu Digital CR80",
+                              "SMK Salafiyah Syafi'iyah",
                               style: TextStyle(
                                 color: AppColors.goldLight,
                                 fontSize: 8,

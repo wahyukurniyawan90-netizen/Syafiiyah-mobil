@@ -27,6 +27,9 @@ dependencies:
   image_picker: ^1.1.2
   flutter_local_notifications: ^18.0.1
   timezone: ^0.9.4
+  # Sidik jari/Face ID. Versi 2.3.0: cocok Flutter lama Sandi
+  # (local_auth 3.x butuh Flutter >=3.35, jangan dinaikkan).
+  local_auth: 2.3.0
 
 dev_dependencies:
   flutter_test:

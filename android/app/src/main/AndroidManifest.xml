@@ -5,6 +5,8 @@
     <!-- Pengingat lokal pelajaran/ujian/mengajar -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Sidik jari / Face ID untuk membuka aplikasi (local_auth) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
 
     <application
         android:label="Syafiiyah Mobile"

@@ -11,12 +11,17 @@ class ReminderItem {
     required this.title,
     required this.body,
     required this.when,
+    this.kind = 'pelajaran',
   });
 
   final int id;
   final String title;
   final String body;
   final DateTime when;
+
+  /// Jenis pengingat: pelajaran, mengajar, ujian, jurnal, tugas.
+  /// Menentukan bunyi notifikasi kustomnya.
+  final String kind;
 }
 
 /// Pengingat lokal: pelajaran/ujian siswa, jam mengajar/jurnal guru.
@@ -32,6 +37,7 @@ class ReminderService {
 
   static const _kEnabled = 'reminder_enabled';
   static const _kMinutesBefore = 'reminder_minutes_before';
+  static const _kSoundEnabled = 'reminder_sound_enabled';
 
   static Future<bool> isEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -52,6 +58,61 @@ class ReminderService {
   static Future<void> setMinutesBefore(int value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kMinutesBefore, value);
+  }
+
+  /// Bunyi kustom notifikasi pengingat (diatur di halaman Profil).
+  static Future<bool> soundEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kSoundEnabled) ?? true;
+  }
+
+  static Future<void> setSoundEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kSoundEnabled, value);
+  }
+
+  /// Kanal + bunyi per jenis pengingat. File bunyi ada di
+  /// android/app/src/main/res/raw/bunyi_*.wav.
+  static NotificationDetails _detailsFor(String kind, bool sound) {
+    final (channelId, channelName, soundName) = switch (kind) {
+      'ujian' => ('pengingat_ujian', 'Pengingat Ujian', 'bunyi_ujian'),
+      'jurnal' => ('pengingat_jurnal', 'Pengingat Jurnal', 'bunyi_jurnal'),
+      'tugas' => ('pengingat_tugas', 'Pengingat Tugas', 'bunyi_tugas'),
+      'mengajar' => (
+          'pengingat_mengajar',
+          'Pengingat Mengajar',
+          'bunyi_pelajaran'
+        ),
+      _ => ('pengingat_pelajaran', 'Pengingat Pelajaran', 'bunyi_pelajaran'),
+    };
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: 'Pengingat $channelName Syafiiyah Mobile',
+        importance: Importance.high,
+        priority: Priority.high,
+        playSound: sound,
+        sound: sound ? RawResourceAndroidNotificationSound(soundName) : null,
+        enableVibration: true,
+      ),
+      iOS: DarwinNotificationDetails(presentSound: sound),
+    );
+  }
+
+  /// Tampilkan satu notifikasi sekarang (tombol Tes Bunyi di Profil).
+  /// Mengembalikan false di web (tidak ada notifikasi HP).
+  static Future<bool> showTest() async {
+    if (kIsWeb) return false;
+    await requestPermission();
+    await _init();
+    await _plugin.show(
+      999001,
+      'Tes Bunyi Syafiiyah Mobile',
+      'Kalau bunyi ini terdengar, pengingat pelajaran/ujian/jurnal juga akan berbunyi seperti ini.',
+      _detailsFor('pelajaran', await soundEnabled()),
+    );
+    return true;
   }
 
   static Future<void> _init() async {
@@ -105,17 +166,7 @@ class ReminderService {
     if (!await isEnabled()) return 0;
     await _init();
     await _plugin.cancelAll();
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'pengingat_sekolah',
-        'Pengingat Sekolah',
-        channelDescription:
-            'Pengingat pelajaran, ujian, jam mengajar, dan jurnal',
-        importance: Importance.high,
-        priority: Priority.high,
-      ),
-      iOS: DarwinNotificationDetails(),
-    );
+    final sound = await soundEnabled();
     var count = 0;
     final now = DateTime.now();
     for (final item in items) {
@@ -126,7 +177,7 @@ class ReminderService {
           item.title,
           item.body,
           tz.TZDateTime.from(item.when, tz.local),
-          details,
+          _detailsFor(item.kind, sound),
           // Inexact: tidak perlu izin alarm persis, cukup untuk pengingat.
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:

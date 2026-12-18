@@ -689,11 +689,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final minutes = await ReminderService.minutesBefore();
     final items = <ReminderItem>[];
     var id = 1000;
-    void add(DateTime? start, String title, String body) {
+    void add(DateTime? start, String title, String body,
+        [String kind = 'pelajaran']) {
       if (start == null) return;
       final when = start.subtract(Duration(minutes: minutes));
       if (!when.isAfter(DateTime.now())) return;
-      items.add(ReminderItem(id: id++, title: title, body: body, when: when));
+      items.add(ReminderItem(
+          id: id++, title: title, body: body, when: when, kind: kind));
     }
 
     if (_role == 'guru') {
@@ -710,6 +712,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             '${_textOf(m, ['class_name'])} • mulai ${_textOf(m, [
                   'start_time'
                 ])}',
+            'mengajar',
           );
           if (entry.$2 == 0 && m['journal'] == null) {
             // Pengingat jurnal: 10 menit setelah sesi selesai.
@@ -724,6 +727,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         'class_name'
                       ])} • buka Ruang Mengajar untuk mengisi jurnal',
                   when: when,
+                  kind: 'jurnal',
                 ));
               }
             }
@@ -751,6 +755,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           date,
           'Ujian sebentar lagi',
           _textOf(m, ['title', 'name', 'subject_name'], 'Ujian CBT'),
+          'ujian',
         );
       }
       for (final raw in _tasks) {
@@ -761,6 +766,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           date,
           'Tenggat tugas sebentar lagi',
           _textOf(m, ['title', 'name', 'judul'], 'Tugas'),
+          'tugas',
         );
       }
     }

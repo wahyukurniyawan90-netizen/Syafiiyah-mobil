@@ -64,3 +64,20 @@ flutter {
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
 }
+
+// Bunyi notifikasi kustom disimpan sebagai teks base64 di
+// sounds-base64/ (file .wav biner tidak bisa dikirim lewat push
+// snapshot GitHub Icol). Tugas ini merakitnya kembali menjadi
+// res/raw/*.wav setiap build, jadi di laptop cukup pull + build.
+task decodeNotificationSounds {
+    doLast {
+        def outDir = file("src/main/res/raw")
+        outDir.mkdirs()
+        fileTree(dir: "sounds-base64", include: "*.wav.b64").each { b64 ->
+            def name = b64.name.replace(".b64", "")
+            new File(outDir, name).bytes =
+                b64.text.replaceAll("\\s", "").decodeBase64()
+        }
+    }
+}
+preBuild.dependsOn decodeNotificationSounds

@@ -1,6 +1,6 @@
 package id.sch.smksalafiyahsyafiiyah.safiyah_mobile
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
 
 import android.security.keystore.KeyGenParameterSpec
@@ -15,7 +15,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity wajib untuk local_auth (sidik jari/Face ID)
+class MainActivity : FlutterFragmentActivity() {
     private fun sessionKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val alias = "safiyah.session.v1"

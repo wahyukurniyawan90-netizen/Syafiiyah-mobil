@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/api_client.dart';
+import 'core/biometric_service.dart';
 import 'core/app_theme.dart';
+import 'screens/biometric_lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 
@@ -14,6 +16,14 @@ Future<void> main() async {
       WidgetsFlutterBinding.ensureInitialized();
       await initializeDateFormatting('id_ID', null);
       await ApiClient.instance.init();
+      // Kunci sidik jari/Face ID bila pengguna mengaktifkannya di Profil.
+      var requireBiometric = false;
+      if (ApiClient.instance.isLoggedIn) {
+        final username =
+            (ApiClient.instance.currentUser?['username'] ?? '').toString();
+        requireBiometric = await BiometricService.isEnabledFor(username) &&
+            await BiometricService.canUse();
+      }
 
       FlutterError.onError = (details) {
         FlutterError.presentError(details);
@@ -24,7 +34,7 @@ Future<void> main() async {
         );
       };
 
-      runApp(const SafiyahMobileApp());
+      runApp(SafiyahMobileApp(requireBiometric: requireBiometric));
     },
     (error, stack) {
       ApiClient.instance.reportCrash(
@@ -37,7 +47,9 @@ Future<void> main() async {
 }
 
 class SafiyahMobileApp extends StatelessWidget {
-  const SafiyahMobileApp({super.key});
+  const SafiyahMobileApp({super.key, this.requireBiometric = false});
+
+  final bool requireBiometric;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +68,7 @@ class SafiyahMobileApp extends StatelessWidget {
         );
       },
       home: ApiClient.instance.isLoggedIn
-          ? const MainShell()
+          ? (requireBiometric ? const BiometricLockScreen() : const MainShell())
           : const LoginScreen(),
     );
   }

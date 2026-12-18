@@ -178,3 +178,29 @@ Aturan pencegahan, berlaku untuk SEMUA perubahan berikutnya:
 5. Perubahan tema/font/layout bersama (app_theme, main) = risiko
    semua halaman: uji login + dashboard siswa + guru sesudahnya.
 6. Jangan push tanpa persetujuan Sandi sesudah melihat screenshot.
+
+## Profil, biometrik, bunyi notifikasi (2026-12-18)
+
+- Halaman Profil kompak berkelompok: Data Diri asli `/auth/me`,
+  menu per peran (guru/siswa), Notifikasi, Akun & Keamanan, Aplikasi.
+  Semua menu membuka halaman asli, bukan pajangan.
+- Kunci sidik jari/Face ID (`local_auth` **2.3.0**, jangan dinaikkan:
+  3.x butuh Flutter >=3.35): diaktifkan per akun di Profil, aplikasi
+  dibuka lagi minta sidik jari (`lib/screens/biometric_lock_screen.dart`).
+  Syarat Android: izin `USE_BIOMETRIC` di AndroidManifest +
+  `MainActivity : FlutterFragmentActivity`. Jangan dihapus.
+- Bunyi notifikasi kustom pengingat lokal per jenis (pelajaran/mengajar,
+  ujian, jurnal, tugas): file `android/app/src/main/res/raw/bunyi_*.wav`,
+  kanal terpisah per jenis di `reminder_service.dart`, saklar + tes bunyi
+  di Profil. Ini pengingat lokal HP, BUKAN push server FCM (push server
+  masih belum ada, lihat `API_REQUEST.md`).
+- Edit Data Diri di Profil: hanya email & no. HP yang boleh diubah
+  pengguna sendiri; nama/NIP/kode guru/kelas/NIS terkunci (lewat
+  admin). Simpan memanggil `POST /profile` yang BELUM ada di server
+  (request di `API_REQUEST.md` bagian 6) — aplikasi wajib jujur
+  menampilkan "belum tersimpan" sampai API itu dibuat Sandi,
+  jangan pura-pura berhasil.
+- File bunyi .wav biner tidak bisa dikirim lewat push snapshot
+  GitHub Icol: sumbernya teks base64 di `android/app/sounds-base64/`,
+  tugas Gradle `decodeNotificationSounds` di `android/app/build.gradle`
+  merakitnya ke `res/raw/` tiap build. Jangan hapus tugas/file itu.
