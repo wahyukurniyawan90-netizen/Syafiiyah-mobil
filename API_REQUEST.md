@@ -846,6 +846,22 @@ berupa screenshot untuk dinilai Sandi sebelum lanjut ke prioritas berikutnya.
 
 ---
 
+## Status pengecekan 2026-12-18 (API yang sudah Sandi buat)
+
+Sudah hidup, sesuai spesifikasi, dan tersambung ke aplikasi:
+`GET /student/documents`, `GET/POST /student/permissions`,
+`GET /student/payments`, `GET /teacher/permissions` +
+`POST /teacher/permissions/{id}/approve|reject`,
+`GET /teacher/classes` + `.../grades` + `.../attendance`,
+`POST /tasks/{id}/submit` (404 untuk id tidak ada, benar),
+`POST /devices` (422 untuk body kosong, benar).
+Penanda wali kelas: `homeroom_class_id`/`homeroom_class_name`
+sudah ada di `/auth/me` (null bila bukan wali).
+Belum bisa diverifikasi: field baru `GET /tasks`
+(deadline/status/dll) karena data tugas masih kosong.
+Belum dibuat: `/principal/*` di bawah — saat dicek 2026-12-18
+masih membalas HTML portal (200), bukan JSON.
+
 ## 11. Kepala Sekolah — ringkasan sekolah (baru, 2026-12-18)
 
 Akun kepala sekolah terdeteksi aplikasi dari `teacher.school_role =

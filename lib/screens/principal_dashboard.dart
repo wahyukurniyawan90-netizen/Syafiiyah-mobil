@@ -273,12 +273,12 @@ extension _PrincipalView on _HomeDashboardScreenState {
           // Layanan kepala sekolah: semua membuka halaman asli.
           _tSection('Layanan Kepala Sekolah', Icons.apps_rounded),
           _tCard(GridView.count(
-            crossAxisCount: MediaQuery.of(context).size.width < 360 ? 3 : 4,
+            crossAxisCount: MediaQuery.of(context).size.width < 360 ? 3 : 5,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 9,
             crossAxisSpacing: 8,
-            childAspectRatio: 0.90,
+            childAspectRatio: 0.82,
             children: [
               _quickMenuTile('Jadwal Sekolah', Icons.schedule_rounded,
                   const Color(0xFF059669), widget.onOpenScheduleTab,
@@ -325,6 +325,18 @@ extension _PrincipalView on _HomeDashboardScreenState {
                   () =>
                       _openModule(AcademicModuleType.materials, 'Materi Ajar'),
                   badge: _materials.isEmpty ? null : '${_materials.length}'),
+              _quickMenuTile(
+                  'Izin Siswa',
+                  Icons.event_busy_rounded,
+                  const Color(0xFF0891B2),
+                  () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const TeacherPermissionsScreen()))),
+              _quickMenuTile(
+                  'Laporan Kelas',
+                  Icons.groups_rounded,
+                  const Color(0xFFBE185D),
+                  () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const TeacherClassReportScreen()))),
               _quickMenuTile('AI Kepala Sekolah', Icons.auto_awesome,
                   const Color(0xFF0B5D47), () => AiAssistantSheet.show(context),
                   badge: 'PRO'),

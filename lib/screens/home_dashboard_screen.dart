@@ -12,6 +12,7 @@ import '../core/semangat_motivasi.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import 'academic_module_screen.dart';
+import 'api_features_screen.dart';
 import 'documents_screen.dart';
 import 'learning_report_screen.dart';
 import 'smart_tools_screen.dart';
@@ -756,8 +757,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final role = _semangatRole;
     // Benih per orang: id pengguna, bila tidak ada username/nama,
     // agar sesama siswa/guru kalimatnya beda pada jam yang sama.
-    final seed = (_user['id'] ?? _user['username'] ?? _user['name'] ?? '')
-        .toString();
+    final seed =
+        (_user['id'] ?? _user['username'] ?? _user['name'] ?? '').toString();
     return _semangatStrip(
       title: SemangatMotivasi.titleFor(role),
       quote: SemangatMotivasi.quoteFor(role, seed),
@@ -1164,8 +1165,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 50,
-                height: 50,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(16),

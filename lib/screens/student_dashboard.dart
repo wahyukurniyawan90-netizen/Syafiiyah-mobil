@@ -1276,9 +1276,27 @@ extension _StudentView on _HomeDashboardScreenState {
         ),
       ),
       item(
+        Icons.event_busy_rounded,
+        'Perizinan',
+        'izin & sakit',
+        const [Color(0xFF0891B2), Color(0xFF22D3EE)],
+        () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const StudentPermissionsScreen()),
+        ),
+      ),
+      item(
+        Icons.payments_rounded,
+        'SPP',
+        'tagihan saya',
+        const [Color(0xFF15803D), Color(0xFF4ADE80)],
+        () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const StudentPaymentsScreen()),
+        ),
+      ),
+      item(
         Icons.bar_chart_rounded,
         'Laporan',
-        'pembelajaran',
+        'grafik belajar',
         const [Color(0xFFBE185D), Color(0xFFF472B6)],
         () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const LearningReportScreen()),
@@ -1294,8 +1312,8 @@ extension _StudentView on _HomeDashboardScreenState {
           const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
-              // HP kecil 3 kolom, umum/besar 4 kolom x 2 baris.
-              final cols = constraints.maxWidth < 300 ? 3 : 4;
+              // HP kecil 3 kolom, umum/besar 5 kolom x 2 baris (10 menu).
+              final cols = constraints.maxWidth < 300 ? 3 : 5;
               final w = (constraints.maxWidth - 8 * (cols - 1)) / cols;
               return Wrap(
                 spacing: 8,

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import 'api_features_screen.dart' show fmtDateId;
 import 'cbt_webview_screen.dart';
 
 enum AcademicModuleType {
@@ -91,6 +93,129 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         _error = e.toString();
         _loading = false;
       });
+    }
+  }
+
+  String _taskStatusLabel(dynamic status) {
+    switch ((status ?? '').toString()) {
+      case 'submitted':
+        return 'Sudah dikumpulkan';
+      case 'late':
+        return 'Terlambat';
+      case 'graded':
+        return 'Sudah dinilai';
+      case 'not_submitted':
+        return 'Belum dikumpulkan';
+      default:
+        return (status ?? '').toString();
+    }
+  }
+
+  Future<void> _submitTask(Map<String, dynamic> item) async {
+    final noteCtrl = TextEditingController();
+    XFile? picked;
+    final send = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Kumpulkan: ${item['title'] ?? 'Tugas'}',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              const Text(
+                  'Foto hasil pekerjaanmu, lalu kirim ke guru. File foto JPG/PNG.',
+                  style: TextStyle(
+                      fontSize: 11.5, color: AppColors.textSecondary)),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final img = await ImagePicker().pickImage(
+                            source: ImageSource.camera, imageQuality: 85);
+                        if (img != null) setSheet(() => picked = img);
+                      },
+                      icon: const Icon(Icons.photo_camera_rounded, size: 18),
+                      label: const Text('Kamera'),
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final img = await ImagePicker().pickImage(
+                            source: ImageSource.gallery, imageQuality: 85);
+                        if (img != null) setSheet(() => picked = img);
+                      },
+                      icon: const Icon(Icons.photo_library_rounded, size: 18),
+                      label: const Text('Galeri'),
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50)),
+                    ),
+                  ),
+                ],
+              ),
+              if (picked != null) ...[
+                const SizedBox(height: 8),
+                Text('Terpilih: ${picked!.name}',
+                    style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.emeraldMain)),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteCtrl,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan untuk guru (boleh kosong)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed:
+                    picked == null ? null : () => Navigator.of(ctx).pop(true),
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: const Text('Kirim Tugas',
+                    style: TextStyle(fontWeight: FontWeight.w900)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.emeraldDeep,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(52),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (send != true || picked == null) return;
+    try {
+      await ApiClient.instance.submitTask(
+        item['id'],
+        fileBytes: await picked!.readAsBytes(),
+        fileName: picked!.name,
+        note: noteCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tugas berhasil dikumpulkan.')));
+      _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -221,7 +346,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
 
     final badge = (item['predikat'] ??
             item['status_ujian'] ??
-            item['status'] ??
+            (widget.type == AcademicModuleType.tasks && item['status'] != null
+                ? _taskStatusLabel(item['status'])
+                : item['status']) ??
             item['category'] ??
             (item['akhir'] != null ? 'Nilai: ${item['akhir']}' : null) ??
             (item['nilai'] != null ? 'Nilai: ${item['nilai']}' : null))
@@ -284,6 +411,58 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                       color: AppColors.emeraldMain,
                     ),
                   ),
+                ],
+                if (widget.type == AcademicModuleType.tasks) ...[
+                  if ((item['description'] ?? '').toString().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(item['description'].toString(),
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                  ],
+                  if (item['deadline'] != null) ...[
+                    const SizedBox(height: 5),
+                    Text('Tenggat: ${fmtDateId(item['deadline'])}',
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.goldDark)),
+                  ],
+                  if (item['score'] != null) ...[
+                    const SizedBox(height: 3),
+                    Text('Nilai: ${item['score']}',
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.emeraldMain)),
+                  ],
+                  if ((item['teacher_note'] ?? '').toString().isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text('Catatan guru: ${item['teacher_note']}',
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                  ],
+                  if (item['status'] != 'graded' &&
+                      ApiClient.instance.currentRole == 'siswa') ...[
+                    const SizedBox(height: 8),
+                    ElevatedButton.icon(
+                      onPressed: () => _submitTask(item),
+                      icon: const Icon(Icons.upload_file_rounded, size: 17),
+                      label: Text(
+                          item['status'] == 'submitted' ||
+                                  item['status'] == 'late'
+                              ? 'Kumpulkan Ulang'
+                              : 'Kumpulkan Tugas',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w900)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.emeraldDeep,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                    ),
+                  ],
                 ],
                 if (link != null && link.startsWith('http')) ...[
                   const SizedBox(height: 7),

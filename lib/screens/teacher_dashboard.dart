@@ -266,12 +266,12 @@ extension _TeacherView on _HomeDashboardScreenState {
           // Layanan guru
           _tSection('Layanan Guru', Icons.apps_rounded),
           _tCard(GridView.count(
-            crossAxisCount: MediaQuery.of(context).size.width < 360 ? 3 : 4,
+            crossAxisCount: MediaQuery.of(context).size.width < 360 ? 3 : 5,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 9,
             crossAxisSpacing: 8,
-            childAspectRatio: 0.90,
+            childAspectRatio: 0.82,
             children: [
               _quickMenuTile(
                   'Ruang Mengajar',
@@ -317,6 +317,18 @@ extension _TeacherView on _HomeDashboardScreenState {
                   const Color(0xFF4F46E5),
                   () =>
                       _openModule(AcademicModuleType.agenda, 'Agenda Sekolah')),
+              _quickMenuTile(
+                  'Izin Siswa',
+                  Icons.event_busy_rounded,
+                  const Color(0xFF0891B2),
+                  () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const TeacherPermissionsScreen()))),
+              _quickMenuTile(
+                  'Laporan Kelas',
+                  Icons.groups_rounded,
+                  const Color(0xFFBE185D),
+                  () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const TeacherClassReportScreen()))),
               _quickMenuTile('AI Guru', Icons.auto_awesome,
                   const Color(0xFF0B5D47), () => AiAssistantSheet.show(context),
                   badge: 'PRO'),

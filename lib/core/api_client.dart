@@ -222,7 +222,8 @@ class ApiClient {
       if (!rawBody.startsWith('{') && !rawBody.startsWith('[')) {
         final start = rawBody.indexOf('{');
         final end = rawBody.lastIndexOf('}');
-        if (start >= 0 && end > start) rawBody = rawBody.substring(start, end + 1);
+        if (start >= 0 && end > start)
+          rawBody = rawBody.substring(start, end + 1);
       }
       final parsed = jsonDecode(rawBody);
       decoded = parsed is Map<String, dynamic>
@@ -520,6 +521,159 @@ class ApiClient {
                 ?.toString() ??
             'Gagal mengunggah foto profil';
     throw ApiException(msg, statusCode: res.statusCode);
+  }
+
+  // ---- API baru dari Sandi (terverifikasi hidup 2026-12-18) ----
+
+  Future<List<dynamic>> getStudentDocuments() async {
+    final data = await _request('GET', '/student/documents');
+    return data is List ? data : [];
+  }
+
+  Future<List<dynamic>> getStudentPermissions() async {
+    final data = await _request('GET', '/student/permissions');
+    return data is List ? data : [];
+  }
+
+  Future<Map<String, dynamic>> getStudentPayments() async {
+    final data = await _request('GET', '/student/payments');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<List<dynamic>> getTeacherPermissions({String? status}) async {
+    final data = await _request('GET', '/teacher/permissions',
+        query: status != null ? {'status': status} : null);
+    return data is List ? data : [];
+  }
+
+  Future<void> reviewTeacherPermission(
+      dynamic id, bool approve, String note) async {
+    await _request(
+      'POST',
+      '/teacher/permissions/$id/${approve ? 'approve' : 'reject'}',
+      body: {'review_note': note},
+    );
+  }
+
+  Future<List<dynamic>> getTeacherClasses() async {
+    final data = await _request('GET', '/teacher/classes');
+    return data is List ? data : [];
+  }
+
+  Future<Map<String, dynamic>> getTeacherClassGrades(
+      dynamic classId, dynamic subjectId) async {
+    final data = await _request(
+      'GET',
+      '/teacher/classes/$classId/grades',
+      query: subjectId != null ? {'subject_id': '$subjectId'} : null,
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<Map<String, dynamic>> getTeacherClassAttendance(
+      dynamic classId, String date) async {
+    final data = await _request(
+      'GET',
+      '/teacher/classes/$classId/attendance',
+      query: {'date': date},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// POST multipart (submit tugas / ajukan izin). File dikirim sebagai
+  /// bytes agar jalan di Android dan web.
+  Future<dynamic> _multipart(
+    String path, {
+    Map<String, String> fields = const {},
+    String? fileField,
+    List<int>? fileBytes,
+    String? fileName,
+  }) async {
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+    if (_accessToken != null && _accessToken!.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $_accessToken';
+    }
+    request.headers['Accept'] = 'application/json';
+    request.fields.addAll(fields);
+    if (fileField != null && fileBytes != null) {
+      request.files.add(http.MultipartFile.fromBytes(fileField, fileBytes,
+          filename: fileName ?? 'lampiran.jpg'));
+    }
+    http.Response res;
+    try {
+      final streamed =
+          await request.send().timeout(const Duration(seconds: 60));
+      res = await http.Response.fromStream(streamed);
+    } on TimeoutException {
+      throw ApiException(
+          'Koneksi ke server sekolah timeout. Periksa jaringan Anda.');
+    } catch (_) {
+      throw ApiException('Tidak dapat terhubung ke server sekolah.');
+    }
+    Map<String, dynamic> decoded;
+    try {
+      var rawBody = res.body.trim();
+      if (!rawBody.startsWith('{')) {
+        final start = rawBody.indexOf('{');
+        final end = rawBody.lastIndexOf('}');
+        if (start >= 0 && end > start)
+          rawBody = rawBody.substring(start, end + 1);
+      }
+      final parsed = jsonDecode(rawBody);
+      decoded = parsed is Map<String, dynamic>
+          ? parsed
+          : <String, dynamic>{'success': res.statusCode < 300, 'data': parsed};
+    } catch (_) {
+      throw ApiException('Respons server tidak valid (HTTP ${res.statusCode})',
+          statusCode: res.statusCode);
+    }
+    final ok = decoded['success'] == true ||
+        (res.statusCode >= 200 &&
+            res.statusCode < 300 &&
+            decoded['success'] != false);
+    if (!ok) {
+      // Pesan validasi server (422) bisa berisi rincian field.
+      var msg = (decoded['message'] ?? 'Permintaan gagal').toString();
+      final errors = decoded['errors'];
+      if (errors is Map && errors.isNotEmpty) {
+        final first = errors.values.first;
+        final detail = first is List && first.isNotEmpty ? first.first : first;
+        if (detail != null) msg = detail.toString();
+      }
+      throw ApiException(msg, statusCode: res.statusCode);
+    }
+    return decoded['data'];
+  }
+
+  Future<void> submitTask(dynamic taskId,
+      {required List<int> fileBytes,
+      String? fileName,
+      String note = ''}) async {
+    await _multipart('/tasks/$taskId/submit',
+        fields: note.isEmpty ? const {} : {'note': note},
+        fileField: 'file',
+        fileBytes: fileBytes,
+        fileName: fileName);
+  }
+
+  Future<void> createStudentPermission({
+    required String type,
+    required String reason,
+    required String startDate,
+    required String endDate,
+    List<int>? attachmentBytes,
+    String? attachmentName,
+  }) async {
+    await _multipart('/student/permissions',
+        fields: {
+          'type': type,
+          'reason': reason,
+          'start_date': startDate,
+          'end_date': endDate,
+        },
+        fileField: attachmentBytes != null ? 'attachment' : null,
+        fileBytes: attachmentBytes,
+        fileName: attachmentName);
   }
 
   Future<void> reportCrash({

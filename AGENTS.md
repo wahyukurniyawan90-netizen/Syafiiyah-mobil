@@ -94,10 +94,15 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
 - Mode offline (`lib/core/offline_cache.dart`): dashboard/jadwal/kartu
   pelajar terakhir tersimpan di HP, tampil dengan label Offline saat
   server tidak terjangkau.
-- API baru yang masih dibutuhkan Sandi ada di dokumen
-  `api-baru-syafiiyah-lengkap.md` (push FCM, submit tugas, perizinan,
-  SPP, nilai/kehadiran per kelas, dokumen siswa). Jangan buat tombol
-  pajangan untuk fitur itu sebelum API-nya ada.
+- API baru Sandi terverifikasi hidup 2026-12-18 dan SUDAH tersambung:
+  dokumen siswa, perizinan siswa + persetujuan guru, SPP/pembayaran,
+  nilai + kehadiran per kelas guru, submit tugas (POST ada; field
+  deadline/status di GET /tasks belum terverifikasi karena tugas
+  kosong). Layarnya di `lib/screens/api_features_screen.dart`.
+- Yang BELUM ada di server: `/principal/*` (summary/journals/
+  attendance/announcements masih membalas HTML portal, bukan JSON)
+  dan push FCM dari server. Jangan buat tombol pajangan untuk itu;
+  request-nya tetap di `API_REQUEST.md` bagian 8 dan 11.
 
 ## Kompatibilitas Flutter Sandi — wajib
 
@@ -112,6 +117,12 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
 - Sebelum push, audit API baru lain (nama parameter/widget yang
   baru muncul di Flutter terbaru). Bila ragu, pakai API lama yang
   setara. `withValues` sudah terbukti jalan di HP Sandi, boleh.
+- `flutter_local_notifications` mewajibkan core library desugaring
+  di Android: `android/app/build.gradle` harus berisi
+  `coreLibraryDesugaringEnabled = true` di `compileOptions` dan
+  `coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'`
+  di `dependencies`. Jangan dihapus; tanpa itu build Sandi gagal
+  (2026-12-18).
 
 ## Strip Semangat per peran (2026-12-18)
 
