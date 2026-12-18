@@ -42,8 +42,13 @@ reset-password/activate/deactivate, `POST/PUT /admin/payments`,
 `PUT/DELETE` pengumuman/agenda/dokumen,
 `POST /admin/crash-reports/{id}/resolve`. Menu kontrol admin di
 aplikasi sudah tersambung ke endpoint itu. **Jalur positif admin
-BELUM teruji** karena akun admin contoh belum diberikan ke Icol
-(lihat bagian 3).
+teruji data asli 2026-12-18**: login admin berhasil,
+`/admin/summary` 200 (57 pengguna, 58 siswa, 13 guru, 3 kelas,
+pengumuman aktif 0, agenda depan 0, error hari ini 5; jumlah
+dokumen + pengguna nonaktif tidak ada di summary, aplikasi
+menghitung dari daftar aslinya), `/admin/users` 200 (per_page
+didukung), `/admin/documents` 200 kosong, `/admin/system` 200
+(`firebase_configured: false`).
 
 ---
 
@@ -91,18 +96,54 @@ kosong untuk TKJ XI:
   tolong dilengkapi dari data sekolah bila ada (jangan dikarang).
 
 Ini kekurangan data, bukan API. Mengisinya bisa lewat menu admin
-di aplikasi setelah akun admin contoh ada (bagian 3), atau dari
-portal sekolah.
+di aplikasi atau dari portal sekolah.
+
 
 ---
 
-## 3. Akun admin contoh — belum diberikan ke Icol
+## 3. API alat admin baru — belum ada (diminta 2026-12-18)
 
-Endpoint kontrol admin sudah ada dan menu admin aplikasi sudah
-tersambung, tetapi jalur positifnya belum pernah teruji karena
-**akun admin contoh belum ada di tangan Icol**. Sandi perlu
-menyampaikan username + kata sandi akun admin contoh langsung ke
-Icol (kata sandi jangan ditulis di file/GitHub). Setelah itu
-Icol mengecek nyata: login admin, `/admin/summary`, data induk,
-kehadiran/jurnal, audit log, status sistem, dan bentuk respons
-tiap endpoint disesuaikan di aplikasi bila perlu.
+UI aplikasi sudah siap + validasi + konfirmasi; tombol kirim
+menampilkan balasan server apa adanya sampai API ini dibuat.
+Jangan ubah data nyata saat tes; POST kosong/invalid harus 422.
+
+### 3.1 Pengumuman per kelas
+`POST /admin/announcements` tambah sasaran kelas:
+```json
+{"title":"...","body":"...","audience":"kelas","class_id":3,"expires_at":null}
+```
+- audience lama tetap: `semua|guru|siswa`. Baru: `kelas` wajib
+  `class_id` valid (422 bila kosong/tidak ada).
+- Pengumuman hanya tampil untuk siswa kelas itu (+ wali kelasnya),
+  push FCM hanya ke perangkat sasaran setelah kunci Firebase ada.
+- Daftar pengumuman admin mengeluarkan `audience` + `class_id` +
+  `class_name`.
+
+### 3.2 Kenaikan kelas massal
+`POST /admin/classes/promote`
+```json
+{"from_class_id":1,"to_class_id":2,"academic_year":"2027/2028"}
+```
+- Khusus admin; 401 tanpa token, 403 peran lain, 422 bila kelas
+  sama/tidak ada/tahun ajaran salah format `YYYY/YYYY`.
+- Pindahkan semua siswa aktif kelas asal ke kelas tujuan dalam
+  satu transaksi (gagal = tidak ada yang berubah), catat audit log
+  (admin, dari, ke, tahun ajaran, jumlah siswa), balas JSON
+  `{"moved":16,"from_class_id":1,"to_class_id":2}`.
+- Dukung `dry_run:true` membalas jumlah tanpa mengubah data,
+  untuk pratinjau/tes aman.
+
+### 3.3 Impor akun massal dari CSV
+`POST /admin/users/import`
+```json
+{"role":"siswa","rows":[{"nama":"...","username":"...","nis":"1001","kelas":"TKJ X"}]}
+{"role":"guru","rows":[{"nama":"...","username":"...","kode_guru":"G1","nuptk":"..."}]}
+```
+- Khusus admin; validasi per baris (nama, username unik min 3
+  tanpa spasi, NIS unik siswa, kelas harus ada) — balas 422 dengan
+  daftar error per baris, TIDAK ada akun dibuat bila ada error
+  (transaksi), atau mode `dry_run:true` untuk cek saja.
+- Kata sandi awal dibuat server (acak), pengguna wajib ganti saat
+  pertama masuk; jangan balas kata sandi di respons/laporan.
+- Balas JSON `{"created":20,"role":"siswa"}` + audit log.
+- Batas wajar mis. maks 500 baris sekali impor.

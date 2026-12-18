@@ -12,6 +12,7 @@ import '../core/semangat_motivasi.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import 'academic_module_screen.dart';
+import 'admin_tools_screen.dart';
 import 'api_features_screen.dart';
 import 'documents_screen.dart';
 import 'learning_report_screen.dart';
@@ -69,8 +70,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   List<Map<String, dynamic>> _principalAttendanceToday = [];
   List<Map<String, dynamic>> _principalWeekAttendance = [];
   bool _principalAttendanceLoaded = false;
-  // Admin: ringkasan dari /admin/summary.
+  // Admin: ringkasan dari /admin/summary. Jumlah dokumen +
+  // pengguna nonaktif tidak ada di summary (dicek nyata
+  // 2026-12-18), dihitung dari daftar aslinya.
   Map<String, dynamic> _adminSummary = {};
+  int? _adminDocumentsCount;
+  int? _adminUsersInactive;
   // Wali kelas: kelas + siswa dari /homeroom/* (terverifikasi
   // jalur positif 2026-12-18, TKJ XI 16 siswa).
   Map<String, dynamic> _homeroomClass = {};
@@ -398,12 +403,21 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             ApiClient.instance.getAdminSummary(),
             ApiClient.instance.getAnnouncements(),
             ApiClient.instance.getAgenda(),
+            ApiClient.instance.getAdminDocuments(),
+            ApiClient.instance.getAdminUsers(),
           ]);
           if (mounted) {
+            final users = r[4] as List<dynamic>;
             setState(() {
               _adminSummary = r[0] as Map<String, dynamic>;
               _announcements = r[1] as List<dynamic>;
               _agenda = r[2] as List<dynamic>;
+              _adminDocumentsCount = (r[3] as List<dynamic>).length;
+              _adminUsersInactive = users
+                  .where((e) =>
+                      e is Map &&
+                      (e['is_active'] == false || e['is_active'] == 0))
+                  .length;
             });
           }
         } catch (_) {}

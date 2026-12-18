@@ -4,11 +4,11 @@ part of 'home_dashboard_screen.dart';
 /// tidak ada Live Jadwal/jadwal menonjol; isinya ringkasan
 /// pengelolaan, perlu perhatian, dan menu berkelompok (pengguna &
 /// data induk, informasi & keuangan, pantau & sistem). Semua tombol
-/// membuka layar asli /admin/* di role_api_screen.dart (endpoint
-/// ada: 401 tanpa token, 403 peran salah). Akun admin contoh belum
-/// diberikan Sandi, jadi jalur positif + bentuk /admin/summary
-/// belum teruji: angka dibaca fleksibel dari beberapa nama field,
-/// kosong ditampilkan jujur ('-'), tidak dikarang.
+/// membuka layar asli /admin/* di role_api_screen.dart. Jalur
+/// positif teruji data asli 2026-12-18: /admin/summary memuat
+/// users/students/teachers/classes_total, announcements_active,
+/// agenda_upcoming, crash_reports_today (tanpa jumlah dokumen +
+/// pengguna nonaktif, dihitung dari daftar aslinya).
 extension _AdminView on _HomeDashboardScreenState {
   num? _adminNum(List<String> keys) {
     for (final k in keys) {
@@ -95,9 +95,11 @@ extension _AdminView on _HomeDashboardScreenState {
         _adminNum(['crash_reports_today', 'crash_today', 'errors_today']);
     final crashOpen = _adminNum(
         ['crash_reports_open', 'crash_open', 'unresolved_crash_reports']);
-    final docsTotal = _adminNum(['documents_total', 'documents']);
+    final docsTotal =
+        _adminNum(['documents_total', 'documents']) ?? _adminDocumentsCount;
     final usersInactive =
-        _adminNum(['users_inactive', 'inactive_users', 'users_disabled']);
+        _adminNum(['users_inactive', 'inactive_users', 'users_disabled']) ??
+            _adminUsersInactive;
 
     void open(Widget screen) => Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => screen))
@@ -513,6 +515,28 @@ extension _AdminView on _HomeDashboardScreenState {
                 Icons.folder_rounded,
                 const Color(0xFF0F766E),
                 () => open(const AdminDocumentsScreen())),
+          ]),
+
+          group('Alat Pengelolaan', Icons.construction_rounded, [
+            _quickMenuTile(
+                'Data Belum Lengkap',
+                Icons.fact_check_rounded,
+                const Color(0xFFD97706),
+                () => open(const AdminDataIncompleteScreen())),
+            _quickMenuTile('Unduh Laporan', Icons.download_rounded,
+                const Color(0xFF059669), () => open(const AdminReportScreen())),
+            _quickMenuTile(
+                'Kartu Massal',
+                Icons.badge_rounded,
+                const Color(0xFF7C3AED),
+                () => open(const AdminBulkCardsScreen())),
+            _quickMenuTile(
+                'Kenaikan Kelas',
+                Icons.trending_up_rounded,
+                const Color(0xFF2563EB),
+                () => open(const AdminPromotionScreen())),
+            _quickMenuTile('Impor Excel/CSV', Icons.upload_file_rounded,
+                const Color(0xFF0F766E), () => open(const AdminImportScreen())),
           ]),
 
           group('Pantau & Sistem', Icons.monitor_heart_rounded, [

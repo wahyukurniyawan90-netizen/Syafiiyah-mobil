@@ -105,9 +105,7 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
   (dicek nyata 2026-12-18: tanpa token 401, peran salah 403, POST
   kosong 422). Layarnya di `lib/screens/role_api_screen.dart`
   (Pantau Sekolah + Buat Pengumuman, Kelas Saya wali kelas,
-  Pengguna/Agenda/Dokumen/SPP/Versi/Log Error admin). Jalur positif
-  wali kelas + admin belum teruji: akun contoh wali kelas aktif dan
-  admin belum ada. Yang BELUM aktif hanya kunci Firebase di server
+  Pengguna/Agenda/Dokumen/SPP/Versi/Log Error admin). Jalur positif wali kelas + admin teruji data asli 2026-12-18. Yang BELUM aktif hanya kunci Firebase di server
   untuk push FCM (helper-nya sudah terpasang); `API_REQUEST.md`
   HANYA berisi itu (yang sudah jadi dihapus, perintah Sandi).
 - Dashboard kepala sekolah: pantau jurnal semua guru + kehadiran
@@ -320,11 +318,13 @@ Aturan wajib setiap mengubah tampilan:
   untuk wali kelas (rute tidak dikenal membalas HTML portal).
   Menu Layanan Admin tersambung (`AdminListScreen` generik +
   `AdminSystemScreen` + aksi pengguna + tandai log ditangani).
-  Jalur positif BELUM teruji: akun admin contoh belum diberikan
-  Sandi; jangan menebak kata sandi admin.
+  Jalur positif teruji data asli 2026-12-18 (login admin,
+  summary 57 pengguna/58 siswa/13 guru/3 kelas, users/documents/
+  system 200). `/admin/users` mendukung per_page; aplikasi minta
+  200 agar semua pengguna termuat (total 57 > bawaan server 20).
 - `ApiClient._request` mendukung PUT (untuk edit catatan/admin).
-- `API_REQUEST.md` kini hanya: kunci Firebase, data HP orang
-  tua/wali yang masih kosong, akun admin contoh.
+- `API_REQUEST.md` kini hanya: kunci Firebase + data HP orang
+  tua/wali yang masih kosong.
 
 ## Dashboard admin fokus pengelolaan (2026-12-18)
 
@@ -345,10 +345,9 @@ Aturan wajib setiap mengubah tampilan:
   layar asli /admin/*.
 - Menu bawah admin: tab kedua Pengguna (AdminUsersScreen), bukan
   Jadwal; tombol tengah AI. Peran lain tetap Jadwal.
-- Akun admin contoh belum diberikan Sandi: jalur positif admin +
-  bentuk /admin/summary belum teruji, angka dibaca fleksibel
-  beberapa nama field, kosong '-'. Screenshot admin sebelum akun
-  ada = pratinjau data contoh berlabel jelas, bukan data asli.
+- Jalur positif admin + bentuk /admin/summary teruji data asli
+  2026-12-18; jumlah dokumen + pengguna nonaktif dihitung dari
+  daftar aslinya karena tidak ada di summary.
 
 ## Tanpa SPP + form akun admin (2026-12-18)
 
@@ -363,6 +362,31 @@ Aturan wajib setiap mengubah tampilan:
   NUPTK/kelas wali guru), kata sandi + ulangi dengan lihat/
   sembunyi, validasi, konfirmasi sebelum kirim, error server
   tampil apa adanya, sukses daftar pengguna dimuat ulang.
-  Sambung POST /admin/users + PUT /admin/users/{id}; jalur
-  positif belum teruji sampai akun admin contoh ada, jangan buat
+  Sambung POST /admin/users + PUT /admin/users/{id}; login +
+  daftar pengguna + form teruji data asli 2026-12-18, jangan buat
   akun nyata untuk tes.
+
+## Alat pengelolaan admin (2026-12-18)
+
+- Menu Alat Pengelolaan di dashboard admin
+  (`lib/screens/admin_tools_screen.dart`): Data Belum Lengkap
+  (HP ortu/foto/NIS/nama ortu siswa, NUPTK/kode/HP guru dari
+  /admin/students+teachers asli), Unduh Laporan CSV siswa/guru/
+  kehadiran/pengguna (bagikan file + salin, terbuka di Excel),
+  Kartu Massal per kelas (QR NIS + bagikan daftar cetak + ekspor
+  percetakan dua format: PDF siap cetak halaman depan+belakang
+  seukuran kartu KTP CR80 dan gambar PNG 1011x638 depan+belakang
+  per siswa/ZIP satu kelas; desain kartu v12 yang sama lewat
+  `StudentCardFace`, penulis PDF/ZIP manual tanpa paket baru di
+  `lib/core/card_export.dart` agar build Flutter lama Sandi aman;
+  foto kosong dari API admin tampil ikon orang + keterangan jujur),
+  Kenaikan Kelas + Impor Excel/CSV
+  (tempel CSV, periksa/validasi + pratinjau + konfirmasi).
+- Pengumuman admin sasaran: semua/guru/siswa/kelas tertentu
+  (+ konfirmasi sebelum terbit).
+- API server yang masih dibutuhkan: pengumuman audience=kelas,
+  POST /admin/classes/promote, POST /admin/users/import —
+  spesifikasi di API_REQUEST.md bagian 3 + prompt Antigravity.
+  Sampai API itu ada, kirim menampilkan balasan server apa
+  adanya; jangan pura-pura berhasil, jangan ubah data nyata
+  untuk tes (POST invalid/dry_run saja).

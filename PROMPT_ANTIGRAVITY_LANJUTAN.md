@@ -3,7 +3,7 @@
 Salin semua teks di dalam kotak ini, tempel ke Antigravity.
 
 ```text
-Lanjutkan pekerjaan API Syafiiyah Mobile. API wali kelas dan admin sebelumnya sudah dicek Icol dan hampir semua sesuai/hidup. Jangan buat ulang endpoint yang sudah ada. Kerjakan hanya 3 hal yang masih kurang ini:
+Lanjutkan pekerjaan API Syafiiyah Mobile. API wali kelas dan admin sebelumnya sudah dicek Icol dan hampir semua sesuai/hidup. Jangan buat ulang endpoint yang sudah ada. Kerjakan hanya hal yang masih kurang ini:
 
 1. DATA HP ORANG TUA / WALI
 - Nomor HP orang tua dan HP wali santri masih kosong semua (16/16 di kelas TKJ XI), hubungan wali juga kosong.
@@ -12,11 +12,11 @@ Lanjutkan pekerjaan API Syafiiyah Mobile. API wali kelas dan admin sebelumnya su
 - Kalau memang belum diisi: jangan mengarang nomor. Laporkan berapa siswa yang kosong per kelas, dan siapkan cara admin mengisinya (lewat portal/API admin yang sudah ada). Format nomor Indonesia 08xx atau +62, validasi 9-15 digit.
 - Tes: login wali kelas, GET data siswa kelasnya, pastikan field HP keluar (atau kosong jujur bila memang belum diisi). Peran lain harus 403.
 
-2. AKUN ADMIN CONTOH
-- Buatkan satu akun admin contoh untuk pengujian aplikasi, bila belum ada.
-- Username dan kata sandi ditentukan saya (Sandi) langsung, jangan ditulis di file, GitHub, atau laporan. Di laporan cukup tulis username-nya saja.
-- Pastikan akun itu bisa login lewat API mobile dan role-nya admin, sehingga endpoint /admin/* membalas 200, bukan 403.
-- Tes aman: GET /admin/summary dan GET /admin/users dengan akun itu harus 200 dan tidak ada field password di respons. Tanpa token 401, peran guru/siswa 403.
+2. API ALAT ADMIN BARU (detail lengkap di API_REQUEST.md bagian 3)
+- Pengumuman per kelas: POST /admin/announcements audience=kelas + class_id wajib valid, hanya tampil/push ke kelas itu.
+- Kenaikan kelas: POST /admin/classes/promote {from_class_id,to_class_id,academic_year} transaksi + audit log + dry_run untuk pratinjau tanpa mengubah data.
+- Impor akun CSV: POST /admin/users/import {role,rows[]} validasi per baris, transaksi (ada error = tidak ada akun dibuat), kata sandi awal acak dari server + wajib ganti, dry_run untuk cek.
+- Tes aman hanya POST kosong/invalid (harus 422) dan dry_run; jangan ubah data nyata untuk tes.
 
 3. KUNCI FIREBASE UNTUK PUSH NOTIFIKASI (FCM)
 - Helper push FCM di server sudah ada, tetapi belum bisa mengirim karena file Firebase Service Account JSON belum dipasang.
@@ -33,7 +33,7 @@ ATURAN UMUM
 
 LAPORAN AKHIR (format ini saja)
 1. HP orang tua/wali: sudah keluar di API atau masih kosong, berapa siswa terisi per kelas.
-2. Akun admin contoh: username saja, hasil tes GET /admin/summary dan /admin/users (200/403/401).
+2. API alat admin: pengumuman kelas/kenaikan/impor hasil tes 422 + dry_run.
 3. Firebase: sudah terpasang dan tes push berhasil/gagal, atau langkah yang masih harus saya lakukan.
 4. Endpoint yang diubah/ditambah, bila ada.
 ```

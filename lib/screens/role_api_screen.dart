@@ -377,6 +377,23 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
   String _audience = 'semua';
   DateTime? _expires;
   bool _saving = false;
+  List<Map<String, dynamic>> _classes = [];
+  Map<String, dynamic>? _class;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.admin) {
+      ApiClient.instance.getAdminList('/admin/classes').then((v) {
+        if (mounted) {
+          setState(() {
+            _classes = v.map(_m).toList();
+            _class = _classes.isNotEmpty ? _classes.first : null;
+          });
+        }
+      }).catchError((_) {});
+    }
+  }
 
   @override
   void dispose() {
@@ -387,6 +404,36 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    if (_audience == 'kelas' && _class == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pilih kelas sasarannya dulu.')));
+      return;
+    }
+    final target = widget.homeroom
+        ? 'kelas wali Anda'
+        : _audience == 'guru'
+            ? 'guru saja'
+            : _audience == 'siswa'
+                ? 'siswa saja'
+                : _audience == 'kelas'
+                    ? 'kelas ${_class == null ? '' : (_class!['name'] ?? _class!['class_name'] ?? '')}'
+                    : 'semua pengguna';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Terbitkan pengumuman?'),
+        content: Text('"${_title.text.trim()}" akan tampil untuk $target.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Ya, Terbitkan')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     setState(() => _saving = true);
     try {
       if (widget.homeroom) {
@@ -399,6 +446,8 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
             title: _title.text,
             body: _body.text,
             audience: _audience,
+            classId:
+                _audience == 'kelas' && _class != null ? _class!['id'] : null,
             expiresAt: _expires == null ? null : _fmtDate(_expires!));
       } else {
         await ApiClient.instance.createPrincipalAnnouncement(
@@ -453,13 +502,35 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
                   isExpanded: true,
                   value: _audience,
                   decoration: _dec('Sasaran'),
-                  items: const [
-                    DropdownMenuItem(value: 'semua', child: Text('Semua')),
-                    DropdownMenuItem(value: 'guru', child: Text('Guru saja')),
-                    DropdownMenuItem(value: 'siswa', child: Text('Siswa saja')),
+                  items: [
+                    const DropdownMenuItem(
+                        value: 'semua', child: Text('Semua')),
+                    const DropdownMenuItem(
+                        value: 'guru', child: Text('Guru saja')),
+                    const DropdownMenuItem(
+                        value: 'siswa', child: Text('Siswa saja')),
+                    if (widget.admin)
+                      const DropdownMenuItem(
+                          value: 'kelas', child: Text('Kelas tertentu')),
                   ],
                   onChanged: (v) => setState(() => _audience = v ?? 'semua'),
                 ),
+              if (widget.admin && _audience == 'kelas') ...[
+                const SizedBox(height: 10),
+                DropdownButtonFormField<Map<String, dynamic>>(
+                  isExpanded: true,
+                  value: _class,
+                  decoration: _dec('Kelas Sasaran'),
+                  items: [
+                    for (final c in _classes)
+                      DropdownMenuItem(
+                          value: c,
+                          child: Text('${c['name'] ?? c['class_name'] ?? '-'}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: (v) => setState(() => _class = v),
+                ),
+              ],
               const SizedBox(height: 10),
               _card(Row(children: [
                 const Icon(Icons.event_rounded,
@@ -1921,16 +1992,16 @@ class _AdminUsersState extends _LoadState<AdminUsersScreen> {
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 104),
         child: FloatingActionButton.extended(
-        backgroundColor: AppColors.emeraldMain,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text('Tambah Akun',
-            style: TextStyle(fontWeight: FontWeight.w800)),
-        onPressed: () async {
-          final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
-              builder: (_) => const AdminUserFormScreen()));
-          if (ok == true) load();
-        },
+          backgroundColor: AppColors.emeraldMain,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.person_add_alt_1_rounded),
+          label: const Text('Tambah Akun',
+              style: TextStyle(fontWeight: FontWeight.w800)),
+          onPressed: () async {
+            final ok = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (_) => const AdminUserFormScreen()));
+            if (ok == true) load();
+          },
         ),
       ),
       body: ResponsiveContent(
@@ -2024,8 +2095,8 @@ class _AdminUsersState extends _LoadState<AdminUsersScreen> {
                               if (action == 'edit') {
                                 final ok = await Navigator.of(context)
                                     .push<bool>(MaterialPageRoute(
-                                        builder: (_) => AdminUserFormScreen(
-                                            existing: u)));
+                                        builder: (_) =>
+                                            AdminUserFormScreen(existing: u)));
                                 if (ok == true) load();
                                 return;
                               }
@@ -2176,8 +2247,16 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
   @override
   void dispose() {
     for (final c in [
-      _name, _username, _password, _confirm, _email, _phone,
-      _nis, _teacherCode, _nuptk, _classIdManual,
+      _name,
+      _username,
+      _password,
+      _confirm,
+      _email,
+      _phone,
+      _nis,
+      _teacherCode,
+      _nuptk,
+      _classIdManual,
     ]) {
       c.dispose();
     }
@@ -2198,8 +2277,7 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
       'name': _name.text.trim(),
       'username': _username.text.trim(),
       if (_password.text.isNotEmpty) 'password': _password.text,
-      if (_password.text.isNotEmpty)
-        'password_confirmation': _confirm.text,
+      if (_password.text.isNotEmpty) 'password_confirmation': _confirm.text,
       'role': _isStudent
           ? 'siswa'
           : _roleChoice == 'admin'
@@ -2329,8 +2407,8 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
       );
     }
     if (_classes.isEmpty) {
-      return _field(_classIdManual,
-          _isStudent ? 'ID Kelas Siswa' : 'ID Kelas Wali',
+      return _field(
+          _classIdManual, _isStudent ? 'ID Kelas Siswa' : 'ID Kelas Wali',
           hint: 'Daftar kelas belum termuat, isi ID kelas',
           icon: Icons.meeting_room_rounded,
           keyboard: TextInputType.number,
@@ -2341,8 +2419,8 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
       child: DropdownButtonFormField<String>(
         value: _classId,
         isExpanded: true,
-        decoration: _dec(_isStudent ? 'Kelas Siswa' : 'Kelas Wali')
-            .copyWith(prefixIcon: const Icon(Icons.meeting_room_rounded, size: 19)),
+        decoration: _dec(_isStudent ? 'Kelas Siswa' : 'Kelas Wali').copyWith(
+            prefixIcon: const Icon(Icons.meeting_room_rounded, size: 19)),
         items: [
           for (final c in _classes)
             DropdownMenuItem(
@@ -2438,16 +2516,18 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
                   validator: (v) => _required(v, 'Nama')),
               _field(_username, 'Username',
                   hint: 'Tanpa spasi, contoh: budi123',
-                  icon: Icons.alternate_email_rounded,
-                  validator: (v) {
-                    final t = (v ?? '').trim();
-                    if (t.isEmpty) return 'Username wajib diisi';
-                    if (t.contains(' ')) return 'Username tidak boleh ada spasi';
-                    if (t.length < 3) return 'Username minimal 3 huruf';
-                    return null;
-                  }),
-              _field(_password,
-                  _editing ? 'Kata Sandi Baru (kosongkan bila tetap)' : 'Kata Sandi',
+                  icon: Icons.alternate_email_rounded, validator: (v) {
+                final t = (v ?? '').trim();
+                if (t.isEmpty) return 'Username wajib diisi';
+                if (t.contains(' ')) return 'Username tidak boleh ada spasi';
+                if (t.length < 3) return 'Username minimal 3 huruf';
+                return null;
+              }),
+              _field(
+                  _password,
+                  _editing
+                      ? 'Kata Sandi Baru (kosongkan bila tetap)'
+                      : 'Kata Sandi',
                   icon: Icons.lock_rounded,
                   obscure: true,
                   show: _showPass,
@@ -2477,26 +2557,24 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
                   }),
               _field(_email, 'Email (boleh kosong)',
                   icon: Icons.mail_rounded,
-                  keyboard: TextInputType.emailAddress,
-                  validator: (v) {
-                    final t = (v ?? '').trim();
-                    if (t.isEmpty) return null;
-                    if (!t.contains('@') || !t.contains('.')) {
-                      return 'Format email belum benar';
-                    }
-                    return null;
-                  }),
+                  keyboard: TextInputType.emailAddress, validator: (v) {
+                final t = (v ?? '').trim();
+                if (t.isEmpty) return null;
+                if (!t.contains('@') || !t.contains('.')) {
+                  return 'Format email belum benar';
+                }
+                return null;
+              }),
               _field(_phone, 'No. HP / WhatsApp (boleh kosong)',
                   icon: Icons.phone_rounded,
-                  keyboard: TextInputType.phone,
-                  validator: (v) {
-                    final t = (v ?? '').trim().replaceAll(RegExp(r'[\s-]'), '');
-                    if (t.isEmpty) return null;
-                    if (!RegExp(r'^\+?\d{9,15}$').hasMatch(t)) {
-                      return 'No. HP 9–15 digit';
-                    }
-                    return null;
-                  }),
+                  keyboard: TextInputType.phone, validator: (v) {
+                final t = (v ?? '').trim().replaceAll(RegExp(r'[\s-]'), '');
+                if (t.isEmpty) return null;
+                if (!RegExp(r'^\+?\d{9,15}$').hasMatch(t)) {
+                  return 'No. HP 9–15 digit';
+                }
+                return null;
+              }),
               if (_isStudent) ...[
                 _section('Data Siswa', Icons.school_rounded),
                 _field(_nis, 'NIS',

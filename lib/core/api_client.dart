@@ -795,7 +795,7 @@ class ApiClient {
   }
 
   Future<List<dynamic>> getAdminUsers(
-      {String? role, String? search, int page = 1, int perPage = 50}) async {
+      {String? role, String? search, int page = 1, int perPage = 200}) async {
     final data = await _request('GET', '/admin/users', query: {
       if (role != null && role.isNotEmpty) 'role': role,
       if (search != null && search.isNotEmpty) 'search': search,
@@ -809,14 +809,41 @@ class ApiClient {
     required String title,
     required String body,
     String audience = 'semua',
+    dynamic classId,
     String? expiresAt,
   }) async {
+    // audience: semua | guru | siswa | kelas (+ class_id).
+    // Target kelas diminta di API_REQUEST.md; balasan server
+    // ditampilkan apa adanya bila belum didukung.
     await _request('POST', '/admin/announcements', body: {
       'title': title.trim(),
       'body': body.trim(),
       'audience': audience,
+      if (classId != null) 'class_id': classId,
       'expires_at': expiresAt,
     });
+  }
+
+  /// Kenaikan kelas massal — API diminta di API_REQUEST.md.
+  Future<void> promoteAdminClass({
+    required dynamic fromClassId,
+    required dynamic toClassId,
+    required String academicYear,
+  }) async {
+    await _request('POST', '/admin/classes/promote', body: {
+      'from_class_id': fromClassId,
+      'to_class_id': toClassId,
+      'academic_year': academicYear,
+    });
+  }
+
+  /// Impor akun massal dari CSV — API diminta di API_REQUEST.md.
+  Future<void> importAdminUsers({
+    required String role,
+    required List<Map<String, String>> rows,
+  }) async {
+    await _request('POST', '/admin/users/import',
+        body: {'role': role, 'rows': rows});
   }
 
   Future<void> createAdminAgenda({
@@ -934,7 +961,9 @@ class ApiClient {
   // ---- Admin kontrol (ada 2026-12-18, positif belum teruji) ----
 
   Future<List<dynamic>> getAdminList(String path) async {
-    final data = await _request('GET', path);
+    // per_page besar: bawaan server 20, total siswa 58 (2026-12-18)
+    // sehingga daftar terpotong tanpa ini.
+    final data = await _request('GET', path, query: {'per_page': '500'});
     if (data is List) return data;
     if (data is Map) {
       for (final k in [
