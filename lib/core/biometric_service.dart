@@ -28,6 +28,16 @@ class BiometricService {
     await prefs.setBool(_key(username), value);
   }
 
+  /// Pindahkan kunci biometrik sesudah username diganti, agar sidik
+  /// jari tetap aktif untuk username baru dan kunci lama bersih.
+  static Future<void> renameUser(String oldUsername, String newUsername) async {
+    if (oldUsername.isEmpty || oldUsername == newUsername) return;
+    final prefs = await SharedPreferences.getInstance();
+    final wasOn = prefs.getBool(_key(oldUsername)) ?? false;
+    await prefs.remove(_key(oldUsername));
+    if (wasOn) await prefs.setBool(_key(newUsername), true);
+  }
+
   /// HP punya sensor biometrik dan sudah ada sidik jari/wajah terdaftar?
   static Future<bool> canUse() async {
     if (kIsWeb) return false;

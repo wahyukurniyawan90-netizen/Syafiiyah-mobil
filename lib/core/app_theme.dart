@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../widgets/premium_motion.dart';
+
 class AppColors {
   static const Color emeraldDark = Color(0xFF053D2E);
   static const Color emeraldDeep = Color(0xFF064E3B);
@@ -66,6 +68,15 @@ class AppTheme {
     );
 
     return base.copyWith(
+      // Gerak premium ala iOS: transisi halaman spring lembut.
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: PremiumPageTransitionsBuilder(),
+        TargetPlatform.iOS: PremiumPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: PremiumPageTransitionsBuilder(),
+        TargetPlatform.linux: PremiumPageTransitionsBuilder(),
+        TargetPlatform.macOS: PremiumPageTransitionsBuilder(),
+        TargetPlatform.windows: PremiumPageTransitionsBuilder(),
+      }),
       textTheme: _scaledTextTheme(
           GoogleFonts.plusJakartaSansTextTheme(base.textTheme), 0.93),
       appBarTheme: const AppBarTheme(
@@ -76,9 +87,10 @@ class AppTheme {
       ),
       cardTheme: CardTheme(
         color: AppColors.cardWhite,
-        elevation: 0,
+        elevation: 2,
+        shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.10),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: AppColors.borderLight, width: 0.8),
         ),
       ),
@@ -100,6 +112,45 @@ class AppTheme {
         ),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        labelStyle: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textSecondary),
+        floatingLabelStyle: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w900,
+            color: AppColors.emeraldDeep),
+        prefixIconColor: AppColors.emeraldMain,
+      ),
+      // Dialog & bottom sheet premium senada hijau-emas di semua
+      // halaman (perintah Sandi 2026-12-18: tidak ada form polos).
+      dialogTheme: DialogTheme(
+        backgroundColor: Colors.white.withValues(alpha: 0.96),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: const BorderSide(color: AppColors.goldLight, width: 1),
+        ),
+        titleTextStyle: const TextStyle(
+            fontSize: 15.5,
+            fontWeight: FontWeight.w900,
+            color: AppColors.textPrimary),
+        contentTextStyle: const TextStyle(
+            fontSize: 12.5, height: 1.4, color: AppColors.textSecondary),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: Colors.white.withValues(alpha: 0.97),
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.emeraldSoft,
+        selectedColor: AppColors.emeraldDeep,
+        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+        side: const BorderSide(color: AppColors.borderLight),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
       ),
     );
   }

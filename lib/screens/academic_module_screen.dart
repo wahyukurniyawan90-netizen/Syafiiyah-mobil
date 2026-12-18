@@ -6,6 +6,8 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import 'api_features_screen.dart' show fmtDateId;
 import 'cbt_webview_screen.dart';
+import 'kbm_delegation_screen.dart';
+import '../widgets/premium_form.dart';
 
 enum AcademicModuleType {
   materials,
@@ -125,15 +127,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Kumpulkan: ${item['title'] ?? 'Tugas'}',
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              const Text(
-                  'Foto hasil pekerjaanmu, lalu kirim ke guru. File foto JPG/PNG.',
-                  style: TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary)),
-              const SizedBox(height: 12),
+              PremiumSheetHeader(
+                icon: Icons.upload_file_rounded,
+                title: 'Kumpulkan: ${item['title'] ?? 'Tugas'}',
+                subtitle:
+                    'Foto hasil pekerjaanmu, lalu kirim ke guru. File foto JPG/PNG.',
+              ),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
@@ -177,22 +177,19 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
               TextField(
                 controller: noteCtrl,
                 maxLength: 500,
-                decoration: const InputDecoration(
-                  labelText: 'Catatan untuk guru (boleh kosong)',
-                  border: OutlineInputBorder(),
+                decoration: premiumFieldDecoration(
+                  label: 'Catatan untuk guru (boleh kosong)',
+                  icon: Icons.edit_note_rounded,
                 ),
               ),
               const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed:
-                    picked == null ? null : () => Navigator.of(ctx).pop(true),
-                icon: const Icon(Icons.send_rounded, size: 18),
-                label: const Text('Kirim Tugas',
-                    style: TextStyle(fontWeight: FontWeight.w900)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.emeraldDeep,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(52),
+              SizedBox(
+                width: double.infinity,
+                child: PremiumPrimaryButton(
+                  label: 'Kirim Tugas',
+                  icon: Icons.send_rounded,
+                  onPressed:
+                      picked == null ? null : () => Navigator.of(ctx).pop(true),
                 ),
               ),
             ],
@@ -232,6 +229,10 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Titip KBM punya alur sendiri: tombol + form + status.
+    if (widget.type == AcademicModuleType.kbmDelegations) {
+      return const KbmDelegationScreen();
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title,

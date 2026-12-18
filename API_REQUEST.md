@@ -1,10 +1,10 @@
 # API yang Masih BELUM Selesai — Syafiiyah-mobil
 
-Terakhir dicek live: **2026-12-18 17.22 WIB**.
+Terakhir dicek live: **2026-12-18 19.21 WIB**.
 Dokumen ini HANYA berisi yang belum selesai. Yang sudah sukses
 sudah dihapus. Jangan buat ulang yang tidak ada di daftar ini.
 
-Catatan cek live 17.22 WIB: rute `/parent/*`,
+Catatan cek live 17.38 WIB: rute `/parent/*`,
 `POST /admin/notifications/test`, `POST /admin/classes/promote`,
 dan `POST /admin/users/import` SUDAH terdeteksi ada di server
 (tanpa token membalas 401 JSON; rute tidak dikenal membalas HTML
@@ -75,6 +75,61 @@ terbukti. Begitu terbukti, hapus dari daftar ini.
    wali kelas, push ke orang tua (alpa/izin/pengumuman, tanpa
    nilai rinci). Buat 1 akun contoh; laporkan username saja,
    kata sandi jangan ditulis di laporan/file.
+
+8. **BELUM terverifikasi — Titip KBM + notifikasi guru pengganti.**
+   Aplikasi sudah ada tombol + form Titip KBM (pilih jadwal
+   mengajar sendiri 7 hari, guru pengganti, alasan, tugas/pesan
+   siswa) mengirim `POST /teacher/kbm-delegations` dan daftar
+   menampilkan status. Rute GET+POST terdeteksi ada (401 JSON
+   tanpa token, cek 2026-12-18 19.17 WIB), tetapi isi/bentuknya
+   belum terverifikasi. Buktikan/perbaiki:
+   - `GET /teacher/kbm-delegations` membalas daftar titip saya
+     DAN titip masuk ke saya sebagai pengganti, tiap item:
+     `id, subject_name, class_name, date, start_time, end_time,
+     substitute_teacher_name, reason, task_for_students, status`
+     (`pending|approved|rejected|completed`), plus pilihan guru
+     pengganti `teachers: [{id, name}]` (semua guru selain saya)
+     agar aplikasi menampilkan dropdown (sekarang aplikasi
+     menerima `teachers`/`substitute_teachers` bila ada, bila
+     tidak guru mengetik nama).
+   - `POST /teacher/kbm-delegations` menerima
+     `{schedule_id|session_id, date, start_time, end_time,
+     subject_name, class_name, class_id, subject_id,
+     substitute_teacher_id|substitute_teacher_name, reason,
+     task_for_students}`; validasi: hanya guru, jadwal memang
+     milik pengirim, pengganti guru valid bukan diri sendiri,
+     alasan + tugas wajib (422 bila kosong/salah), 401/403 benar.
+   - **Notifikasi guru pengganti WAJIB saat titip dibuat:**
+     push FCM channel `syafiiyah_default_v11` hanya ke perangkat
+     guru pengganti, judul "Titip KBM", isi memuat pengirim,
+     mapel, kelas, tanggal/jam, dan tugas untuk siswa; plus
+     catatan notifikasi di dalam aplikasi untuk pengganti.
+     Endpoint notify terpisah tidak ada (HTML portal), jadi
+     kirim otomatis dari server pada POST ini. Balasan POST
+     sertakan `notification_sent: true/false` + jumlah perangkat.
+   - Tes nyata yang disetujui Sandi: titip dari guru Wahyu ke
+     Reni (akun sudah ada, belum ada yang memakai aplikasi,
+     aman). Buktikan Reni menerima push + titip tampil di
+     daftarnya, status awal `pending`.
+
+9. **BELUM — Ganti username semua akun.**
+   Aplikasi sudah ada menu Profil > Akun & Keamanan >
+   Ganti Username (semua peran) mengirim
+   `POST /auth/credentials {username, new_username,
+   current_password}` lalu verifikasi `/auth/me`.
+   `POST /auth/credentials` terdeteksi ada (401 JSON tanpa
+   token; dipakai ganti kata sandi), tetapi dukungan ganti
+   username di dalamnya BELUM terverifikasi; rute
+   `/profile/username`, `/auth/username`,
+   `/profile/change-username` tidak ada (HTML portal).
+   Buktikan/perbaiki: kata sandi saat ini wajib benar (422/403
+   bila salah), username baru unik untuk semua akun (422 bila
+   sudah dipakai), format 3-30 huruf/angka/titik/garis
+   bawah/strip tanpa spasi, berlaku semua peran
+   (siswa/guru/wali kelas/kepala sekolah/admin/orang tua),
+   sesudah sukses login username lama gagal + username baru
+   berhasil, token/sesi yang sedang jalan tetap sah, audit log.
+   Balasan sertakan user dengan `username` baru.
 
 ## Aturan umum
 - Sekolah tidak ada SPP: jangan tampilkan/aktifkan SPP.

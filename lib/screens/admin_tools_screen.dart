@@ -11,6 +11,7 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/card_export.dart';
 import '../widgets/digital_card_modal.dart';
+import '../widgets/premium_form.dart';
 
 /// Alat pengelolaan admin (ide Sandi 2026-12-18): cek data belum
 /// lengkap, unduh laporan CSV, kartu pelajar massal per kelas,
@@ -132,16 +133,14 @@ Future<bool> _confirm(BuildContext context, String title, String text,
     {String ok = 'Ya, Lanjutkan'}) async {
   final r = await showDialog<bool>(
     context: context,
-    builder: (_) => AlertDialog(
-      title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      content: SingleChildScrollView(child: Text(text)),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal')),
-        ElevatedButton(
-            onPressed: () => Navigator.pop(context, true), child: Text(ok)),
-      ],
+    builder: (_) => PremiumDialog(
+      icon: Icons.admin_panel_settings_rounded,
+      title: title,
+      primaryLabel: ok,
+      primaryIcon: Icons.check_rounded,
+      onPrimary: () => Navigator.pop(context, true),
+      child: Text(text,
+          style: const TextStyle(fontSize: 12.5, height: 1.45)),
     ),
   );
   return r ?? false;

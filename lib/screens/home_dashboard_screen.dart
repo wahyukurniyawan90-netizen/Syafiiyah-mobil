@@ -12,6 +12,7 @@ import '../core/reminder_service.dart';
 import '../core/semangat_motivasi.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
+import '../widgets/premium_motion.dart';
 import 'academic_module_screen.dart';
 import 'admin_tools_screen.dart';
 import 'api_features_screen.dart';
@@ -774,8 +775,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 .toUpperCase()
                 .contains('ISTIRAHAT');
         if (!isBreak) continue;
-        final key =
-            '${_textOf(m, ['start_time', 'jam_mulai'])}-${_textOf(m, ['end_time', 'jam_selesai'])}-$addDays';
+        final key = '${_textOf(m, ['start_time', 'jam_mulai'])}-${_textOf(m, [
+              'end_time',
+              'jam_selesai'
+            ])}-$addDays';
         if (!seen.add(key)) continue; // istirahat sama 3 kelas: sekali saja
         items.addAll(ReminderService.breakItems(
           idStart: id,
@@ -1462,76 +1465,79 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     // Ruang label selalu 2 baris pada skala huruf saat ini: baris
     // sejajar rapi dan tidak mungkin overflow di huruf besar.
     final labelHeight = MediaQuery.textScalerOf(context).scale(9.5) * 1.15 * 2;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  // 42 (bukan 46): ruang aman label 2 baris di grid.
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+    return PressableScale(
+      pressedScale: 0.92,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    // 42 (bukan 46): ruang aman label 2 baris di grid.
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.25),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(icon, color: Colors.white, size: 22),
                   ),
-                  child: Icon(icon, color: Colors.white, size: 22),
-                ),
-                if (badge != null)
-                  Positioned(
-                    right: -6,
-                    top: -6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.goldLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        badge,
-                        style: const TextStyle(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.emeraldDark,
+                  if (badge != null)
+                    Positioned(
+                      right: -6,
+                      top: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.goldLight,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          badge,
+                          style: const TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.emeraldDark,
+                          ),
                         ),
                       ),
                     ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              SizedBox(
+                height: labelHeight,
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                    height: 1.15,
                   ),
-              ],
-            ),
-            const SizedBox(height: 5),
-            SizedBox(
-              height: labelHeight,
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                  height: 1.15,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

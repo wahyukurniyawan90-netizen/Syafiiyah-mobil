@@ -439,6 +439,14 @@ class ApiClient {
     return _request('GET', '/teacher/kbm-delegations');
   }
 
+  /// Titip KBM: POST /teacher/kbm-delegations (rute terdeteksi ada
+  /// 2026-12-18, 401 JSON tanpa token). Body: schedule_id/session_id,
+  /// date, start/end, subject/class, substitute_teacher_id|name,
+  /// reason, task_for_students.
+  Future<dynamic> createKbmDelegation(Map<String, dynamic> body) async {
+    return _request('POST', '/teacher/kbm-delegations', body: body);
+  }
+
   Future<String> askAiAssistant(String message) async {
     final user = _cachedUser ?? {};
     dynamic data;
@@ -515,6 +523,35 @@ class ApiClient {
         'confirm_password': newPassword,
       },
     );
+  }
+
+  /// Ganti username sendiri (semua peran). Dikirim ke endpoint
+  /// kredensial yang sama (POST /auth/credentials, terdeteksi ada
+  /// 2026-12-18) dengan konfirmasi kata sandi saat ini, lalu
+  /// diverifikasi lewat /auth/me: bila server belum mendukung dan
+  /// username tidak berubah, jujur gagal (tidak pura-pura sukses).
+  /// Sukses: sesi lokal (cached user) diperbarui username barunya.
+  Future<String> changeUsername({
+    required String newUsername,
+    required String currentPassword,
+  }) async {
+    final username = newUsername.trim();
+    await _request(
+      'POST',
+      '/auth/credentials',
+      body: {
+        'username': username,
+        'new_username': username,
+        'current_password': currentPassword,
+      },
+    );
+    final me = await fetchMe();
+    final actual = (me['username'] ?? '').toString();
+    if (actual != username) {
+      throw ApiException(
+          'Server belum mendukung ganti username. Username masih $actual.');
+    }
+    return actual;
   }
 
   Future<Map<String, dynamic>> scanQrAttendance(String qrPayload) async {

@@ -11,6 +11,8 @@ import '../core/fcm_service.dart';
 import '../core/reminder_service.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
+import '../widgets/premium_form.dart';
+import '../widgets/premium_motion.dart';
 import 'academic_module_screen.dart';
 import 'api_features_screen.dart';
 import 'cbt_webview_screen.dart';
@@ -173,51 +175,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _showChangePasswordDialog() async {
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ganti Kata Sandi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: currentCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'Kata Sandi Lama'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: newCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'Kata Sandi Baru'),
-            ),
-          ],
+      builder: (_) => ChangePasswordDialog(
+        onSubmit: (current, next) => ApiClient.instance.updateCredentials(
+          currentPassword: current,
+          newPassword: next,
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal')),
-          ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Simpan')),
-        ],
       ),
     );
-    if (ok == true) {
-      try {
-        await ApiClient.instance.updateCredentials(
-          currentPassword: currentCtrl.text,
-          newPassword: newCtrl.text,
-        );
-        _snack('Kata sandi berhasil diperbarui');
-      } catch (e) {
-        _snack('$e');
-      }
-    }
-    currentCtrl.dispose();
-    newCtrl.dispose();
+    if (ok == true) _snack('Kata sandi berhasil diperbarui');
+  }
+
+  Future<void> _showChangeUsernameDialog() async {
+    final oldUsername = _username;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => ChangeUsernameDialog(
+        currentUsername: oldUsername,
+        onSubmit: (username, password) => ApiClient.instance
+            .changeUsername(newUsername: username, currentPassword: password),
+      ),
+    );
+    if (result == null || result.isEmpty) return;
+    await BiometricService.renameUser(oldUsername, result);
+    if (!mounted) return;
+    setState(() {});
+    _snack('Username berhasil diganti jadi @$result');
   }
 
   Future<void> _checkUpdate() async {
@@ -236,7 +220,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Pembaruan Tersedia (v$latestVer)'),
+          title: PremiumFormHeader(
+              icon: Icons.system_update_rounded,
+              title: 'Pembaruan Tersedia (v$latestVer)',
+              subtitle: 'Unduh versi terbaru dari server sekolah.'),
           content: const Text(
               'Versi terbaru Syafiiyah Mobile sudah tersedia di server sekolah.'),
           actions: [
@@ -263,7 +250,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Tentang Syafiiyah Mobile'),
+        title: const PremiumFormHeader(
+            icon: Icons.school_rounded,
+            title: 'Tentang Syafiiyah Mobile',
+            subtitle: 'Aplikasi akademik sekolah & pondok pesantren.'),
         content: Text(
           'Aplikasi akademik SMK Salafiyah Syafi\'iyah & Pondok Pesantren '
           'Salafiyah Syafi\'iyah Al-Fadly, Rubaru, Sumenep.\n\n'
@@ -824,6 +814,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       'dari kamera atau galeri', _showPhotoSourceSheet),
                   _tile(Icons.lock_reset_rounded, 'Ganti Kata Sandi',
                       'perbarui keamanan akun', _showChangePasswordDialog),
+                  _tile(Icons.alternate_email_rounded, 'Ganti Username',
+                      'username masuk: @$_username', _showChangeUsernameDialog),
                   _tile(
                       Icons.language_rounded,
                       'Portal Web SyafiiyahCBT',
@@ -905,40 +897,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _tile(
       IconData icon, String title, String subtitle, VoidCallback onTap) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: AppColors.emeraldSoft,
-                  borderRadius: BorderRadius.circular(10),
+    return PressableScale(
+      pressedScale: 0.985,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppColors.emeraldSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 19, color: AppColors.emeraldDeep),
                 ),
-                child: Icon(icon, size: 19, color: AppColors.emeraldDeep),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 12.6)),
-                    Text(subtitle,
-                        style: const TextStyle(
-                            fontSize: 10.4, color: AppColors.textSecondary)),
-                  ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 12.6)),
+                      Text(subtitle,
+                          style: const TextStyle(
+                              fontSize: 10.4, color: AppColors.textSecondary)),
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(Icons.chevron_right_rounded,
-                  size: 19, color: AppColors.textMuted),
-            ],
+                const Icon(Icons.chevron_right_rounded,
+                    size: 19, color: AppColors.textMuted),
+              ],
+            ),
           ),
         ),
       ),
@@ -1283,6 +1278,260 @@ class _AccordionSectionState extends State<_AccordionSection> {
           duration: const Duration(milliseconds: 220),
         ),
       ],
+    );
+  }
+}
+
+/// Dialog Ganti Username (semua peran): username baru unik +
+/// konfirmasi kata sandi saat ini. Dipisah agar bisa dites.
+class ChangeUsernameDialog extends StatefulWidget {
+  final String currentUsername;
+  final Future<String> Function(String username, String password) onSubmit;
+
+  const ChangeUsernameDialog({
+    super.key,
+    required this.currentUsername,
+    required this.onSubmit,
+  });
+
+  @override
+  State<ChangeUsernameDialog> createState() => _ChangeUsernameDialogState();
+}
+
+class _ChangeUsernameDialogState extends State<ChangeUsernameDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _usernameCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  bool _showPassword = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _usernameCtrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  String? _validateUsername(String? v) {
+    final s = (v ?? '').trim();
+    if (s.isEmpty) return 'Isi username baru';
+    if (s == widget.currentUsername) return 'Sama dengan username sekarang';
+    if (!RegExp(r'^[a-zA-Z0-9._-]{3,30}$').hasMatch(s)) {
+      return '3-30 huruf/angka, boleh titik, garis bawah, strip. Tanpa spasi.';
+    }
+    return null;
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final result =
+          await widget.onSubmit(_usernameCtrl.text.trim(), _passwordCtrl.text);
+      if (!mounted) return;
+      Navigator.of(context).pop(result);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PremiumDialog(
+      icon: Icons.alternate_email_rounded,
+      title: 'Ganti Username',
+      subtitle:
+          'Username sekarang: @${widget.currentUsername}. Sesudah diganti, masuk aplikasi pakai username baru.',
+      primaryLabel: 'Simpan Username',
+      primaryIcon: Icons.check_rounded,
+      loading: _saving,
+      onPrimary: _save,
+      child: Form(
+        key: _formKey,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextFormField(
+            controller: _usernameCtrl,
+            autocorrect: false,
+            decoration: premiumFieldDecoration(
+              label: 'Username Baru',
+              icon: Icons.alternate_email_rounded,
+              hint: 'Contoh: wahyu.guru',
+            ),
+            validator: _validateUsername,
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _passwordCtrl,
+            obscureText: !_showPassword,
+            decoration: premiumFieldDecoration(
+              label: 'Kata Sandi Saat Ini',
+              icon: Icons.lock_rounded,
+              hint: 'Untuk memastikan ini akunmu',
+              suffixIcon: IconButton(
+                tooltip: _showPassword ? 'Sembunyikan' : 'Lihat',
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+                icon: Icon(
+                    _showPassword
+                        ? Icons.visibility_off_rounded
+                        : Icons.visibility_rounded,
+                    size: 19),
+              ),
+            ),
+            validator: (v) =>
+                (v ?? '').isEmpty ? 'Isi kata sandi saat ini' : null,
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(_error!,
+                  style: const TextStyle(
+                      fontSize: 11.5, color: Color(0xFFB91C1C))),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Dialog Ganti Kata Sandi premium: lama + baru + ulangi,
+/// lihat/sembunyi, validasi sama & minimal 6 karakter.
+class ChangePasswordDialog extends StatefulWidget {
+  final Future<void> Function(String current, String next) onSubmit;
+
+  const ChangePasswordDialog({super.key, required this.onSubmit});
+
+  @override
+  State<ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _currentCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _repeatCtrl = TextEditingController();
+  bool _show = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _currentCtrl.dispose();
+    _newCtrl.dispose();
+    _repeatCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSubmit(_currentCtrl.text, _newCtrl.text);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Widget _passwordField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    required String? Function(String?) validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      obscureText: !_show,
+      decoration: premiumFieldDecoration(
+        label: label,
+        icon: icon,
+        hint: hint,
+        suffixIcon: IconButton(
+          tooltip: _show ? 'Sembunyikan' : 'Lihat',
+          onPressed: () => setState(() => _show = !_show),
+          icon: Icon(
+              _show ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+              size: 19),
+        ),
+      ),
+      validator: validator,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PremiumDialog(
+      icon: Icons.lock_reset_rounded,
+      title: 'Ganti Kata Sandi',
+      subtitle:
+          'Pakai kata sandi baru yang mudah kamu ingat, jangan dibagikan ke siapa pun.',
+      primaryLabel: 'Simpan Kata Sandi',
+      primaryIcon: Icons.lock_rounded,
+      loading: _saving,
+      onPrimary: _save,
+      child: Form(
+        key: _formKey,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          _passwordField(
+            controller: _currentCtrl,
+            label: 'Kata Sandi Lama',
+            hint: 'Kata sandi yang dipakai sekarang',
+            icon: Icons.lock_open_rounded,
+            validator: (v) => (v ?? '').isEmpty ? 'Isi kata sandi lama' : null,
+          ),
+          const SizedBox(height: 10),
+          _passwordField(
+            controller: _newCtrl,
+            label: 'Kata Sandi Baru',
+            hint: 'Minimal 6 karakter',
+            icon: Icons.lock_rounded,
+            validator: (v) {
+              if ((v ?? '').isEmpty) return 'Isi kata sandi baru';
+              if (v!.length < 6) return 'Minimal 6 karakter';
+              if (v == _currentCtrl.text) {
+                return 'Sama dengan kata sandi lama';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 10),
+          _passwordField(
+            controller: _repeatCtrl,
+            label: 'Ulangi Kata Sandi Baru',
+            hint: 'Ketik sekali lagi yang sama',
+            icon: Icons.lock_rounded,
+            validator: (v) =>
+                v != _newCtrl.text ? 'Tidak sama dengan kata sandi baru' : null,
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(_error!,
+                  style: const TextStyle(
+                      fontSize: 11.5, color: Color(0xFFB91C1C))),
+            ),
+          ],
+        ]),
+      ),
     );
   }
 }

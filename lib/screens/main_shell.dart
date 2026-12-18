@@ -4,6 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../widgets/ai_assistant_sheet.dart';
+import '../widgets/premium_form.dart';
+import '../widgets/premium_motion.dart';
+import 'dart:ui' as ui;
 import 'academic_module_screen.dart';
 import 'home_dashboard_screen.dart';
 import 'notifications_screen.dart';
@@ -52,7 +55,10 @@ class _MainShellState extends State<MainShell> {
         builder: (ctx) => PopScope(
           canPop: !requiredUpdate,
           child: AlertDialog(
-            title: Text('Update Syafiiyah Mobile v$latestVer'),
+            title: PremiumFormHeader(
+                icon: Icons.system_update_rounded,
+                title: 'Update Syafiiyah Mobile v$latestVer',
+                subtitle: 'Versi terbaru dari server sekolah.'),
             content: const Text(
               'Versi terbaru aplikasi sekolah tersedia. Unduh sekarang untuk mendapatkan fitur terbaru.',
             ),
@@ -122,7 +128,9 @@ class _MainShellState extends State<MainShell> {
         index: _index,
         children: [
           for (int i = 0; i < pages.length; i++)
-            _visited.contains(i) ? pages[i] : const SizedBox.shrink(),
+            _visited.contains(i)
+                ? _tabPage(i, pages[i])
+                : const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -145,37 +153,94 @@ class _MainShellState extends State<MainShell> {
                 // minHeight: tumbuh mengikuti skala huruf, anti-overflow.
                 CustomPaint(
                   painter: _CurvedNavPainter(),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 72),
-                    padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
-                    child: Row(
-                      children: [
-                        Expanded(
-                            child: _navItem(0, Icons.home_outlined,
-                                Icons.home_rounded, 'Beranda')),
-                        Expanded(
-                            child: _isAdmin
-                                ? _navItem(1, Icons.people_outline_rounded,
-                                    Icons.people_rounded, 'Pengguna')
-                                : _isParent
-                                    ? _navItem(
-                                        1,
-                                        Icons.family_restroom_rounded,
-                                        Icons.family_restroom_rounded,
-                                        'Anak Saya')
-                                    : _navItem(
-                                        1,
-                                        Icons.calendar_month_outlined,
-                                        Icons.calendar_month_rounded,
-                                        'Jadwal')),
-                        const SizedBox(width: 68),
-                        Expanded(
-                            child: _navItem(2, Icons.notifications_none_rounded,
-                                Icons.notifications_rounded, 'Notifikasi')),
-                        Expanded(
-                            child: _navItem(3, Icons.person_outline_rounded,
-                                Icons.person_rounded, 'Profil')),
-                      ],
+                  child: ClipPath(
+                    clipper: _CurvedNavClipper(),
+                    child: BackdropFilter(
+                      filter: ui.ImageFilter.blur(
+                        sigmaX: AppMotion.reduced(context) ? 0 : 14,
+                        sigmaY: AppMotion.reduced(context) ? 0 : 14,
+                      ),
+                      child: Container(
+                        color: Colors.white.withValues(alpha: 0.72),
+                        constraints: const BoxConstraints(minHeight: 72),
+                        padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+                        child: LayoutBuilder(
+                          builder: (context, c) {
+                            final itemW = (c.maxWidth - 68) / 4;
+                            final pillLeft = _index < 2
+                                ? _index * itemW
+                                : _index * itemW + 68;
+                            return Stack(
+                              children: [
+                                AnimatedPositioned(
+                                  duration: AppMotion.duration(
+                                      context, AppMotion.normal),
+                                  curve: Curves.easeOutBack,
+                                  left: pillLeft + 2,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: itemW - 4,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          AppColors.goldSoft,
+                                          Color(0xFFFFECB3)
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(22),
+                                    ),
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                        child: _navItem(0, Icons.home_outlined,
+                                            Icons.home_rounded, 'Beranda')),
+                                    Expanded(
+                                        child: _isAdmin
+                                            ? _navItem(
+                                                1,
+                                                Icons.people_outline_rounded,
+                                                Icons.people_rounded,
+                                                'Pengguna')
+                                            : _isParent
+                                                ? _navItem(
+                                                    1,
+                                                    Icons
+                                                        .family_restroom_rounded,
+                                                    Icons
+                                                        .family_restroom_rounded,
+                                                    'Anak Saya')
+                                                : _navItem(
+                                                    1,
+                                                    Icons
+                                                        .calendar_month_outlined,
+                                                    Icons
+                                                        .calendar_month_rounded,
+                                                    'Jadwal')),
+                                    const SizedBox(width: 68),
+                                    Expanded(
+                                        child: _navItem(
+                                            2,
+                                            Icons.notifications_none_rounded,
+                                            Icons.notifications_rounded,
+                                            'Notifikasi')),
+                                    Expanded(
+                                        child: _navItem(
+                                            3,
+                                            Icons.person_outline_rounded,
+                                            Icons.person_rounded,
+                                            'Profil')),
+                                  ],
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -185,6 +250,34 @@ class _MainShellState extends State<MainShell> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Tab berpindah cair ala iOS: memudar + bergeser + membesar
+  // lembut, halaman tetap hidup (IndexedStack) agar tidak reload.
+  Widget _tabPage(int i, Widget page) {
+    final active = _index == i;
+    final reduced = AppMotion.reduced(context);
+    return IgnorePointer(
+      ignoring: !active,
+      child: AnimatedOpacity(
+        opacity: active ? 1 : 0,
+        duration: reduced ? Duration.zero : AppMotion.normal,
+        curve: Curves.easeOutCubic,
+        child: AnimatedSlide(
+          offset: active || reduced
+              ? Offset.zero
+              : Offset(i < _index ? -0.035 : 0.035, 0.008),
+          duration: reduced ? Duration.zero : AppMotion.normal,
+          curve: Curves.easeOutCubic,
+          child: AnimatedScale(
+            scale: active || reduced ? 1 : 0.985,
+            duration: reduced ? Duration.zero : AppMotion.normal,
+            curve: Curves.easeOutBack,
+            child: page,
           ),
         ),
       ),
@@ -277,68 +370,62 @@ class _MainShellState extends State<MainShell> {
       button: true,
       selected: active,
       label: label,
-      child: InkWell(
-        onTap: () => setState(() => _index = i),
-        borderRadius: BorderRadius.circular(22),
-        splashColor: AppColors.emeraldSoft,
-        highlightColor: Colors.transparent,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          decoration: BoxDecoration(
-            gradient: active
-                ? const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.goldSoft, Color(0xFFFFECB3)],
-                  )
-                : null,
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: active ? 1.08 : 1.0,
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeOutBack,
-                child: Icon(
-                  active ? activeIcon : icon,
-                  size: 22,
-                  color: active ? AppColors.emeraldDeep : AppColors.textMuted,
+      child: PressableScale(
+        pressedScale: 0.92,
+        child: InkWell(
+          onTap: () => setState(() => _index = i),
+          borderRadius: BorderRadius.circular(22),
+          splashColor: AppColors.emeraldSoft,
+          highlightColor: Colors.transparent,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            decoration: const BoxDecoration(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedScale(
+                  scale: active ? 1.08 : 1.0,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutBack,
+                  child: Icon(
+                    active ? activeIcon : icon,
+                    size: 22,
+                    color: active ? AppColors.emeraldDeep : AppColors.textMuted,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 280),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  height: 1.15,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                  color: active ? AppColors.emeraldDeep : AppColors.textMuted,
+                const SizedBox(height: 3),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 280),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.15,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                    color: active ? AppColors.emeraldDeep : AppColors.textMuted,
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
+                const SizedBox(height: 2),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  width: active ? 14 : 0,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: AppColors.goldMain,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeOutCubic,
-                width: active ? 14 : 0,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: AppColors.goldMain,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -351,7 +438,7 @@ class _MainShellState extends State<MainShell> {
 class _CurvedNavPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    const r = 28.0;
+    const r = 32.0;
     const notchR = 40.0;
     final cx = size.width / 2;
     final path = Path()
@@ -369,16 +456,44 @@ class _CurvedNavPainter extends CustomPainter {
       ..close();
     canvas.drawShadow(
         path, AppColors.emeraldDeep.withValues(alpha: 0.35), 14, false);
-    canvas.drawPath(path, Paint()..color = Colors.white);
+    canvas.drawPath(
+        path, Paint()..color = Colors.white.withValues(alpha: 0.38));
     canvas.drawPath(
       path,
       Paint()
-        ..color = AppColors.emeraldSoft
+        ..color = Colors.white.withValues(alpha: 0.75)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
+        ..strokeWidth = 1.1,
     );
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+Path _curvedNavPath(Size size) {
+  const r = 32.0;
+  const notchR = 40.0;
+  final cx = size.width / 2;
+  return Path()
+    ..moveTo(0, r)
+    ..quadraticBezierTo(0, 0, r, 0)
+    ..lineTo(cx - notchR - 14, 0)
+    ..cubicTo(cx - notchR + 6, 0, cx - notchR + 4, 26, cx, 26)
+    ..cubicTo(cx + notchR - 4, 26, cx + notchR - 6, 0, cx + notchR + 14, 0)
+    ..lineTo(size.width - r, 0)
+    ..quadraticBezierTo(size.width, 0, size.width, r)
+    ..lineTo(size.width, size.height - r)
+    ..quadraticBezierTo(size.width, size.height, size.width - r, size.height)
+    ..lineTo(r, size.height)
+    ..quadraticBezierTo(0, size.height, 0, size.height - r)
+    ..close();
+}
+
+class _CurvedNavClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => _curvedNavPath(size);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

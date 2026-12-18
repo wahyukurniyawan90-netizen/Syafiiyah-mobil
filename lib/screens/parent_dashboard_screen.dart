@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/semangat_motivasi.dart';
+import '../widgets/premium_form.dart';
 
 /// Dashboard Orang Tua / Wali Murid (peran baru 2026-12-18).
 ///
@@ -234,34 +235,36 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Ajukan Izin Anak',
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Wrap(spacing: 7, children: [
-              for (final t in const ['izin', 'sakit'])
-                ChoiceChip(
-                  label: Text(t == 'izin' ? 'Izin' : 'Sakit'),
-                  selected: type == t,
-                  onSelected: (_) => setLocal(() => type = t),
-                ),
-            ]),
-            const SizedBox(height: 10),
+        builder: (ctx, setLocal) => PremiumDialog(
+          icon: Icons.event_busy_rounded,
+          title: 'Ajukan Izin Anak',
+          subtitle: 'Izin dikirim ke wali kelas untuk disetujui.',
+          primaryLabel: 'Kirim ke Wali Kelas',
+          primaryIcon: Icons.send_rounded,
+          onPrimary: () => Navigator.pop(ctx, true),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(spacing: 7, children: [
+                for (final t in const ['izin', 'sakit'])
+                  ChoiceChip(
+                    label: Text(t == 'izin' ? 'Izin' : 'Sakit'),
+                    selected: type == t,
+                    onSelected: (_) => setLocal(() => type = t),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: reason,
               maxLines: 3,
-              decoration: const InputDecoration(
-                  labelText: 'Alasan', border: OutlineInputBorder()),
+              decoration: premiumFieldDecoration(
+                label: 'Alasan',
+                icon: Icons.edit_note_rounded,
+                hint: 'Contoh: anak demam, istirahat di rumah',
+              ),
             ),
           ]),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Batal')),
-            ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Kirim ke Wali Kelas')),
-          ],
         ),
       ),
     );

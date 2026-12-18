@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/reminder_service.dart';
+import '../widgets/premium_form.dart';
 import 'api_features_screen.dart';
 
 /// Layar API kepala sekolah / wali kelas / admin — endpoint
@@ -430,17 +431,14 @@ class _CreateAnnouncementState extends State<CreateAnnouncementScreen> {
                     : 'semua pengguna';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(_isBerita ? 'Terbitkan berita?' : 'Terbitkan pengumuman?'),
-        content: Text('"${_title.text.trim()}" akan tampil untuk $target.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal')),
-          ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Ya, Terbitkan')),
-        ],
+      builder: (_) => PremiumDialog(
+        icon: Icons.campaign_rounded,
+        title: _isBerita ? 'Terbitkan berita?' : 'Terbitkan pengumuman?',
+        subtitle: '"${_title.text.trim()}" akan tampil untuk $target.',
+        primaryLabel: 'Ya, Terbitkan',
+        primaryIcon: Icons.send_rounded,
+        onPrimary: () => Navigator.pop(context, true),
+        child: const SizedBox.shrink(),
       ),
     );
     if (ok != true || !mounted) return;
@@ -1552,20 +1550,17 @@ class _HomeroomNotesState extends _LoadState<HomeroomNotesScreen> {
                             onPressed: () async {
                               final ok = await showDialog<bool>(
                                   context: context,
-                                  builder: (ctx) => AlertDialog(
-                                        title: const Text('Hapus catatan?'),
-                                        content: const Text(
-                                            'Catatan ini akan dihapus dari server.'),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(ctx).pop(false),
-                                              child: const Text('Batal')),
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(ctx).pop(true),
-                                              child: const Text('Hapus')),
-                                        ],
+                                  builder: (ctx) => PremiumDialog(
+                                        icon: Icons.delete_rounded,
+                                        title: 'Hapus catatan?',
+                                        subtitle:
+                                            'Catatan ini akan dihapus dari server.',
+                                        primaryLabel: 'Hapus',
+                                        primaryIcon: Icons.delete_rounded,
+                                        danger: true,
+                                        onPrimary: () =>
+                                            Navigator.of(ctx).pop(true),
+                                        child: const SizedBox.shrink(),
                                       ));
                               if (ok != true) return;
                               try {

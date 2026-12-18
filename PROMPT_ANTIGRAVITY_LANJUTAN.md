@@ -7,7 +7,7 @@ Lanjutkan API Syafiiyah Mobile. Yang sudah sukses sudah dihapus
 dari daftar. Kerjakan/verifikasi HANYA yang BELUM ini, jangan
 buat ulang yang lain. Detail lengkap: API_REQUEST.md.
 
-Cek Icol 2026-12-18 17.22 WIB: rute /parent/*,
+Cek ulang Icol 2026-12-18 17.38 WIB: rute /parent/*,
 POST /admin/notifications/test, POST /admin/classes/promote,
 POST /admin/users/import sudah terdeteksi ada (401 JSON tanpa
 token), tetapi jalur positifnya belum terverifikasi. Buktikan
@@ -37,11 +37,31 @@ semuanya, perbaiki bila belum sesuai.
    tanpa token 401, izin kosong 422. Akun orang tua contoh 1,
    laporkan username saja (kata sandi jangan ditulis).
 
+8. BELUM terverifikasi — Titip KBM + notifikasi pengganti:
+   GET /teacher/kbm-delegations daftar titip saya + titip masuk
+   (subject/class/date/jam/substitute/reason/task/status) +
+   teachers:[{id,name}] untuk dropdown pengganti.
+   POST menerima schedule_id/session_id, date, jam, mapel,
+   kelas, substitute_teacher_id|name, reason,
+   task_for_students; validasi jadwal milik pengirim,
+   pengganti valid bukan diri sendiri, 401/403/422 benar.
+   WAJIB saat titip dibuat: push FCM channel
+   syafiiyah_default_v11 hanya ke guru pengganti (judul
+   "Titip KBM", isi pengirim/mapel/kelas/tanggal/jam/tugas)
+   + notifikasi di dalam aplikasi; balas notification_sent.
+   Tes nyata disetujui Sandi: Wahyu menitip ke Reni, buktikan
+   Reni dapat push + tampil di daftarnya, status pending.
+9. BELUM — Ganti username semua akun: POST /auth/credentials
+   {username,new_username,current_password} wajib kata sandi
+   benar, username unik (422 bila dipakai), format 3-30
+   huruf/angka/titik/garis bawah/strip, semua peran, login
+   lama gagal + baru berhasil, sesi jalan tetap sah, audit.
+
 ATURAN: tidak ada SPP. Backup sebelum ubah skema. Tes hanya
 POST invalid/dry_run, jangan ubah data nyata. JSON bersih,
 401/403/422 benar. Jangan tampilkan kata sandi/token/kunci.
 
-LAPORAN AKHIR (nomor sama 1-7): status tiap nomor
+LAPORAN AKHIR (nomor sama 1-9): status tiap nomor
 SELESAI/BELUM + bukti tesnya. Yang SELESAI akan dihapus Icol
 dari API_REQUEST.md.
 ```

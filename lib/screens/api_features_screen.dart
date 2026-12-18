@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../widgets/premium_form.dart';
 
 /// Layar fitur API baru Sandi (terverifikasi hidup 2026-12-18):
 /// perizinan siswa, SPP/pembayaran, persetujuan izin guru, dan
@@ -749,51 +750,42 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
     final noteCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(approve ? 'Setujui izin?' : 'Tolak izin?',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-        content: Column(
+      builder: (ctx) => PremiumDialog(
+        icon: approve ? Icons.check_circle_rounded : Icons.cancel_rounded,
+        title: approve ? 'Setujui izin?' : 'Tolak izin?',
+        subtitle:
+            '${it['student_name'] ?? 'Siswa'} • ${_permType(it['type'])} • ${fmtDateId(it['start_date'])} – ${fmtDateId(it['end_date'])}',
+        primaryLabel: approve ? 'Setujui Izin' : 'Tolak Izin',
+        primaryIcon: approve ? Icons.check_rounded : Icons.close_rounded,
+        danger: !approve,
+        onPrimary: () {
+          if (!approve && noteCtrl.text.trim().isEmpty) {
+            ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                content: Text('Alasan menolak wajib diisi.')));
+            return;
+          }
+          Navigator.pop(ctx, true);
+        },
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${it['student_name'] ?? 'Siswa'} • ${_permType(it['type'])}\n${fmtDateId(it['start_date'])} – ${fmtDateId(it['end_date'])}\n${it['reason'] ?? ''}',
-              style: const TextStyle(fontSize: 12.5),
-            ),
+            if ((it['reason'] ?? '').toString().isNotEmpty)
+              Text('Alasan siswa: ${it['reason']}',
+                  style: const TextStyle(fontSize: 12.5, height: 1.4)),
             const SizedBox(height: 12),
             TextField(
               controller: noteCtrl,
               maxLines: 2,
-              decoration: InputDecoration(
-                labelText: approve
+              decoration: premiumFieldDecoration(
+                label: approve
                     ? 'Catatan (boleh kosong)'
                     : 'Alasan menolak (wajib)',
-                border: const OutlineInputBorder(),
+                icon: Icons.edit_note_rounded,
               ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal')),
-          ElevatedButton(
-            onPressed: () {
-              if (!approve && noteCtrl.text.trim().isEmpty) {
-                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
-                    content: Text('Alasan menolak wajib diisi.')));
-                return;
-              }
-              Navigator.pop(ctx, true);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  approve ? AppColors.emeraldDeep : const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-            ),
-            child: Text(approve ? 'Setujui' : 'Tolak'),
-          ),
-        ],
       ),
     );
     if (ok != true) return;

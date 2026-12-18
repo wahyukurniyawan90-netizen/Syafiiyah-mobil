@@ -507,3 +507,43 @@ Aturan wajib setiap mengubah tampilan:
   `PROMPT_ANTIGRAVITY_LANJUTAN.md` HANYA berisi daftar BELUM
   bernomor; yang terbukti sukses dihapus, yang belum
   terverifikasi jangan dihapus (perintah Sandi).
+
+## Form premium — WAJIB semua form/dialog/sheet (2026-12-18)
+
+- Perintah Sandi: form polos (contoh Ganti Kata Sandi lama: judul
+  teks saja, isian tanpa ikon, tombol biasa) TIDAK BOLEH ada lagi.
+- Semua form/dialog/bottom sheet wajib komponen bersama
+  `lib/widgets/premium_form.dart`: `PremiumDialog` /
+  `PremiumSheetHeader` (header ikon gradasi hijau-emas + judul +
+  keterangan + garis emas), `premiumFieldDecoration` (ikon hijau,
+  label jelas, hint membantu), `PremiumPrimaryButton` (gradasi
+  hijau, ikon, label utuh), `PremiumCancelButton`.
+- Tema global `app_theme.dart`: dialog radius 24 bingkai emas,
+  bottom sheet radius 24, label isian tebal hijau saat fokus,
+  chip hijau-emas. Jangan timpa dengan gaya polos per halaman.
+- Kata sandi: selalu lihat/sembunyi; ganti kata sandi wajib
+  lama + baru + ulangi + validasi. Username: format + unik
+  divalidasi server, konfirmasi kata sandi saat ini.
+- Kompak, target sentuh >=48dp, no overflow 320/360/412dp
+  skala huruf 1.0 & 1.3; form baru wajib masuk tes overflow/
+  screenshot sebelum push. Login tetap jangan diubah.
+
+## Gerak premium ala iOS (2026-12-18)
+
+- Perintah Sandi: kesan desain+animasi seperti iPhone iOS terbaru,
+  keren dan cair. Komponen bersama `lib/widgets/premium_motion.dart`:
+  `PremiumPageTransitionsBuilder` (halaman geser+memudar+membesar
+  lembut, terpasang global di `app_theme.dart` semua platform),
+  `PressableScale` (tombol/kartu/ubin/menu ditekan mengecil lalu
+  kembali spring; Listener, tidak merebut ketukan), `MotionEntrance`
+  (dialog/sheet muncul membesar lembut), `GlassSurface` (kaca blur
+  ringan). Menu bawah kaca blur (ClipPath lengkung pilihan C +
+  BackdropFilter sigma 14, putih tembus), pill aktif emas berpindah cair (AnimatedPositioned spring), item ditekan mengecil, label semua terlihat, tab berpindah cair
+  (fade+slide+scale, IndexedStack tetap hidup), radius besar
+  dialog/sheet 28 kartu 20, bayangan lembut.
+- Ringan Android: hanya transform/opacity, blur kecil hanya menu
+  bawah/dialog, tanpa paket baru. Hormati kurangi-animasi HP
+  (`MediaQuery.disableAnimations`): gerak dimatikan, blur 0.
+- Kompak + no overflow tetap wajib; login hanya gerak+tampilan premium ala iOS atas perintah Sandi 2026-12-18 (masuk membesar lembut, kartu kaca, isian terisi membulat, tombol ditekan mengecil spring), susunan/teks login tetap.
+  Form/tombol/kartu baru wajib memakai gerak bersama ini,
+  jangan animasi kasar/patah per halaman.
