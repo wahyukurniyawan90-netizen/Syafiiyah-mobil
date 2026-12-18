@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/offline_cache.dart';
 
 class DigitalCardModal extends StatefulWidget {
   const DigitalCardModal({super.key});
@@ -33,6 +34,7 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
   bool _showBack = false;
   String? _error;
   Map<String, dynamic>? _card;
+  bool _offline = false;
 
   @override
   void initState() {
@@ -47,15 +49,25 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
     });
     try {
       final data = await ApiClient.instance.getStudentDigitalCard();
+      // Simpan untuk mode offline: kartu tetap bisa dibuka tanpa internet.
+      await OfflineCache.save('digital_card', data);
       if (!mounted) return;
       setState(() {
         _card = data;
+        _offline = false;
         _loading = false;
       });
     } catch (e) {
+      final cached = await OfflineCache.loadMap('digital_card');
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        if (cached.isNotEmpty) {
+          _card = cached;
+          _offline = true;
+          _error = null;
+        } else {
+          _error = e.toString();
+        }
         _loading = false;
       });
     }
@@ -192,8 +204,10 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                     child: _showBack ? _buildBackCard() : _buildFrontCard(),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Ukuran standar KTP/ATM',
+                  Text(
+                    _offline
+                        ? 'Offline • kartu terakhir tersimpan • Ukuran standar KTP/ATM'
+                        : 'Ukuran standar KTP/ATM',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.goldLight,

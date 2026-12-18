@@ -6,11 +6,14 @@ import 'package:intl/intl.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/offline_cache.dart';
+import '../core/reminder_service.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import 'academic_module_screen.dart';
 import 'documents_screen.dart';
 import 'learning_report_screen.dart';
+import 'smart_tools_screen.dart';
 
 part 'student_dashboard.dart';
 part 'teacher_dashboard.dart';
@@ -56,6 +59,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Timer? _liveTimer;
   Map<String, dynamic> _teacherDuty = {};
   Map<String, dynamic> _delegations = {};
+  // Mode offline: true bila data yang tampil dari cache terakhir.
+  bool _offline = false;
+  DateTime? _cachedAt;
 
   String get _role => ApiClient.instance.currentRole;
   Map<String, dynamic> get _user => ApiClient.instance.currentUser ?? {};
@@ -223,7 +229,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           _liveLoaded = true;
         }
         _loading = false;
+        _offline = failed.isNotEmpty;
       });
+      // Simpan data terakhir untuk mode offline + pasang pengingat lokal.
+      unawaited(_saveOfflineCache());
+      unawaited(_scheduleReminders());
       if (_role == 'guru') {
         try {
           final d = await ApiClient.instance.getTeacherDuty();
@@ -275,12 +285,582 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         } catch (_) {}
       }
     } catch (e) {
+      // Internet/server gagal: tampilkan data terakhir dari cache offline.
+      final loaded = await _loadOfflineCache();
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _offline = loaded;
+        _error = loaded
+            ? null
+            : 'Tidak bisa memuat data. Periksa koneksi lalu tarik untuk mencoba lagi.';
         _loading = false;
       });
     }
+  }
+
+  String get _cacheKey => 'dashboard_$_role';
+
+  Future<void> _saveOfflineCache() async {
+    await OfflineCache.save(_cacheKey, {
+      'dashboard': _dashboard,
+      'exams': _exams,
+      'tasks': _tasks,
+      'materials': _materials,
+      'today_schedule': _todaySchedule,
+      'announcements': _announcements,
+      'agenda': _agenda,
+      'grades': _grades,
+      'attendance': _attendance,
+      'teacher_sessions': _teacherSessions,
+      'teacher_tomorrow_sessions': _teacherTomorrowSessions,
+      'live_today': _liveTodayItems,
+      'live_tomorrow': _liveTomorrowItems,
+    });
+  }
+
+  Future<bool> _loadOfflineCache() async {
+    final data = await OfflineCache.loadMap(_cacheKey);
+    if (data.isEmpty) return false;
+    List<dynamic> listOf(String k) =>
+        data[k] is List ? data[k] as List<dynamic> : <dynamic>[];
+    _dashboard = data['dashboard'] is Map
+        ? Map<String, dynamic>.from(data['dashboard'] as Map)
+        : {};
+    _exams = listOf('exams');
+    _tasks = listOf('tasks');
+    _materials = listOf('materials');
+    _todaySchedule = listOf('today_schedule');
+    _announcements = listOf('announcements');
+    _agenda = listOf('agenda');
+    _grades = listOf('grades');
+    _attendance = data['attendance'];
+    _teacherSessions = listOf('teacher_sessions');
+    _teacherTomorrowSessions = listOf('teacher_tomorrow_sessions');
+    _liveTodayItems = listOf('live_today');
+    _liveTomorrowItems = listOf('live_tomorrow');
+    _liveLoaded = _liveTodayItems.isNotEmpty;
+    _tomorrowLoaded = _teacherTomorrowSessions.isNotEmpty;
+    _cachedAt = await OfflineCache.savedAt(_cacheKey);
+    return true;
+  }
+
+  // ---------- Data turunan: kalender, pencarian, pengingat ----------
+
+  Map<String, dynamic> _mapOf(dynamic v) =>
+      v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+
+  String _textOf(Map<String, dynamic> m, List<String> keys,
+      [String fallback = '']) {
+    for (final k in keys) {
+      final v = (m[k] ?? '').toString().trim();
+      if (v.isNotEmpty) return v;
+    }
+    return fallback;
+  }
+
+  DateTime? _dateOf(Map<String, dynamic> m, List<String> keys) {
+    for (final k in keys) {
+      final v = m[k];
+      if (v == null) continue;
+      final d = DateTime.tryParse(v.toString().replaceFirst(' ', 'T'));
+      if (d != null) return d;
+    }
+    return null;
+  }
+
+  DateTime? _todayAt(String? hhmm, [int addDays = 0]) {
+    final parts = (hhmm ?? '').split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final min = int.tryParse(parts[1]);
+    if (h == null || min == null) return null;
+    final now = DateTime.now().add(Duration(days: addDays));
+    return DateTime(now.year, now.month, now.day, h, min);
+  }
+
+  List<CalendarEvent> _calendarEvents() {
+    final events = <CalendarEvent>[];
+    void addSchedule(List<dynamic> items, int addDays) {
+      for (final raw in items) {
+        final m = _mapOf(raw);
+        final start =
+            _todayAt(_textOf(m, ['start_time', 'jam_mulai', 'mulai']), addDays);
+        if (start == null) continue;
+        events.add(CalendarEvent(
+          date: start,
+          title: _textOf(
+              m, ['subject_name', 'nama_mapel', 'subject'], 'Pelajaran'),
+          subtitle: [
+            _textOf(m, ['class_name', 'kelas']),
+            _textOf(m, ['teacher_name', 'guru']),
+            '${_textOf(m, ['start_time'])}–${_textOf(m, ['end_time'])}',
+          ].where((s) => s.trim().isNotEmpty && s != '–').join(' • '),
+          kind: 'Jadwal',
+          onTap: widget.onOpenScheduleTab,
+        ));
+      }
+    }
+
+    if (_role == 'guru') {
+      addSchedule(_teacherSessions, 0);
+      addSchedule(_teacherTomorrowSessions, 1);
+    } else {
+      addSchedule(_todaySchedule, 0);
+    }
+    for (final raw in _exams) {
+      final m = _mapOf(raw);
+      final date = _dateOf(m,
+          ['exam_date', 'tanggal', 'start_at', 'date', 'jadwal', 'start_date']);
+      if (date == null) continue;
+      events.add(CalendarEvent(
+        date: date,
+        title:
+            _textOf(m, ['title', 'name', 'subject_name', 'nama'], 'Ujian CBT'),
+        subtitle: _textOf(m, ['class_name', 'kelas', 'description']),
+        kind: 'Ujian',
+        onTap: () => _openModule(AcademicModuleType.exams,
+            _role == 'guru' ? 'Bank Soal CBT' : 'Ujian CBT'),
+      ));
+    }
+    for (final raw in _tasks) {
+      final m = _mapOf(raw);
+      final date = _dateOf(
+          m, ['deadline', 'due_date', 'tanggal_selesai', 'tanggal', 'date']);
+      if (date == null) continue;
+      events.add(CalendarEvent(
+        date: date,
+        title: _textOf(m, ['title', 'name', 'judul'], 'Tugas'),
+        subtitle: _textOf(m, ['subject_name', 'nama_mapel', 'description']),
+        kind: 'Tugas',
+        onTap: () => _openModule(AcademicModuleType.tasks, 'Tugas & PR'),
+      ));
+    }
+    for (final raw in _agenda) {
+      final m = _mapOf(raw);
+      final date = _dateOf(m, ['start_at', 'tanggal', 'date', 'event_date']);
+      if (date == null) continue;
+      events.add(CalendarEvent(
+        date: date,
+        title: _textOf(m, ['title', 'name', 'judul'], 'Agenda Sekolah'),
+        subtitle: _textOf(m, ['location', 'tempat', 'description']),
+        kind: 'Agenda',
+        onTap: () => _openModule(AcademicModuleType.agenda, 'Agenda Sekolah'),
+      ));
+    }
+    return events;
+  }
+
+  List<SearchEntry> _searchEntries() {
+    final entries = <SearchEntry>[];
+    void menu(String title, String sub, IconData icon, VoidCallback onTap) {
+      entries.add(SearchEntry(
+          title: title,
+          subtitle: sub,
+          category: 'Menu',
+          icon: icon,
+          onTap: onTap));
+    }
+
+    menu('Kalender Sekolah', 'jadwal, ujian, tugas, agenda',
+        Icons.calendar_month_rounded, _openCalendar);
+    menu('Pengingat', 'pengingat pelajaran dan ujian di HP',
+        Icons.alarm_rounded, _openReminders);
+    menu('Jadwal Pelajaran', 'jadwal KBM seminggu', Icons.schedule_rounded,
+        widget.onOpenScheduleTab);
+    menu('Materi Ajar', 'materi dari guru', Icons.menu_book_rounded,
+        () => _openModule(AcademicModuleType.materials, 'Materi Ajar'));
+    menu('Tugas & PR', 'tugas dan tenggatnya', Icons.assignment_rounded,
+        () => _openModule(AcademicModuleType.tasks, 'Tugas & PR'));
+    if (_role == 'guru') {
+      menu(
+          'Ruang Mengajar',
+          'sesi dan jurnal mengajar',
+          Icons.cast_for_education_rounded,
+          () => _openModule(
+              AcademicModuleType.teacherSessions, 'Ruang Mengajar'));
+      menu('Piket Guru', 'jadwal dan tim piket', Icons.shield_rounded,
+          () => _openModule(AcademicModuleType.teacherDuty, 'Piket Guru'));
+      menu('Titip KBM', 'delegasi mengajar', Icons.forward_to_inbox_rounded,
+          () => _openModule(AcademicModuleType.kbmDelegations, 'Titip KBM'));
+      menu('Bank Soal CBT', 'bank soal ujian', Icons.quiz_rounded,
+          () => _openModule(AcademicModuleType.exams, 'Bank Soal CBT'));
+    } else {
+      menu('Ujian CBT', 'ujian yang tersedia', Icons.computer_rounded,
+          () => _openModule(AcademicModuleType.exams, 'Ujian CBT'));
+      menu('Nilai Raport', 'nilai mata pelajaran', Icons.stars_rounded,
+          () => _openModule(AcademicModuleType.grades, 'Nilai Raport'));
+      menu('Presensi', 'rekap kehadiran', Icons.fact_check_rounded,
+          () => _openModule(AcademicModuleType.attendance, 'Kehadiran Saya'));
+      menu('Kartu Pelajar', 'kartu pelajar digital CR80', Icons.badge_rounded,
+          () => DigitalCardModal.show(context));
+      menu(
+          'Dokumen',
+          'berkas siswa',
+          Icons.folder_open_rounded,
+          () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const DocumentsScreen())));
+      menu(
+          'Laporan Pembelajaran',
+          'grafik kehadiran dan nilai',
+          Icons.bar_chart_rounded,
+          () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const LearningReportScreen())));
+    }
+    menu('AI Asisten', 'tanya AI sekolah', Icons.auto_awesome,
+        () => AiAssistantSheet.show(context));
+
+    // Mapel + guru dari jadwal asli.
+    final seenSubjects = <String>{};
+    final seenTeachers = <String>{};
+    final scheduleItems = _role == 'guru'
+        ? [..._teacherSessions, ..._liveTodayItems]
+        : _todaySchedule;
+    for (final raw in scheduleItems) {
+      final m = _mapOf(raw);
+      final subject = _textOf(m, ['subject_name', 'nama_mapel', 'subject']);
+      if (subject.isNotEmpty && seenSubjects.add(subject)) {
+        entries.add(SearchEntry(
+          title: subject,
+          subtitle: '${_textOf(m, ['class_name', 'kelas'])} • ${_textOf(m, [
+                'start_time'
+              ])}–${_textOf(m, ['end_time'])}',
+          category: 'Mapel',
+          icon: Icons.book_rounded,
+          onTap: widget.onOpenScheduleTab,
+        ));
+      }
+      final teacher = _textOf(m, ['teacher_name', 'guru', 'nama_guru']);
+      if (teacher.isNotEmpty && seenTeachers.add(teacher)) {
+        entries.add(SearchEntry(
+          title: teacher,
+          subtitle: subject.isEmpty ? 'Guru pengampu' : 'Mengajar $subject',
+          category: 'Guru',
+          icon: Icons.person_rounded,
+          onTap: widget.onOpenScheduleTab,
+        ));
+      }
+    }
+    for (final raw in _materials) {
+      final m = _mapOf(raw);
+      final title = _textOf(m, ['title', 'name', 'judul', 'subject_name']);
+      if (title.isEmpty) continue;
+      entries.add(SearchEntry(
+        title: title,
+        subtitle: _textOf(m, ['subject_name', 'description', 'class_name']),
+        category: 'Materi',
+        icon: Icons.menu_book_rounded,
+        onTap: () => _openModule(AcademicModuleType.materials, 'Materi Ajar'),
+      ));
+    }
+    for (final raw in _exams) {
+      final m = _mapOf(raw);
+      final title = _textOf(m, ['title', 'name', 'subject_name']);
+      if (title.isEmpty) continue;
+      entries.add(SearchEntry(
+        title: title,
+        subtitle: _textOf(m, ['class_name', 'description']),
+        category: 'Ujian',
+        icon: Icons.computer_rounded,
+        onTap: () => _openModule(AcademicModuleType.exams,
+            _role == 'guru' ? 'Bank Soal CBT' : 'Ujian CBT'),
+      ));
+    }
+    for (final raw in _tasks) {
+      final m = _mapOf(raw);
+      final title = _textOf(m, ['title', 'name', 'judul']);
+      if (title.isEmpty) continue;
+      entries.add(SearchEntry(
+        title: title,
+        subtitle: _textOf(m, ['subject_name', 'description']),
+        category: 'Tugas',
+        icon: Icons.assignment_rounded,
+        onTap: () => _openModule(AcademicModuleType.tasks, 'Tugas & PR'),
+      ));
+    }
+    return entries;
+  }
+
+  Future<List<ReminderItem>> _reminderItems() async {
+    final minutes = await ReminderService.minutesBefore();
+    final items = <ReminderItem>[];
+    var id = 1000;
+    void add(DateTime? start, String title, String body) {
+      if (start == null) return;
+      final when = start.subtract(Duration(minutes: minutes));
+      if (!when.isAfter(DateTime.now())) return;
+      items.add(ReminderItem(id: id++, title: title, body: body, when: when));
+    }
+
+    if (_role == 'guru') {
+      for (final entry in [
+        (_teacherSessions, 0),
+        (_teacherTomorrowSessions, 1),
+      ]) {
+        for (final raw in entry.$1) {
+          final m = _mapOf(raw);
+          final subject = _textOf(m, ['subject_name'], 'Mengajar');
+          add(
+            _todayAt(_textOf(m, ['start_time']), entry.$2),
+            'Sebentar lagi mengajar: $subject',
+            '${_textOf(m, ['class_name'])} • mulai ${_textOf(m, [
+                  'start_time'
+                ])}',
+          );
+          if (entry.$2 == 0 && m['journal'] == null) {
+            // Pengingat jurnal: 10 menit setelah sesi selesai.
+            final end = _todayAt(_textOf(m, ['end_time']));
+            if (end != null) {
+              final when = end.add(const Duration(minutes: 10));
+              if (when.isAfter(DateTime.now())) {
+                items.add(ReminderItem(
+                  id: id++,
+                  title: 'Jurnal belum diisi: $subject',
+                  body: '${_textOf(m, [
+                        'class_name'
+                      ])} • buka Ruang Mengajar untuk mengisi jurnal',
+                  when: when,
+                ));
+              }
+            }
+          }
+        }
+      }
+    } else {
+      for (final raw in _todaySchedule) {
+        final m = _mapOf(raw);
+        final subject = _textOf(m, ['subject_name', 'nama_mapel'], 'Pelajaran');
+        add(
+          _todayAt(_textOf(m, ['start_time', 'jam_mulai'])),
+          'Sebentar lagi: $subject',
+          'Mulai ${_textOf(m, ['start_time'])} • ${_textOf(m, [
+                'teacher_name',
+                'guru'
+              ])}',
+        );
+      }
+      for (final raw in _exams) {
+        final m = _mapOf(raw);
+        final date =
+            _dateOf(m, ['exam_date', 'tanggal', 'start_at', 'date', 'jadwal']);
+        add(
+          date,
+          'Ujian sebentar lagi',
+          _textOf(m, ['title', 'name', 'subject_name'], 'Ujian CBT'),
+        );
+      }
+      for (final raw in _tasks) {
+        final m = _mapOf(raw);
+        final date =
+            _dateOf(m, ['deadline', 'due_date', 'tanggal_selesai', 'tanggal']);
+        add(
+          date,
+          'Tenggat tugas sebentar lagi',
+          _textOf(m, ['title', 'name', 'judul'], 'Tugas'),
+        );
+      }
+    }
+    items.sort((a, b) => a.when.compareTo(b.when));
+    return items;
+  }
+
+  Future<int> _scheduleReminders() async {
+    try {
+      return await ReminderService.scheduleAll(await _reminderItems());
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  void _openCalendar() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => CombinedCalendarScreen(events: _calendarEvents()),
+    ));
+  }
+
+  void _openSearch() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => QuickSearchScreen(entries: _searchEntries()),
+    ));
+  }
+
+  Future<void> _openReminders() async {
+    final items = await _reminderItems();
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ReminderSettingsScreen(
+        items: items,
+        onReschedule: _scheduleReminders,
+      ),
+    ));
+  }
+
+  /// Strip tipis premium pengisi gap di bawah header: judul semangat +
+  /// kata motivasi harian singkat. Menempel header, kompak.
+  Widget _semangatStrip({required String title, required String quote}) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [AppColors.emeraldDeep, AppColors.emeraldMain],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.goldMain.withValues(alpha: 0.55)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.emeraldDark.withValues(alpha: 0.18),
+            blurRadius: 9,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppColors.goldLight, AppColors.goldMain],
+              ),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.auto_awesome_rounded,
+                size: 17, color: AppColors.emeraldDark),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.goldLight,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.3,
+                    height: 1.15,
+                  ),
+                ),
+                Text(
+                  quote,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    fontSize: 10.3,
+                    fontStyle: FontStyle.italic,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Transform.rotate(
+            angle: 0.785398,
+            child: Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: AppColors.goldMain,
+                borderRadius: BorderRadius.circular(1.5),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Baris alat pintar: Cari + Kalender + Pengingat (+ label offline).
+  Widget _smartToolsRow() {
+    Widget tile(IconData icon, String label, VoidCallback onTap) {
+      return Expanded(
+        child: _PressScale(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.borderLight),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x0D053D2E),
+                    blurRadius: 8,
+                    offset: Offset(0, 3)),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: AppColors.emeraldMain),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_offline) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.goldMain),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.cloud_off_rounded,
+                    size: 16, color: AppColors.goldDark),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    _cachedAt == null
+                        ? 'Offline • menampilkan data terakhir'
+                        : 'Offline • data terakhir ${DateFormat('d MMM HH:mm', 'id_ID').format(_cachedAt!)}',
+                    style: const TextStyle(
+                        fontSize: 10.8,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.goldDark),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Row(
+          children: [
+            tile(Icons.search_rounded, 'Cari', _openSearch),
+            const SizedBox(width: 8),
+            tile(Icons.calendar_month_rounded, 'Kalender', _openCalendar),
+            const SizedBox(width: 8),
+            tile(Icons.alarm_rounded, 'Pengingat', () => _openReminders()),
+          ],
+        ),
+      ],
+    );
   }
 
   void _openModule(AcademicModuleType type, String title) {

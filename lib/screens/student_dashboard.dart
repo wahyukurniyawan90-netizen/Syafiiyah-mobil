@@ -176,6 +176,12 @@ extension _StudentView on _HomeDashboardScreenState {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Strip Semangat Belajar mengisi gap di bawah header.
+                      _semangatStrip(
+                          title: 'Semangat Belajar', quote: motivation),
+                      const SizedBox(height: 8),
+                      _smartToolsRow(),
+                      const SizedBox(height: 9),
                       _todayCard(),
                       const SizedBox(height: 9),
                       _attentionCard(),
@@ -189,30 +195,6 @@ extension _StudentView on _HomeDashboardScreenState {
                       _materialsCard(),
                       const SizedBox(height: 9),
                       _aiSmallCard(),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.auto_awesome,
-                            size: 15,
-                            color: AppColors.goldDark,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              motivation,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 10.6,
-                                fontStyle: FontStyle.italic,
-                                color: AppColors.textSecondary,
-                                height: 1.35,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),

@@ -107,10 +107,37 @@ extension _TeacherView on _HomeDashboardScreenState {
                   child:
                       CircularProgressIndicator(color: AppColors.emeraldMain)),
             ),
-          // Live jadwal satu baris: 3 kelas sejajar dalam satu kartu.
-          // Menempel header: gap terlihat ~6dp (lengkungan header 4dp + 2dp).
+          // Strip Semangat Mengajar mengisi gap di bawah header,
+          // lalu Live jadwal menempel di bawahnya.
           const SizedBox(height: 2),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _semangatStrip(
+              title: 'Semangat Mengajar',
+              quote: _StudentView._motivations[DateTime.now()
+                      .difference(DateTime(DateTime.now().year))
+                      .inDays %
+                  _StudentView._motivations.length],
+            ),
+          ),
+          const SizedBox(height: 8),
           _liveScheduleCard(sessions),
+          const SizedBox(height: 9),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TeachingTimerCard(
+                  sessions: sessions,
+                  onTap: () => _openModule(
+                      AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
+                ),
+                const SizedBox(height: 9),
+                _smartToolsRow(),
+              ],
+            ),
+          ),
           // Mengajar hari ini
           _tSection('Mengajar Hari Ini', Icons.cast_for_education_rounded,
               trailing: Text('${sessions.length} sesi',

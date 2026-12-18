@@ -83,3 +83,18 @@ Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
 - Bahasa ke Sandi: Bahasa Indonesia sederhana, kalimat pendek.
 - Satu akun contoh per peran cukup untuk pengujian (siswa, guru, admin,
   sekolah). Jangan mencatat kata sandi akun uji di file/chat/laporan.
+
+## Fitur alat pintar (2026-12-18)
+
+- Pengingat lokal (`lib/core/reminder_service.dart`): siswa sebelum
+  pelajaran/ujian/tenggat tugas, guru sebelum mengajar + jurnal belum
+  diisi. Pengaturan on/off + menit sebelumnya di halaman Pengingat.
+- Kalender gabungan, Pencarian Cepat, Timer Mengajar guru:
+  `lib/screens/smart_tools_screen.dart`, data asli dashboard.
+- Mode offline (`lib/core/offline_cache.dart`): dashboard/jadwal/kartu
+  pelajar terakhir tersimpan di HP, tampil dengan label Offline saat
+  server tidak terjangkau.
+- API baru yang masih dibutuhkan Sandi ada di dokumen
+  `api-baru-syafiiyah-lengkap.md` (push FCM, submit tugas, perizinan,
+  SPP, nilai/kehadiran per kelas, dokumen siswa). Jangan buat tombol
+  pajangan untuk fitur itu sebelum API-nya ada.

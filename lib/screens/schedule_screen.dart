@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
@@ -9,6 +10,8 @@ class ScheduleScreen extends StatefulWidget {
   @override
   State<ScheduleScreen> createState() => _ScheduleScreenState();
 }
+
+enum _StatusFilter { semua, berlangsung, akanDatang, selesai }
 
 class _ScheduleScreenState extends State<ScheduleScreen> {
   static const _days = [
@@ -25,11 +28,20 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   String? _error;
   List<dynamic> _weekItems = [];
   String? _className;
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  _StatusFilter _filter = _StatusFilter.semua;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -91,128 +103,122 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   String _normName(String v) =>
       v.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9 ]'), '').trim();
 
-  List<dynamic> get _filteredItems {
-    final dayItems = _weekItems.where((raw) {
-      if (raw is! Map) return false;
-      if (raw['is_break'] == true || raw['type'] == 'break') return false;
-      final idHari =
-          int.tryParse((raw['id_hari'] ?? raw['day_id'] ?? '').toString());
-      return idHari == _selectedDayId;
-    }).toList();
-    if (!_isTeacher) return dayItems;
-    // Guru: tampilkan jadwal mengajarnya sendiri, bukan semua kelas.
-    final myName =
-        _normName((ApiClient.instance.currentUser?['name'] ?? '').toString());
-    if (myName.isEmpty) return dayItems;
-    final mine = dayItems.where((raw) {
-      final guru = _normName(
-          ((raw as Map)['nama_guru'] ?? raw['teacher_name'] ?? '').toString());
-      return guru.isNotEmpty &&
-          (guru == myName || guru.contains(myName) || myName.contains(guru));
-    }).toList();
-    // Bila nama tidak cocok dengan data mana pun, tampilkan semua
-    // daripada halaman kosong membingungkan.
-    final anyMineInWeek = _weekItems.any((raw) =>
-        raw is Map &&
-        _normName((raw['nama_guru'] ?? raw['teacher_name'] ?? '').toString()) ==
+  bool _isBreak(Map raw) =>
+      raw['is_break'] == true ||
+      raw['type'] == 'break' ||
+      (raw['nama_mapel'] ?? raw['subject_name'] ?? '')
+          .toString()
+          .toUpperCase()
+          .contains('ISTIRAHAT');
+
+  String _startOf(Map raw) =>
+      (raw['start_time'] ?? raw['jam_mulai'] ?? '').toString();
+  String _endOf(Map raw) =>
+      (raw['end_time'] ?? raw['jam_selesai'] ?? '').toString();
+
+  /// Item hari terpilih (termasuk istirahat), terurut jam mulai.
+  /// Guru hanya jadwal mengajarnya sendiri + istirahat.
+  List<Map<String, dynamic>> get _dayItems {
+    final dayItems = _weekItems
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((raw) =>
+            int.tryParse((raw['id_hari'] ?? raw['day_id'] ?? '').toString()) ==
+            _selectedDayId)
+        .toList();
+    List<Map<String, dynamic>> result = dayItems;
+    if (_isTeacher) {
+      final myName =
+          _normName((ApiClient.instance.currentUser?['name'] ?? '').toString());
+      if (myName.isNotEmpty) {
+        bool mine(Map raw) {
+          final guru = _normName(
+              (raw['nama_guru'] ?? raw['teacher_name'] ?? '').toString());
+          return guru.isNotEmpty &&
+              (guru == myName ||
+                  guru.contains(myName) ||
+                  myName.contains(guru));
+        }
+
+        final anyMineInWeek = _weekItems.whereType<Map>().any((raw) =>
+            _normName(
+                (raw['nama_guru'] ?? raw['teacher_name'] ?? '').toString()) ==
             myName);
-    return anyMineInWeek ? mine : dayItems;
+        if (anyMineInWeek) {
+          result = dayItems.where((raw) => _isBreak(raw) || mine(raw)).toList();
+        }
+      }
+    }
+    result.sort((a, b) => _startOf(a).compareTo(_startOf(b)));
+    return result;
   }
+
+  DateTime get _selectedDate {
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day)
+        .subtract(Duration(days: now.weekday - 1));
+    return monday.add(Duration(days: _selectedDayId - 1));
+  }
+
+  /// Status item terhadap sekarang (hari lain: lewat = selesai,
+  /// mendatang = akan datang).
+  _StatusFilter _statusOf(Map raw) {
+    final today = DateTime.now();
+    final sel = _selectedDate;
+    final selDay = DateTime(sel.year, sel.month, sel.day);
+    final todayDay = DateTime(today.year, today.month, today.day);
+    if (selDay.isBefore(todayDay)) return _StatusFilter.selesai;
+    if (selDay.isAfter(todayDay)) return _StatusFilter.akanDatang;
+    final start = _parseTime(_startOf(raw));
+    final end = _parseTime(_endOf(raw));
+    if (start == null) return _StatusFilter.akanDatang;
+    if (today.isBefore(start)) return _StatusFilter.akanDatang;
+    if (end != null && !today.isBefore(end)) return _StatusFilter.selesai;
+    return _StatusFilter.berlangsung;
+  }
+
+  DateTime? _parseTime(String v) {
+    final parts = v.split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, h, m);
+  }
+
+  List<Map<String, dynamic>> get _visibleItems {
+    final q = _query.trim().toLowerCase();
+    return _dayItems.where((item) {
+      if (_filter != _StatusFilter.semua && _statusOf(item) != _filter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      final hay = [
+        item['nama_mapel'],
+        item['subject_name'],
+        item['nama_guru'],
+        item['teacher_name'],
+        item['nama_kelas'],
+        item['class_name'],
+        if (_isBreak(item)) 'istirahat',
+      ].where((e) => e != null).join(' ').toLowerCase();
+      return hay.contains(q);
+    }).toList();
+  }
+
+  int _countStatus(_StatusFilter f) =>
+      _dayItems.where((i) => !_isBreak(i) && _statusOf(i) == f).length;
 
   @override
   Widget build(BuildContext context) {
-    final items = _filteredItems;
+    final items = _visibleItems;
+    final lessonCount = _dayItems.where((i) => !_isBreak(i)).length;
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-                _isTeacher ? 'Jadwal Mengajar 1 Minggu' : 'Jadwal KBM 1 Minggu',
-                style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            if (_isTeacher)
-              const Text(
-                'Jadwal pribadi Anda',
-                style: TextStyle(fontSize: 10.6, color: AppColors.goldLight),
-              )
-            else if (_className != null && _className!.isNotEmpty)
-              Text(
-                'Kelas $_className',
-                style:
-                    const TextStyle(fontSize: 10.6, color: AppColors.goldLight),
-              ),
-          ],
-        ),
-      ),
       body: Column(
         children: [
-          Container(
-            color: AppColors.emeraldDeep,
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(
-              AppResponsive.horizontalPadding(context),
-              4,
-              AppResponsive.horizontalPadding(context),
-              14,
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _days.map((d) {
-                  final id = d['id'] as int;
-                  final active = id == _selectedDayId;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: InkWell(
-                      onTap: () => setState(() => _selectedDayId = id),
-                      borderRadius: BorderRadius.circular(18),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active
-                              ? AppColors.goldLight
-                              : Colors.white.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: active
-                                ? AppColors.goldMain
-                                : Colors.white.withValues(alpha: 0.30),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (active) ...[
-                              const Icon(
-                                Icons.check_rounded,
-                                size: 16,
-                                color: AppColors.emeraldDark,
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            Text(
-                              d['label'] as String,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: active
-                                    ? AppColors.emeraldDark
-                                    : Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
+          _header(lessonCount),
+          _searchAndFilter(),
           Expanded(
             child: ResponsiveContent(
               child: RefreshIndicator(
@@ -239,150 +245,34 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             ? ListView(
                                 padding: const EdgeInsets.all(32),
                                 children: [
-                                  SizedBox(height: 46),
-                                  Icon(Icons.event_available_rounded,
-                                      size: 54, color: AppColors.textMuted),
-                                  SizedBox(height: 10),
+                                  const SizedBox(height: 36),
+                                  const Icon(Icons.event_available_rounded,
+                                      size: 50, color: AppColors.textMuted),
+                                  const SizedBox(height: 10),
                                   Text(
-                                    _isTeacher
-                                        ? 'Tidak ada jadwal mengajar pada hari ini.'
-                                        : 'Tidak ada jadwal KBM pada hari ini.',
+                                    _query.isNotEmpty ||
+                                            _filter != _StatusFilter.semua
+                                        ? 'Tidak ada jadwal yang cocok dengan pencarian/filter.'
+                                        : _isTeacher
+                                            ? 'Tidak ada jadwal mengajar pada hari ini.'
+                                            : 'Tidak ada jadwal KBM pada hari ini.',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                         color: AppColors.textSecondary,
-                                        fontSize: 13),
+                                        fontSize: 12.5),
                                   ),
                                 ],
                               )
-                            : ListView.separated(
-                                padding: AppResponsive.pagePadding(context),
+                            : ListView.builder(
+                                padding: EdgeInsets.fromLTRB(
+                                  AppResponsive.horizontalPadding(context),
+                                  10,
+                                  AppResponsive.horizontalPadding(context),
+                                  96,
+                                ),
                                 itemCount: items.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 8),
-                                itemBuilder: (_, i) {
-                                  final item = Map<String, dynamic>.from(
-                                      items[i] as Map);
-                                  final periods = item['periods'];
-                                  final jamKe = (item['jam_ke'] ??
-                                          (periods is List && periods.isNotEmpty
-                                              ? periods.first
-                                              : '-'))
-                                      .toString();
-                                  final mapel = (item['nama_mapel'] ??
-                                          item['subject_name'] ??
-                                          'Mata Pelajaran')
-                                      .toString();
-                                  final guru = (item['nama_guru'] ??
-                                          item['teacher_name'] ??
-                                          '')
-                                      .toString();
-                                  final kelas = (item['nama_kelas'] ??
-                                          item['class_name'] ??
-                                          '')
-                                      .toString();
-                                  final mulai =
-                                      item['start_time'] ?? item['jam_mulai'];
-                                  final selesai =
-                                      item['end_time'] ?? item['jam_selesai'];
-                                  final waktu =
-                                      (mulai != null && selesai != null)
-                                          ? '$mulai - $selesai'
-                                          : '';
-
-                                  return Container(
-                                    padding: const EdgeInsets.all(9),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(18),
-                                      border: Border.all(
-                                          color: AppColors.borderLight),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 48,
-                                          height: 48,
-                                          decoration: BoxDecoration(
-                                            color: AppColors.emeraldSoft,
-                                            borderRadius:
-                                                BorderRadius.circular(14),
-                                          ),
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              const Text(
-                                                'JAM',
-                                                style: TextStyle(
-                                                  fontSize: 8.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: AppColors.emeraldMain,
-                                                ),
-                                              ),
-                                              Text(
-                                                jamKe,
-                                                style: const TextStyle(
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w900,
-                                                  color: AppColors.emeraldDeep,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                mapel,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: AppColors.textPrimary,
-                                                ),
-                                              ),
-                                              if (guru.isNotEmpty ||
-                                                  kelas.isNotEmpty) ...[
-                                                const SizedBox(height: 3),
-                                                Text(
-                                                  [
-                                                    if (kelas.isNotEmpty) kelas,
-                                                    if (guru.isNotEmpty) guru
-                                                  ].join(' • '),
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 10.6,
-                                                    color:
-                                                        AppColors.textSecondary,
-                                                  ),
-                                                ),
-                                              ],
-                                              if (waktu.isNotEmpty) ...[
-                                                const SizedBox(height: 3),
-                                                Text(
-                                                  waktu,
-                                                  style: const TextStyle(
-                                                    fontSize: 10.1,
-                                                    fontWeight: FontWeight.w700,
-                                                    color:
-                                                        AppColors.emeraldMain,
-                                                  ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
+                                itemBuilder: (_, i) => _timelineRow(
+                                    items[i], i == items.length - 1),
                               ),
               ),
             ),
@@ -391,4 +281,725 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
     );
   }
+
+  Widget _header(int lessonCount) {
+    final dateStr =
+        DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_selectedDate);
+    final isToday = _selectedDayId == DateTime.now().weekday;
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.emeraldDark,
+            AppColors.emeraldDeep,
+            AppColors.emeraldMain,
+          ],
+          stops: [0.0, 0.55, 1.0],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+      ),
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _ScheduleOrnamentPainter()),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppResponsive.horizontalPadding(context),
+              MediaQuery.of(context).padding.top + 10,
+              AppResponsive.horizontalPadding(context),
+              12,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isTeacher
+                                ? 'Jadwal Mengajar 1 Minggu'
+                                : 'Jadwal KBM 1 Minggu',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w900,
+                              height: 1.15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if (_isTeacher)
+                                'Jadwal pribadi Anda'
+                              else if (_className != null &&
+                                  _className!.isNotEmpty)
+                                'Kelas $_className',
+                              dateStr,
+                            ].join('  •  '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color:
+                                  AppColors.goldLight.withValues(alpha: 0.95),
+                              fontSize: 10.6,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isToday)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [
+                            AppColors.goldLight,
+                            AppColors.goldMain,
+                          ]),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Text(
+                          'Hari Ini',
+                          style: TextStyle(
+                            color: AppColors.emeraldDark,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      onPressed: _load,
+                      tooltip: 'Muat ulang',
+                      icon: const Icon(Icons.refresh_rounded,
+                          color: Colors.white, size: 21),
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                // Chip hari sejajar penuh, rapi di semua lebar.
+                Row(
+                  children: [
+                    for (final d in _days) ...[
+                      Expanded(child: _dayChip(d)),
+                      if (d != _days.last) const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 9),
+                Row(
+                  children: [
+                    _summaryChip(
+                        Icons.menu_book_rounded, '$lessonCount pelajaran'),
+                    const SizedBox(width: 7),
+                    _summaryChip(Icons.play_circle_fill_rounded,
+                        '${_countStatus(_StatusFilter.berlangsung)} berlangsung'),
+                    const SizedBox(width: 7),
+                    _summaryChip(Icons.schedule_rounded,
+                        '${_countStatus(_StatusFilter.akanDatang)} akan datang'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dayChip(Map<String, dynamic> d) {
+    final id = d['id'] as int;
+    final active = id == _selectedDayId;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: 'Hari ${d['label']}',
+      child: InkWell(
+        onTap: () => setState(() => _selectedDayId = id),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: active
+                ? const LinearGradient(
+                    colors: [AppColors.goldLight, AppColors.goldMain])
+                : null,
+            color: active ? null : Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: active
+                  ? AppColors.goldLight
+                  : Colors.white.withValues(alpha: 0.32),
+            ),
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: AppColors.goldMain.withValues(alpha: 0.35),
+                      blurRadius: 7,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Text(
+            d['label'] as String,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              color: active ? AppColors.emeraldDark : Colors.white,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _summaryChip(IconData icon, String label) {
+    return Flexible(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(14),
+          border:
+              Border.all(color: AppColors.goldLight.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: AppColors.goldLight),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10.3,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _searchAndFilter() {
+    final filters = <(_StatusFilter, String)>[
+      (_StatusFilter.semua, 'Semua'),
+      (_StatusFilter.berlangsung, 'Berlangsung'),
+      (_StatusFilter.akanDatang, 'Akan Datang'),
+      (_StatusFilter.selesai, 'Selesai'),
+    ];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppResponsive.horizontalPadding(context),
+        10,
+        AppResponsive.horizontalPadding(context),
+        2,
+      ),
+      child: ResponsiveContent(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() => _query = v),
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(fontSize: 12.5),
+              decoration: InputDecoration(
+                hintText: 'Cari mapel, guru, atau kelas...',
+                hintStyle:
+                    const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                prefixIcon: const Icon(Icons.search_rounded,
+                    size: 20, color: AppColors.emeraldMain),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                        icon: const Icon(Icons.close_rounded, size: 19),
+                        tooltip: 'Hapus pencarian',
+                      ),
+                filled: true,
+                fillColor: Colors.white,
+                isDense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: AppColors.borderLight),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: AppColors.borderLight),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide:
+                      const BorderSide(color: AppColors.goldMain, width: 1.4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (f, label) in filters) ...[
+                    _filterChip(f, label),
+                    const SizedBox(width: 7),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _filterChip(_StatusFilter f, String label) {
+    final active = _filter == f;
+    final count = f == _StatusFilter.semua
+        ? _dayItems.where((i) => !_isBreak(i)).length
+        : _countStatus(f);
+    return InkWell(
+      onTap: () => setState(() => _filter = f),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: active ? AppColors.emeraldDeep : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: active ? AppColors.goldMain : AppColors.borderLight,
+          ),
+        ),
+        child: Text(
+          '$label ($count)',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w900,
+            color: active ? Colors.white : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _timelineRow(Map<String, dynamic> item, bool isLast) {
+    final status = _statusOf(item);
+    final isBreak = _isBreak(item);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 46,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const SizedBox(height: 10),
+                Text(
+                  _startOf(item),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.emeraldDeep,
+                    height: 1.1,
+                  ),
+                ),
+                Text(
+                  _endOf(item),
+                  style: const TextStyle(
+                    fontSize: 9.8,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textMuted,
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 9),
+          Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 13,
+                height: 13,
+                decoration: BoxDecoration(
+                  color: isBreak
+                      ? AppColors.goldMain
+                      : status == _StatusFilter.berlangsung
+                          ? AppColors.emeraldLight
+                          : status == _StatusFilter.selesai
+                              ? AppColors.textMuted
+                              : Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isBreak ? AppColors.goldDark : AppColors.emeraldMain,
+                    width: 2,
+                  ),
+                ),
+              ),
+              if (!isLast)
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    margin: const EdgeInsets.symmetric(vertical: 3),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.goldMain.withValues(alpha: 0.65),
+                          AppColors.emeraldLight.withValues(alpha: 0.35),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 8),
+              child: isBreak ? _breakCard(item) : _lessonCard(item, status),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusPill(_StatusFilter status) {
+    final (label, bg, fg, icon) = switch (status) {
+      _StatusFilter.berlangsung => (
+          'Berlangsung',
+          AppColors.emeraldSoft,
+          AppColors.emeraldDeep,
+          Icons.play_circle_fill_rounded
+        ),
+      _StatusFilter.akanDatang => (
+          'Akan Datang',
+          AppColors.goldSoft,
+          AppColors.goldDark,
+          Icons.schedule_rounded
+        ),
+      _StatusFilter.selesai => (
+          'Selesai',
+          const Color(0xFFF1F5F9),
+          AppColors.textSecondary,
+          Icons.check_circle_rounded
+        ),
+      _StatusFilter.semua => ('', Colors.white, Colors.white, Icons.circle),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: fg.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 9.8,
+              fontWeight: FontWeight.w900,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _lessonCard(Map<String, dynamic> item, _StatusFilter status) {
+    final periods = item['periods'];
+    final jamKe = (item['jam_ke'] ??
+            (periods is List && periods.isNotEmpty
+                ? (periods.length > 1
+                    ? '${periods.first}-${periods.last}'
+                    : periods.first)
+                : '-'))
+        .toString();
+    final mapel =
+        (item['nama_mapel'] ?? item['subject_name'] ?? 'Mata Pelajaran')
+            .toString();
+    final guru = (item['nama_guru'] ?? item['teacher_name'] ?? '').toString();
+    final kelas = (item['nama_kelas'] ?? item['class_name'] ?? '').toString();
+    final active = status == _StatusFilter.berlangsung;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: active ? AppColors.goldMain : AppColors.borderLight,
+          width: active ? 1.4 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color:
+                AppColors.emeraldDark.withValues(alpha: active ? 0.10 : 0.05),
+            blurRadius: 9,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 46,
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              gradient: active
+                  ? const LinearGradient(
+                      colors: [AppColors.goldLight, AppColors.goldMain])
+                  : null,
+              color: active ? null : AppColors.emeraldSoft,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'JAM KE',
+                  style: TextStyle(
+                    fontSize: 7.8,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.4,
+                    color:
+                        active ? AppColors.emeraldDark : AppColors.emeraldMain,
+                  ),
+                ),
+                Text(
+                  jamKe,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w900,
+                    color:
+                        active ? AppColors.emeraldDark : AppColors.emeraldDeep,
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        mapel,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.3,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.textPrimary,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    _statusPill(status),
+                  ],
+                ),
+                if (guru.isNotEmpty || kelas.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      const Icon(Icons.person_rounded,
+                          size: 14, color: AppColors.emeraldMain),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          [
+                            if (kelas.isNotEmpty) kelas,
+                            if (guru.isNotEmpty) guru,
+                          ].join('  •  '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.textSecondary,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    const Icon(Icons.access_time_rounded,
+                        size: 14, color: AppColors.goldDark),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${_startOf(item)} - ${_endOf(item)} WIB',
+                      style: const TextStyle(
+                        fontSize: 10.3,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.emeraldMain,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _breakCard(Map<String, dynamic> item) {
+    final start = _parseTime(_startOf(item));
+    final end = _parseTime(_endOf(item));
+    final mins =
+        (start != null && end != null) ? end.difference(start).inMinutes : null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFF3C4), AppColors.goldSoft],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.goldMain),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.goldMain.withValues(alpha: 0.22),
+            blurRadius: 9,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  colors: [AppColors.goldLight, AppColors.goldMain]),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.coffee_rounded,
+                size: 21, color: AppColors.emeraldDark),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'ISTIRAHAT',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.6,
+                    color: AppColors.goldDark,
+                  ),
+                ),
+                Text(
+                  '${_startOf(item)} - ${_endOf(item)} WIB'
+                  '${mins != null && mins > 0 ? '  •  $mins menit' : ''}',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _statusPill(_statusOf(item)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ornamen header jadwal: garis lengkung emas + titik emas halus.
+class _ScheduleOrnamentPainter extends CustomPainter {
+  const _ScheduleOrnamentPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = AppColors.goldLight.withValues(alpha: 0.35);
+    for (var i = 0; i < 3; i++) {
+      final path = Path()
+        ..moveTo(size.width * 0.45, -10 + i * 14.0)
+        ..quadraticBezierTo(
+            size.width * 0.78, 18 + i * 14.0, size.width + 10, -6 + i * 14.0);
+      canvas.drawPath(path, line);
+    }
+    final dot = Paint()..color = AppColors.goldLight.withValues(alpha: 0.5);
+    for (var r = 0; r < 3; r++) {
+      for (var c = 0; c < 5; c++) {
+        canvas.drawCircle(
+            Offset(size.width - 26 - c * 16.0, 16 + r * 16.0), 1.6, dot);
+      }
+    }
+    final diamond = Paint()..color = AppColors.goldMain.withValues(alpha: 0.55);
+    canvas.save();
+    canvas.translate(20, size.height - 18);
+    canvas.rotate(0.785398);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-4, -4, 8, 8), const Radius.circular(1.5)),
+      diamond,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
