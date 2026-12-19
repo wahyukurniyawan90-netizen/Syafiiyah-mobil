@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "375674766105",
+    "project_id": "syafiiyah-mobile",
+    "storage_bucket": "syafiiyah-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:375674766105:android:0bd2445bdd37df8416fb88",
+        "android_client_info": {
+          "package_name": "id.sch.smksalafiyahsyafiiyah.safiyahmobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA9P4lvdqxrpf0_HgXz7aFN-0NFTMUuR_Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
