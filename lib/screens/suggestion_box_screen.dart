@@ -281,7 +281,7 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
                         dense: true,
                         value: _anonymous,
                         onChanged: (v) => setState(() => _anonymous = v),
-                        activeThumbColor: AppColors.emeraldDeep,
+                        activeColor: AppColors.emeraldDeep,
                         title: const Text('Kirim sebagai anonim',
                             style: TextStyle(
                                 fontSize: 12.5, fontWeight: FontWeight.w800)),
