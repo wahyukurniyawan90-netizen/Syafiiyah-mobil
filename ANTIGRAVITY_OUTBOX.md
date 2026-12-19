@@ -284,3 +284,16 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
   - `application/controllers/Api_mobile_v1.php`: menambahkan penanda `is_guru_bk` di `/auth/me` (dari `jabatan_guru.id_jabatan = 3` atau `tgs_tambahan` BK/Konseling).
   - Keamanan & privasi: akses rahasia ketat hanya Guru BK, Wali Kelas (hanya siswa kelasnya), Kepala Sekolah, dan Admin; audit log wajib (`bk_record_created/viewed/updated`); push `syafiiyah_default_v11` tidak pernah membocorkan isi permasalahan.
 - Bukti tes (data uji dihapus kembali, tanpa data siswa asli/kredensial): `no_token=401`; `siswa=403`; `orang_tua=403`; `ppl=403`; `guru` biasa=`403`; wali kelas lain `POST=403` & `GET detail=403`; kategori invalid=`422`; wali kelas siswa `GET /bk/students=200` (10 siswa) & `POST /bk/records=201`; kepsek `GET detail=200`; admin `PUT=200` (`status: selesai`).
+
+
+### Laporan T-25 · Tes Bunyi SEKARANG ke Wali Kelas Reni (`reni551`)
+- Tanggal: 2026-12-20 06:50 WIB
+- Yang dikerjakan: Kirim tes push HANYA ke akun wali kelas Reni (`reni551`), channel `syafiiyah_default_v11`, judul `"Syafiiyah Mobile!"`, isi `"Tes bunyi notifikasi v11"` (sebelum install T-24 agar token Reni tidak berpindah).
+- Contoh respons JSON (tanpa kredensial): `{"sent":1,"failed":0,"devices":1,"firebase_configured":true}`
+- Bukti tes: `HTTP 200` pada `2026-12-20 06:50:11 WIB` (`sent: 1, failed: 0, devices: 1`), laporan juga sudah dikirim ke `/icol-bridge/reports`.
+
+### Progres T-24 · Pull `b4e6305` + Build Release APK + Install ke Vivo V2201 (Langkah 1–3 Selesai)
+- Tanggal: 2026-12-20 06:55 WIB
+- Commit terinstall: `b4e6305` (`perf: percepat pindah menu + login awal tombol sidik jari kecil rapi`)
+- Build & Install: `flutter build apk --release` → sukses (`app-release.apk`, `90.5 MB`, tanpa menyentuh `google-services.json`, `pubspec.lock`, `res/raw/`, dan tanpa `.aab`). Versi debug lama dicopot lalu APK release dipasang via `adb install` ke `V2201` (`192.168.90.201:39227`) → **`Success`**.
+- Status: **Berhenti sesuai urutan T-24** — menunggu Sandi login akun Reni (`reni551`) dan mengonfirmasi *Profil > Notifikasi Dorong* aktif sebelum menjalankan langkah 4 (tes bunyi ulang).
