@@ -253,3 +253,34 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Saran perbaikan untuk Icol:
   - Ganti `activeThumbColor: AppColors.emeraldDeep` di `lib/screens/suggestion_box_screen.dart:284` menjadi `activeColor: AppColors.emeraldDeep` (atau `thumbColor: WidgetStatePropertyAll(...)`) agar kompatibel dengan Flutter 3.27.3 di laptop Sandi.
 - Catatan: Antigravity belum mengubah kode Flutter (sesuai pembagian kerja Icol = aplikasi). HP Vivo Sandi (`V2201`) sudah berhasil tersambung ke laptop, siap dites lagi begitu Icol push perbaikan.
+
+
+### Laporan T-06C · Tes Push Ulang ke Wali Kelas Reni (`reni551`)
+- Tanggal: 2026-12-20 05:54 WIB
+- Yang dibuat/diubah: Eksekusi langsung `POST /api/mobile/v1/admin/notifications/test` khusus target `username: reni551`, `channel_id: syafiiyah_default_v11`, judul `"Syafiiyah Mobile!"`, isi `"Tes bunyi notifikasi v11"`.
+- Contoh respons JSON (tanpa kredensial): `{"sent":0,"failed":0,"devices":0,"firebase_configured":true}`
+- Bukti tes: `HTTP 200` pada `2026-12-20 05:54:12 WIB` (`sent: 0, failed: 0, devices: 0`). Cek `device_tokens`: token perangkat HP Vivo Sandi terakhir terdaftar ke akun siswa OSIS `ameli` (`last_seen_at: 2026-12-19 23:07:31 WIB`) saat Sandi menguji tab OSIS di HP. Tidak dikirim ke semua orang.
+- Catatan: Begitu Sandi login kembali sebagai `reni551` & mengetuk Notifikasi Dorong, token otomatis berpindah ke `reni551` dan tes push bisa langsung diulang.
+
+### Laporan T-11B & T-11C · Pengurus OSIS Kosong + Foto Bagan Struktur OSIS
+- Tanggal: 2026-12-20 05:58 WIB
+- Akar masalah yang ditemukan & diperbaiki:
+  - `Api_mobile_osis_v1.php` (serta `Api_mobile_ppl_v1.php` dan `Api_mobile_parent_contacts_v1.php`) sebelumnya memanggil `$this->mobile_jwt->decode()` padahal nama method di `Mobile_jwt` adalah `verify()`, sehingga menyebabkan `HTTP 500` saat diakses dengan token (mengakibatkan tab Pengurus OSIS di HP tampil `0`). Seluruhnya sudah diperbaiki ke `verify()`.
+  - `Api_mobile_osis_v1::members()` kini melakukan JOIN ke `master_siswa.foto`, `master_guru.foto`, dan `master_kelas.nama_kelas` sebagai fallback resmi jika foto khusus OSIS kosong.
+  - `Api_mobile_v1::osis_overview()` (`GET /osis`) kini menyertakan `officers: [...]` (seluruh pengurus aktif) serta menambahkan `coordinator_photo_url`, `coordinator_class_name`, dan objek `coordinator` pada tiap item `divisions` tanpa mengubah field lama.
+  - `Api_mobile_v1::fullUserDto()` (`/auth/me`) kini memastikan `photo_url` absolut terisi untuk siswa OSIS (dan fallback cek `osis_members.student_id`).
+- Jumlah foto terisi (data asli sekolah):
+  - **Pengurus aktif (`GET /osis/members` & `GET /osis.officers`)**: **14 dari 14** pengurus memiliki `photo_url` absolut terisi.
+  - **Koordinator seksi (`GET /osis.divisions`)**: **4 dari 5** koordinator terisi memiliki `coordinator_photo_url` terisi (1 sisanya jujur `null`).
+  - **`GET /auth/me` (`ameli`)**: `is_osis: true`, `photo_url` terisi.
+- Contoh respons JSON (tanpa kredensial/HP/email pribadi): `{"id":1,"name":"AMELIA","osis_role":"KETUA OSIS","role_level":"ketua","class_name":"XI TKJ","division":"Pengurus Inti","period":"2026/2027","photo_url":"https://cbt.smksalafiyahsyafiiyah.sch.id/uploads/foto_siswa/664686.jpeg"}`
+- Bukti tes: `GET /osis=200` (14/14 pengurus + 4/5 koordinator berfoto); `GET /osis/members` tanpa token=`401`, siswa non-OSIS (`Fahri`)=`403`, siswa OSIS (`ameli`)=`200` (14 pengurus, 14/14 berfoto); `GET /auth/me` (`ameli`)=`200` (`is_osis: true`, `photo_url` terisi).
+
+### Laporan T-23 · Butir 23 — Rekam Siswa Bermasalah / BK (Form A–H Rahasia)
+- Tanggal: 2026-12-20 05:58 WIB
+- Yang dibuat/diubah:
+  - Tabel baru `bk_records` (Form A–H lengkap: A identitas & tanggal, B kategori `Disiplin|Akademik|Perilaku|Bullying|Kesehatan|Masalah Sosial|Lainnya` + ringkasan/detail/severity, C faktor, D tindakan, E hasil tindak lanjut, F rencana layanan, G evaluasi & status `terbuka|dipantau|selesai`, H tanda tangan guru BK/wali kelas/orang tua).
+  - `application/controllers/Api_mobile_bk_v1.php` + rute di `routes.php`: `GET /bk/students`, `GET/POST /bk/records`, `GET/PUT /bk/records/{id}`.
+  - `application/controllers/Api_mobile_v1.php`: menambahkan penanda `is_guru_bk` di `/auth/me` (dari `jabatan_guru.id_jabatan = 3` atau `tgs_tambahan` BK/Konseling).
+  - Keamanan & privasi: akses rahasia ketat hanya Guru BK, Wali Kelas (hanya siswa kelasnya), Kepala Sekolah, dan Admin; audit log wajib (`bk_record_created/viewed/updated`); push `syafiiyah_default_v11` tidak pernah membocorkan isi permasalahan.
+- Bukti tes (data uji dihapus kembali, tanpa data siswa asli/kredensial): `no_token=401`; `siswa=403`; `orang_tua=403`; `ppl=403`; `guru` biasa=`403`; wali kelas lain `POST=403` & `GET detail=403`; kategori invalid=`422`; wali kelas siswa `GET /bk/students=200` (10 siswa) & `POST /bk/records=201`; kepsek `GET detail=200`; admin `PUT=200` (`status: selesai`).
