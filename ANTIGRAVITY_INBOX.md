@@ -9,7 +9,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 ## Tugas aktif
 
 ### T-01 · Butir 1 — Data orang tua/wali + wali kelas mengisi sendiri
-- Status: BARU
+- Status: Laporan
 - Ringkas: HP orang tua masih 0/58 karena guru belum upload
   (bukan error, jangan karang nomor). Buat endpoint Lengkapi
   Data Orang Tua: `GET /homeroom/parent-contacts`,
@@ -91,7 +91,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 11.
 
 ### T-12 · Butir 12 — Kesatuan web ⇄ Android
-- Status: BARU
+- Status: Laporan
 - Ringkas: sertifikat/validasi dilaporkan disamakan. Yang belum:
   kartu pelajar web depan-belakang sama v12 aplikasi + ekspor
   PDF/PNG KTP, nama pondok besar gradasi emas + jarak aman
