@@ -154,6 +154,79 @@ class AppTheme {
       ),
     );
   }
+
+  /// Mode gelap premium hijau-emas (pilihan di Profil > Mode Gelap).
+  static ThemeData get darkTheme {
+    const bg = Color(0xFF07120E);
+    const card = Color(0xFF0E211A);
+    const border = Color(0xFF1E3A30);
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: const ColorScheme.dark(
+        primary: Color(0xFF34D399),
+        secondary: AppColors.goldMain,
+        surface: card,
+        onSurface: Color(0xFFE7F2EC),
+      ),
+      scaffoldBackgroundColor: bg,
+    );
+    return base.copyWith(
+      pageTransitionsTheme: lightTheme.pageTransitionsTheme,
+      textTheme: _scaledTextTheme(
+          GoogleFonts.plusJakartaSansTextTheme(base.textTheme), 0.93),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF0A2A20),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardTheme(
+        color: card,
+        elevation: 2,
+        shadowColor: Colors.black.withValues(alpha: 0.35),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: border, width: 0.8),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF122A21),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide:
+              const BorderSide(color: AppColors.goldMain, width: 1.5),
+        ),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      ),
+      dialogTheme: DialogTheme(
+        backgroundColor: card,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: const BorderSide(color: AppColors.goldDark, width: 1),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: card,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      dividerColor: border,
+    );
+  }
 }
 
 /// Pola kompak bersama semua halaman (permintaan Sandi: tampilan lebih

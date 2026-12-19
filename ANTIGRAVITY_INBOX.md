@@ -9,7 +9,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 ## Tugas aktif
 
 ### T-01 · Butir 1 — Data orang tua/wali + wali kelas mengisi sendiri
-- Status: Laporan
+- Status: Laporan (cek Icol 2026-12-19: rute ada, positif+403 belum terbukti)
 - Ringkas: HP orang tua masih 0/58 karena guru belum upload
   (bukan error, jangan karang nomor). Buat endpoint Lengkapi
   Data Orang Tua: `GET /homeroom/parent-contacts`,
@@ -27,35 +27,53 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 2.
 
 ### T-03 · Butir 3 — Pengumuman/agenda bersasaran + Berita
-- Status: Laporan
-- Ringkas: audience semua/guru/siswa/kelas/orang_tua, category
-  pengumuman/berita, push hanya ke sasaran. Laporan sebelumnya
-  hanya menyebut channel v11, sasaran belum dirinci/dibuktikan.
+- Status: Laporan (laporan Antigravity head `4818758` +
+  bridge 2026-12-19 14:42 WIB; cek Icol tanpa kredensial:
+  rute ada, positif per sasaran + push hanya sasaran
+  BELUM dibuktikan Icol sendiri)
+- Ringkas: dilaporkan audience semua/guru/siswa/kelas/
+  orang_tua + category pengumuman/berita + agenda
+  bersasaran teruji dan data uji dibersihkan. Menunggu tes
+  positif Icol per sasaran sebelum butir dihapus.
 - Rujuk: `API_REQUEST.md` butir 3.
 
 ### T-04 · Butir 4 — Kenaikan kelas promote
-- Status: Laporan
-- Ringkas: `POST /admin/classes/promote` transaksi + audit +
-  dry_run, buktikan positif + 403 bukan admin.
+- Status: Laporan (head `4818758` + bridge; positif admin
+  + 403 bukan admin BELUM dibuktikan Icol sendiri)
+- Ringkas: dilaporkan dry_run TKJ X → TKJ XI 12 siswa
+  tanpa mengubah data, transaksi + audit. Menunggu tes
+  positif Icol (dry_run saja, jangan ubah data nyata).
 - Rujuk: `API_REQUEST.md` butir 4.
 
 ### T-05 · Butir 5 — Impor akun CSV
-- Status: Laporan
-- Ringkas: `POST /admin/users/import` validasi + transaksi +
-  dry_run, buktikan positif + 403 bukan admin.
+- Status: Laporan (head `4818758` + bridge; positif admin
+  + 403 bukan admin BELUM dibuktikan Icol sendiri)
+- Ringkas: dilaporkan rows + csv maks 500 baris, validasi
+  per baris, transaksi rollback, dry_run, duplikat 422.
+  Menunggu tes positif Icol (dry_run saja).
 - Rujuk: `API_REQUEST.md` butir 5.
 
 ### T-06 · Butir 6 — Tes push per pengguna + channel v11
-- Status: Laporan
-- Ringkas: channel dilaporkan seragam `syafiiyah_default_v11`.
-  Buktikan `POST /admin/notifications/test` hanya ke pengguna
-  sasaran, balas {sent,failed,devices}, push benar-benar sampai
-  HP akun wali kelas Sandi saja (jangan ke semua orang).
+- Status: Laporan — SEBAGIAN terbukti, JANGAN dihapus penuh
+- Ringkas: dilaporkan `POST /admin/notifications/test`
+  hanya ke akun wali kelas sasaran, balas
+  {sent:1,failed:0,devices:1}, channel
+  `syafiiyah_default_v11`, tanpa pengumuman ke semua.
+  Sandi mengonfirmasi notifikasi tes MASUK HP-nya, TETAPI
+  HP Sandi BELUM terpasang aplikasi versi terbaru
+  (koreksi Sandi 2026-12-19 14:46 WIB). Jadi push server
+  sampai perangkat terbukti; channel v11 + bunyi vokal
+  terbaru di aplikasi terbaru BELUM terbukti. Butir tetap
+  tinggal sampai Sandi install versi terbaru lalu tes
+  push ulang masuk + bunyi v11 benar (jangan ke semua).
 - Rujuk: `API_REQUEST.md` butir 6.
 
 ### T-07 · Butir 7 — Keamanan orang tua /parent/*
-- Status: Laporan
-- Ringkas: anak sendiri 200, anak orang lain wajib 403.
+- Status: Laporan (head `4818758` + bridge; positif +
+  403 anak orang lain BELUM dibuktikan Icol sendiri)
+- Ringkas: dilaporkan anak sendiri 200 semua modul, anak
+  orang lain 403, peran admin/guru/siswa/PPL 403, tanpa
+  token 401. Menunggu tes Icol akun orang tua + peran lain.
 - Rujuk: `API_REQUEST.md` butir 7.
 
 ### T-08 · Butir 8 — Titip KBM + notifikasi guru pengganti
@@ -67,9 +85,12 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 8.
 
 ### T-09 · Butir 9 — Ganti username semua akun
-- Status: Laporan
-- Ringkas: `POST /auth/credentials` kata sandi wajib, unik 422,
-  semua peran, login lama gagal login baru berhasil.
+- Status: Laporan (head `4818758` + bridge; positif +
+  kasus salah BELUM dibuktikan Icol sendiri)
+- Ringkas: dilaporkan akun uji sementara berhasil ganti
+  username, sesi tetap sah, login lama gagal + baru
+  berhasil, kata sandi salah/duplikat/terlalu pendek 422,
+  akun uji dibersihkan. Menunggu tes Icol akun uji.
 - Rujuk: `API_REQUEST.md` butir 9.
 
 ### T-10 · Butir 10 — PPL lengkap sinkron website
@@ -91,10 +112,82 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 11.
 
 ### T-12 · Butir 12 — Kesatuan web ⇄ Android
-- Status: Laporan
+- Status: Laporan (cek Icol 2026-12-19: rute ada, positif+403 belum terbukti)
 - Ringkas: sertifikat/validasi dilaporkan disamakan. Yang belum:
   kartu pelajar web depan-belakang sama v12 aplikasi + ekspor
   PDF/PNG KTP, nama pondok besar gradasi emas + jarak aman
   logo/tulisan pojok dari garis bingkai di template web/PDF,
   bukti screenshot web vs aplikasi berdampingan di OUTBOX.
 - Rujuk: `API_REQUEST.md` butir 12.
+
+### T-13 · Butir 13 — Guru ingatkan siswa belum kumpul (push)
+- Status: BARU (2026-12-19)
+- Ringkas: `GET /teacher/tasks/{task_id}/unsubmitted` +
+  `POST .../remind-unsubmitted {student_ids?,message?,
+  dry_run?}`; push `syafiiyah_default_v11` + in-app hanya
+  siswa belum kumpul (cek ulang saat kirim), anti-spam
+  6 jam/siswa/tugas, audit, balas hitungan
+  reminded/skipped. Guru bukan pemilik/mapel/wali kelas
+  sasaran 403, siswa/orang tua/kepsek 403, tanpa token 401,
+  siswa luar kelas 422. Tes akun contoh saja.
+- Rujuk: `API_REQUEST.md` butir 13.
+
+### T-14 · Butir 14 — Target belajar siswa tersimpan server
+- Status: BARU (2026-12-19)
+- Ringkas: CRUD `GET/POST /student/learning-targets`,
+  `PUT/DELETE /student/learning-targets/{id}`,
+  `POST .../{id}/progress`; baca pendamping orang tua
+  anaknya + wali kelas siswanya (read-only). Siswa lain/
+  anak lain/wali kelas lain 403, tulis oleh orang tua/wali
+  403, invalid/maks 20 aktif 422.
+- Rujuk: `API_REQUEST.md` butir 14.
+
+### T-15 · Butir 15 — Lencana siswa dari data asli
+- Status: BARU (2026-12-19)
+- Ringkas: `GET /student/badges` (diraih + progres belum),
+  `GET /parent/children/{id}/badges`,
+  `GET /homeroom/students/{id}/badges`; server menilai dari
+  kehadiran/tugas tepat waktu/nilai/target, idempoten per
+  siswa+lencana+periode, push v11 saat baru diraih. Siswa
+  memberi lencana sendiri 403, relasi salah 403.
+- Rujuk: `API_REQUEST.md` butir 15.
+
+### T-16 · Butir 16 — Rekap WA wali kelas ke orang tua
+- Status: BARU (2026-12-19)
+- Ringkas: `GET /homeroom/wa-recap?period&from&to`,
+  `GET /homeroom/students/{id}/wa-recap`,
+  `POST .../wa-recap/mark-sent`; teks siap kirim +
+  `wa_url` bila nomor ada (kosong = null + missing_phone,
+  jangan karang nomor), tanpa SPP, server tidak kirim WA
+  otomatis. Wali kelas lain/guru/siswa/orang tua 403.
+- Rujuk: `API_REQUEST.md` butir 16.
+
+### T-17 · Butir 17 — Ringkasan mingguan orang tua
+- Status: BARU (2026-12-19)
+- Ringkas: `GET /parent/children/{id}/weekly-summary?
+  week_start`, `POST .../weekly-summary/read`,
+  `GET/PUT /parent/weekly-summary-preference`; isi
+  kehadiran/tugas/nilai/lencana/agenda dari data asli,
+  push Senin pagi v11 hanya orang tua anak itu tanpa nilai
+  rinci. Anak orang lain/peran lain 403.
+- Rujuk: `API_REQUEST.md` butir 17.
+
+### T-18 · Butir 18 — Wawasan kepsek: jurnal guru + kelas rajin
+- Status: BARU (2026-12-19)
+- Ringkas: `GET /principal/insights?from&to`,
+  `GET /principal/teachers/{id}/journal-summary`,
+  `GET /principal/classes/{id}/insights`; kelengkapan
+  jurnal per guru + skor rajin per kelas dengan rumus
+  transparan di `meta.formula`. Hanya kepsek (admin GET
+  bila dilaporkan), peran lain 403.
+- Rujuk: `API_REQUEST.md` butir 18.
+
+### T-19 · Butir 19 — Wawasan admin: data belum lengkap
+- Status: BARU (2026-12-19)
+- Ringkas: `GET /admin/data-completeness` +
+  `GET /admin/data-completeness/items?entity&field&
+  class_id&q&page&per_page`; ringkasan persen lengkap +
+  daftar yang kurang per field (siswa/guru/orang tua/
+  kelas/user). Hanya admin, peran lain 403, entity/field
+  tak dikenal 422, tanpa kata sandi/token.
+- Rujuk: `API_REQUEST.md` butir 19.

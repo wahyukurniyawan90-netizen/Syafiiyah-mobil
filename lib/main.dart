@@ -7,6 +7,7 @@ import 'core/api_client.dart';
 import 'core/biometric_service.dart';
 import 'core/fcm_service.dart';
 import 'core/app_theme.dart';
+import 'core/theme_controller.dart';
 import 'screens/biometric_lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
       WidgetsFlutterBinding.ensureInitialized();
       await initializeDateFormatting('id_ID', null);
       await ApiClient.instance.init();
+      await ThemeController.instance.init();
       // Push FCM: aman bila google-services.json belum ada di build ini.
       if (ApiClient.instance.isLoggedIn) {
         FcmService.start();
@@ -58,10 +60,14 @@ class SafiyahMobileApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return AnimatedBuilder(
+      animation: ThemeController.instance,
+      builder: (context, _) => MaterialApp(
       title: 'Syafiiyah Mobile',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeController.instance.mode,
       builder: (context, child) {
         // Huruf besar dari pengaturan HP tetap dihormati sampai batas wajar
         // agar tata letak tidak rusak (desain tidak berubah pada skala normal).
@@ -75,6 +81,7 @@ class SafiyahMobileApp extends StatelessWidget {
       home: ApiClient.instance.isLoggedIn
           ? (requireBiometric ? const BiometricLockScreen() : const MainShell())
           : const LoginScreen(),
+      ),
     );
   }
 }

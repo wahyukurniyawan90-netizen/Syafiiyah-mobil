@@ -51,19 +51,29 @@ ATURAN SINERGI ICOL <-> ANTIGRAVITY (wajib):
   bila semua API + fitur terbukti. Selama belum, hanya
   butir belum yang tinggal.
 
-STATUS SEKARANG (laporan Antigravity 2026-12-19 sore,
-BELUM dibuktikan Icol — tidak ada butir dihapus):
-- Dilaporkan jadi, buktikan jalur positif + 403: 2 photo_url
-  admin, 8 Titip KBM + push, 10 PPL lengkap + sertifikat/
-  delegasi/validasi QR, 11 OSIS penanda + modul, channel
-  push seragam syafiiyah_default_v11 (butir 3/6/8/10/11).
-- Belum selesai/tidak disebut laporan: 1 HP orang tua 0/58 +
-  endpoint Lengkapi Data Orang Tua wali kelas, 12 kartu
-  pelajar web sama Android + nama pondok emas/jarak aman
-  sertifikat terbaru + screenshot web vs aplikasi.
-- Rute ada BELUM TERBUKTI: 3 pengumuman/agenda bersasaran,
-  4 promote, 5 impor CSV, 6 tes push per pengguna,
-  7 /parent/*, 9 ganti username.
+STATUS SEKARANG (laporan Antigravity head `4818758` +
+Icol Bridge 2026-12-19 14:42 WIB; cek live Icol tanpa
+kredensial 14:47 WIB semua rute terkait 401 JSON,
+`GET /osis` 200 JSON; positif + 403 BELUM dibuktikan
+Icol sendiri — tidak ada butir dihapus):
+- T-03 pengumuman/agenda bersasaran, T-04 promote
+  dry_run, T-05 impor CSV dry_run, T-07 keamanan
+  /parent/*, T-09 ganti username: dilaporkan teruji,
+  status Laporan, menunggu tes positif Icol. Jangan
+  kerjakan ulang; sediakan akun uji per peran bila Icol
+  minta (kata sandi jangan di file).
+- T-06 tes push: SEBAGIAN terbukti — notifikasi masuk
+  HP Sandi, tetapi HP belum install aplikasi terbaru,
+  jadi channel syafiiyah_default_v11 + bunyi vokal
+  terbaru BELUM terbukti. Jangan hapus butir 6; tes
+  ulang hanya ke akun wali kelas Sandi sesudah ia
+  install versi terbaru, jangan ke semua orang.
+- Dilaporkan jadi sebelumnya, buktikan positif + 403:
+  1 data orang tua (rute ada, HP 0/58 menunggu guru),
+  2 photo_url admin, 8 Titip KBM + push, 10 PPL lengkap
+  + sertifikat/delegasi/validasi QR, 11 OSIS penanda +
+  modul, 12 sertifikat jarak aman + nama pondok emas
+  (kartu pelajar web v12 + screenshot berdampingan belum).
 
 PRIORITAS PPL (butir 10) — PPL harus benar-benar berfungsi,
 sinkron dashboard PPL website yang sudah ada, JANGAN buat
@@ -73,8 +83,8 @@ Rute ADA belum terbukti (cek live Icol 2026-12-19 tanpa
 kredensial, 401 JSON): GET /ppl/dashboard,
 GET /ppl/participants, GET /osis/members,
 GET /teacher/kbm-delegations, GET /admin/students.
-GET /homeroom/parent-contacts masih 200 HTML portal
-(BELUM ada). Halaman validasi token VALID belum terbukti.
+GET /homeroom/parent-contacts 401 JSON (rute ADA,
+positif + 403 belum terbukti). Halaman validasi token VALID belum terbukti.
 Rute BELUM ADA/belum positif, buat/buktikan:
 - GET /ppl/schedule, GET/POST /ppl/journals
   {week_label,activities,reflection,obstacles}

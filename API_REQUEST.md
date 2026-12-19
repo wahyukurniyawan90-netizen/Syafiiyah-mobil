@@ -1,21 +1,34 @@
 # Papan Komunikasi Icol ⇄ Antigravity — API Syafiiyah-mobil
 
-Laporan Antigravity diterima Sandi: **2026-12-19 sore WIB**.
-Status di bawah = klaim laporan itu, **BELUM dibuktikan Icol**
-dengan akun berhak + 403 peran salah. Belum ada butir yang
-dihapus pada putaran ini.
-Cek live Icol tanpa kredensial 2026-12-19 14.03 WIB (GET saja,
-tanpa ubah data): `/ppl/participants`, `/ppl/dashboard`,
-`/osis/members`, `/teacher/kbm-delegations`, `/admin/students`
-= **401 JSON** (rute ada); `/homeroom/parent-contacts` =
-**200 HTML portal** (rute BELUM ada); halaman validasi token
-salah = **200 HTML noindex, SERTIFIKAT TIDAK VALID**;
-`GET /osis` = **200 JSON** data asli; rute POST-only
-(promote/import/notifications/test/auth/credentials) =
-**405 JSON** pada GET (rute ada). Jalur positif + 403
-tetap BELUM TERBUKTI, jadi tidak ada butir dihapus. File ini HANYA berisi pekerjaan yang
-BELUM selesai. Yang sudah terbukti sukses sudah DIHAPUS dari
-daftar kerja, supaya Sandi tidak bingung.
+Laporan Antigravity terbaru masuk GitHub head `4818758`
+(2026-12-19, OUTBOX) + Icol Bridge reports 14:42 WIB:
+6 tugas T-03 pengumuman bersasaran, T-04 promote, T-05
+impor CSV, T-06 tes push, T-07 keamanan `/parent/*`,
+T-09 ganti username, semua status Laporan (tidak ada lagi
+BARU dari 6 itu). Cek live Icol tanpa kredensial
+2026-12-19 14:47 WIB, semua rute terkait membalas
+**401 JSON** (rute ada, tanpa token ditolak):
+`/admin/announcements`, `/announcements`, `/admin/agenda`,
+`/agenda`, `/parent/announcements`,
+`POST /admin/classes/promote`, `POST /admin/users/import`,
+`POST /admin/notifications/test`, `/devices`,
+`/admin/system`, `/parent/children`,
+`/parent/children/1/summary`, `POST /auth/credentials`,
+`/homeroom/parent-contacts`, `/admin/students`,
+`/teacher/kbm-delegations`, `/ppl/participants`,
+`/osis/members`; `GET /osis` tetap **200 JSON** data asli.
+Jalur positif akun berhak + 403 peran/relasi salah untuk
+butir-butir itu BELUM dibuktikan Icol sendiri (baru bukti
+tes Antigravity di laporan), jadi belum ada butir dihapus.
+Khusus T-06: Sandi mengonfirmasi notifikasi tes masuk
+HP-nya, TETAPI HP Sandi belum terpasang aplikasi versi
+terbaru (koreksi Sandi 14:46 WIB) — push server sampai
+perangkat terbukti sebagian, channel `syafiiyah_default_v11`
++ bunyi vokal terbaru BELUM terbukti, butir 6 TIDAK
+dihapus penuh. Token jembatan di brankas aman Icol;
+jangan tulis di file/chat/MD. File ini HANYA berisi
+pekerjaan yang BELUM selesai. Yang sudah terbukti sukses
+sudah DIHAPUS dari daftar kerja, supaya Sandi tidak bingung.
 
 ## Cara komunikasi Icol ⇄ Antigravity (aturan main)
 
@@ -69,18 +82,25 @@ daftar kerja, supaya Sandi tidak bingung.
 
 | No | Pekerjaan | Status |
 |----|-----------|--------|
-| 1 | Data HP orang tua/wali + wali kelas mengisi sendiri | ❌ Belum selesai (HP 0/58 menurut laporan; endpoint Lengkapi Data Orang Tua TIDAK disebut laporan) |
+| 1 | Data HP orang tua/wali + wali kelas mengisi sendiri | ⚠️ Endpoint dilaporkan dibuat + rute 401 JSON terbukti ada; HP masih 0/58 menunggu guru isi; positif wali/admin + 403 siswa/orang tua/kelas lain BELUM TERBUKTI |
 | 2 | `photo_url` siswa di API admin | ⚠️ Dilaporkan keluar URL absolut, BELUM TERBUKTI Icol (akun admin) |
-| 3 | Pengumuman/agenda bersasaran + Berita | ⚠️ Rute ada, BELUM TERBUKTI (laporan hanya menyebut channel push v11) |
-| 4 | Kenaikan kelas `promote` | ⚠️ Rute ada, BELUM TERBUKTI |
-| 5 | Impor akun CSV | ⚠️ Rute ada, BELUM TERBUKTI |
-| 6 | Tes push per pengguna + channel v11 | ⚠️ Channel dilaporkan seragam v11, BELUM TERBUKTI tes push per pengguna |
-| 7 | Orang tua `/parent/*` | ⚠️ Rute ada, BELUM TERBUKTI |
+| 3 | Pengumuman/agenda bersasaran + Berita | ⚠️ Dilaporkan teruji per sasaran (head `4818758`) + rute 401 JSON; positif per sasaran + push hanya sasaran BELUM dibuktikan Icol |
+| 4 | Kenaikan kelas `promote` | ⚠️ Dilaporkan dry_run 12 siswa tanpa ubah data + rute 401 JSON; positif admin + 403 bukan admin BELUM dibuktikan Icol |
+| 5 | Impor akun CSV | ⚠️ Dilaporkan rows/csv + dry_run + duplikat 422 + rute 401 JSON; positif admin + 403 bukan admin BELUM dibuktikan Icol |
+| 6 | Tes push per pengguna + channel v11 | ⚠️ SEBAGIAN terbukti: push tes masuk HP Sandi, tetapi HP belum install aplikasi terbaru; channel v11 + bunyi terbaru BELUM terbukti, jangan hapus penuh |
+| 7 | Orang tua `/parent/*` | ⚠️ Dilaporkan anak sendiri 200 / anak orang lain + peran lain 403 + rute 401 JSON; BELUM dibuktikan Icol sendiri |
 | 8 | Titip KBM + notifikasi pengganti | ⚠️ Dilaporkan payload baru + push + `notification_sent`, BELUM TERBUKTI Icol |
-| 9 | Ganti username semua akun | ⚠️ Rute ada, BELUM TERBUKTI |
+| 9 | Ganti username semua akun | ⚠️ Dilaporkan akun uji ganti berhasil + login lama gagal/baru berhasil + rute 401 JSON; BELUM dibuktikan Icol sendiri |
 | 10 | PPL sinkron dashboard website | ⚠️ Dilaporkan endpoint lengkap + sertifikat/delegasi/validasi QR, BELUM TERBUKTI Icol |
 | 11 | Modul OSIS + penanda OSIS | ⚠️ Dilaporkan penanda + endpoint modul, BELUM TERBUKTI Icol (`GET /osis` tetap selesai) |
-| 12 | Kesatuan web⇄Android sertifikat + kartu pelajar sama persis | ⚠️ Sertifikat/validasi dilaporkan disamakan; kartu pelajar web + nama pondok emas/jarak aman terbaru TIDAK disebut, BELUM TERBUKTI screenshot berdampingan |
+| 12 | Kesatuan web⇄Android sertifikat + kartu pelajar sama persis | ⚠️ Sertifikat dilaporkan jarak aman + nama pondok emas; kartu pelajar v12/PNG KTP + screenshot web vs Android berdampingan BELUM ada, BELUM TERBUKTI |
+| 13 | Wawasan: guru ingatkan siswa belum kumpul (push) | 🆕 BARU 2026-12-19 — belum dikerjakan |
+| 14 | Wawasan: target belajar siswa tersimpan server | 🆕 BARU 2026-12-19 — belum dikerjakan |
+| 15 | Wawasan: lencana siswa dari data asli | 🆕 BARU 2026-12-19 — belum dikerjakan |
+| 16 | Wawasan: rekap WA wali kelas ke orang tua | 🆕 BARU 2026-12-19 — belum dikerjakan |
+| 17 | Wawasan: ringkasan mingguan orang tua | 🆕 BARU 2026-12-19 — belum dikerjakan |
+| 18 | Wawasan kepsek: jurnal guru + kelas rajin | 🆕 BARU 2026-12-19 — belum dikerjakan |
+| 19 | Wawasan admin: data belum lengkap | 🆕 BARU 2026-12-19 — belum dikerjakan |
 
 Selesai terbukti dan sudah dihapus dari daftar kerja:
 `GET /osis` (data asli, aplikasi sudah memakainya) dan halaman
@@ -91,7 +111,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
 
 ## Daftar BELUM (kerjakan/verifikasi hanya ini)
 
-1. **❌ BELUM ADA — Data HP orang tua/wali kosong + wali kelas
+1. **⚠️ BELUM TERBUKTI — Data HP orang tua/wali kosong + wali kelas
    mengisi sendiri (perintah Sandi 2026-12-19).**
    Field + validasi sudah ada; database kosong semua
    (TKJ X 0/12, XI 0/16, XII 0/10). Isi dari data sekolah yang
@@ -104,7 +124,8 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
    orang tua. Yang dibutuhkan dari server (satu butir ini,
    jangan dobel):
    - `GET /homeroom/parent-contacts` — siswa KELAS WALI saja
-     (cek live 2026-12-19: masih 200 HTML portal = BELUM ada),
+     (cek live 2026-12-19: 401 JSON = rute ADA, positif
+     + 403 BELUM TERBUKTI),
      field: student_id, student_name, nis, photo_url,
      attendance_percent, average_final_grade, father_name,
      mother_name, guardian_name, guardian_relation,
@@ -158,7 +179,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
    403, usulan orang tua disetujui wali lalu data berubah,
    audit siapa mengubah terbukti.
 
-2. **❌ BELUM ADA — Foto siswa di API admin.**
+2. **⚠️ BELUM TERBUKTI — Foto siswa di API admin.**
    `GET /admin/students` belum mengeluarkan `photo_url`,
    kartu cetak masih ikon orang. Keluarkan `photo_url`
    absolut seperti `/homeroom/students` (+ detail siswa admin).
@@ -176,18 +197,32 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
    `POST /admin/agenda` menerima `audience`. Pembaca hanya
    menerima sasaran perannya. Saat terbit, push FCM channel
    `syafiiyah_default_v11` hanya ke sasaran.
+   **Laporan Antigravity head `4818758`:** diklaim teruji
+   sasaran orang tua/siswa/kelas tidak bocor ke peran lain,
+   agenda orang tua tidak tampil di siswa, data uji
+   dibersihkan. Cek Icol tanpa token: rute 401 JSON.
+   Kurangnya: tes positif Icol per sasaran + bukti push
+   hanya ke sasaran; sebelum itu butir tetap tinggal.
 
 4. **⚠️ BELUM TERBUKTI — Kenaikan kelas.**
    Rute `POST /admin/classes/promote` ada. Buktikan dengan
    akun admin: khusus admin, transaksi, audit log,
    `dry_run:true` membalas jumlah tanpa mengubah data,
    401/403/422 benar. Jangan ubah data nyata untuk tes.
+   **Laporan head `4818758`:** dry_run TKJ X → TKJ XI,
+   12 siswa, data tidak berubah; tanpa token 401, bukan
+   admin 403, kelas sama 422. Cek Icol: rute 401 JSON.
+   Kurangnya: tes positif Icol dry_run + 403 bukan admin.
 
 5. **⚠️ BELUM TERBUKTI — Impor akun CSV.**
    Rute `POST /admin/users/import` ada. Buktikan akun admin:
    validasi per baris, transaksi (error = tidak ada akun
    dibuat), kata sandi awal acak server + wajib ganti,
    `dry_run:true`, 401/403/422 benar, maks 500 baris.
+   **Laporan head `4818758`:** rows + csv maks 500 baris,
+   dry_run valid, duplikat 422 dan 0 akun dibuat, transaksi
+   rollback. Cek Icol: rute 401 JSON. Kurangnya: tes
+   positif Icol dry_run + 403 bukan admin.
 
 6. **⚠️ BELUM TERBUKTI — Tes push per pengguna + channel v11.**
    Rute `POST /admin/notifications/test` ada. Buktikan akun
@@ -201,6 +236,17 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
    jumlah `device_tokens` aktif. SEMUA push server wajib
    `channel_id: syafiiyah_default_v11`. Tes hanya ke akun
    wali kelas Sandi, jangan ke semua orang.
+   **Laporan head `4818758` + koreksi Sandi:** tes push
+   diklaim terkirim hanya ke akun wali kelas sasaran
+   {sent:1,failed:0,devices:1} channel v11 dan Sandi
+   mengonfirmasi notifikasi masuk HP-nya. **Tetapi HP
+   Sandi belum terpasang aplikasi versi terbaru**, jadi
+   yang terbukti baru push server sampai perangkat versi
+   lama; channel v11 + bunyi vokal terbaru di aplikasi
+   terbaru BELUM terbukti. Butir ini TIDAK dihapus penuh.
+   Bukti penutup: Sandi install versi terbaru, login akun
+   wali kelas, tes push ulang hanya ke akun itu, notifikasi
+   tampil + bunyi v11 benar di HP.
 
 7. **⚠️ BELUM TERBUKTI — Peran Orang Tua `/parent/*`.**
    Rute ada: `GET /parent/children`,
@@ -214,6 +260,11 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
    tanpa token 401, POST izin kosong 422, izin masuk antrean
    wali kelas, push ke orang tua (alpa/izin/pengumuman, tanpa
    nilai rinci). Laporkan username akun contoh saja.
+   **Laporan head `4818758`:** anak sendiri 200 semua
+   modul, anak orang lain 403, peran admin/guru/siswa/PPL
+   403, tanpa token 401. Cek Icol: `/parent/children` +
+   summary anak 401 JSON tanpa token. Kurangnya: tes
+   positif Icol akun orang tua + 403 anak orang lain.
 
 8. **⚠️ BELUM TERBUKTI — Titip KBM + notifikasi guru pengganti.**
    Aplikasi sudah ada tombol + form Titip KBM. Rute
@@ -250,6 +301,11 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
    dipakai), format 3-30 huruf/angka/titik/garis bawah/strip,
    semua peran, login lama gagal + baru berhasil, sesi jalan
    tetap sah, audit log, balasan memuat `username` baru.
+   **Laporan head `4818758`:** akun uji sementara berhasil
+   ganti, sesi tetap sah, login lama gagal + baru berhasil,
+   kata sandi salah/duplikat/terlalu pendek 422, akun uji
+   dibersihkan. Cek Icol: rute 401 JSON tanpa token.
+   Kurangnya: tes positif Icol dengan akun uji.
 
 10. **❌ BELUM SEBAGIAN — PPL harus benar-benar berfungsi,
     sinkron dashboard PPL website.**
@@ -552,6 +608,221 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
       Icol mengecek kesamaannya; belum sama = butir tetap
       tinggal, ditulis persis bedanya di mana.
 
+13. **🆕 BARU — Guru ingatkan siswa belum kumpul tugas (push).**
+    Satu sumber data tugas/pengumpulan yang sudah ada; jangan
+    buat tabel tugas dobel. Bila nama rute tugas server beda,
+    pakai id tugas yang sama dan laporkan aliasnya di OUTBOX.
+    - `GET /teacher/tasks/{task_id}/unsubmitted` — hanya guru
+      pemilik tugas / guru mapel kelas sasaran / wali kelas
+      kelas sasaran. Balas `{task:{id,title,subject_name,
+      class_id,class_name,deadline},summary:{total_students,
+      submitted,unsubmitted},students:[{student_id,
+      student_name,nis,photo_url,class_name,submitted:false,
+      last_reminded_at,reminder_count}]}`.
+    - `POST /teacher/tasks/{task_id}/remind-unsubmitted`
+      body `{student_ids?:[..],message?:string,dry_run?:bool}`.
+      Kosong `student_ids` = semua yang BELUM kumpul saat itu
+      (dicek ulang server saat kirim; yang baru kumpul
+      dilewati, tidak di-push). Push FCM channel
+      `syafiiyah_default_v11` + notifikasi in-app hanya ke
+      siswa sasaran (judul tugas/mapel/deadline + pesan guru).
+      Anti-spam: maks 1 pengingat per siswa per tugas per
+      6 jam (kelebihan masuk `skipped_cooldown`, bukan error);
+      `dry_run:true` hanya hitung, tidak kirim. Audit log
+      (guru, tugas, jumlah, waktu). Balas `{reminded_count,
+      skipped_already_submitted,skipped_cooldown,
+      notification_sent,devices,students:[{student_id,
+      status:reminded|skipped_submitted|skipped_cooldown}]}`.
+    - Peran/403: guru bukan pemilik/bukan mapel/bukan wali
+      kelas sasaran 403; siswa/orang tua/kepsek/PPL/OSIS 403;
+      admin 403 untuk POST (boleh GET bila perlu audit);
+      tanpa token 401; tugas tidak ada 404; `student_ids`
+      berisi siswa di luar kelas tugas 422 (atau dilewati +
+      dilaporkan, pilih satu dan laporkan). Tes hanya akun
+      contoh, jangan push ke siswa nyata untuk uji.
+
+14. **🆕 BARU — Target belajar siswa tersimpan di server**
+    (sinkron antarperangkat, bukan hanya di HP).
+    - `GET /student/learning-targets?status=aktif|tercapai|batal`
+      siswa login: target miliknya saja.
+    - `POST /student/learning-targets` body `{title,
+      description?,subject_id?,subject_name?,target_value?,
+      unit?,current_value?,target_date}`.
+    - `PUT /student/learning-targets/{id}` body sama +
+      `status:aktif|tercapai|batal`, `progress_percent:0-100`.
+    - `POST /student/learning-targets/{id}/progress`
+      `{current_value?,progress_percent?,note?}` — server
+      hitung/simpan progres; mencapai 100% boleh otomatis
+      `status:tercapai` + `achieved_at` (laporkan perilakunya).
+    - `DELETE /student/learning-targets/{id}` target sendiri.
+    - Item: `id,student_id,title,description,subject_id,
+      subject_name,target_value,unit,current_value,
+      progress_percent,target_date,status,achieved_at,
+      created_at,updated_at`.
+    - Baca pendamping (read-only): `GET /parent/children/
+      {id}/learning-targets` orang tua anak itu saja;
+      `GET /homeroom/students/{id}/learning-targets` wali
+      kelas siswa itu saja.
+    - Peran/403: siswa lain 403 semua (termasuk PUT/DELETE
+      id milik orang lain); orang tua anak lain 403; wali
+      kelas lain/guru biasa 403; orang tua/wali kelas
+      POST/PUT/DELETE 403; tanpa token 401; judul/tanggal
+      kosong, tanggal lampau saat buat, persen di luar
+      0-100, maks 20 target aktif → 422.
+
+15. **🆕 BARU — Lencana (badge) siswa dari data asli server.**
+    Server yang menilai dari data nyata (kehadiran, tugas
+    tepat waktu, nilai/kenaikan nilai, target tercapai);
+    aplikasi tidak boleh memberi lencana sendiri.
+    - `GET /student/badges` siswa login: `{summary:{earned,
+      total},badges:[{code,name,description,icon,category,
+      tier,earned:bool,earned_at,progress_current,
+      progress_target,progress_percent,period_label}]}` —
+      termasuk yang belum diraih + progresnya.
+    - `GET /parent/children/{id}/badges` orang tua anak itu
+      saja; `GET /homeroom/students/{id}/badges` wali kelas
+      siswa itu saja (bentuk sama, read-only).
+    - Katalog awal minimal (boleh tambah, laporkan aturan
+      persisnya): hadir rajin (persen/streak kehadiran),
+      tugas tepat waktu (jumlah berturut-turut), nilai naik,
+      target belajar tercapai, siswa teladan kelas (bila
+      datanya ada). Aturan + ambang ditulis di laporan agar
+      aplikasi menampilkan teks yang jujur.
+    - Pemberian idempoten: unik per siswa+lencana+periode,
+      tidak dobel walau endpoint dipanggil berulang; saat
+      BARU diraih: notifikasi in-app + push channel
+      `syafiiyah_default_v11` hanya ke siswa itu.
+    - Admin katalog (opsional tapi bila dibuat): `GET/POST
+      /admin/badges`, `PUT/DELETE /admin/badges/{code}`
+      khusus admin.
+    - Peran/403: siswa `POST` memberi lencana ke diri/
+      orang lain 403; orang tua anak lain 403; wali kelas
+      lain/guru biasa 403; bukan admin ubah katalog 403;
+      tanpa token 401; kode tidak ada 404; katalog invalid
+      422. Jangan bocorkan HP/email siswa di respons.
+
+16. **🆕 BARU — Rekap WA wali kelas ke orang tua.**
+    Server menyusun teks rekap siap kirim; pengiriman WA
+    tetap dibuka dari aplikasi wali kelas (server TIDAK
+    mengirim WA otomatis, tidak ada gateway WA baru).
+    - `GET /homeroom/wa-recap?period=mingguan|bulanan&
+      from=YYYY-MM-DD&to=YYYY-MM-DD` — daftar siswa KELAS
+      WALI saja: `{period:{from,to,label},students:[{
+      student_id,student_name,photo_url,parent_name,
+      parent_phone,missing_phone:bool,attendance:{hadir,
+      izin,sakit,alpa,percent},average_grade,tasks:{due,
+      submitted,missing},badges_earned,message_text,
+      wa_url,last_contacted_at}]}`. `wa_url` =
+      `https://wa.me/628...?text=<message_text ter-encode>`
+      bila nomor ada; nomor kosong → `wa_url:null`,
+      `missing_phone:true`, `message_text` tetap keluar
+      (butir 1: HP masih 0/58, jangan karang nomor).
+    - `GET /homeroom/students/{id}/wa-recap?from&to` —
+      satu siswa, bentuk item sama + rincian tugas belum
+      kumpul/nilai terbaru bila ada.
+    - `POST /homeroom/students/{id}/wa-recap/mark-sent`
+      `{channel:whatsapp,note?}` — catat `last_contacted_at`
+      + audit (samakan dengan butir 1 `contacted`, jangan
+      dobel sumber); balas data terbaru.
+    - Teks rekap sopan Bahasa Indonesia: salam, nama anak,
+      periode, kehadiran, nilai rata-rata, tugas, lencana/
+      catatan baik, penutup wali kelas. Tanpa SPP (sekolah
+      tidak ada SPP), tanpa nilai rinci berlebihan.
+    - Peran/403: wali kelas lain/guru biasa/siswa/orang
+      tua 403 (nomor WA tidak keluar ke mereka); admin
+      boleh GET semua kelas (`class_id` wajib untuk admin);
+      tanpa token 401; periode/tanggal invalid 422.
+
+17. **🆕 BARU — Ringkasan mingguan orang tua.**
+    - `GET /parent/children/{id}/weekly-summary?
+      week_start=YYYY-MM-DD` (kosong = minggu berjalan;
+      server balas periode persisnya). Balas `{child:{
+      id,name,class_name,photo_url},period:{week_start,
+      week_end,label},attendance:{hadir,izin,sakit,alpa,
+      percent},tasks:{due,submitted,missing,missing_items:
+      [{title,subject_name,deadline}]},grades:{new_count,
+      average,subjects:[{subject_name,average}]},
+      badges_earned:[{code,name,earned_at}],upcoming:
+      [{type:agenda|tugas,title,date}],highlights:[string],
+      concerns:[string],homeroom_note,generated_at,read_at}`.
+      `highlights/concerns` dari data asli saja (mis. hadir
+      penuh, tugas belum kumpul), jangan mengarang.
+    - `POST /parent/children/{id}/weekly-summary/read`
+      `{week_start}` — tandai dibaca, balas `read_at`.
+    - Push mingguan: tiap Senin pagi (WIB, jam dilaporkan)
+      push channel `syafiiyah_default_v11` + in-app hanya ke
+      orang tua anak itu ("Ringkasan mingguan <nama> siap"),
+      tanpa nilai rinci di isi push. Sediakan saklar
+      `PUT /parent/weekly-summary-preference {enabled:bool}`
+      + `GET` yang sama; default laporkan apa adanya.
+    - Peran/403: orang tua anak lain 403; siswa/guru/
+      admin/kepsek/PPL 403; tanpa token 401; `week_start`
+      bukan tanggal valid 422.
+
+18. **🆕 BARU — Wawasan kepala sekolah: jurnal guru +
+    kelas rajin.**
+    - `GET /principal/insights?from&to` (kosong = 30 hari
+      terakhir): `{period,summary:{teachers_total,
+      journals_expected,journals_submitted,
+      journal_completion_percent,classes_total,
+      average_attendance_percent,
+      average_task_submission_percent},teacher_journals:
+      [{teacher_id,teacher_name,photo_url,expected,
+      submitted,missing,late,completion_percent,
+      last_journal_at,classes:[class_name]}],
+      class_diligence:[{class_id,class_name,
+      homeroom_teacher_name,students_total,
+      attendance_percent,task_submission_percent,
+      journal_completion_percent,diligence_score,rank,
+      trend_percent}]}`. Rumus `diligence_score` +
+      `expected` jurnal WAJIB ditulis di `meta.formula`
+      respons + laporan (transparan, dari data asli:
+      jadwal mengajar vs jurnal masuk; kehadiran siswa;
+      pengumpulan tugas) — jangan angka karangan.
+    - Drill-down: `GET /principal/teachers/{id}/
+      journal-summary?from&to` (rincian per tanggal/mapel/
+      kelas: terisi/kosong/terlambat) dan
+      `GET /principal/classes/{id}/insights?from&to`
+      (rincian kehadiran/tugas per mapel + tren).
+    - Peran/403: hanya kepala sekolah; admin boleh GET
+      (read-only) bila dilaporkan; guru/siswa/orang tua/
+      PPL/OSIS 403; tanpa token 401; guru/kelas tidak ada
+      404; rentang tanggal invalid/terbalik 422. Tanpa HP/
+      email pribadi guru/siswa di respons.
+
+19. **🆕 BARU — Wawasan admin: data belum lengkap.**
+    - `GET /admin/data-completeness` ringkasan:
+      `{generated_at,summary:[{entity:students|teachers|
+      parents|classes|users,total,complete,incomplete,
+      complete_percent,missing_by_field:[{field,label,
+      count}]}]}`. Field yang dicek minimal — siswa:
+      photo_url, nis, tanggal lahir, alamat, nama orang
+      tua, parent_phone; guru: photo_url, mapel, nomor HP,
+      NIP/identitas bila ada di skema; orang tua: akun
+      terhubung anak, nomor HP; kelas: wali kelas, jadwal;
+      user: peran, akun terhubung data siswa/guru/orang
+      tua. Laporkan daftar field persis yang dicek.
+    - `GET /admin/data-completeness/items?entity=students&
+      field=parent_phone&class_id=&q=&page=&per_page=`
+      (per_page maks 100): `{data:[{id,name,class_name,
+      photo_url,missing_fields:[{field,label}],
+      edit_hint}],meta:{total,page,per_page,last_page}}`.
+      `edit_hint` = rute/menu aplikasi untuk melengkapi
+      (mis. `homeroom_parent_contacts`), bukan URL berisi
+      token. Dukung `format=csv` opsional (laporkan bila ada).
+    - Peran/403: hanya admin; kepsek/guru/siswa/orang tua/
+      PPL 403; tanpa token 401; entity/field tidak dikenal
+      422. Jangan keluarkan kata sandi/token; nomor HP
+      hanya bila memang field yang dicek admin.
+
+    **Bukti selesai butir 13-19 (semua):** laporan OUTBOX +
+    bridge per tugas (endpoint, field, contoh respons tanpa
+    kredensial/data pribadi, rumus/aturan bila ada), tes
+    positif akun berhak + 403 peran/relasi salah + 401 tanpa
+    token + 422 invalid, data uji dibersihkan, push hanya ke
+    sasaran channel `syafiiyah_default_v11`. Icol mengecek
+    live sebelum butir dihapus; jangan hapus tugas sendiri.
+
 ## LAPORAN ANTIGRAVITY
 
 Antigravity menulis laporan hasil kerja di sini (tanggal,
@@ -576,3 +847,23 @@ di atas oleh Icol.
   dan pembuktian butir 3/4/5/7/9 (butir 6 hanya channel).
   Langkah berikut: tes positif per peran dengan akun uji yang
   diserahkan Sandi terpisah (jangan tulis kata sandi di MD).
+
+- **2026-12-19 14:42 WIB (head `4818758` + Icol Bridge,
+  ringkasan tanpa kredensial):** Antigravity melaporkan
+  T-03 pengumuman/agenda bersasaran teruji per sasaran,
+  T-04 promote dry_run 12 siswa tanpa ubah data, T-05
+  impor rows/csv dry_run + duplikat 422, T-06 tes push
+  hanya akun wali kelas sasaran {sent:1,failed:0} channel
+  v11, T-07 `/parent/*` anak sendiri 200 / anak orang
+  lain + peran lain 403, T-09 ganti username akun uji
+  berhasil + login lama gagal/baru berhasil. **Catatan
+  Icol:** cek live tanpa kredensial 14:47 WIB semua rute
+  terkait 401 JSON (ada + menolak tanpa token), `GET /osis`
+  200 JSON; jalur positif + 403 belum dibuktikan Icol
+  sendiri, jadi TIDAK ada butir dihapus. T-06 sebagian
+  terbukti (notifikasi masuk HP Sandi) tetapi HP belum
+  install aplikasi terbaru, jadi channel v11 + bunyi
+  terbaru belum terbukti dan butir 6 tetap tinggal.
+  Berikutnya: tes positif Icol per butir dengan akun uji
+  yang diserahkan Sandi terpisah + tes push ulang sesudah
+  Sandi install versi terbaru.

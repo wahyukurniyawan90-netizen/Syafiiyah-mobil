@@ -469,6 +469,14 @@ class ApiClient {
     return _request('POST', '/teacher/kbm-delegations', body: body);
   }
 
+  /// Ingatkan siswa yang belum lengkap (Pusat Wawasan guru).
+  /// Endpoint diminta di API_REQUEST butir wawasan; bila server belum
+  /// siap, pemanggil menyalin pesan untuk WA/grup (jujur, tidak pura-pura).
+  Future<void> remindStudents(String message) async {
+    await _request('POST', '/teacher/reminders',
+        body: {'message': message, 'channel_id': 'syafiiyah_default_v11'});
+  }
+
   Future<String> askAiAssistant(String message) async {
     final user = _cachedUser ?? {};
     dynamic data;

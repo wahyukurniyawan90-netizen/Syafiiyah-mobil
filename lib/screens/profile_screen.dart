@@ -9,6 +9,7 @@ import '../core/app_theme.dart';
 import '../core/biometric_service.dart';
 import '../core/fcm_service.dart';
 import '../core/reminder_service.dart';
+import '../core/theme_controller.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import '../widgets/premium_form.dart';
@@ -25,6 +26,8 @@ import 'parent_dashboard_screen.dart';
 import 'ppl_screen.dart';
 import 'qr_attendance_screen.dart';
 import 'homeroom_parent_contacts_screen.dart';
+import 'insights_screen.dart';
+import 'quick_menu_screen.dart';
 import 'role_api_screen.dart';
 import 'schedule_screen.dart';
 
@@ -638,6 +641,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               .where((e) => e.$1 != 'Email' && e.$1 != 'No. HP')
                               .toList(),
                         ))),
+              ]),
+
+              const SizedBox(height: 8),
+              _group([
+                _tile(Icons.insights_rounded, 'Pusat Wawasan',
+                    'tugas, target, lencana & rekap peranmu',
+                    () => _open(const InsightsScreen())),
+                _tile(Icons.search_rounded, 'Cari Menu Cepat',
+                    'ketik nama menu, langsung terbuka',
+                    () => _open(const QuickMenuScreen())),
+                _switchTile(Icons.dark_mode_rounded, 'Mode Gelap Premium',
+                    'hijau-emas gelap, nyaman di mata',
+                    ThemeController.instance.dark, (v) async {
+                  await ThemeController.instance.setDark(v);
+                  if (mounted) setState(() {});
+                }),
               ]),
 
               if (isTeacher) ...[
