@@ -114,6 +114,7 @@ sudah DIHAPUS dari daftar kerja, supaya Sandi tidak bingung.
 | 20 | Kotak Saran (kirim + daftar admin/kepsek) | 🆕 BARU 2026-12-19 — aplikasi siap, server belum |
 | 21 | Kontak Penting sekolah `/school-contacts` | 🆕 BARU 2026-12-19 — aplikasi siap, server belum |
 | 22 | Kalender: rentang tanggal + field tanggal ujian/agenda/pengumuman | 🆕 BARU 2026-12-19 — aplikasi jalan dari endpoint lama, verifikasi server belum |
+| 23 | Rekam Siswa Bermasalah / BK (form A–H, rahasia) | 🆕 BARU 2026-12-19 — aplikasi siap, server belum |
 
 Selesai terbukti dan sudah dihapus dari daftar kerja:
 `GET /osis` (data asli, aplikasi sudah memakainya) dan halaman
@@ -905,6 +906,67 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
     + 401 tanpa token + 422 invalid, anonim terbukti tanpa
     nama, data uji dibersihkan. Icol mengecek live sebelum
     butir dihapus; jangan hapus tugas sendiri.
+
+23. **🆕 BARU — Rekam Siswa Bermasalah / BK (form kertas Sandi
+    2026-12-19).** Dokumentasi & penanganan secara bijaksana.
+    Catatan SENSITIF/rahasia.
+    - `GET /bk/records?q&status&page&per_page` +
+      `GET /bk/records/{id}`: item `{id,student_id,student_name,
+      class_name,gender,birth_place_date,parent_name,
+      parent_phone,address,incident_date,incident_time,
+      incident_place,reporter_name,problem_types:[Disiplin|
+      Akademik|Perilaku|Bullying|Kesehatan|Masalah Sosial|
+      Lainnya],description,causal_factors:[Keluarga|Teman
+      Sebaya|Lingkungan Sekolah|Akademik|Ekonomi|Psikologis|
+      Lainnya],causal_factor_other,actions_taken:[Teguran
+      Lisan|Konseling Individu|Konseling Kelompok|Pemanggilan
+      Orang Tua|Home Visit|Mediasi|Rujukan ke Ahli|Lainnya],
+      action_other,action_note,follow_up_result,
+      next_service_plan,evaluation:Sangat Baik|Baik|Cukup|
+      Belum Ada Perubahan,evaluation_note,status:Baru|
+      Ditangani|Tindak Lanjut|Selesai,signatures:{bk_teacher_
+      name,bk_signed,bk_signed_at,homeroom_teacher_name,
+      homeroom_signed,homeroom_signed_at,parent_name,
+      parent_signed,parent_signed_at,signed_date},
+      created_by_name,created_at,updated_at}`.
+    - `POST /bk/records` + `PUT /bk/records/{id}` body sama
+      seperti item di atas (student_id opsional bila dipilih
+      dari pemilih; student_name+class_name+problem_types+
+      description wajib, invalid 422 per field).
+      `GET /bk/students?q` pemilih siswa `{id,name,class_name,
+      gender,parent_name,parent_phone,address}`.
+      Opsional dilaporkan bila dibuat: `POST /bk/records/{id}/
+      sign {signer:bk|homeroom|parent}` + riwayat tindak
+      lanjut `POST /bk/records/{id}/follow-ups`.
+    - Peran/403 WAJIB: hanya guru BK (penanda resmi di
+      `/auth/me`: `is_guru_bk:true` + `bk_role_label`),
+      wali kelas HANYA siswa kelasnya, kepala sekolah, admin.
+      Siswa, orang tua (termasuk orang tua siswa itu sendiri
+      lewat aplikasi), peserta PPL, guru biasa, wali kelas
+      kelas lain: 403 semua endpoint BK. Tanpa token 401,
+      id tidak ada 404. Nomor HP orang tua di catatan BK
+      tidak boleh bocor ke peran lain.
+    - Audit wajib: siapa membuat/mengubah/menandatangani +
+      waktu; hapus hanya admin + konfirmasi + audit (aplikasi
+      tidak menyediakan tombol hapus). Push
+      `syafiiyah_default_v11` hanya ke guru BK + wali kelas
+      siswa itu saat catatan baru/tindak lanjut, TANPA isi
+      permasalahan di notifikasi (cukup "Catatan BK baru").
+    - Aplikasi SUDAH siap: menu Profil > Menu BK + Cari Menu
+      Cepat hanya untuk yang berhak, daftar cari+filter
+      status, form premium A Identitas B Permasalahan
+      C Faktor D Tindakan E Hasil F Rencana G Evaluasi
+      H Tanda Tangan guru BK/wali kelas/orang tua, penjaga
+      lokal menolak peran tidak berhak. Selama server belum
+      siap: jujur menunggu server, data sensitif TIDAK
+      disimpan draf di HP. Tanpa SPP.
+
+    **Bukti selesai butir 23:** laporan OUTBOX + bridge
+    (endpoint, field, contoh respons TANPA data siswa asli),
+    tes positif guru BK + wali kelas kelasnya + kepsek/admin,
+    403 siswa/orang tua/guru biasa/wali kelas lain, 401 tanpa
+    token, 422 invalid, data uji dibersihkan. Icol mengecek
+    live sebelum butir dihapus; jangan hapus tugas sendiri.
 
 ## LAPORAN ANTIGRAVITY
 

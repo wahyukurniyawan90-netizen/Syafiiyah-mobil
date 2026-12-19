@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fcm_service.dart';
+import 'bk_policy.dart';
 import 'parent_contact_policy.dart';
 import 'role_markers.dart';
 
@@ -94,6 +95,11 @@ class ApiClient {
   /// Siswa pengurus OSIS: menu OSIS hanya untuk akun ini.
   bool get isOsisStudent => RoleMarkers.isOsisStudent(_cachedUser, currentRole);
   String get osisRoleLabel => RoleMarkers.osisRoleLabel(_cachedUser);
+
+  /// Rekam Siswa Bermasalah/BK: hanya guru BK, wali kelas,
+  /// kepala sekolah, admin. Siswa/orang tua tidak pernah.
+  bool get canAccessBk => BkPolicy.canAccess(_cachedUser, currentRole);
+  String get bkRoleLabel => BkPolicy.roleLabel(_cachedUser, currentRole);
   bool get isLoggedIn => _accessToken != null && _accessToken!.isNotEmpty;
 
   Future<void> init() async {
@@ -1644,6 +1650,70 @@ class ApiClient {
         fileBytes: fileBytes,
         fileName: fileName);
   }
+
+  // ---- Rekam Siswa Bermasalah / BK (butir 23) ----
+  // Sensitif: server wajib 403 siswa/orang tua/PPL/guru biasa,
+  // wali kelas hanya kelasnya. Penjaga lokal menolak duluan.
+  void _guardBk() {
+    if (!canAccessBk) {
+      throw ApiException(
+          'Catatan BK hanya untuk guru BK, wali kelas, kepala '
+          'sekolah, dan admin.',
+          statusCode: 403);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getBkRecords(
+      {String query = '', String status = ''}) async {
+    _guardBk();
+    final data = await _request('GET', '/bk/records', query: {
+      if (query.isNotEmpty) 'q': query,
+      if (status.isNotEmpty) 'status': status,
+    });
+    final raw = data is Map ? (data['data'] ?? data['records']) : data;
+    return raw is List
+        ? raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : [];
+  }
+
+  Future<Map<String, dynamic>> getBkRecord(dynamic id) async {
+    _guardBk();
+    final data = await _request('GET', '/bk/records/$id');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<Map<String, dynamic>> createBkRecord(
+      Map<String, dynamic> body) async {
+    _guardBk();
+    final data = await _request('POST', '/bk/records', body: body);
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<Map<String, dynamic>> updateBkRecord(
+      dynamic id, Map<String, dynamic> body) async {
+    _guardBk();
+    final data = await _request('PUT', '/bk/records/$id', body: body);
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// Siswa untuk pemilih form (BK semua, wali kelas kelasnya).
+  Future<List<Map<String, dynamic>>> getBkStudents(
+      {String query = ''}) async {
+    _guardBk();
+    final data = await _request('GET', '/bk/students',
+        query: {if (query.isNotEmpty) 'q': query});
+    final raw = data is Map ? (data['data'] ?? data['students']) : data;
+    return raw is List
+        ? raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : [];
+  }
+
 
   Future<void> reportCrash({
     required String errorType,

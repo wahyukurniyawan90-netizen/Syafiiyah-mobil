@@ -753,3 +753,46 @@ Aturan wajib setiap mengubah tampilan:
   ditanya berulang). Gagal biometrik tetap bisa kata sandi.
   Layar kunci "Masuk dengan kata sandi" mengunci sesi
   (`ApiClient.lockForBiometricLogin`), bukan logout server.
+
+## OSIS rombak total + Rekam Siswa Bermasalah/BK (2026-12-19)
+- Perintah Sandi: OSIS lama terlalu kaku/monoton/membingungkan,
+  rombak SEMUA bukan tambal sulam, mudah dipahami alurnya,
+  tetap modern keren Gen Z. Alur OSIS sekarang 4 tab jelas:
+  Beranda (halo+jabatan, statistik seksi/agenda/pengumuman,
+  aksi cepat, agenda terdekat, pengumuman terbaru, program
+  berjalan) -> Kegiatan (agenda/program/pengumuman/
+  dokumentasi) -> Pengurus (cari) -> Seksi (cari + ubin
+  2 kolom ikon per seksi + detail ketuk). Hero ringkas,
+  statistik tidak terpotong, modul duplikat Rapat & Proker
+  dihapus. Menu tetap hanya siswa berpenanda OSIS.
+- Menu Rekam Siswa Bermasalah/BK (`lib/screens/
+  bk_records_screen.dart`, form kertas Sandi): A Identitas
+  B Permasalahan C Faktor Penyebab D Tindakan E Hasil
+  Tindak Lanjut F Rencana Layanan G Evaluasi H Tanda Tangan
+  guru BK/wali kelas/orang tua. SENSITIF: hanya guru BK
+  (is_guru_bk), wali kelas, kepala sekolah, admin
+  (`lib/core/bk_policy.dart` + penjaga ApiClient; menu
+  Profil Menu BK + Cari Menu Cepat hanya yang berhak).
+  Siswa/orang tua/PPL/guru biasa tidak melihat sama sekali.
+  API API_REQUEST.md butir 23 + tugas T-23; selama server
+  belum siap jujur menunggu server dan data sensitif TIDAK
+  disimpan draf/cache di HP.
+- Tema BK wajib selaras aplikasi hijau-emas (Sandi 2026-12-19:
+  form BK temanya beda/tidak selaras): daftar, form A-H, detail,
+  dan layar terkunci BK memakai header melengkung gradasi
+  emerald bertepi emas + ikon emas + badge emas, kartu putih
+  bingkai emas, isian putih tepi emas fokus emas, chip terpilih
+  hijau bertepi emas, tombol Catat Siswa gradasi emas
+  (`_BkHeader`/`_BkCard`/`_bkFieldDecoration` di
+  bk_records_screen.dart). Dilarang AppBar polos + kartu hijau
+  pucat tanpa emas di BK; halaman baru lain juga wajib senada.
+- Header BK + hero OSIS wajib HIDUP modern beranimasi (Sandi
+  2026-12-19: header kaku, tidak ada animasinya, tidak modern):
+  komponen bersama `LivingGradient` di
+  `lib/widgets/genz_premium.dart` (gradasi bergerak, blob
+  melayang, ring berputar + titik emas, sparkle/titik geometri
+  berkelip, shimmer menyapu, garis emas bawah berjalan),
+  ikon melayang, badge berdenyut, isi masuk bertahap
+  `GenZEntrance`. BK tetap hijau-emas resmi, OSIS tetap ungu
+  Gen Z (keputusan Sandi). Dilarang header gradasi diam kaku
+  di halaman baru; hormati kurangi-animasi HP.

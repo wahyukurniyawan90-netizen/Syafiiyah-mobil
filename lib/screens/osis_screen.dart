@@ -50,8 +50,6 @@ const _osisModules = <_OsisModule>[
       Icons.campaign_rounded, [Color(0xFFD97706), AppColors.goldMain]),
   _OsisModule('documentation', 'Dokumentasi', 'foto & berkas kegiatan',
       Icons.photo_library_rounded, [Color(0xFF0F766E), Color(0xFF2DD4BF)]),
-  _OsisModule('programs', 'Rapat & Proker', 'siapkan kegiatan berikutnya',
-      Icons.forum_rounded, [AppColors.emeraldMain, AppColors.emeraldLight]),
 ];
 
 class _OsisScreenState extends State<OsisScreen> {
@@ -65,6 +63,8 @@ class _OsisScreenState extends State<OsisScreen> {
   List<Map<String, dynamic>> _divisions = [];
   String _portalUrl = '';
   String _query = '';
+  String _divisionQuery = '';
+  int _tab = 0; // 0 Beranda, 1 Kegiatan, 2 Pengurus, 3 Seksi
 
   bool get _connected => _waiting == null && !_preview && !_loading;
   String get _jabatan => ApiClient.instance.osisRoleLabel;
@@ -146,6 +146,39 @@ class _OsisScreenState extends State<OsisScreen> {
         'description': 'Lapangan sekolah'
       },
     ];
+    _divisions = [
+      {
+        'name': 'Keagamaan',
+        'description':
+            'Pembinaan iman, takwa, kajian kitab dan hari besar Islam.',
+        'coordinator_name': 'Contoh: Dina Amelia'
+      },
+      {
+        'name': 'Kedisiplinan',
+        'description': 'Penegakan tata tertib dan ketertiban upacara.',
+        'coordinator_name': ''
+      },
+      {
+        'name': 'Olahraga & Kesehatan',
+        'description': 'Class meeting, senam dan UKS.',
+        'coordinator_name': 'Contoh: Bima Aditya'
+      },
+      {
+        'name': 'Seni & Kreativitas',
+        'description': 'Mading, pentas seni dan lomba karya.',
+        'coordinator_name': ''
+      },
+      {
+        'name': 'Humas & Dokumentasi',
+        'description': 'Publikasi kegiatan dan dokumentasi foto.',
+        'coordinator_name': 'Contoh: Salsa Aulia'
+      },
+      {
+        'name': 'Kebersihan & Lingkungan',
+        'description': 'Jumat bersih dan penghijauan sekolah.',
+        'coordinator_name': ''
+      },
+    ];
     _announcements = [
       {
         'title': 'Contoh: Pengurus wajib hadir rapat Senin',
@@ -215,15 +248,44 @@ class _OsisScreenState extends State<OsisScreen> {
     }).toList();
   }
 
+  // ===== Rombak total 2026-12-19 (perintah Sandi: OSIS terlalu
+  // kaku, monoton, membingungkan). Alur baru 4 tab yang jelas:
+  // Beranda (sorotan terdekat) -> Kegiatan -> Pengurus -> Seksi.
+  // Tidak ada lagi grid modul seragam + daftar panjang campur.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F0FF),
+      backgroundColor: const Color(0xFFF6F3FF),
       appBar: AppBar(
-        title: const Text('OSIS',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        backgroundColor: const Color(0xFF4C1D95),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Color(0xFF4C1D95),
+                Color(0xFF7C3AED),
+                Color(0xFFBE185D),
+              ],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            border: Border(
+                bottom: BorderSide(color: AppColors.goldMain, width: 1.4)),
+          ),
+        ),
+        title: const Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.flag_rounded, color: AppColors.goldLight, size: 19),
+          SizedBox(width: 7),
+          Text('OSIS',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 15,
+                  color: Colors.white)),
+        ]),
       ),
       body: ResponsiveContent(
         child: RefreshIndicator(
@@ -234,45 +296,12 @@ class _OsisScreenState extends State<OsisScreen> {
             padding: AppResponsive.pagePadding(context, bottom: 90),
             children: [
               if (_preview) _bannerPreview(),
-              GenZEntrance(
-                index: 0,
-                child: GenZHero(
-                  icon: Icons.flag_rounded,
-                  title: 'OSIS Sekolah',
-                  subtitle: _jabatan.isEmpty
-                      ? 'Ruang pengurus OSIS: program kerja, agenda, '
-                          'pengumuman, dan dokumentasi kegiatan.'
-                      : 'Kamu $_jabatan. Kelola program kerja, agenda, '
-                          'pengumuman, dan dokumentasi OSIS di sini.',
-                  badge: _preview
-                      ? 'PRATINJAU CONTOH'
-                      : _loading
-                          ? 'MEMUAT'
-                          : _waiting != null
-                              ? 'MENUNGGU SERVER'
-                              : 'TERHUBUNG',
-                  colors: const [
-                    Color(0xFF4C1D95),
-                    Color(0xFF7C3AED),
-                    Color(0xFFBE185D),
-                  ],
-                  chips: [
-                    GenZGlassChip(
-                        icon: Icons.groups_rounded,
-                        label: _divisions.isNotEmpty
-                            ? '${_divisions.length} seksi bidang'
-                            : '${_officers.length} pengurus'),
-                    GenZGlassChip(
-                        icon: Icons.campaign_rounded,
-                        label: '${_announcements.length} pengumuman'),
-                    GenZGlassChip(
-                        icon: Icons.event_rounded,
-                        label: '${_agenda.length} agenda'),
-                  ],
-                ),
-              ),
+              GenZEntrance(index: 0, child: _heroRingkas()),
               const SizedBox(height: 10),
-              if (_waiting != null && !_preview) _bannerWaiting(),
+              if (_waiting != null && !_preview) ...[
+                _bannerWaiting(),
+                const SizedBox(height: 10),
+              ],
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.only(top: 36),
@@ -281,131 +310,701 @@ class _OsisScreenState extends State<OsisScreen> {
                           CircularProgressIndicator(color: Color(0xFF7C3AED))),
                 )
               else ...[
-                const GenZSectionTitle(
-                    icon: Icons.apps_rounded, title: 'Modul OSIS'),
-                const SizedBox(height: 8),
-                _moduleGrid(),
-                if (_portalUrl.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  PressableScale(
-                    child: Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(20),
-                      child: InkWell(
-                        onTap: () => launchUrl(Uri.parse(_portalUrl),
-                            mode: LaunchMode.externalApplication),
-                        borderRadius: BorderRadius.circular(20),
-                        child: GenZCard(
-                          accent: const Color(0xFF7C3AED),
-                          child: const Row(children: [
-                            Icon(Icons.open_in_new_rounded,
-                                color: Color(0xFF7C3AED), size: 20),
-                            SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                  'Buka Portal OSIS (struktur pengurus, '
-                                  'program, aspirasi & dokumentasi)',
-                                  style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w900,
-                                      color: AppColors.textPrimary,
-                                      height: 1.4)),
-                            ),
-                            Icon(Icons.arrow_forward_rounded,
-                                color: Color(0xFF7C3AED), size: 19),
-                          ]),
-                        ),
-                      ),
+                _tabBar(),
+                const SizedBox(height: 12),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  switchInCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position:
+                          Tween(begin: const Offset(0.04, 0), end: Offset.zero)
+                              .animate(anim),
+                      child: child,
                     ),
                   ),
-                ],
-                if (_divisions.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  GenZSectionTitle(
-                      icon: Icons.category_rounded,
-                      title: 'Seksi Bidang OSIS (${_divisions.length})'),
-                  const SizedBox(height: 8),
-                  for (var i = 0; i < _divisions.length; i++) ...[
-                    GenZEntrance(
-                        index: i + 2, child: _divisionCard(_divisions[i])),
-                    const SizedBox(height: 8),
-                  ],
-                ],
-                const SizedBox(height: 14),
-                GenZSectionTitle(
-                    icon: Icons.groups_rounded,
-                    title: 'Pengurus OSIS (${_filteredOfficers.length})'),
-                const SizedBox(height: 8),
-                if (_officers.isNotEmpty) ...[
-                  TextField(
-                    onChanged: (v) => setState(() => _query = v),
-                    decoration: premiumFieldDecoration(
-                      label: 'Cari pengurus',
-                      icon: Icons.search_rounded,
-                      hint: 'nama, jabatan, kelas',
-                    ),
+                  child: KeyedSubtree(
+                    key: ValueKey(_tab),
+                    child: switch (_tab) {
+                      1 => _tabKegiatan(),
+                      2 => _tabPengurus(),
+                      3 => _tabSeksi(),
+                      _ => _tabBeranda(),
+                    },
                   ),
-                  const SizedBox(height: 8),
-                ],
-                if (_filteredOfficers.isEmpty)
-                  _emptyCard(_officers.isEmpty
-                      ? 'Daftar pengurus per jabatan belum dikeluarkan '
-                          'API OSIS (butir 11). Koordinator tiap seksi '
-                          'bidang tampil di bagian Seksi Bidang di atas; '
-                          'struktur lengkap ada di Portal OSIS.'
-                      : 'Tidak ada pengurus yang cocok dengan pencarian.')
-                else
-                  for (var i = 0; i < _filteredOfficers.length; i++) ...[
-                    GenZEntrance(
-                        index: i + 2,
-                        child: _officerCard(_filteredOfficers[i], i)),
-                    const SizedBox(height: 8),
-                  ],
-                const SizedBox(height: 6),
-                const GenZSectionTitle(
-                    icon: Icons.rocket_launch_rounded, title: 'Program Kerja'),
-                const SizedBox(height: 8),
-                if (_programs.isEmpty)
-                  _emptyCard('Belum ada program kerja dari server.')
-                else
-                  for (var i = 0; i < _programs.length; i++) ...[
-                    GenZEntrance(
-                        index: i + 2, child: _programCard(_programs[i])),
-                    const SizedBox(height: 8),
-                  ],
-                const SizedBox(height: 6),
-                const GenZSectionTitle(
-                    icon: Icons.event_rounded, title: 'Agenda Kegiatan'),
-                const SizedBox(height: 8),
-                if (_agenda.isEmpty)
-                  _emptyCard('Belum ada agenda kegiatan dari server.')
-                else
-                  for (var i = 0; i < _agenda.length; i++) ...[
-                    GenZEntrance(
-                        index: i + 2,
-                        child: _simpleCard(_agenda[i], Icons.event_rounded,
-                            const [Color(0xFF0369A1), Color(0xFF38BDF8)])),
-                    const SizedBox(height: 8),
-                  ],
-                const SizedBox(height: 6),
-                const GenZSectionTitle(
-                    icon: Icons.campaign_rounded, title: 'Pengumuman OSIS'),
-                const SizedBox(height: 8),
-                if (_announcements.isEmpty)
-                  _emptyCard('Belum ada pengumuman OSIS dari server.')
-                else
-                  for (var i = 0; i < _announcements.length; i++) ...[
-                    GenZEntrance(
-                        index: i + 2,
-                        child: _simpleCard(
-                            _announcements[i],
-                            Icons.campaign_rounded,
-                            const [Color(0xFFD97706), AppColors.goldMain])),
-                    const SizedBox(height: 8),
-                  ],
+                ),
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _heroRingkas() {
+    final status = _preview
+        ? 'PRATINJAU CONTOH'
+        : _loading
+            ? 'MEMUAT'
+            : _waiting != null
+                ? 'MENUNGGU SERVER'
+                : 'TERHUBUNG';
+    // Hero HIDUP (cek perintah Sandi 2026-12-19 header kaku):
+    // LivingGradient ungu Gen Z — gradasi bergerak, blob/ring/
+    // shimmer/sparkle, ikon melayang, badge berdenyut.
+    return LivingGradient(
+      colors: const [
+        Color(0xFF4C1D95),
+        Color(0xFF7C3AED),
+        Color(0xFFBE185D),
+      ],
+      borderRadius: BorderRadius.circular(24),
+      shadowColor: const Color(0x667C3AED),
+      blobColor2: const Color(0xFFF472B6),
+      builder: (context, wave) => Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Transform.translate(
+              offset: Offset(0, wave * 2.5),
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(
+                      color: AppColors.goldLight.withValues(alpha: 0.8)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.goldMain.withValues(alpha: 0.50),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.flag_rounded,
+                    color: AppColors.goldLight, size: 24),
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_jabatan.isEmpty ? 'OSIS Sekolah' : 'Halo, $_jabatan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w900)),
+                    const Text('Satu tempat buat kegiatan OSIS kamu.',
+                        style: TextStyle(color: Colors.white70, fontSize: 11)),
+                  ]),
+            ),
+            Transform.scale(
+              scale: 1 + 0.035 * wave,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                      colors: [AppColors.goldMain, AppColors.goldLight]),
+                  borderRadius: BorderRadius.circular(99),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.goldMain.withValues(alpha: 0.55),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Text(status,
+                    style: const TextStyle(
+                        color: Color(0xFF451A03),
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 9),
+          Row(children: [
+            _statMini(1, Icons.category_rounded, '${_divisions.length}',
+                'seksi bidang', () => setState(() => _tab = 3)),
+            const SizedBox(width: 8),
+            _statMini(2, Icons.event_rounded, '${_agenda.length}', 'agenda',
+                () => setState(() => _tab = 1)),
+            const SizedBox(width: 8),
+            _statMini(3, Icons.campaign_rounded, '${_announcements.length}',
+                'pengumuman', () => setState(() => _tab = 1)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _statMini(int index, IconData icon, String value, String label,
+      VoidCallback onTap) {
+    return Expanded(
+      child: GenZEntrance(
+        index: index,
+        child: PressableScale(
+          child: Material(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+                child: Column(children: [
+                  Icon(icon, color: AppColors.goldLight, size: 17),
+                  const SizedBox(height: 3),
+                  Text(value,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          height: 1)),
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white70, fontSize: 9.5)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabBar() {
+    const tabs = [
+      (Icons.home_rounded, 'Beranda'),
+      (Icons.celebration_rounded, 'Kegiatan'),
+      (Icons.groups_rounded, 'Pengurus'),
+      (Icons.category_rounded, 'Seksi'),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE9E2FF)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF7C3AED).withValues(alpha: 0.10),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(children: [
+        for (var i = 0; i < tabs.length; i++)
+          Expanded(
+            child: PressableScale(
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(15),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(15),
+                  onTap: () => setState(() => _tab = i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      gradient: _tab == i
+                          ? const LinearGradient(colors: [
+                              Color(0xFF7C3AED),
+                              Color(0xFFBE185D),
+                            ])
+                          : null,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Column(children: [
+                      Icon(tabs[i].$1,
+                          size: 19,
+                          color: _tab == i
+                              ? Colors.white
+                              : const Color(0xFF7C3AED)),
+                      const SizedBox(height: 2),
+                      Text(tabs[i].$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              color: _tab == i
+                                  ? Colors.white
+                                  : AppColors.textSecondary)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _judulBagian(IconData icon, String title, {VoidCallback? onAll}) {
+    return Row(children: [
+      Expanded(child: GenZSectionTitle(icon: icon, title: title)),
+      if (onAll != null)
+        TextButton(
+          onPressed: onAll,
+          child: const Text('Lihat semua',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF7C3AED))),
+        ),
+    ]);
+  }
+
+  Widget _tabBeranda() {
+    final nextAgenda = _agenda.isEmpty ? null : _agenda.first;
+    final latestNews = _announcements.isEmpty ? null : _announcements.first;
+    final running = _programs.isEmpty ? null : _programs.first;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Mau ngapain hari ini?',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: _aksiCepat(_osisModules[2], 'Lihat agenda')),
+        const SizedBox(width: 8),
+        Expanded(child: _aksiCepat(_osisModules[3], 'Baca info')),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: _aksiCepat(_osisModules[1], 'Progres proker')),
+        const SizedBox(width: 8),
+        Expanded(child: _aksiCepat(_osisModules[4], 'Foto kegiatan')),
+      ]),
+      const SizedBox(height: 16),
+      _judulBagian(Icons.event_rounded, 'Agenda Terdekat',
+          onAll: () => setState(() => _tab = 1)),
+      const SizedBox(height: 8),
+      if (nextAgenda == null)
+        _emptyCard('Belum ada agenda dari server. '
+            'Agenda OSIS berikutnya tampil di sini.')
+      else
+        _agendaSorotan(nextAgenda),
+      const SizedBox(height: 16),
+      _judulBagian(Icons.campaign_rounded, 'Pengumuman Terbaru',
+          onAll: () => setState(() => _tab = 1)),
+      const SizedBox(height: 8),
+      if (latestNews == null)
+        _emptyCard('Belum ada pengumuman OSIS dari server.')
+      else
+        _simpleCard(latestNews, Icons.campaign_rounded,
+            const [Color(0xFFD97706), AppColors.goldMain]),
+      if (running != null) ...[
+        const SizedBox(height: 16),
+        _judulBagian(Icons.rocket_launch_rounded, 'Program Berjalan',
+            onAll: () => setState(() => _tab = 1)),
+        const SizedBox(height: 8),
+        _programCard(running),
+      ],
+      if (_portalUrl.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        PressableScale(
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
+              onTap: () => launchUrl(Uri.parse(_portalUrl),
+                  mode: LaunchMode.externalApplication),
+              borderRadius: BorderRadius.circular(20),
+              child: GenZCard(
+                accent: const Color(0xFF7C3AED),
+                child: const Row(children: [
+                  Icon(Icons.open_in_new_rounded,
+                      color: Color(0xFF7C3AED), size: 20),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text('Portal OSIS di website sekolah',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w900)),
+                  ),
+                  Icon(Icons.arrow_forward_rounded,
+                      color: Color(0xFF7C3AED), size: 19),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ]);
+  }
+
+  Widget _aksiCepat(_OsisModule m, String hint) {
+    return PressableScale(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _openModule(m),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  colors: m.colors,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: m.colors.first.withValues(alpha: 0.38),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(m.icon, color: Colors.white, size: 24),
+              const SizedBox(height: 8),
+              Text(m.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900)),
+              Text(hint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 10)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _agendaSorotan(Map<String, dynamic> a) {
+    final raw = (a['date'] ?? a['start_date'] ?? '').toString();
+    final dt = DateTime.tryParse(raw);
+    const months = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MEI',
+      'JUN',
+      'JUL',
+      'AGU',
+      'SEP',
+      'OKT',
+      'NOV',
+      'DES',
+    ];
+    return GenZCard(
+      accent: const Color(0xFF0369A1),
+      child: Row(children: [
+        Container(
+          width: 54,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+                colors: [Color(0xFF0369A1), Color(0xFF38BDF8)]),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(children: [
+            Text(dt == null ? '—' : '${dt.day}',
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    height: 1)),
+            Text(dt == null ? '' : months[dt.month - 1],
+                style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900)),
+          ]),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_s(a, ['title', 'name'], 'Agenda OSIS'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+            if (_s(a, ['description'], '').isNotEmpty)
+              Text(_s(a, ['description']),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.4,
+                      color: AppColors.textSecondary)),
+            Text(fmtDateId(raw),
+                style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF0369A1))),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _tabKegiatan() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _judulBagian(Icons.event_rounded, 'Agenda Kegiatan'),
+      const SizedBox(height: 8),
+      if (_agenda.isEmpty)
+        _emptyCard('Belum ada agenda kegiatan dari server.')
+      else
+        for (var i = 0; i < _agenda.length; i++) ...[
+          GenZEntrance(index: i + 1, child: _agendaSorotan(_agenda[i])),
+          const SizedBox(height: 8),
+        ],
+      const SizedBox(height: 8),
+      _judulBagian(Icons.rocket_launch_rounded, 'Program Kerja'),
+      const SizedBox(height: 8),
+      if (_programs.isEmpty)
+        _emptyCard('Belum ada program kerja dari server. '
+            'Program OSIS tampil di sini setelah dibuat pengurus.')
+      else
+        for (var i = 0; i < _programs.length; i++) ...[
+          GenZEntrance(index: i + 1, child: _programCard(_programs[i])),
+          const SizedBox(height: 8),
+        ],
+      const SizedBox(height: 8),
+      _judulBagian(Icons.campaign_rounded, 'Pengumuman OSIS'),
+      const SizedBox(height: 8),
+      if (_announcements.isEmpty)
+        _emptyCard('Belum ada pengumuman OSIS dari server.')
+      else
+        for (var i = 0; i < _announcements.length; i++) ...[
+          GenZEntrance(
+              index: i + 1,
+              child: _simpleCard(_announcements[i], Icons.campaign_rounded,
+                  const [Color(0xFFD97706), AppColors.goldMain])),
+          const SizedBox(height: 8),
+        ],
+      const SizedBox(height: 4),
+      PremiumPrimaryButton(
+        label: 'Dokumentasi Kegiatan',
+        icon: Icons.photo_library_rounded,
+        onPressed: () => _openModule(_osisModules[4]),
+      ),
+    ]);
+  }
+
+  Widget _tabPengurus() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _judulBagian(
+          Icons.groups_rounded, 'Pengurus OSIS (${_filteredOfficers.length})'),
+      const SizedBox(height: 8),
+      if (_officers.isNotEmpty) ...[
+        TextField(
+          onChanged: (v) => setState(() => _query = v),
+          decoration: premiumFieldDecoration(
+            label: 'Cari pengurus',
+            icon: Icons.search_rounded,
+            hint: 'nama, jabatan, kelas',
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      if (_filteredOfficers.isEmpty)
+        _emptyCard(_officers.isEmpty
+            ? 'Daftar pengurus per jabatan belum dikeluarkan server. '
+                'Koordinator tiap seksi bisa dilihat di tab Seksi.'
+            : 'Tidak ada pengurus yang cocok dengan pencarian.')
+      else
+        for (var i = 0; i < _filteredOfficers.length; i++) ...[
+          GenZEntrance(
+              index: i + 1, child: _officerCard(_filteredOfficers[i], i)),
+          const SizedBox(height: 8),
+        ],
+    ]);
+  }
+
+  IconData _divisionIcon(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('agama') || n.contains('rohan')) {
+      return Icons.mosque_rounded;
+    }
+    if (n.contains('disiplin') || n.contains('tata')) {
+      return Icons.verified_user_rounded;
+    }
+    if (n.contains('olahraga') || n.contains('sehat')) {
+      return Icons.sports_soccer_rounded;
+    }
+    if (n.contains('seni') || n.contains('kreatif')) {
+      return Icons.palette_rounded;
+    }
+    if (n.contains('humas') || n.contains('dokumentasi')) {
+      return Icons.campaign_rounded;
+    }
+    if (n.contains('bersih') || n.contains('lingkungan')) {
+      return Icons.eco_rounded;
+    }
+    if (n.contains('akademik') || n.contains('ilmu')) {
+      return Icons.menu_book_rounded;
+    }
+    if (n.contains('keamanan')) return Icons.shield_rounded;
+    return Icons.category_rounded;
+  }
+
+  Widget _tabSeksi() {
+    final q = _divisionQuery.trim().toLowerCase();
+    final divisions = q.isEmpty
+        ? _divisions
+        : _divisions
+            .where((d) => '${d['name']} ${d['coordinator_name'] ?? ''}'
+                .toLowerCase()
+                .contains(q))
+            .toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _judulBagian(
+          Icons.category_rounded, 'Seksi Bidang (${divisions.length})'),
+      const SizedBox(height: 4),
+      const Text('Ketuk seksi untuk lihat tugas & koordinatornya.',
+          style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+      const SizedBox(height: 8),
+      if (_divisions.isNotEmpty) ...[
+        TextField(
+          onChanged: (v) => setState(() => _divisionQuery = v),
+          decoration: premiumFieldDecoration(
+            label: 'Cari seksi bidang',
+            icon: Icons.search_rounded,
+            hint: 'mis. keagamaan, olahraga',
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (divisions.isEmpty)
+        _emptyCard(_divisions.isEmpty
+            ? 'Seksi bidang belum dikeluarkan server.'
+            : 'Tidak ada seksi yang cocok dengan pencarian.')
+      else
+        LayoutBuilder(builder: (context, c) {
+          final tileW = (c.maxWidth - 8) / 2;
+          return Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var i = 0; i < divisions.length; i++)
+              SizedBox(
+                width: tileW,
+                child: GenZEntrance(
+                    index: i + 1, child: _divisionTile(divisions[i], i)),
+              ),
+          ]);
+        }),
+    ]);
+  }
+
+  Widget _divisionTile(Map<String, dynamic> d, int i) {
+    final grad = _avatarGradients[i % _avatarGradients.length];
+    final coordinator = _s(d, ['coordinator_name'], '');
+    return PressableScale(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _showDivision(d, grad),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: grad.first.withValues(alpha: 0.35)),
+              boxShadow: [
+                BoxShadow(
+                  color: grad.first.withValues(alpha: 0.14),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: grad),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: grad.first.withValues(alpha: 0.45),
+                      blurRadius: 9,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Icon(_divisionIcon(_s(d, ['name'])),
+                    color: Colors.white, size: 21),
+              ),
+              const SizedBox(height: 8),
+              Text(_s(d, ['name'], 'Seksi Bidang'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 5),
+              _pill(
+                  coordinator.isEmpty ? 'Koordinator belum diisi' : coordinator,
+                  grad),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showDivision(Map<String, dynamic> d, List<Color> grad) {
+    final coordinator = _s(d, ['coordinator_name'], '');
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            PremiumSheetHeader(
+              icon: _divisionIcon(_s(d, ['name'])),
+              title: _s(d, ['name'], 'Seksi Bidang'),
+              subtitle: coordinator.isEmpty
+                  ? 'Koordinator belum diisi server.'
+                  : 'Koordinator: $coordinator',
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                  _s(
+                      d,
+                      ['description'],
+                      'Tugas seksi ini belum '
+                      'dijelaskan server.'),
+                  style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: AppColors.textSecondary)),
+            ),
+            const SizedBox(height: 16),
+            PremiumPrimaryButton(
+              label: 'Mengerti',
+              icon: Icons.check_rounded,
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ]),
         ),
       ),
     );
@@ -478,31 +1077,6 @@ class _OsisScreenState extends State<OsisScreen> {
         ]),
       ]),
     );
-  }
-
-  Widget _moduleGrid() {
-    return LayoutBuilder(builder: (context, c) {
-      final cols = c.maxWidth >= 330 ? 3 : 3;
-      final tileW = (c.maxWidth - (cols - 1) * 8) / cols;
-      return Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (var i = 0; i < _osisModules.length; i++)
-            SizedBox(
-              width: tileW,
-              child: GenZModuleTile(
-                icon: _osisModules[i].icon,
-                label: _osisModules[i].label,
-                desc: _osisModules[i].desc,
-                colors: _osisModules[i].colors,
-                index: i + 1,
-                onTap: () => _openModule(_osisModules[i]),
-              ),
-            ),
-        ],
-      );
-    });
   }
 
   Widget _emptyCard(String text) {
@@ -594,70 +1168,6 @@ class _OsisScreenState extends State<OsisScreen> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
               color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w900)),
-    );
-  }
-
-  Color _hexColor(dynamic raw, Color fallback) {
-    final hex = (raw ?? '').toString().replaceAll('#', '').trim();
-    if (hex.length == 6) {
-      final v = int.tryParse(hex, radix: 16);
-      if (v != null) return Color(0xFF000000 | v);
-    }
-    return fallback;
-  }
-
-  Widget _divisionCard(Map<String, dynamic> d) {
-    final color = _hexColor(d['color'], const Color(0xFF7C3AED));
-    final coordinator = _s(d, ['coordinator_name'], '');
-    return GenZCard(
-      accent: color,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            gradient:
-                LinearGradient(colors: [color, color.withValues(alpha: 0.65)]),
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: [
-              BoxShadow(
-                color: color.withValues(alpha: 0.45),
-                blurRadius: 9,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child:
-              const Icon(Icons.category_rounded, color: Colors.white, size: 21),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_s(d, ['name'], 'Seksi Bidang'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
-            if (_s(d, ['description'], '').isNotEmpty)
-              Text(_s(d, ['description']),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 11,
-                      height: 1.4,
-                      color: AppColors.textSecondary)),
-            const SizedBox(height: 4),
-            _pill(
-                coordinator.isEmpty
-                    ? 'Koordinator belum diisi'
-                    : 'Koordinator: $coordinator',
-                [color, color.withValues(alpha: 0.75)]),
-          ]),
-        ),
-      ]),
     );
   }
 

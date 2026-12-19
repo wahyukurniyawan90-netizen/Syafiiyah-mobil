@@ -159,30 +159,23 @@ void main() {
         ));
         await tester.pump();
         expect(find.textContaining('PRATINJAU DATA CONTOH'), findsWidgets);
-        await tester.scrollUntilVisible(find.text('Modul OSIS'), 200,
+        // Rombak total: alur 4 tab Beranda/Kegiatan/Pengurus/Seksi.
+        await tester.scrollUntilVisible(find.text('Beranda'), 200,
             scrollable: find.byType(Scrollable).first);
         await tester.pump();
-        expect(find.text('Modul OSIS'), findsOneWidget);
+        expect(find.text('Mau ngapain hari ini?'), findsOneWidget);
         expect(tester.takeException(), isNull);
-        await tester.scrollUntilVisible(
-            find.textContaining('Contoh: Nadia'), 300,
-            scrollable: find.byType(Scrollable).first);
-        await tester.pump();
+        await tester.tap(find.text('Pengurus'));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.textContaining('Contoh: Nadia'), findsWidgets);
         expect(find.textContaining('Ketua OSIS'), findsWidgets);
-        expect(tester.takeException(), isNull);
-        await tester.scrollUntilVisible(
-            find.text('Program Kerja'), 300,
-            scrollable: find.byType(Scrollable).first);
-        await tester.pump();
-        await tester.scrollUntilVisible(
-            find.text('Agenda Kegiatan'), 300,
-            scrollable: find.byType(Scrollable).first);
-        await tester.pump();
-        await tester.scrollUntilVisible(
-            find.textContaining('Pengurus wajib hadir'), 300,
-            scrollable: find.byType(Scrollable).first);
-        await tester.pump();
-        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Kegiatan'));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('Agenda Kegiatan'), findsWidgets);
+        await tester.tap(find.text('Seksi'));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.textContaining('Seksi Bidang'), findsWidgets);
+                expect(tester.takeException(), isNull);
       });
     }
   }

@@ -221,3 +221,17 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
   ruang/kelas); sasaran per peran/kelas seperti butir 3.
   Aplikasi kalender bulan sudah jalan dari endpoint lama.
 - Rujuk: `API_REQUEST.md` butir 22.
+
+### T-23 · Butir 23 — Rekam Siswa Bermasalah / BK
+- Status: BARU (2026-12-19, form kertas Sandi; aplikasi siap,
+  server belum)
+- Ringkas: `GET/POST /bk/records`, `GET/PUT /bk/records/{id}`,
+  `GET /bk/students` form A–H (identitas, permasalahan,
+  faktor, tindakan, hasil, rencana, evaluasi, tanda tangan
+  guru BK/wali kelas/orang tua). SENSITIF: hanya guru BK
+  (`is_guru_bk` di `/auth/me`), wali kelas kelasnya, kepsek,
+  admin; siswa/orang tua/PPL/guru biasa/wali kelas lain 403,
+  tanpa token 401, invalid 422, audit wajib, push v11 tanpa
+  isi permasalahan. Aplikasi tidak menyimpan draf sensitif
+  di HP.
+- Rujuk: `API_REQUEST.md` butir 23.

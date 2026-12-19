@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import 'academic_module_screen.dart';
+import 'bk_records_screen.dart';
 import 'api_features_screen.dart';
 import 'documents_screen.dart';
 import 'homeroom_parent_contacts_screen.dart';
@@ -91,6 +92,9 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
       const _Item(Icons.school_rounded, 'Peserta PPL', 'magang PPL', PplScreen()),
       if (api.isOsisStudent)
         const _Item(Icons.groups_rounded, 'OSIS', 'pengurus OSIS', OsisScreen()),
+      if (api.canAccessBk)
+        const _Item(Icons.favorite_rounded, 'Rekam Siswa Bermasalah',
+            'catatan BK rahasia guru BK wali kelas', BkRecordsScreen()),
       if (api.canEditParentContact)
         const _Item(Icons.family_restroom_rounded, 'Lengkapi Data Orang Tua',
             'WA & biodata wali', HomeroomParentContactsScreen()),

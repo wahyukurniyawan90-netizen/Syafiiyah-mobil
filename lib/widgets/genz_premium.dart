@@ -642,3 +642,244 @@ class GenZSectionTitle extends StatelessWidget {
     ]);
   }
 }
+
+/// Kulit gradasi HIDUP untuk header modern (perintah Sandi
+/// 2026-12-19: header BK kaku, tidak ada animasinya, tidak
+/// modern). Gradasi bergeser pelan, blob emas/teal melayang,
+/// ring berputar dengan titik emas, sparkle berkelip, titik
+/// geometri halus, shimmer menyapu diagonal, garis emas bawah
+/// bergerak. Dipakai header BK (hijau-emas resmi) dan hero OSIS
+/// (ungu Gen Z) agar dua-duanya hidup, bukan gradasi diam.
+/// Ringan: transform/opacity/gradasi saja. Hormati
+/// kurangi-animasi HP: semua gerak berhenti di posisi bagus.
+class LivingGradient extends StatefulWidget {
+  final List<Color> colors;
+  final BorderRadius borderRadius;
+  final Color borderColor;
+  final Color shadowColor;
+  final Color blobColor;
+  final Color blobColor2;
+  final bool goldBottomLine;
+  final Widget Function(BuildContext context, double wave) builder;
+
+  const LivingGradient({
+    super.key,
+    required this.colors,
+    required this.builder,
+    this.borderRadius = const BorderRadius.all(Radius.circular(24)),
+    this.borderColor = AppColors.goldLight,
+    required this.shadowColor,
+    this.blobColor = AppColors.goldMain,
+    this.blobColor2 = const Color(0xFF2DD4BF),
+    this.goldBottomLine = false,
+  });
+
+  @override
+  State<LivingGradient> createState() => _LivingGradientState();
+}
+
+class _LivingGradientState extends State<LivingGradient>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(seconds: 7));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduced(context)) {
+      _c.stop();
+      _c.value = 0.35;
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _blob(double size, Color color, double alpha) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: [
+            color.withValues(alpha: alpha),
+            color.withValues(alpha: 0),
+          ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final t = _c.value;
+        final wave = math.sin(t * math.pi * 2);
+        final wave2 = math.cos(t * math.pi * 2);
+        return Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: widget.colors,
+              begin: Alignment(-1 + t * 0.9, -1),
+              end: Alignment(1, 1 - t * 0.7),
+            ),
+            borderRadius: widget.borderRadius,
+            border: Border.all(
+                color: widget.borderColor.withValues(alpha: 0.75), width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: widget.shadowColor,
+                blurRadius: 20,
+                offset: const Offset(0, 9),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: widget.borderRadius,
+            child: Stack(children: [
+              // Blob melayang dua arah.
+              Positioned(
+                right: -36 + wave * 12,
+                top: -48 + wave2 * 9,
+                child: _blob(136, widget.blobColor, 0.36),
+              ),
+              Positioned(
+                left: -50 - wave * 9,
+                bottom: -62 + wave2 * 6,
+                child: _blob(124, widget.blobColor2, 0.30),
+              ),
+              // Ring berputar + titik emas mengelilingi.
+              Positioned(
+                right: 14,
+                bottom: -34,
+                child: Transform.rotate(
+                  angle: t * math.pi * 2,
+                  child: SizedBox(
+                    width: 88,
+                    height: 88,
+                    child: Stack(children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.26),
+                            width: 9,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 1,
+                        left: 38,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.goldLight,
+                            boxShadow: [
+                              BoxShadow(
+                                color:
+                                    AppColors.goldMain.withValues(alpha: 0.8),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+              // Titik geometri emas halus, berkelip bergantian.
+              for (var i = 0; i < 5; i++)
+                Positioned(
+                  right: 26.0 + i * 15,
+                  top: 12.0 + (i.isEven ? 0 : 7),
+                  child: Opacity(
+                    opacity: 0.25 +
+                        0.55 *
+                            (0.5 + 0.5 * math.sin(t * math.pi * 2 + i * 1.3)),
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.goldLight,
+                      ),
+                    ),
+                  ),
+                ),
+              // Sparkle berkelip melayang.
+              for (final sp in const [
+                (88.0, 30.0, 13.0, 0.0),
+                (128.0, 58.0, 9.0, 2.1),
+                (52.0, 66.0, 10.0, 4.2),
+              ])
+                Positioned(
+                  right: sp.$1,
+                  top: sp.$2 + wave * 3,
+                  child: Opacity(
+                    opacity: 0.35 +
+                        0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 2 + sp.$4)),
+                    child: Icon(Icons.auto_awesome_rounded,
+                        color: AppColors.goldLight, size: sp.$3),
+                  ),
+                ),
+              // Shimmer menyapu diagonal.
+              Positioned.fill(
+                child: FractionallySizedBox(
+                  alignment: Alignment(-1.6 + t * 3.2, 0),
+                  widthFactor: 0.34,
+                  child: Transform.rotate(
+                    angle: 0.42,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [
+                          Colors.white.withValues(alpha: 0),
+                          Colors.white.withValues(alpha: 0.15),
+                          Colors.white.withValues(alpha: 0),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              widget.builder(context, wave),
+              // Garis emas bawah dengan cahaya berjalan.
+              if (widget.goldBottomLine)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 3,
+                  child: FractionallySizedBox(
+                    alignment: Alignment(-1 + t * 2, 0),
+                    widthFactor: 0.55,
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(colors: [
+                          Color(0x00F59E0B),
+                          AppColors.goldMain,
+                          AppColors.goldLight,
+                          Color(0x00F59E0B),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}

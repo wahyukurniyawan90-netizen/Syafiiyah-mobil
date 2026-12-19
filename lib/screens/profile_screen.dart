@@ -15,6 +15,7 @@ import '../widgets/digital_card_modal.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
 import 'academic_module_screen.dart';
+import 'bk_records_screen.dart';
 import 'api_features_screen.dart';
 import 'cbt_webview_screen.dart';
 import 'documents_screen.dart';
@@ -869,6 +870,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           () => _open(const AdminCrashReportsScreen())),
                     ])),
 
+              if (ApiClient.instance.canAccessBk)
+                _accordion(
+                    'Menu BK',
+                    _group([
+                      _tile(
+                          Icons.favorite_rounded,
+                          'Rekam Siswa Bermasalah',
+                          '${ApiClient.instance.bkRoleLabel} • catatan BK rahasia, form A–H',
+                          () => _open(const BkRecordsScreen())),
+                    ])),
               if (ApiClient.instance.isPplMentor)
                 _accordion(
                     'Menu Guru Pamong',
