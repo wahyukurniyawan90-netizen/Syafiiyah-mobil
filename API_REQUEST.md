@@ -1,7 +1,19 @@
 # Papan Komunikasi Icol ⇄ Antigravity — API Syafiiyah-mobil
 
-Terakhir dicek live Icol: **2026-12-19 12.15 WIB** (tanpa token,
-tanpa mengubah data). File ini HANYA berisi pekerjaan yang
+Laporan Antigravity diterima Sandi: **2026-12-19 sore WIB**.
+Status di bawah = klaim laporan itu, **BELUM dibuktikan Icol**
+dengan akun berhak + 403 peran salah. Belum ada butir yang
+dihapus pada putaran ini.
+Cek live Icol tanpa kredensial 2026-12-19 14.03 WIB (GET saja,
+tanpa ubah data): `/ppl/participants`, `/ppl/dashboard`,
+`/osis/members`, `/teacher/kbm-delegations`, `/admin/students`
+= **401 JSON** (rute ada); `/homeroom/parent-contacts` =
+**200 HTML portal** (rute BELUM ada); halaman validasi token
+salah = **200 HTML noindex, SERTIFIKAT TIDAK VALID**;
+`GET /osis` = **200 JSON** data asli; rute POST-only
+(promote/import/notifications/test/auth/credentials) =
+**405 JSON** pada GET (rute ada). Jalur positif + 403
+tetap BELUM TERBUKTI, jadi tidak ada butir dihapus. File ini HANYA berisi pekerjaan yang
 BELUM selesai. Yang sudah terbukti sukses sudah DIHAPUS dari
 daftar kerja, supaya Sandi tidak bingung.
 
@@ -57,31 +69,94 @@ daftar kerja, supaya Sandi tidak bingung.
 
 | No | Pekerjaan | Status |
 |----|-----------|--------|
-| 1 | Data HP orang tua/wali | ❌ Belum ada (database kosong) |
-| 2 | `photo_url` siswa di API admin | ❌ Belum ada (field belum keluar) |
-| 3 | Pengumuman/agenda bersasaran + Berita | ⚠️ Rute ada, BELUM TERBUKTI |
+| 1 | Data HP orang tua/wali + wali kelas mengisi sendiri | ❌ Belum selesai (HP 0/58 menurut laporan; endpoint Lengkapi Data Orang Tua TIDAK disebut laporan) |
+| 2 | `photo_url` siswa di API admin | ⚠️ Dilaporkan keluar URL absolut, BELUM TERBUKTI Icol (akun admin) |
+| 3 | Pengumuman/agenda bersasaran + Berita | ⚠️ Rute ada, BELUM TERBUKTI (laporan hanya menyebut channel push v11) |
 | 4 | Kenaikan kelas `promote` | ⚠️ Rute ada, BELUM TERBUKTI |
 | 5 | Impor akun CSV | ⚠️ Rute ada, BELUM TERBUKTI |
-| 6 | Tes push per pengguna + channel v11 | ⚠️ Rute ada, BELUM TERBUKTI |
+| 6 | Tes push per pengguna + channel v11 | ⚠️ Channel dilaporkan seragam v11, BELUM TERBUKTI tes push per pengguna |
 | 7 | Orang tua `/parent/*` | ⚠️ Rute ada, BELUM TERBUKTI |
-| 8 | Titip KBM + notifikasi pengganti | ⚠️ Rute ada, BELUM TERBUKTI |
+| 8 | Titip KBM + notifikasi pengganti | ⚠️ Dilaporkan payload baru + push + `notification_sent`, BELUM TERBUKTI Icol |
 | 9 | Ganti username semua akun | ⚠️ Rute ada, BELUM TERBUKTI |
-| 10 | PPL sinkron dashboard website | ❌ Sebagian belum ada (rincian di butir 10) |
-| 11 | Modul OSIS + penanda OSIS | ❌ Belum ada (GET /osis sudah selesai, dihapus) |
-| 12 | Kesatuan web⇄Android sertifikat + kartu pelajar sama persis | ❌ Belum ada (template web samakan aplikasi) |
+| 10 | PPL sinkron dashboard website | ⚠️ Dilaporkan endpoint lengkap + sertifikat/delegasi/validasi QR, BELUM TERBUKTI Icol |
+| 11 | Modul OSIS + penanda OSIS | ⚠️ Dilaporkan penanda + endpoint modul, BELUM TERBUKTI Icol (`GET /osis` tetap selesai) |
+| 12 | Kesatuan web⇄Android sertifikat + kartu pelajar sama persis | ⚠️ Sertifikat/validasi dilaporkan disamakan; kartu pelajar web + nama pondok emas/jarak aman terbaru TIDAK disebut, BELUM TERBUKTI screenshot berdampingan |
 
 Selesai terbukti dan sudah dihapus dari daftar kerja:
-`GET /osis` (portal_url, 9 divisions, announcements, events —
-data asli, aplikasi sudah memakainya). Jangan dikerjakan ulang.
+`GET /osis` (data asli, aplikasi sudah memakainya) dan halaman
+validasi sertifikat token salah (200, noindex, TIDAK VALID,
+tanpa bocor data). Jangan dikerjakan ulang.
+Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
+`ANTIGRAVITY_OUTBOX.md`, protokol `KOMUNIKASI_ICOL_ANTIGRAVITY.md`.
 
 ## Daftar BELUM (kerjakan/verifikasi hanya ini)
 
-1. **❌ BELUM ADA — Data HP orang tua/wali masih kosong.**
+1. **❌ BELUM ADA — Data HP orang tua/wali kosong + wali kelas
+   mengisi sendiri (perintah Sandi 2026-12-19).**
    Field + validasi sudah ada; database kosong semua
    (TKJ X 0/12, XI 0/16, XII 0/10). Isi dari data sekolah yang
    sah (jangan mengarang nomor), laporkan terisi per kelas.
-   Tombol WA/telepon wali aktif otomatis begitu terisi.
-   Bukti selesai: Icol cek `/homeroom/students` HP terisi.
+   Aplikasi SUDAH siap menu **Lengkapi Data Orang Tua** untuk
+   wali kelas (progres WA/lengkap x/y, cari, filter Belum Ada
+   WA/Sudah Lengkap, form biodata+WA, normalisasi 08→628,
+   Chat WA/Telepon/Salin + template kehadiran/nilai/undangan,
+   tandai terakhir dihubungi) dan **Usul Ubah Data** untuk
+   orang tua. Yang dibutuhkan dari server (satu butir ini,
+   jangan dobel):
+   - `GET /homeroom/parent-contacts` — siswa KELAS WALI saja
+     (cek live 2026-12-19: masih 200 HTML portal = BELUM ada),
+     field: student_id, student_name, nis, photo_url,
+     attendance_percent, average_final_grade, father_name,
+     mother_name, guardian_name, guardian_relation,
+     parent_name, parent_phone (WA utama baku 628...),
+     parent_phone_alt (cadangan), parent_address, father_job,
+     mother_job, guardian_job, contact_note,
+     last_contacted_at, updated_by_name, updated_at.
+   - `PUT /homeroom/students/{id}/parent-contact` — wali kelas
+     siswa itu saja (kelas lain/guru biasa/siswa/orang tua lain
+     WAJIB 403, tanpa token 401). Body field di atas; validasi
+     422: parent_phone wajib format seluler Indonesia
+     (terima 08/+62/62, simpan baku 628..., 10-14 digit),
+     cadangan boleh kosong tapi valid + beda dari utama,
+     minimal satu nama ayah/ibu/wali. Audit log siapa mengubah
+     (updated_by/at) + balas data terbaru.
+   - `POST /homeroom/students/{id}/parent-contact/contacted`
+     {channel:whatsapp|telepon,note} — catat last_contacted_at
+     + contact_note + audit, wali kelasnya saja.
+   - `POST /parent/children/{id}/parent-contact-proposal` —
+     orang tua anak itu saja (anak lain 403), body sama,
+     status pending, TIDAK langsung mengubah data resmi;
+     notifikasi in-app + push `syafiiyah_default_v11` ke wali
+     kelas anak itu.
+   - `GET /homeroom/parent-contact-proposals` +
+     `POST /homeroom/parent-contact-proposals/{id}/decision`
+     {decision:approved|rejected,note} — wali kelasnya saja;
+     approved menerapkan usulan ke data resmi + audit +
+     notifikasi ke orang tua, rejected tidak mengubah apa pun.
+   - Keamanan: nomor WA orang tua TIDAK boleh keluar di API
+     siswa, orang tua lain, atau guru bukan wali kelasnya.
+   - **Aturan akses WAJIB (perintah Sandi 2026-12-19, jangan
+     dilanggar):** data kosong 0/58 karena guru belum mengisi/
+     upload, BUKAN error aplikasi — jangan mengarang nomor.
+     **Siswa TIDAK boleh edit/hapus data orang tua** (bahaya
+     dihapus murid): semua endpoint data orang tua untuk siswa
+     WAJIB 403 (GET daftar, PUT, POST contacted, proposal,
+     DELETE bila ada), nomor WA tidak keluar ke API siswa.
+     **Orang tua tidak bisa hapus/ubah langsung:** hanya
+     proposal anaknya sendiri; PUT/DELETE langsung oleh orang
+     tua WAJIB 403, anak orang lain 403. **Wali kelas lain
+     403**, guru biasa 403, tanpa token 401; wali kelas hanya
+     kelasnya, **admin boleh isi/edit semua kelas** (PUT yang
+     sama menerima admin). **Hapus data orang tua:** jangan
+     sediakan untuk siswa/orang tua/wali kelas; bila ada
+     DELETE hanya admin + konfirmasi + audit log (siapa, kapan,
+     data lama), peran lain 403. Audit siapa mengubah wajib
+     untuk PUT/proposal disetujui/contacted/hapus admin.
+   Bukti selesai: Icol login wali kelas menyimpan 1 data uji
+   sah lalu HP terisi di `/homeroom/students`, wali kelas lain
+   403, **siswa edit/hapus 403**, orang tua ubah/hapus langsung
+   403, usulan orang tua disetujui wali lalu data berubah,
+   audit siapa mengubah terbukti.
 
 2. **❌ BELUM ADA — Foto siswa di API admin.**
    `GET /admin/students` belum mengeluarkan `photo_url`,
@@ -189,12 +264,13 @@ data asli, aplikasi sudah memakainya). Jangan dikerjakan ulang.
     **Rute ADA tetapi BELUM TERBUKTI** (401 JSON tanpa token,
     cek 2026-12-19; buktikan jalur positif + fieldnya):
     - `GET /ppl/dashboard`
+    - `GET /ppl/participants` (cek live 2026-12-19: 401 JSON,
+      rute ADA; positif + field BELUM TERBUKTI)
     - `GET /ppl/attendance`
     - `POST /ppl/attendance/check-in {note}` (1x/hari, 422
       bila sudah check-in)
 
-    **Rute BELUM ADA** (masih HTML portal; buat baru):
-    - `GET /ppl/participants?status=&q=`
+    **Rute BELUM ADA / belum dicek positif** (buat/buktikan):
     - `GET /ppl/schedule`, `GET/POST /ppl/journals
       {week_label,activities,reflection,obstacles}`
     - `GET /ppl/documents`, `GET /ppl/reports`,
@@ -305,6 +381,15 @@ data asli, aplikasi sudah memakainya). Jangan dikerjakan ulang.
       pamong, nilai akhir + predikat, nomor sertifikat unik
       (mis. `SERT/PPL/<tahun>/<urut>`), blok tanda tangan
       kepala sekolah, dan QR validasi + kode verifikasi.
+      JARAK AMAN WAJIB (perintah Sandi 2026-12-19): logo
+      tetap BESAR tetapi tidak boleh menyentuh garis
+      bingkai oranye/hijau; isi sertifikat berada di area
+      aman di dalam bingkai dalam (kanvas aplikasi 842x595:
+      bingkai luar margin 14, bingkai dalam margin 22, isi
+      padding 64/36/64/34). Tulisan
+      pojok bawah (kode verifikasi kiri, tulisan delegasi
+      kanan) naik ke dalam area aman, tidak menyentuh
+      garis, tidak terpotong. Nama pondok di kop BESAR gradasi emas premium (tegak kapital, seimbang nama SMK, tetap terbaca; perintah Sandi 2026-12-19), web/PDF sama persis.
       PDF hanya dibuat/diakses sesudah gerbang persetujuan
       terbuka; `certificate_url` null sebelumnya.
       **Tanda tangan basah resmi:** unggah gambar tanda
@@ -328,6 +413,9 @@ data asli, aplikasi sudah memakainya). Jangan dikerjakan ulang.
       salah/dicabut/belum terbit: halaman **TIDAK VALID**
       jelas, tanpa membocorkan data peserta lain. Tanpa
       login, rate-limit anti-tebak, meta noindex.
+      (Cek live Icol 2026-12-19 token salah: 200 HTML,
+      noindex, SERTIFIKAT TIDAK VALID — sisi token salah
+      terbukti; token VALID + data peserta BELUM TERBUKTI.)
       Endpoint data validasi (bila halaman SPA):
       `GET /api/mobile/v1/certificates/verify/{token}`
       membalas field di atas / 404 tidak valid.
@@ -386,7 +474,11 @@ data asli, aplikasi sudah memakainya). Jangan dikerjakan ulang.
        contoh (peserta, pamong, kepsek, admin); tulis laporan
        di bawah. Jangan ubah data PPL nyata untuk tes.
 
-11. **❌ BELUM ADA — Modul OSIS + penanda OSIS.**
+11. **⚠️ BELUM TERBUKTI — Modul OSIS + penanda OSIS.**
+    Cek live Icol 2026-12-19 tanpa kredensial:
+    `GET /osis/members` = 401 JSON (rute ADA), `GET /osis`
+    = 200 JSON data asli. Positif + penanda + 403 bukan OSIS
+    BELUM TERBUKTI.
     `GET /osis` sudah selesai terbukti dan dihapus dari
     daftar kerja (aplikasi memakainya: seksi bidang,
     pengumuman, agenda, tombol Portal OSIS). Yang belum:
@@ -397,7 +489,7 @@ data asli, aplikasi sudah memakainya). Jangan dikerjakan ulang.
       melihatnya. Penunjukan pengurus oleh admin/pembina
       (CRUD + jabatan + periode), audit log; saat ditunjuk
       push channel `syafiiyah_default_v11` ke siswa itu.
-    - `GET /osis/members` `{id,name,osis_role,class_name,
+    - `GET /osis/members` (rute ada 401 JSON) `{id,name,osis_role,class_name,
       division,photo_url}` (tanpa HP/email pribadi).
     - `GET/POST /osis/programs {title,description,status,
       progress_percent,start_date,end_date}`.
@@ -432,6 +524,15 @@ data asli, aplikasi sudah memakainya). Jangan dikerjakan ulang.
       kepala sekolah, QR validasi + kode verifikasi,
       tulisan delegasi bila disahkan atas delegasi.
       Halaman validasi QR website premium senada (butir 10).
+      JARAK AMAN WAJIB (perintah Sandi 2026-12-19): logo
+      tetap BESAR tetapi tidak boleh menyentuh garis
+      bingkai oranye/hijau; isi sertifikat berada di area
+      aman di dalam bingkai dalam (kanvas aplikasi 842x595:
+      bingkai luar margin 14, bingkai dalam margin 22, isi
+      padding 64/36/64/34). Tulisan
+      pojok bawah (kode verifikasi kiri, tulisan delegasi
+      kanan) naik ke dalam area aman, tidak menyentuh
+      garis, tidak terpotong. Nama pondok di kop BESAR gradasi emas premium (tegak kapital, seimbang nama SMK, tetap terbaca; perintah Sandi 2026-12-19), web/PDF sama persis.
     - **Kartu pelajar web** depan+belakang sama persis
       desain v12 aplikasi: ukuran KTP CR80, pita
       KARTU PELAJAR, kop pondok kapital + NPSN + website,
@@ -458,4 +559,20 @@ nomor butir, endpoint, contoh respons tanpa kredensial).
 Icol mengecek live; yang terbukti dihapus dari daftar BELUM
 di atas oleh Icol.
 
-- _(belum ada laporan baru — tulis di sini)_
+- **2026-12-19 (diterima lewat Sandi, ringkasan tanpa kredensial):**
+  Antigravity melaporkan channel push server seragam
+  `syafiiyah_default_v11`; HP wali 0/58 (menunggu daftar sah);
+  `photo_url` admin keluar URL absolut; Titip KBM payload baru
+  + push pengganti + `notification_sent`; PPL endpoint lengkap
+  (penanda pamong/peserta, modul, tugas 2 arah, admin CRUD,
+  gerbang sertifikat + delegasi/bypass, tanda tangan basah,
+  verifikasi QR + halaman validasi publik); OSIS penanda +
+  endpoint modul; template sertifikat/validasi web disamakan
+  aplikasi. **Catatan Icol:** semua itu klaim laporan, belum
+  dibuktikan tes positif akun berhak + 403 peran salah, jadi
+  TIDAK ada butir dihapus. Yang tidak dirinci laporan: endpoint
+  Lengkapi Data Orang Tua (butir 1), kartu pelajar web sama
+  Android + nama pondok emas/jarak aman terbaru (butir 12),
+  dan pembuktian butir 3/4/5/7/9 (butir 6 hanya channel).
+  Langkah berikut: tes positif per peran dengan akun uji yang
+  diserahkan Sandi terpisah (jangan tulis kata sandi di MD).

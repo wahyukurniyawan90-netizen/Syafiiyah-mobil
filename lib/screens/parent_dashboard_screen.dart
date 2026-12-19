@@ -6,6 +6,7 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/semangat_motivasi.dart';
 import '../widgets/premium_form.dart';
+import 'homeroom_parent_contacts_screen.dart';
 
 /// Dashboard Orang Tua / Wali Murid (peran baru 2026-12-18).
 ///
@@ -402,6 +403,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                           _announcements,
                           (m) => _row(_s(m['title'] ?? m['judul']),
                               _s(m['body'] ?? m['isi'], ''))),
+                      _proposalCard(),
                       _contactCard(),
                     ],
                   ],
@@ -742,6 +744,62 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                   ? 'Tutup'
                   : 'Lihat semua (${_permissions.length})'),
             ),
+        ]));
+  }
+
+  /// Orang tua mengusulkan perubahan nomor WA/biodata sendiri;
+  /// berlaku setelah wali kelas menyetujui (butir 1 MD). Selama
+  /// endpoint belum ada, form jujur menunggu server.
+  Widget _proposalCard() {
+    return _card(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Row(children: [
+            Icon(Icons.family_restroom_rounded,
+                size: 18, color: AppColors.emeraldMain),
+            SizedBox(width: 7),
+            Expanded(
+                child: Text('Data Kontak Saya',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
+          ]),
+          const SizedBox(height: 5),
+          const Text(
+              'Nomor WhatsApp atau alamat berubah? Usulkan perubahan di sini, wali kelas yang menyetujui. Nomor Anda hanya untuk wali kelas anak Anda.',
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+          const SizedBox(height: 9),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final child = Map<String, dynamic>.from(_child);
+                child['student_name'] =
+                    _s(_child['name'] ?? _child['student_name'], 'Anak');
+                child['student_id'] = _child['id'] ?? _child['student_id'];
+                final sent = await Navigator.of(context)
+                    .push<Map<String, dynamic>>(MaterialPageRoute(
+                  builder: (_) => ParentContactFormScreen(
+                    student: child,
+                    className: _s(_child['class_name'], ''),
+                    previewSample: _sample,
+                    proposalMode: true,
+                  ),
+                ));
+                if (sent != null && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(_sample
+                          ? 'Pratinjau: usulan contoh terkirim'
+                          : 'Usulan terkirim, menunggu persetujuan wali kelas')));
+                }
+              },
+              icon: const Icon(Icons.edit_note_rounded, size: 17),
+              label: const Text('Usul Ubah Nomor WA / Biodata',
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
         ]));
   }
 

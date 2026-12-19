@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fcm_service.dart';
+import 'parent_contact_policy.dart';
 import 'role_markers.dart';
 
 class ApiException implements Exception {
@@ -66,6 +67,13 @@ class ApiClient {
   }
 
   bool get isParent => currentRole == 'orang_tua';
+
+  /// Data orang tua: siswa tidak boleh edit/hapus; orang tua hanya
+  /// usul; wali kelas kelasnya + admin yang isi/edit langsung.
+  bool get canEditParentContact =>
+      ParentContactPolicy.canEditDirect(_cachedUser);
+  bool get canProposeParentContact =>
+      ParentContactPolicy.canPropose(_cachedUser);
 
   /// Guru yang ditunjuk guru pamong/pendamping PPL: menu Guru
   /// Pamong muncul otomatis hanya untuk akun ini.
@@ -842,6 +850,94 @@ class ApiClient {
   Future<List<dynamic>> getHomeroomStudents() async {
     final data = await _request('GET', '/homeroom/students');
     return data is List ? data : [];
+  }
+
+  // --- Data orang tua/wali kelasnya (perintah Sandi 2026-12-19).
+  // Kebutuhan server gabung API_REQUEST.md butir 1 (jangan dobel):
+  // wali hanya kelasnya sendiri (403 kelas lain), audit siapa
+  // mengubah, nomor tidak tampil ke siswa/orang tua lain.
+  // Selama endpoint belum ada, layar memakai /homeroom/students
+  // untuk daftar + jujur "menunggu server" saat menyimpan.
+
+  /// Daftar kontak orang tua siswa kelas wali (bila server sudah
+  /// menyediakan). Bentuk tiap baris sama seperti siswa homeroom
+  /// + field kontak lengkap.
+  Future<List<dynamic>> getHomeroomParentContacts() async {
+    if (!canEditParentContact) {
+      throw ApiException('Tidak berhak mengakses data orang tua',
+          statusCode: 403);
+    }
+    final data = await _request('GET', '/homeroom/parent-contacts');
+    return data is List ? data : [];
+  }
+
+  /// Simpan biodata + WA orang tua satu siswa kelas wali.
+  /// [fields] kunci: father_name, mother_name, guardian_name,
+  /// guardian_relation, parent_phone (WA utama baku 628...),
+  /// parent_phone_alt (cadangan), parent_address, father_job,
+  /// mother_job, guardian_job, contact_note.
+  Future<Map<String, dynamic>> updateHomeroomParentContact(
+      dynamic studentId, Map<String, dynamic> fields) async {
+    if (!canEditParentContact) {
+      throw ApiException('Siswa/orang tua tidak boleh mengubah langsung '
+          'data orang tua', statusCode: 403);
+    }
+    final data = await _request(
+        'PUT', '/homeroom/students/$studentId/parent-contact',
+        body: fields);
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// Tandai terakhir dihubungi + catatan tindak lanjut.
+  Future<Map<String, dynamic>> markHomeroomParentContacted(
+      dynamic studentId,
+      {String? note, String channel = 'whatsapp'}) async {
+    if (!canEditParentContact) {
+      throw ApiException('Tidak berhak', statusCode: 403);
+    }
+    final data = await _request(
+        'POST', '/homeroom/students/$studentId/parent-contact/contacted',
+        body: {'channel': channel, if (note != null) 'note': note.trim()});
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// Usulan ubah data dari orang tua yang menunggu persetujuan wali.
+  Future<List<dynamic>> getHomeroomParentContactProposals() async {
+    if (!canEditParentContact) {
+      throw ApiException('Tidak berhak', statusCode: 403);
+    }
+    final data =
+        await _request('GET', '/homeroom/parent-contact-proposals');
+    return data is List ? data : [];
+  }
+
+  /// Setujui/tolak usulan orang tua. decision: approved|rejected.
+  Future<void> decideHomeroomParentContactProposal(
+      dynamic proposalId, String decision,
+      {String? note}) async {
+    if (!canEditParentContact) {
+      throw ApiException('Tidak berhak', statusCode: 403);
+    }
+    await _request(
+        'POST', '/homeroom/parent-contact-proposals/$proposalId/decision',
+        body: {
+          'decision': decision,
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        });
+  }
+
+  /// Orang tua mengusulkan perubahan data kontaknya sendiri
+  /// (anaknya saja; berlaku setelah wali kelas menyetujui).
+  Future<Map<String, dynamic>> submitParentContactProposal(
+      dynamic childId, Map<String, dynamic> fields) async {
+    if (!canProposeParentContact) {
+      throw ApiException('Hanya orang tua yang bisa mengusulkan '
+          'perubahan data kontak', statusCode: 403);
+    }
+    final data = await _request(
+        'POST', '/parent/children/$childId/parent-contact-proposal',
+        body: fields);
+    return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
   Future<List<dynamic>> getHomeroomStudentNotes(dynamic studentId) async {

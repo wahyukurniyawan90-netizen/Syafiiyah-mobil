@@ -10,6 +10,7 @@ import '../core/app_theme.dart';
 import '../core/reminder_service.dart';
 import '../widgets/premium_form.dart';
 import 'api_features_screen.dart';
+import 'homeroom_parent_contacts_screen.dart';
 
 /// Layar API kepala sekolah / wali kelas / admin — endpoint
 /// /principal/*, /homeroom/*, /admin/* terverifikasi hidup
@@ -1143,6 +1144,20 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
                           maxLines: 1, overflow: TextOverflow.ellipsis))),
             ]),
             const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              const HomeroomParentContactsScreen())),
+                  icon: const Icon(Icons.family_restroom_rounded, size: 17),
+                  label: Text(
+                      'Lengkapi Data Orang Tua ($contacts/${students.length} WA terisi)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis)),
+            ),
+            const SizedBox(height: 8),
             Row(children: [
               Expanded(
                   child: OutlinedButton.icon(
@@ -1230,7 +1245,7 @@ class _HomeroomState extends _LoadState<HomeroomScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                     child: Text(
-                        'Kontak orang tua baru terisi $contacts dari ${students.length} siswa di server. Tombol WhatsApp/telepon aktif otomatis setelah nomor HP orang tua diisi admin.',
+                        'Kontak orang tua baru terisi $contacts dari ${students.length} siswa. Anda sebagai wali kelas bisa mengisinya sendiri lewat menu Lengkapi Data Orang Tua.',
                         style: const TextStyle(
                             fontSize: 11, color: AppColors.textSecondary))),
               ])),

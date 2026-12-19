@@ -196,7 +196,7 @@ class PplCertificatePreview extends StatelessWidget {
                   Align(
                     alignment: a,
                     child: Padding(
-                      padding: const EdgeInsets.all(26),
+                      padding: const EdgeInsets.all(30),
                       child: Transform.rotate(
                         angle: math.pi / 4,
                         child: Container(
@@ -234,8 +234,11 @@ class PplCertificatePreview extends StatelessWidget {
                       ),
                     ),
                   ),
+                // Area aman isi: jauh di dalam bingkai dalam
+                // (22) agar logo besar & teks pojok bawah tidak
+                // menyentuh garis oranye/hijau (perintah Sandi).
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(52, 14, 52, 12),
+                  padding: const EdgeInsets.fromLTRB(64, 36, 64, 34),
                   child: Column(children: [
                     // Kop sekolah + pondok.
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -245,15 +248,50 @@ class PplCertificatePreview extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Column(children: [
-                            const Text(
-                              'PONDOK PESANTREN SALAFIYAH SYAFI\'IYAH AL-FADLY',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.8,
-                                  color: AppColors.emeraldDeep),
-                            ),
-                            const SizedBox(height: 2),
+                            // Nama pondok BESAR gradasi emas
+                            // premium (perintah Sandi
+                            // 2026-12-19), tegak kapital,
+                            // seimbang dengan nama SMK di
+                            // bawahnya, tetap terbaca di
+                            // background krem. Bayangan emas
+                            // tua tipis memberi kesan timbul.
+                            Stack(children: [
+                              Transform.translate(
+                                offset: const Offset(0, 1.4),
+                                child: const Text(
+                                  'PONDOK PESANTREN SALAFIYAH SYAFI\'IYAH AL-FADLY',
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.4,
+                                      color: Color(0x558A5A00)),
+                                ),
+                              ),
+                              ShaderMask(
+                                shaderCallback: (bounds) =>
+                                    const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Color(0xFF8A5A00),
+                                    Color(0xFFD97706),
+                                    Color(0xFFF59E0B),
+                                    Color(0xFF92400E),
+                                  ],
+                                  stops: [0, 0.38, 0.62, 1],
+                                ).createShader(bounds),
+                                blendMode: BlendMode.srcIn,
+                                child: const Text(
+                                  'PONDOK PESANTREN SALAFIYAH SYAFI\'IYAH AL-FADLY',
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.4,
+                                      color: Colors.white),
+                                ),
+                              ),
+                            ]),
+                            const SizedBox(height: 3),
                             const Text(
                               'SMK SALAFIYAH SYAFI\'IYAH',
                               style: TextStyle(
@@ -282,11 +320,11 @@ class PplCertificatePreview extends StatelessWidget {
                       const SizedBox(width: 14),
                       _logo('assets/images/logo-smk-salafiyah.png'),
                     ]),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     const Text(
                       'SERTIFIKAT',
                       style: TextStyle(
-                          fontSize: 32,
+                          fontSize: 30,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 9,
                           color: AppColors.emeraldDark),
@@ -299,7 +337,7 @@ class PplCertificatePreview extends StatelessWidget {
                           letterSpacing: 3.4,
                           color: AppColors.goldDark),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 3),
                     Text(
                       'Nomor: $number',
                       style: const TextStyle(
@@ -307,7 +345,7 @@ class PplCertificatePreview extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           color: AppColors.textSecondary),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 5),
                     const Text('Diberikan kepada',
                         style: TextStyle(
                             fontSize: 13.5,
@@ -320,7 +358,7 @@ class PplCertificatePreview extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                          fontSize: 27,
+                          fontSize: 26,
                           fontWeight: FontWeight.w900,
                           color: AppColors.emeraldDark),
                     ),
@@ -336,7 +374,7 @@ class PplCertificatePreview extends StatelessWidget {
                         ]),
                       ),
                     ),
-                    const SizedBox(height: 9),
+                    const SizedBox(height: 6),
                     Text(
                       '$university  •  $major',
                       maxLines: 1,
@@ -346,7 +384,7 @@ class PplCertificatePreview extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 5),
                     Text(
                       'Telah menyelesaikan Praktik Pengalaman Lapangan (PPL) '
                       'mata pelajaran $subject di kelas $className\n'
@@ -358,7 +396,7 @@ class PplCertificatePreview extends StatelessWidget {
                           height: 1.4,
                           color: AppColors.textSecondary),
                     ),
-                    const SizedBox(height: 7),
+                    const SizedBox(height: 5),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       _chip('Nilai Akhir', _scoreText),
                       const SizedBox(width: 12),
@@ -382,7 +420,7 @@ class PplCertificatePreview extends StatelessWidget {
                                 ),
                                 child: QrImageView(
                                   data: qrData,
-                                  size: 70,
+                                  size: 64,
                                   padding: EdgeInsets.zero,
                                   eyeStyle: const QrEyeStyle(
                                       eyeShape: QrEyeShape.square,
@@ -404,6 +442,8 @@ class PplCertificatePreview extends StatelessWidget {
                               if (verifyCode.isNotEmpty)
                                 Text(
                                   'Kode: $verifyCode',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w900,
@@ -437,7 +477,7 @@ class PplCertificatePreview extends StatelessWidget {
                           // hanya dari unggahan server; tidak
                           // pernah dipalsukan aplikasi.
                           SizedBox(
-                            height: 44,
+                            height: 36,
                             child: signatureUrl.isNotEmpty
                                 ? Image.network(
                                     signatureUrl,
@@ -464,6 +504,8 @@ class PplCertificatePreview extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             g.endorsementLabel,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                                 fontSize: 10,
@@ -514,8 +556,8 @@ class PplCertificatePreview extends StatelessWidget {
       );
 
   Widget _seal() => Container(
-        width: 76,
-        height: 76,
+        width: 70,
+        height: 70,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: const RadialGradient(colors: [

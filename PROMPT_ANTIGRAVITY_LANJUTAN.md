@@ -1,17 +1,24 @@
 # Prompt Antigravity Lanjutan — Syafiiyah Mobile
 
-Salin semua teks di dalam kotak ini, tempel ke Antigravity.
-Detail lengkap + papan komunikasi: `API_REQUEST.md` di repo.
+Cara utama sekarang: kotak surat GitHub. Sandi cukup bilang ke
+Antigravity: "Antigravity, pull repo Syafiiyah-mobil, baca
+KOMUNIKASI_ICOL_ANTIGRAVITY.md dan ANTIGRAVITY_INBOX.md,
+kerjakan tugas berstatus BARU, tulis laporanmu di
+ANTIGRAVITY_OUTBOX.md, lalu commit dan push laporanmu."
+Teks di kotak ini hanya cadangan bila kotak surat belum ter-push.
+Detail lengkap: `API_REQUEST.md`. Yang sudah terbukti selesai
+sudah dihapus dari daftar ini; hanya yang belum yang tinggal.
 
 ```text
 Kita berkomunikasi lewat API_REQUEST.md di repo Syafiiyah-mobil.
 Aturan main:
-1. Kerjakan HANYA butir BELUM di API_REQUEST.md. Yang sudah
-   terbukti selesai sudah dihapus dari daftar; jangan buat ulang
-   (contoh GET /osis sudah selesai, jangan dikerjakan lagi).
-2. Selesai mengerjakan, tulis laporan di bagian LAPORAN
-   ANTIGRAVITY di API_REQUEST.md: tanggal, nomor butir,
-   endpoint yang dibuat/diubah, contoh respons JSON.
+1. Kerjakan HANYA tugas BARU di ANTIGRAVITY_INBOX.md / butir
+   BELUM di API_REQUEST.md. Yang sudah terbukti selesai sudah
+   dihapus dari daftar; jangan buat ulang.
+2. Selesai mengerjakan, tulis laporan di ANTIGRAVITY_OUTBOX.md
+   (format di file itu): tanggal, nomor tugas/butir, endpoint
+   yang dibuat/diubah, contoh respons JSON, bukti tes.
+   Ubah status tugas di INBOX jadi Laporan, commit + push.
    JANGAN tulis kata sandi/token/kunci di laporan/file.
 3. Icol akan cek live: login akun berhak berhasil + field yang
    dibutuhkan aplikasi keluar + peran/relasi salah ditolak 403
@@ -44,22 +51,31 @@ ATURAN SINERGI ICOL <-> ANTIGRAVITY (wajib):
   bila semua API + fitur terbukti. Selama belum, hanya
   butir belum yang tinggal.
 
-STATUS SEKARANG (cek live Icol 2026-12-19):
-- Belum ada: 1 data HP orang tua/wali kosong, 2 photo_url
-  siswa API admin, 10 PPL sebagian, 11 modul OSIS + penanda.
-- Rute ada BELUM TERBUKTI (buktikan jalur positifnya):
-  3 pengumuman/agenda bersasaran, 4 promote, 5 impor CSV,
-  6 tes push channel syafiiyah_default_v11, 7 /parent/*,
-  8 Titip KBM + notifikasi pengganti, 9 ganti username.
+STATUS SEKARANG (laporan Antigravity 2026-12-19 sore,
+BELUM dibuktikan Icol — tidak ada butir dihapus):
+- Dilaporkan jadi, buktikan jalur positif + 403: 2 photo_url
+  admin, 8 Titip KBM + push, 10 PPL lengkap + sertifikat/
+  delegasi/validasi QR, 11 OSIS penanda + modul, channel
+  push seragam syafiiyah_default_v11 (butir 3/6/8/10/11).
+- Belum selesai/tidak disebut laporan: 1 HP orang tua 0/58 +
+  endpoint Lengkapi Data Orang Tua wali kelas, 12 kartu
+  pelajar web sama Android + nama pondok emas/jarak aman
+  sertifikat terbaru + screenshot web vs aplikasi.
+- Rute ada BELUM TERBUKTI: 3 pengumuman/agenda bersasaran,
+  4 promote, 5 impor CSV, 6 tes push per pengguna,
+  7 /parent/*, 9 ganti username.
 
 PRIORITAS PPL (butir 10) — PPL harus benar-benar berfungsi,
 sinkron dashboard PPL website yang sudah ada, JANGAN buat
 data PPL terpisah. Aplikasi sudah siap hub per peran + menu
 otomatis Guru Pamong + sertifikat terkunci persetujuan.
-Rute ADA belum terbukti: GET /ppl/dashboard,
-GET /ppl/attendance, POST /ppl/attendance/check-in.
-Rute BELUM ADA, buat baru:
-- GET /ppl/participants?status=&q=
+Rute ADA belum terbukti (cek live Icol 2026-12-19 tanpa
+kredensial, 401 JSON): GET /ppl/dashboard,
+GET /ppl/participants, GET /osis/members,
+GET /teacher/kbm-delegations, GET /admin/students.
+GET /homeroom/parent-contacts masih 200 HTML portal
+(BELUM ada). Halaman validasi token VALID belum terbukti.
+Rute BELUM ADA/belum positif, buat/buktikan:
 - GET /ppl/schedule, GET/POST /ppl/journals
   {week_label,activities,reflection,obstacles}
 - GET /ppl/documents, GET /ppl/reports, POST /ppl/documents
@@ -130,7 +146,15 @@ Rute BELUM ADA, buat baru:
   kop pondok+SMK dua logo BESAR jelas (±80/842 lebar sertifikat, jangan kecil), nama besar, kampus/jurusan,
   masa PPL, mapel/kelas, pamong, nilai+predikat, nomor
   sertifikat unik, blok tanda tangan kepsek, QR + kode
-  verifikasi). PDF/certificate_url hanya sesudah gerbang
+  verifikasi).
+  JARAK AMAN WAJIB: logo tetap BESAR tapi tidak menyentuh
+  garis bingkai oranye/hijau; isi di area aman dalam
+  bingkai (kanvas 842x595: bingkai luar 14, dalam 22, isi
+  padding 64/36/64/34); tulisan pojok bawah (kode
+  verifikasi, delegasi) di dalam area aman, tidak
+  menyentuh garis/tidak terpotong. Nama pondok di kop BESAR gradasi emas premium (tegak kapital, seimbang nama SMK, tetap terbaca; perintah Sandi 2026-12-19), web/PDF sama persis. Berlaku PDF web +
+  Android sama persis.
+  PDF/certificate_url hanya sesudah gerbang
   terbuka. Unggah tanda tangan basah kepsek resmi PNG
   transparan hanya admin/kepsek (POST
   /admin/principal-signature multipart {file,
@@ -141,8 +165,8 @@ Rute BELUM ADA, buat baru:
   + bisa dicabut; halaman premium background sama: status
   VALID besar, nama, kampus/jurusan, masa PPL, mapel/kelas,
   pamong, nilai/predikat, nomor, tanggal terbit, disahkan
-  siapa/delegasi. Kode salah/dicabut: TIDAK VALID tanpa
-  bocorkan data lain; tanpa login, rate-limit, noindex.
+  siapa/delegasi. Tanpa login, rate-limit, noindex, token
+  bisa dicabut.
   Field terbit: certificate_number, verification_code,
   verification_url, qr_payload, signature_url,
   principal_name, certificate_issued_at, certificate_url.
@@ -168,7 +192,25 @@ sertifikat + delegasi/bypass + PDF/QR validasi/tanda
 tangan, 5 tes positif tiap peran + 403, lalu laporan.
 
 BUTIR LAIN (detail API_REQUEST.md):
-1. Isi HP orang tua/wali dari data sah, laporkan per kelas.
+1. Data orang tua/wali (butir 1 API_REQUEST.md): isi HP dari
+   data sah per kelas + buat endpoint wali kelas mengisi
+   sendiri: GET /homeroom/parent-contacts,
+   PUT /homeroom/students/{id}/parent-contact (wali kelasnya
+   saja, kelas lain 403, validasi WA 08->628 baku, audit siapa
+   mengubah), POST .../parent-contact/contacted (terakhir
+   dihubungi+catatan), POST /parent/children/{id}/
+   parent-contact-proposal (orang tua usul ubah, anak lain
+   403), GET /homeroom/parent-contact-proposals + POST
+   .../{id}/decision approved|rejected (approved baru data
+   resmi berubah). Nomor WA jangan bocor ke siswa/orang tua
+   lain/guru bukan wali. ATURAN SANDI: data kosong 0/58
+   karena guru belum upload, bukan error, jangan karang nomor;
+   siswa jangan bisa hapus/edit data orang tua (WAJIB 403
+   semua endpoint data orang tua + DELETE); orang tua tidak
+   bisa hapus/ubah langsung, hanya usul anaknya; wali kelas
+   lain/guru biasa 403; admin isi/edit semua; hapus hanya
+   admin + konfirmasi + audit; audit siapa mengubah wajib. Aplikasi menu Lengkapi Data Orang
+   Tua + Usul Ubah Data sudah siap menunggu endpoint ini.
 2. photo_url absolut di GET /admin/students.
 3. Pengumuman audience semua|guru|siswa|kelas|orang_tua +
    category pengumuman|berita + agenda audience + push
@@ -186,8 +228,7 @@ BUTIR LAIN (detail API_REQUEST.md):
 11. OSIS: penanda is_osis + osis_role di /auth/me, CRUD
     pengurus + push penunjukan, GET /osis/members,
     GET/POST /osis/programs|agenda|announcements|
-    documentation, siswa bukan OSIS 403. GET /osis yang
-    sudah ada jangan diubah/dibuat ulang.
+    documentation, siswa bukan OSIS 403.
 
 12. KESATUAN WEB-ANDROID (wajib, perintah Sandi): sertifikat
     PPL dan kartu pelajar di website dan Android SAMA PERSIS,
@@ -200,6 +241,13 @@ BUTIR LAIN (detail API_REQUEST.md):
     (pita KARTU PELAJAR, kop NPSN+website, logo, foto, QR,
     blok tanda tangan, ekspor PDF/PNG ukuran KTP 1011x638).
     Sertifikat web sama pratinjau aplikasi + validasi QR.
+  JARAK AMAN WAJIB: logo tetap BESAR tapi tidak menyentuh
+  garis bingkai oranye/hijau; isi di area aman dalam
+  bingkai (kanvas 842x595: bingkai luar 14, dalam 22, isi
+  padding 64/36/64/34); tulisan pojok bawah (kode
+  verifikasi, delegasi) di dalam area aman, tidak
+  menyentuh garis/tidak terpotong. Nama pondok di kop BESAR gradasi emas premium (tegak kapital, seimbang nama SMK, tetap terbaca; perintah Sandi 2026-12-19), web/PDF sama persis. Berlaku PDF web +
+  Android sama persis.
     BUKTI WAJIB: lapor screenshot web vs aplikasi
     berdampingan (sertifikat, kartu depan, kartu belakang,
     validasi) di LAPORAN ANTIGRAVITY; Icol cek kesamaan
@@ -209,6 +257,6 @@ ATURAN: tidak ada SPP. Backup sebelum ubah skema. Jangan
 ubah data nyata untuk tes (POST invalid/dry_run/akun contoh).
 JSON bersih, 401/403/404/422 benar.
 
-LAPORAN AKHIR: tulis di bagian LAPORAN ANTIGRAVITY di
-API_REQUEST.md, nomor sama 1-12, status + bukti tesnya.
+LAPORAN AKHIR: tulis di ANTIGRAVITY_OUTBOX.md, nomor tugas/
+butir sama, status + bukti tesnya, lalu commit + push.
 ```

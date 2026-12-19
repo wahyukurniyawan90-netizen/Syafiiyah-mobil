@@ -24,6 +24,7 @@ import 'osis_screen.dart';
 import 'parent_dashboard_screen.dart';
 import 'ppl_screen.dart';
 import 'qr_attendance_screen.dart';
+import 'homeroom_parent_contacts_screen.dart';
 import 'role_api_screen.dart';
 import 'schedule_screen.dart';
 
@@ -782,11 +783,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           'Kelas Saya',
                           'siswa, orang tua, catatan & kehadiran kelas wali',
                           () => _open(const HomeroomScreen())),
+                      _tile(
+                          Icons.family_restroom_rounded,
+                          'Lengkapi Data Orang Tua',
+                          'isi WhatsApp + biodata orang tua kelas Anda',
+                          () => _open(
+                              const HomeroomParentContactsScreen())),
                     ])),
               if (role == 'admin')
                 _accordion(
                     'Menu Admin',
                     _group([
+                      _tile(
+                          Icons.family_restroom_rounded,
+                          'Data Orang Tua',
+                          'isi/edit WhatsApp + biodata orang tua semua kelas',
+                          () => _open(const HomeroomParentContactsScreen(
+                              adminMode: true))),
                       _tile(
                           Icons.people_rounded,
                           'Pengguna',

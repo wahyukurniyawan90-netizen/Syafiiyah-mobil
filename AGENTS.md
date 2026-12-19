@@ -670,7 +670,7 @@ Aturan wajib setiap mengubah tampilan:
   berlabel PRATINJAU). PDF server + halaman validasi
   Antigravity wajib background sama: API_REQUEST.md butir 10.
 
-- Logo kop sertifikat PPL wajib BESAR jelas seimbang kiri-kanan (80dp pada kanvas 842, perintah Sandi 2026-12-19: sertifikat bagus hanya logo kurang besar); PDF server Antigravity logo sama besarnya.
+- Logo kop sertifikat PPL wajib BESAR jelas seimbang kiri-kanan (80dp pada kanvas 842, perintah Sandi 2026-12-19: sertifikat bagus hanya logo kurang besar); PDF server Antigravity logo sama besarnya. JARAK AMAN wajib: logo besar tidak menyentuh garis bingkai oranye/hijau dan tulisan pojok bawah (kode verifikasi, delegasi) tidak menyentuh garis/terpotong — isi di area aman padding 64/36/64/34 pada kanvas 842x595 (bingkai luar 14, dalam 22); web sama persis. Nama pondok di kop sertifikat BESAR gradasi emas premium tegak kapital seimbang nama SMK tetap terbaca (perintah Sandi 2026-12-19); web/PDF sama persis.
 
 ## Kesatuan web ⇄ Android (2026-12-19)
 
@@ -683,3 +683,51 @@ Aturan wajib setiap mengubah tampilan:
   aplikasi + ekspor PDF/PNG KTP. Antigravity wajib lapor
   screenshot web vs aplikasi berdampingan; Icol cek kesamaan
   sebelum butir 12 API_REQUEST.md dihapus.
+
+## Data orang tua oleh wali kelas (2026-12-19)
+
+- Menu Lengkapi Data Orang Tua (`lib/screens/
+  homeroom_parent_contacts_screen.dart`, dari Kelas Saya +
+  Profil Menu Wali Kelas): wali kelas mengisi WA + biodata
+  orang tua/wali KELASNYA SENDIRI. Progres WA/lengkap x/y,
+  cari, filter Belum Ada WA/Sudah Lengkap, form premium
+  (ayah/ibu/wali+hubungan/WA utama+cadangan/alamat/pekerjaan/
+  catatan), normalisasi 08->628 (`lib/core/phone_number.dart`,
+  tes `test/parent_contacts_test.dart`), Chat WA/Telepon/
+  Salin + template sopan kehadiran/nilai/undangan, tandai
+  terakhir dihubungi + catatan tindak lanjut, setujui/tolak
+  usulan orang tua. Orang tua: Usul Ubah Nomor WA/Biodata di
+  dashboard orang tua, berlaku setelah wali menyetujui.
+- Server: API_REQUEST.md butir 1 (satu butir, jangan dobel).
+  Selama endpoint simpan belum ada: daftar dari
+  /homeroom/students, simpan jujur menunggu server, jangan
+  pura-pura tersimpan. Nomor WA tidak tampil ke siswa/
+  orang tua lain/guru bukan wali kelasnya; audit siapa
+  mengubah di server.
+- Aturan akses data orang tua (Sandi 2026-12-19, siswa jangan
+  bisa hapus): data kosong 0/58 karena guru belum upload,
+  bukan error aplikasi. Kebijakan bersama
+  `lib/core/parent_contact_policy.dart` + penjaga layar/form/
+  ApiClient: siswa tidak ada menu/tombol edit/hapus di mana
+  pun dan ditolak bila layar dibuka paksa; orang tua hanya
+  Usul Ubah (tidak edit langsung, tidak hapus); wali kelas
+  isi/edit kelasnya saja; admin menu Profil > Data Orang Tua
+  isi/edit semua kelas; tidak ada tombol/metode hapus data
+  orang tua di aplikasi (hapus hanya admin di server +
+  konfirmasi + audit). Server wajib 403 siswa edit/hapus,
+  orang tua ubah/hapus langsung, wali kelas lain; audit siapa
+  mengubah (API_REQUEST.md butir 1). Tes:
+  `test/parent_contacts_test.dart` grup aturan akses.
+
+## Kotak surat Icol ⇄ Antigravity (2026-12-19)
+- Antigravity di laptop/server Sandi tidak punya API chat yang bisa
+  dipanggil Icol langsung; alat komunikasi resmi = kotak surat
+  GitHub: `KOMUNIKASI_ICOL_ANTIGRAVITY.md` (protokol),
+  `ANTIGRAVITY_INBOX.md` (tugas Icol→Antigravity, status
+  BARU/Dikerjakan/Laporan/Cek Icol/Selesai dihapus),
+  `ANTIGRAVITY_OUTBOX.md` (laporan Antigravity→Icol).
+  Cek cepat: `python3 tools/cek_kotak_surat.py`.
+- Sandi cukup bilang kalimat pemicu di file protokol ke
+  Antigravity, lalu "cek laporan Antigravity" ke Icol.
+- Antigravity tidak menghapus tugas sendiri; hanya Icol sesudah
+  terbukti live. Tanpa kredensial di file kotak surat.
