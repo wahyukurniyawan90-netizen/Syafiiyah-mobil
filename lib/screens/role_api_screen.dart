@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/reminder_service.dart';
+import '../core/text_clean.dart';
 import '../widgets/premium_form.dart';
 import 'api_features_screen.dart';
 import 'homeroom_parent_contacts_screen.dart';
@@ -1822,8 +1823,20 @@ class _AdminListState extends _LoadState<AdminListScreen> {
         items = await ApiClient.instance.getAdminList(widget.path);
       });
 
-  String _titleOf(Map<String, dynamic> x) =>
-      '${x['name'] ?? x['title'] ?? x['student_name'] ?? x['teacher_name'] ?? x['class_name'] ?? x['subject_name'] ?? x['action'] ?? x['username'] ?? '-'}';
+  String _titleOf(Map<String, dynamic> x) => cleanField(
+      x,
+      ['name','title','student_name','teacher_name','class_name',
+       'subject_name','action','username'],
+      '-');
+
+  String _valueOf(MapEntry<String, dynamic> e) {
+    if (e.key.endsWith('_at') || e.key.contains('date') ||
+        e.key == 'tanggal') {
+      final f = formatDateId(e.value);
+      if (f.isNotEmpty) return f;
+    }
+    return stripHtmlInline(e.value);
+  }
 
   List<MapEntry<String, dynamic>> _fields(Map<String, dynamic> x) {
     const skip = {'password', 'password_hash', 'photo_url', 'token'};
@@ -1840,7 +1853,7 @@ class _AdminListState extends _LoadState<AdminListScreen> {
   String _subOf(Map<String, dynamic> x) => _fields(x)
       .where((e) => e.key != 'name' && e.key != 'title')
       .take(4)
-      .map((e) => '${_label(e.key)}: ${e.value}')
+      .map((e) => '${_label(e.key)}: ${_valueOf(e)}')
       .join(' \u2022 ');
 
   void _detail(Map<String, dynamic> x) {
@@ -1883,7 +1896,7 @@ class _AdminListState extends _LoadState<AdminListScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                               flex: 3,
-                              child: Text('${e.value}',
+                              child: Text(_valueOf(e),
                                   style: const TextStyle(fontSize: 11.5))),
                         ]),
                   ),

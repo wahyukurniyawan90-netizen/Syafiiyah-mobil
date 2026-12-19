@@ -78,7 +78,8 @@ class SafiyahMobileApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: ApiClient.instance.isLoggedIn
+      home: ApiClient.instance.isLoggedIn &&
+              !ApiClient.instance.biometricLocked
           ? (requireBiometric ? const BiometricLockScreen() : const MainShell())
           : const LoginScreen(),
       ),

@@ -121,7 +121,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 12.
 
 ### T-13 · Butir 13 — Guru ingatkan siswa belum kumpul (push)
-- Status: BARU (2026-12-19)
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
 - Ringkas: `GET /teacher/tasks/{task_id}/unsubmitted` +
   `POST .../remind-unsubmitted {student_ids?,message?,
   dry_run?}`; push `syafiiyah_default_v11` + in-app hanya
@@ -133,7 +133,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 13.
 
 ### T-14 · Butir 14 — Target belajar siswa tersimpan server
-- Status: BARU (2026-12-19)
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
 - Ringkas: CRUD `GET/POST /student/learning-targets`,
   `PUT/DELETE /student/learning-targets/{id}`,
   `POST .../{id}/progress`; baca pendamping orang tua
@@ -143,7 +143,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 14.
 
 ### T-15 · Butir 15 — Lencana siswa dari data asli
-- Status: BARU (2026-12-19)
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
 - Ringkas: `GET /student/badges` (diraih + progres belum),
   `GET /parent/children/{id}/badges`,
   `GET /homeroom/students/{id}/badges`; server menilai dari
@@ -153,7 +153,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 15.
 
 ### T-16 · Butir 16 — Rekap WA wali kelas ke orang tua
-- Status: BARU (2026-12-19)
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
 - Ringkas: `GET /homeroom/wa-recap?period&from&to`,
   `GET /homeroom/students/{id}/wa-recap`,
   `POST .../wa-recap/mark-sent`; teks siap kirim +
@@ -163,7 +163,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 16.
 
 ### T-17 · Butir 17 — Ringkasan mingguan orang tua
-- Status: BARU (2026-12-19)
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
 - Ringkas: `GET /parent/children/{id}/weekly-summary?
   week_start`, `POST .../weekly-summary/read`,
   `GET/PUT /parent/weekly-summary-preference`; isi
@@ -173,7 +173,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 17.
 
 ### T-18 · Butir 18 — Wawasan kepsek: jurnal guru + kelas rajin
-- Status: BARU (2026-12-19)
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
 - Ringkas: `GET /principal/insights?from&to`,
   `GET /principal/teachers/{id}/journal-summary`,
   `GET /principal/classes/{id}/insights`; kelengkapan
@@ -183,7 +183,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 18.
 
 ### T-19 · Butir 19 — Wawasan admin: data belum lengkap
-- Status: BARU (2026-12-19)
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
 - Ringkas: `GET /admin/data-completeness` +
   `GET /admin/data-completeness/items?entity&field&
   class_id&q&page&per_page`; ringkasan persen lengkap +
@@ -191,3 +191,33 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
   kelas/user). Hanya admin, peran lain 403, entity/field
   tak dikenal 422, tanpa kata sandi/token.
 - Rujuk: `API_REQUEST.md` butir 19.
+
+### T-20 · Butir 20 — Kotak Saran
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
+- Ringkas: `POST /suggestions {category,body,is_anonymous}`
+  semua peran login; `GET /suggestions` hanya admin+kepsek
+  (lain 403, tanpa token 401, invalid 422); anonim = nama
+  tidak keluar di mana pun; anti-spam; opsional ubah status
+  + push `syafiiyah_default_v11` ke pengirim non-anonim.
+  Aplikasi siap (form+draf menunggu server+daftar admin/kepsek).
+- Rujuk: `API_REQUEST.md` butir 20.
+
+### T-21 · Butir 21 — Kontak Penting sekolah
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
+- Ringkas: `GET /school-contacts` semua peran login,
+  `[{name,role_label,phone,whatsapp,sort_order}]` dari data
+  sah (jangan karang nomor; kosong = null), minimal TU/admin,
+  kepsek, wali kelas per kelas; nomor orang tua TIDAK masuk;
+  CRUD admin `/admin/school-contacts` bila dibuat + audit.
+  Aplikasi siap (cari + WA/telepon/salin + cache offline).
+- Rujuk: `API_REQUEST.md` butir 21.
+
+### T-22 · Butir 22 — Kalender: rentang tanggal + field tanggal
+- Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
+- Ringkas: dukung `?from&to` di `/agenda`, `/announcements`,
+  `/exams` (invalid 422, tanpa query = lama); field tanggal
+  konsisten dilaporkan persis (agenda `start_at`, pengumuman
+  `published_at`, ujian `start_at`/`exam_date`+jam + mapel/
+  ruang/kelas); sasaran per peran/kelas seperti butir 3.
+  Aplikasi kalender bulan sudah jalan dari endpoint lama.
+- Rujuk: `API_REQUEST.md` butir 22.

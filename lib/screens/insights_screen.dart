@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/phone_number.dart';
+import '../core/text_clean.dart';
 import '../widgets/premium_form.dart';
 
 /// Pusat Wawasan per peran (ide Sandi 2026-12-19), dihitung dari
@@ -54,8 +55,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   String _s(Map<String, dynamic> m, List<String> keys) {
     for (final k in keys) {
-      final v = (m[k] ?? '').toString().trim();
-      if (v.isNotEmpty && v != 'null') return v;
+      final v = stripHtmlInline(m[k]);
+      if (v.isNotEmpty) return v;
     }
     return '';
   }

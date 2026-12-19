@@ -10,6 +10,7 @@ import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
 import '../core/reminder_service.dart';
 import '../core/semangat_motivasi.dart';
+import '../core/text_clean.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import '../widgets/premium_motion.dart';
@@ -532,7 +533,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   String _textOf(Map<String, dynamic> m, List<String> keys,
       [String fallback = '']) {
     for (final k in keys) {
-      final v = (m[k] ?? '').toString().trim();
+      final v = stripHtmlInline(m[k]);
       if (v.isNotEmpty) return v;
     }
     return fallback;

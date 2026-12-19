@@ -55,27 +55,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
         ? (_delegations['requests'] as List)
         : const [];
 
-    final now = DateTime.now();
-    final agendaSorted = [..._agenda.map(_tMap)]..sort((a, b) {
-        DateTime? parse(Map<String, dynamic> m) =>
-            DateTime.tryParse((m['start_at'] ?? '').toString());
-        final da = parse(a);
-        final db = parse(b);
-        final aPast = da != null && da.isBefore(now);
-        final bPast = db != null && db.isBefore(now);
-        if (aPast != bPast) return aPast ? 1 : -1;
-        return aPast
-            ? (b['start_at'] ?? '')
-                .toString()
-                .compareTo((a['start_at'] ?? '').toString())
-            : (a['start_at'] ?? '')
-                .toString()
-                .compareTo((b['start_at'] ?? '').toString());
-      });
-    final upcomingAgenda = agendaSorted.where((a) {
-      final d = DateTime.tryParse((a['start_at'] ?? '').toString());
-      return d != null && !d.isBefore(now);
-    }).toList();
+    final agendaSorted = upcomingAgenda(_agenda);
+    final principalUpcoming = agendaSorted;
 
     return ResponsiveContent(
       child: ListView(
@@ -421,12 +402,12 @@ extension _PrincipalView on _HomeDashboardScreenState {
               const Divider(height: 18),
               _attentionRow(
                 Icons.event_note_rounded,
-                upcomingAgenda.isEmpty
+                principalUpcoming.isEmpty
                     ? 'Belum ada agenda mendatang'
-                    : 'Agenda terdekat: ${upcomingAgenda.first['title'] ?? '-'}',
-                upcomingAgenda.isEmpty
+                    : 'Agenda terdekat: ${cleanField(principalUpcoming.first, ['title','judul'], '-')}',
+                principalUpcoming.isEmpty
                     ? 'Agenda terakhir sudah lewat, ketuk untuk melihat'
-                    : '${(upcomingAgenda.first['start_at'] ?? '').toString().split(' ').first} • ${upcomingAgenda.first['location'] ?? ''}',
+                    : [formatDateId(dateOfFields(principalUpcoming.first, agendaDateKeys)), cleanField(principalUpcoming.first, ['location', 'tempat'])].where((e) => e.isNotEmpty).join(' • '),
                 () => _openModule(AcademicModuleType.agenda, 'Agenda Sekolah'),
               ),
               const Divider(height: 18),
@@ -489,9 +470,9 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     const Color(0xFF4F46E5),
                     () => _openModule(
                         AcademicModuleType.agenda, 'Agenda Sekolah'),
-                    badge: upcomingAgenda.isEmpty
+                    badge: principalUpcoming.isEmpty
                         ? null
-                        : '${upcomingAgenda.length}'),
+                        : '${principalUpcoming.length}'),
                 _quickMenuTile(
                     'Bank Soal CBT',
                     Icons.quiz_rounded,
@@ -561,7 +542,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.event_rounded,
-                    value: '${upcomingAgenda.length}',
+                    value: '${principalUpcoming.length}',
                     label: 'Agenda Depan',
                     bg: const Color(0xFFF5F3FF),
                     fg: const Color(0xFF7C3AED),
@@ -574,7 +555,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
           _tSection('Pengumuman & Agenda', Icons.campaign_rounded),
           _tCard(
             _announcements.isEmpty && agendaSorted.isEmpty
-                ? const Text('Belum ada pengumuman atau agenda.',
+                ? const Text('Belum ada pengumuman atau agenda mendatang.',
                     style: TextStyle(
                         fontSize: 11.5, color: AppColors.textSecondary))
                 : Column(
@@ -594,8 +575,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                  (a['title'] ?? a['judul'] ?? 'Pengumuman')
-                                      .toString(),
+                                  cleanField(a, ['title', 'judul'], 'Pengumuman'),
                                   style: const TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w800,
@@ -619,14 +599,17 @@ extension _PrincipalView on _HomeDashboardScreenState {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text((a['title'] ?? '-').toString(),
+                                    Text(cleanField(a, ['title', 'judul'], '-'),
                                         style: const TextStyle(
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w800,
                                             color: AppColors.textPrimary)),
                                     Text(
-                                      '${(a['start_at'] ?? '').toString().split(' ').first} • ${a['location'] ?? ''}'
-                                      '${(DateTime.tryParse((a['start_at'] ?? '').toString())?.isBefore(now) ?? false) ? ' • sudah lewat' : ''}',
+                                      [
+                                        formatDateId(
+                                            dateOfFields(a, agendaDateKeys)),
+                                        cleanField(a, ['location', 'tempat']),
+                                      ].where((e) => e.isNotEmpty).join(' • '),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(

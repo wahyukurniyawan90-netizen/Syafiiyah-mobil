@@ -7,6 +7,7 @@ import '../core/app_theme.dart';
 import '../widgets/genz_premium.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
+import '../core/text_clean.dart';
 import 'api_features_screen.dart' show fmtDateId;
 
 /// Menu OSIS — hanya muncul otomatis untuk siswa pengurus OSIS
@@ -197,8 +198,8 @@ class _OsisScreenState extends State<OsisScreen> {
 
   String _s(Map<String, dynamic> m, List<String> keys, [String fb = '-']) {
     for (final k in keys) {
-      final v = (m[k] ?? '').toString().trim();
-      if (v.isNotEmpty && v != 'null') return v;
+      final v = stripHtmlInline(m[k]);
+      if (v.isNotEmpty) return v;
     }
     return fb;
   }
@@ -972,7 +973,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
 
   String _title(Map<String, dynamic> it) {
     for (final k in ['title', 'name', 'osis_role', 'status', 'date']) {
-      final v = (it[k] ?? '').toString().trim();
+      final v = stripHtmlInline(it[k]);
       if (v.isNotEmpty) return v;
     }
     return widget.module.label;
@@ -990,7 +991,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
       'description',
       'content',
     ]) {
-      final v = (it[k] ?? '').toString().trim();
+      final v = stripHtmlInline(it[k]);
       if (v.isNotEmpty) {
         parts.add(k == 'date' || k == 'published_at'
             ? fmtDateId(v)

@@ -731,3 +731,25 @@ Aturan wajib setiap mengubah tampilan:
   Antigravity, lalu "cek laporan Antigravity" ke Icol.
 - Antigravity tidak menghapus tugas sendiri; hanya Icol sesudah
   terbukti live. Tanpa kredensial di file kotak surat.
+
+## Push otomatis tanpa ketuk manual (2026-12-19)
+- Perintah Sandi: tiap HP TIDAK boleh harus ketuk Notifikasi Dorong dulu.
+  Token FCM wajib terdaftar otomatis saat login, tiap aplikasi dibuka
+  sudah login, saat aplikasi kembali ke depan, dan token refresh.
+  Izin sistem hanya diminta sekali bila belum ditentukan. Kegagalan
+  jaringan dicoba lagi otomatis bertahap. Status Profil wajib hidup
+  mengikuti `FcmService.statusListenable` (aktif tanpa ketuk); ketuk
+  baris push hanya pemeriksaan tambahan, bukan syarat aktif.
+
+## Masuk sidik jari / Face ID (2026-12-19)
+- Perintah Sandi: masuk pakai sidik jari/Face ID bila HP punya,
+  halaman login berubah menyesuaikan jenisnya (ikon+label Sidik
+  Jari saja / Face ID saja / gabungan bila Android hanya lapor
+  strong/weak). Tombol di login HANYA tampil bila sensor terdaftar
+  DAN akun pernah login + mengaktifkan di Profil DAN sesi terkunci
+  akun itu masih tersimpan (bukan logout penuh; logout penuh sesi
+  dicabut, wajib kata sandi dulu). Sesudah login kata sandi pertama
+  tawarkan aktifkan sekali (dialog premium, Nanti Saja tidak
+  ditanya berulang). Gagal biometrik tetap bisa kata sandi.
+  Layar kunci "Masuk dengan kata sandi" mengunci sesi
+  (`ApiClient.lockForBiometricLogin`), bukan logout server.

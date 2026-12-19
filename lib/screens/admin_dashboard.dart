@@ -432,7 +432,7 @@ extension _AdminView on _HomeDashboardScreenState {
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.event_rounded,
-                    value: '${summary['agenda_upcoming'] ?? _agenda.length}',
+                    value: '${summary['agenda_upcoming'] ?? upcomingAgenda(_agenda).length}',
                     label: 'Agenda Depan',
                     bg: const Color(0xFFF5F3FF),
                     fg: const Color(0xFF7C3AED),
@@ -587,10 +587,10 @@ extension _AdminView on _HomeDashboardScreenState {
                 badge: 'PRO'),
           ]),
 
-          _tSection('Pengumuman & Agenda Terakhir', Icons.campaign_rounded),
+          _tSection('Pengumuman & Agenda Mendatang', Icons.campaign_rounded),
           _tCard(
-            _announcements.isEmpty && _agenda.isEmpty
-                ? const Text('Belum ada pengumuman atau agenda.',
+            _announcements.isEmpty && upcomingAgenda(_agenda).isEmpty
+                ? const Text('Belum ada pengumuman atau agenda mendatang.',
                     style: TextStyle(
                         fontSize: 11.5, color: AppColors.textSecondary))
                 : Column(
@@ -603,7 +603,7 @@ extension _AdminView on _HomeDashboardScreenState {
                           const SizedBox(width: 8),
                           Expanded(
                               child: Text(
-                                  (a['title'] ?? 'Pengumuman').toString(),
+                                  cleanField(a, ['title','judul'], 'Pengumuman'),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -612,14 +612,14 @@ extension _AdminView on _HomeDashboardScreenState {
                         ]),
                         const SizedBox(height: 7),
                       ],
-                      for (final a in _agenda.map(_tMap).take(3)) ...[
+                      for (final a in upcomingAgenda(_agenda).take(3)) ...[
                         Row(children: [
                           const Icon(Icons.event_rounded,
                               size: 16, color: AppColors.emeraldMain),
                           const SizedBox(width: 8),
                           Expanded(
                               child: Text(
-                                  '${a['title'] ?? '-'} • ${(a['start_at'] ?? '').toString().split(' ').first}',
+                                  [cleanField(a, ['title','judul'], '-'), formatDateId(dateOfFields(a, agendaDateKeys))].where((e) => e.isNotEmpty).join(' • '),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(

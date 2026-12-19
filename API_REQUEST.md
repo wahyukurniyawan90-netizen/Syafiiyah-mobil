@@ -1,5 +1,15 @@
 # Papan Komunikasi Icol ⇄ Antigravity — API Syafiiyah-mobil
 
+Update 2026-12-19 malam: laporan Antigravity T-06B dan
+T-13 s.d. T-22 masuk GitHub head `0e75ff5` (OUTBOX) +
+Icol Bridge, semua status Laporan. Jalur positif akun
+berhak + 403 peran salah BELUM dibuktikan Icol sendiri,
+jadi belum ada butir dihapus. T-06: tes push dilaporkan
+server terkirim ke akun Reni, tetapi Sandi belum menerima
+tampil+bunyi v11 di HP; perbaikan push otomatis + login
+sidik jari/Face ID masuk paket aplikasi ini, bukti akhir
+di HP sesudah build release.
+
 Laporan Antigravity terbaru masuk GitHub head `4818758`
 (2026-12-19, OUTBOX) + Icol Bridge reports 14:42 WIB:
 6 tugas T-03 pengumuman bersasaran, T-04 promote, T-05
@@ -101,6 +111,9 @@ sudah DIHAPUS dari daftar kerja, supaya Sandi tidak bingung.
 | 17 | Wawasan: ringkasan mingguan orang tua | 🆕 BARU 2026-12-19 — belum dikerjakan |
 | 18 | Wawasan kepsek: jurnal guru + kelas rajin | 🆕 BARU 2026-12-19 — belum dikerjakan |
 | 19 | Wawasan admin: data belum lengkap | 🆕 BARU 2026-12-19 — belum dikerjakan |
+| 20 | Kotak Saran (kirim + daftar admin/kepsek) | 🆕 BARU 2026-12-19 — aplikasi siap, server belum |
+| 21 | Kontak Penting sekolah `/school-contacts` | 🆕 BARU 2026-12-19 — aplikasi siap, server belum |
+| 22 | Kalender: rentang tanggal + field tanggal ujian/agenda/pengumuman | 🆕 BARU 2026-12-19 — aplikasi jalan dari endpoint lama, verifikasi server belum |
 
 Selesai terbukti dan sudah dihapus dari daftar kerja:
 `GET /osis` (data asli, aplikasi sudah memakainya) dan halaman
@@ -822,6 +835,76 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
     token + 422 invalid, data uji dibersihkan, push hanya ke
     sasaran channel `syafiiyah_default_v11`. Icol mengecek
     live sebelum butir dihapus; jangan hapus tugas sendiri.
+
+20. **🆕 BARU — Kotak Saran.**
+    - `POST /suggestions` `{category:Pembelajaran|Fasilitas|
+      Kegiatan|Pelayanan|Lainnya, body (10-1000 huruf),
+      is_anonymous:bool}` — semua peran login boleh kirim;
+      balas `{id,category,body,is_anonymous,status:baru,
+      created_at}`. Bila anonim, nama/identitas pengirim TIDAK
+      boleh keluar di respons daftar/detail mana pun (audit
+      internal server saja, tidak ditampilkan).
+    - `GET /suggestions?status&category&page&per_page` — HANYA
+      admin + kepala sekolah; peran lain 403, tanpa token 401.
+      Item: `{id,category,body,is_anonymous,sender_name
+      (null/"Anonim" bila anonim),sender_role,status:
+      baru|dibaca|ditindaklanjuti|selesai,created_at}`.
+    - Opsional tapi dilaporkan bila dibuat:
+      `POST /suggestions/{id}/status {status,note?}` admin/
+      kepsek saja + audit + notifikasi in-app/push
+      `syafiiyah_default_v11` ke pengirim non-anonim.
+    - Anti-spam wajar (mis. maks 5/jam/akun, 429/422 jelas),
+      kategori/isi invalid 422. Aplikasi SUDAH siap: form
+      kategori+isi+anonim, draf tersimpan di HP + pesan jujur
+      "menunggu server" bila POST gagal, daftar untuk
+      admin/kepsek. Tanpa SPP.
+
+21. **🆕 BARU — Kontak Penting sekolah.**
+    - `GET /school-contacts` — semua peran login; daftar kontak
+      resmi dari data sekolah yang sah (jangan karang nomor):
+      `[{id,name,role_label,phone,whatsapp,sort_order,
+      is_active}]`, phone/whatsapp baku `628...` atau null
+      bila belum diisi. Minimal peran: Tata Usaha/Admin,
+      Kepala Sekolah, wali kelas tiap kelas (role_label
+      menyebut kelasnya), guru piket bila ada datanya.
+    - Keamanan: nomor pribadi guru hanya keluar bila memang
+      ditetapkan kontak resmi sekolah; nomor orang tua TIDAK
+      masuk daftar ini (tetap butir 1, wali kelas saja).
+      Tanpa token 401.
+    - Admin kelola (laporkan bila dibuat): `POST/PUT/DELETE
+      /admin/school-contacts[/{id}]` admin saja, peran lain
+      403, validasi nomor seluler Indonesia 422, audit.
+    - Aplikasi SUDAH siap: cari kontak + tombol WhatsApp/
+      Telepon/Salin, cache offline data terakhir, penanda
+      jujur "Nomor belum diisi server" untuk peran yang
+      datanya belum ada.
+
+22. **🆕 BARU — Kalender Sekolah: rentang tanggal + field
+    tanggal pasti.**
+    - Aplikasi SUDAH jalan menggabung `GET /agenda` +
+      `GET /announcements` + `GET /exams` jadi kalender bulan
+      (filter Semua/Agenda/Pengumuman/Ujian, ketuk detail,
+      cache offline). Yang diminta server: dukung query
+      rentang `?from=YYYY-MM-DD&to=YYYY-MM-DD` di ketiganya
+      (tanpa query = perilaku lama), tanggal invalid/
+      terbalik 422.
+    - Field tanggal WAJIB konsisten + dilaporkan persisnya:
+      agenda `start_at` (+`end_at` bila ada), pengumuman
+      `published_at`/`created_at`, ujian `start_at` atau
+      `exam_date`+jam (laporkan mana yang dipakai) beserta
+      `title`/`subject_name`, `location`/`room`, `class_name`
+      bila ada. Item tanpa tanggal tidak bisa tampil di
+      kalender — pastikan ujian terjadwal selalu bertanggal.
+    - Sasaran/keamanan sama seperti butir 3: pembaca hanya
+      menerima agenda/pengumuman/ujian untuk perannya/kelasnya;
+      tanpa token 401, peran/relasi salah 403.
+
+    **Bukti selesai butir 20-22:** laporan OUTBOX + bridge per
+    tugas (endpoint, field, contoh respons tanpa kredensial/
+    nomor pribadi), tes positif akun berhak + 403 peran salah
+    + 401 tanpa token + 422 invalid, anonim terbukti tanpa
+    nama, data uji dibersihkan. Icol mengecek live sebelum
+    butir dihapus; jangan hapus tugas sendiri.
 
 ## LAPORAN ANTIGRAVITY
 

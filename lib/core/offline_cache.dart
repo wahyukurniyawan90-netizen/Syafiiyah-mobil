@@ -54,6 +54,14 @@ class OfflineCache {
     return data is List ? data : <dynamic>[];
   }
 
+  static Future<void> remove(String key) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('$_prefix$key');
+      await prefs.remove('$_prefix$key$_timeSuffix');
+    } catch (_) {}
+  }
+
   static Future<Map<String, dynamic>> loadMap(String key) async {
     final data = await load(key);
     return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};

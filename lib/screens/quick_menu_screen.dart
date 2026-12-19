@@ -6,7 +6,10 @@ import 'academic_module_screen.dart';
 import 'api_features_screen.dart';
 import 'documents_screen.dart';
 import 'homeroom_parent_contacts_screen.dart';
+import 'important_contacts_screen.dart';
 import 'insights_screen.dart';
+import 'school_calendar_screen.dart';
+import 'suggestion_box_screen.dart';
 import 'learning_report_screen.dart';
 import 'notifications_screen.dart';
 import 'osis_screen.dart';
@@ -40,6 +43,12 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
     final all = <_Item>[
       const _Item(Icons.insights_rounded, 'Pusat Wawasan',
           'tugas, target, lencana, rekap per peran', InsightsScreen()),
+      const _Item(Icons.calendar_month_rounded, 'Kalender Sekolah',
+          'kalender agenda pengumuman ujian', SchoolCalendarScreen()),
+      const _Item(Icons.markunread_mailbox_rounded, 'Kotak Saran',
+          'saran masukan untuk sekolah', SuggestionBoxScreen()),
+      const _Item(Icons.contact_phone_rounded, 'Kontak Penting',
+          'kontak WA telepon sekolah', ImportantContactsScreen()),
       const _Item(Icons.schedule_rounded, 'Jadwal', 'jadwal pelajaran/mengajar',
           ScheduleScreen()),
       const _Item(Icons.notifications_rounded, 'Notifikasi & Pengumuman',

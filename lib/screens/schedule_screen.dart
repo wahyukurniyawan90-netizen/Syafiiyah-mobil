@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/offline_cache.dart';
+import '../widgets/offline_banner.dart';
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -26,6 +28,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   int _selectedDayId = DateTime.now().weekday;
   bool _loading = true;
+  bool _offline = false;
+  DateTime? _savedAt;
   String? _error;
   List<dynamic> _weekItems = [];
   String? _className;
@@ -52,6 +56,27 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     });
     try {
       final data = await ApiClient.instance.getSchoolSchedule();
+      await OfflineCache.save('school_schedule', data);
+      if (!mounted) return;
+      _apply(data, offline: false, savedAt: null);
+    } catch (e) {
+      final cached = await OfflineCache.loadMap('school_schedule');
+      if (!mounted) return;
+      if (cached.isNotEmpty) {
+        _apply(cached,
+            offline: true,
+            savedAt: await OfflineCache.savedAt('school_schedule'));
+      } else {
+        setState(() {
+          _error = e.toString();
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  void _apply(Map<String, dynamic> data,
+      {required bool offline, DateTime? savedAt}) {
       final studentClass = data['student_class'];
       final rawWeek = data['week_items'];
       final items = <dynamic>[];
@@ -78,9 +103,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       if (items.isEmpty && data['items'] is List) {
         items.addAll(data['items'] as List);
       }
-      if (!mounted) return;
       setState(() {
         _weekItems = items;
+        _offline = offline;
+        _savedAt = savedAt;
         _className = studentClass is Map &&
                 (studentClass['nama_kelas'] ?? '').toString().isNotEmpty
             ? studentClass['nama_kelas'].toString()
@@ -90,13 +116,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 : null);
         _loading = false;
       });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
   }
 
   bool get _isTeacher => ApiClient.instance.currentRole == 'guru';
@@ -220,6 +239,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         children: [
           _header(lessonCount),
           _searchAndFilter(),
+          if (_offline)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+              child: OfflineBanner(savedAt: _savedAt, onRetry: _load),
+            ),
           Expanded(
             child: ResponsiveContent(
               child: RefreshIndicator(

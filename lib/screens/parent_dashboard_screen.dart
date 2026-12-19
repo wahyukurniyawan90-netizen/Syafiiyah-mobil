@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/semangat_motivasi.dart';
+import '../core/text_clean.dart';
 import '../widgets/premium_form.dart';
 import 'homeroom_parent_contacts_screen.dart';
 
@@ -210,8 +211,8 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
   }
 
   String _s(dynamic v, [String fallback = '-']) {
-    final t = (v ?? '').toString().trim();
-    return t.isEmpty || t == 'null' ? fallback : t;
+    final t = stripHtmlInline(v);
+    return t.isEmpty ? fallback : t;
   }
 
   Future<void> _contactHomeroom({required bool whatsapp}) async {
@@ -388,13 +389,13 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                           Icons.assignment_rounded,
                           _tasks,
                           (m) => _row(_s(m['title'] ?? m['judul']),
-                              '${_s(m['subject_name'], '')} • Tenggat ${_s(m['deadline'] ?? m['due_date'])} • ${_s(m['status'], 'belum')}')),
+                              '${_s(m['subject_name'], '')} • Tenggat ${formatDateId(m['deadline'] ?? m['due_date'])} • ${_s(m['status'], 'belum')}')),
                       _section(
                           'Riwayat Kehadiran Anak',
                           Icons.fact_check_rounded,
                           _attendance,
                           (m) => _row(
-                              _s(m['date'] ?? m['tanggal']),
+                              formatDateId(m['date'] ?? m['tanggal'], withTime: false),
                               'Status: ${_s(m['status'] ?? m['keterangan'], '-')}')),
                       _permissionsCard(),
                       _section(

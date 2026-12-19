@@ -2,11 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/biometric_service.dart';
+import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
 import 'main_shell.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    super.key,
+    this.previewBiometricKind,
+    this.previewUsername = '',
+  });
+
+  /// Hanya untuk pratinjau/screenshot: paksa tombol biometrik tampil.
+  final BiometricKind? previewBiometricKind;
+  final String previewUsername;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -20,6 +30,143 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   bool _buttonPressed = false;
   String? _error;
+  BiometricKind _bioKind = BiometricKind.none;
+  String _bioUsername = '';
+  bool _bioBusy = false;
+
+  bool get _showBiometric =>
+      widget.previewBiometricKind != null ||
+      BiometricService.shouldShowLoginButton(
+        kind: _bioKind,
+        enabled: _bioUsername.isNotEmpty,
+        hasLockedSession: ApiClient.instance.isLoggedIn &&
+            ApiClient.instance.biometricLocked,
+      );
+
+  BiometricKind get _shownKind =>
+      widget.previewBiometricKind ?? _bioKind;
+
+  IconData get _bioIcon => _shownKind == BiometricKind.face
+      ? Icons.face_retouching_natural_rounded
+      : Icons.fingerprint_rounded;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBiometric();
+  }
+
+  Future<void> _loadBiometric() async {
+    if (widget.previewBiometricKind != null) return;
+    final kind = await BiometricService.availableKind();
+    var username = await BiometricService.lastEnabledUsername();
+    final current =
+        (ApiClient.instance.currentUser?['username'] ?? '').toString();
+    if (username.isEmpty) username = current;
+    // Tombol hanya untuk akun sesi terkunci yang sama.
+    if (current.isNotEmpty && username != current) username = '';
+    if (username.isNotEmpty &&
+        !await BiometricService.isEnabledFor(username)) {
+      username = '';
+    }
+    if (!mounted) return;
+    setState(() {
+      _bioKind = kind;
+      _bioUsername = username;
+      if (username.isNotEmpty && _usernameCtrl.text.isEmpty) {
+        _usernameCtrl.text = username;
+      }
+    });
+  }
+
+  Future<void> _biometricLogin() async {
+    if (_bioBusy || _loading) return;
+    if (widget.previewBiometricKind != null) return;
+    setState(() {
+      _bioBusy = true;
+      _error = null;
+    });
+    final ok = await BiometricService.authenticate(
+        '${_shownKind.prompt} untuk masuk Syafiiyah Mobile');
+    if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _bioBusy = false;
+        _error =
+            '${_shownKind.label} belum cocok. Coba lagi, atau masuk dengan kata sandi di atas.';
+      });
+      return;
+    }
+    try {
+      await ApiClient.instance.fetchMe();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401) {
+        setState(() {
+          _bioBusy = false;
+          _bioUsername = '';
+          _error =
+              'Sesi sudah berakhir. Masuk dengan kata sandi dulu, lalu aktifkan lagi ${_shownKind.label} bila mau.';
+        });
+        return;
+      }
+    } catch (_) {
+      // Offline: sesi tersimpan tetap dipakai.
+    }
+    await ApiClient.instance.unlockBiometric();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const MainShell()),
+    );
+  }
+
+  /// Tawarkan aktifkan biometrik sekali sesudah login kata sandi.
+  Future<void> _offerBiometric(String username) async {
+    if (username.isEmpty || widget.previewBiometricKind != null) return;
+    final kind = await BiometricService.availableKind();
+    if (kind == BiometricKind.none) return;
+    if (await BiometricService.isEnabledFor(username)) {
+      await BiometricService.setEnabledFor(username, true);
+      return;
+    }
+    if (await BiometricService.wasOffered(username)) return;
+    await BiometricService.markOffered(username);
+    if (!mounted) return;
+    final icon = kind == BiometricKind.face
+        ? Icons.face_retouching_natural_rounded
+        : Icons.fingerprint_rounded;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => PremiumDialog(
+        icon: icon,
+        title: 'Masuk Pakai ${kind.label}?',
+        subtitle:
+            'HP ini punya ${kind.label}. Aktifkan agar lain kali masuk tanpa ketik kata sandi. Kata sandi tetap bisa dipakai.',
+        primaryLabel: 'Aktifkan ${kind.label}',
+        primaryIcon: icon,
+        cancelLabel: 'Nanti Saja',
+        onPrimary: () async {
+          Navigator.pop(ctx);
+          final ok = await BiometricService.authenticate(
+              '${kind.prompt} untuk mengaktifkan masuk ${kind.label}');
+          if (ok) {
+            await BiometricService.setEnabledFor(username, true);
+          }
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(ok
+                ? '${kind.label} aktif. Aplikasi dibuka lagi tinggal ${kind.label}.'
+                : '${kind.label} belum cocok, belum diaktifkan. Bisa diaktifkan di Profil.'),
+          ));
+        },
+        child: Text(
+          'Hanya akun @$username di HP ini. Bisa dimatikan kapan saja di Profil > Akun & Keamanan.',
+          style: const TextStyle(
+              fontSize: 12.5, color: AppColors.textSecondary, height: 1.4),
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -39,6 +186,12 @@ class _LoginScreenState extends State<LoginScreen> {
       try {
         await ApiClient.instance.fetchMe();
       } catch (_) {}
+      if (!mounted) return;
+      final username =
+          (ApiClient.instance.currentUser?['username'] ?? _usernameCtrl.text)
+              .toString()
+              .trim();
+      await _offerBiometric(username);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const MainShell()),
@@ -423,6 +576,84 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ),
                                         ),
                                       ),
+                                      if (_showBiometric) ...[
+                                        const SizedBox(height: 14),
+                                        Row(children: [
+                                          Expanded(
+                                              child: Container(
+                                                  height: 1,
+                                                  color: AppColors
+                                                      .emeraldSoft)),
+                                          const Padding(
+                                            padding: EdgeInsets.symmetric(
+                                                horizontal: 10),
+                                            child: Text('atau',
+                                                style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight:
+                                                        FontWeight.w700,
+                                                    color: AppColors
+                                                        .textSecondary)),
+                                          ),
+                                          Expanded(
+                                              child: Container(
+                                                  height: 1,
+                                                  color: AppColors
+                                                      .emeraldSoft)),
+                                        ]),
+                                        const SizedBox(height: 12),
+                                        OutlinedButton.icon(
+                                          onPressed: _bioBusy || _loading
+                                              ? null
+                                              : _biometricLogin,
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor:
+                                                AppColors.emeraldDeep,
+                                            backgroundColor:
+                                                const Color(0xFFFFF8E1),
+                                            side: const BorderSide(
+                                                color: AppColors.goldMain,
+                                                width: 1.4),
+                                            minimumSize:
+                                                const Size(0, 52),
+                                            shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                        16)),
+                                          ),
+                                          icon: _bioBusy
+                                              ? const SizedBox(
+                                                  width: 20,
+                                                  height: 20,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                          strokeWidth: 2.2,
+                                                          color: AppColors
+                                                              .emeraldDeep))
+                                              : Icon(_bioIcon, size: 24),
+                                          label: Text(
+                                            _bioBusy
+                                                ? 'Menunggu ${_shownKind.label}...'
+                                                : 'Masuk dengan ${_shownKind.label}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w900),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'untuk akun @${widget.previewBiometricKind != null ? widget.previewUsername : _bioUsername} di HP ini',
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              color:
+                                                  AppColors.textSecondary),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),

@@ -68,24 +68,7 @@ extension _TeacherView on _HomeDashboardScreenState {
     final requests = (_delegations['requests'] is List)
         ? (_delegations['requests'] as List)
         : const [];
-    final agendaSorted = [..._agenda.map(_tMap)]..sort((a, b) {
-        final now = DateTime.now();
-        DateTime? parse(Map<String, dynamic> m) =>
-            DateTime.tryParse((m['start_at'] ?? '').toString());
-        final da = parse(a);
-        final db = parse(b);
-        final aPast = da != null && da.isBefore(now);
-        final bPast = db != null && db.isBefore(now);
-        if (aPast != bPast) return aPast ? 1 : -1;
-        // Mendatang: terdekat dulu. Sudah lewat: terbaru dulu.
-        return aPast
-            ? (b['start_at'] ?? '')
-                .toString()
-                .compareTo((a['start_at'] ?? '').toString())
-            : (a['start_at'] ?? '')
-                .toString()
-                .compareTo((b['start_at'] ?? '').toString());
-      });
+    final agendaSorted = upcomingAgenda(_agenda);
 
     return ResponsiveContent(
       child: ListView(
@@ -532,7 +515,7 @@ extension _TeacherView on _HomeDashboardScreenState {
           _tSection('Pengumuman & Agenda', Icons.campaign_rounded),
           _tCard(
             _announcements.isEmpty && agendaSorted.isEmpty
-                ? const Text('Belum ada pengumuman atau agenda.',
+                ? const Text('Belum ada pengumuman atau agenda mendatang.',
                     style: TextStyle(
                         fontSize: 11.5, color: AppColors.textSecondary))
                 : Column(
@@ -555,17 +538,15 @@ extension _TeacherView on _HomeDashboardScreenState {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                      (a['title'] ?? a['judul'] ?? 'Pengumuman')
-                                          .toString(),
+                                      cleanField(a, ['title', 'judul'], 'Pengumuman'),
                                       style: const TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w800,
                                           color: AppColors.textPrimary)),
-                                  if ((a['body'] ?? a['isi'] ?? '')
-                                      .toString()
+                                  if (cleanField(a, ['body', 'isi', 'excerpt'])
                                       .isNotEmpty)
                                     Text(
-                                      (a['body'] ?? a['isi']).toString(),
+                                      cleanField(a, ['body', 'isi', 'excerpt']),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -590,14 +571,17 @@ extension _TeacherView on _HomeDashboardScreenState {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text((a['title'] ?? '-').toString(),
+                                  Text(cleanField(a, ['title', 'judul'], '-'),
                                       style: const TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w800,
                                           color: AppColors.textPrimary)),
                                   Text(
-                                    '${(a['start_at'] ?? '').toString().split(' ').first} • ${a['location'] ?? ''}'
-                                    '${(DateTime.tryParse((a['start_at'] ?? '').toString())?.isBefore(DateTime.now()) ?? false) ? ' • sudah lewat' : ''}',
+                                    [
+                                      formatDateId(dateOfFields(
+                                          a, agendaDateKeys)),
+                                      cleanField(a, ['location', 'tempat']),
+                                    ].where((e) => e.isNotEmpty).join(' • '),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(

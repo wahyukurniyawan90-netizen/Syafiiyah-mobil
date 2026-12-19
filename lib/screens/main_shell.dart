@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/fcm_service.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
@@ -23,7 +24,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   final _visited = <int>{0};
   int _index = 0;
 
@@ -35,7 +36,24 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Push terdaftar otomatis tiap aplikasi dibuka sesudah login.
+    FcmService.start();
     _checkUpdateSilently();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Kembali ke depan: segarkan token bila berubah/gagal kemarin.
+      FcmService.start();
+    }
   }
 
   Future<void> _checkUpdateSilently() async {

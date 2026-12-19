@@ -1373,7 +1373,7 @@ extension _StudentView on _HomeDashboardScreenState {
               ? 'Berita'
               : 'Pengumuman'
         },
-      for (final raw in _agenda) {..._asMap(raw), '_kind': 'Agenda'},
+      for (final raw in upcomingAgenda(_agenda)) {...raw, '_kind': 'Agenda'},
     ];
     final now = DateTime.now();
     combined.sort((a, b) {
@@ -1456,7 +1456,7 @@ extension _StudentView on _HomeDashboardScreenState {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              (latest[i]['title'] ?? 'Informasi').toString(),
+                              cleanField(latest[i], ['title','judul'], 'Informasi'),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -1492,7 +1492,7 @@ extension _StudentView on _HomeDashboardScreenState {
                                     ])!
                                         .isBefore(DateTime(
                                             now.year, now.month, now.day)))
-                                  'sudah lewat',
+                                  '',
                                 if (_itemDate(latest[i], [
                                       'published_at',
                                       'start_at',
@@ -1506,10 +1506,9 @@ extension _StudentView on _HomeDashboardScreenState {
                                       'created_at',
                                     ])!,
                                   ),
-                                if ((latest[i]['location'] ?? '')
-                                    .toString()
+                                if (cleanField(latest[i], ['location'])
                                     .isNotEmpty)
-                                  latest[i]['location'].toString(),
+                                  cleanField(latest[i], ['location']),
                               ].join(' • '),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,

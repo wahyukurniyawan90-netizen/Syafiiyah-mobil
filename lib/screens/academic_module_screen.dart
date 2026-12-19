@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/text_clean.dart';
 import 'api_features_screen.dart' show fmtDateId;
 import 'cbt_webview_screen.dart';
 import 'kbm_delegation_screen.dart';
@@ -438,16 +439,11 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     final item =
         raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
 
-    final title = (item['title'] ??
-            item['teacher_name'] ??
-            item['nama_guru'] ??
-            item['judul_materi'] ??
-            item['nama_mapel'] ??
-            item['subject_name'] ??
-            item['materi'] ??
-            item['tanggal'] ??
-            'Item')
-        .toString();
+    final title = cleanField(
+        item,
+        ['title', 'teacher_name', 'nama_guru', 'judul_materi', 'nama_mapel',
+         'subject_name', 'materi'],
+        'Item');
 
     final subtitleParts = <String>[];
     for (final k in [
@@ -462,10 +458,11 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       'start_at',
       'tanggal'
     ]) {
-      final v = item[k]?.toString();
-      if (v != null && v.isNotEmpty && v != title) {
-        subtitleParts.add(v);
+      var v = stripHtmlInline(item[k]);
+      if (k == 'start_at' || k == 'tanggal' || k == 'tgl_mulai') {
+        v = formatDateId(item[k]);
       }
+      if (v.isNotEmpty && v != title) subtitleParts.add(v);
     }
 
     final badge = (item['predikat'] ??
@@ -539,10 +536,11 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     ),
                   ),
                 ],
-                if (widget.type == AcademicModuleType.tasks) ...[
-                  if ((item['description'] ?? '').toString().isNotEmpty) ...[
+                if (widget.type == AcademicModuleType.tasks ||
+                    widget.type == AcademicModuleType.agenda) ...[
+                  if (stripHtmlInline(item['description'] ?? item['body'] ?? item['isi']).isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(item['description'].toString(),
+                    Text(stripHtml(item['description'] ?? item['body'] ?? item['isi']),
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -566,7 +564,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   ],
                   if ((item['teacher_note'] ?? '').toString().isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text('Catatan guru: ${item['teacher_note']}',
+                    Text('Catatan guru: ${stripHtmlInline(item['teacher_note'])}',
                         style: const TextStyle(
                             fontSize: 11, color: AppColors.textSecondary)),
                   ],

@@ -26,7 +26,10 @@ import 'parent_dashboard_screen.dart';
 import 'ppl_screen.dart';
 import 'qr_attendance_screen.dart';
 import 'homeroom_parent_contacts_screen.dart';
+import 'important_contacts_screen.dart';
 import 'insights_screen.dart';
+import 'school_calendar_screen.dart';
+import 'suggestion_box_screen.dart';
 import 'quick_menu_screen.dart';
 import 'role_api_screen.dart';
 import 'schedule_screen.dart';
@@ -49,6 +52,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _versionLabel = 'v2.5.0';
   bool _uploadingPhoto = false;
   bool _biometricOn = false;
+  BiometricKind _bioKind = BiometricKind.both;
   bool _reminderOn = true;
   bool _soundOn = true;
   int _minutesBefore = 15;
@@ -64,6 +68,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
     _loadSettings();
     _refreshMe();
+    // Status push aktif otomatis tanpa ketuk manual.
+    FcmService.start();
   }
 
   Future<void> _refreshMe() async {
@@ -155,12 +161,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _loadSettings() async {
     final bio = await BiometricService.isEnabledFor(_username);
+    final kind = await BiometricService.availableKind();
     final rem = await ReminderService.isEnabled();
     final sound = await ReminderService.soundEnabled();
     final minutes = await ReminderService.minutesBefore();
     if (!mounted) return;
     setState(() {
       _biometricOn = bio;
+      if (kind != BiometricKind.none) _bioKind = kind;
       _reminderOn = rem;
       _soundOn = sound;
       _minutesBefore = minutes;
@@ -176,7 +184,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!value) {
       await BiometricService.setEnabledFor(_username, false);
       if (mounted) setState(() => _biometricOn = false);
-      _snack('Kunci sidik jari dimatikan');
+      _snack('Masuk ${_bioKind.label} dimatikan');
       return;
     }
     if (kIsWeb) {
@@ -189,15 +197,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
     final ok = await BiometricService.authenticate(
-        'Tempelkan sidik jari untuk mengaktifkan kunci aplikasi');
+        '${_bioKind.prompt} untuk mengaktifkan masuk ${_bioKind.label}');
     if (!ok) {
-      _snack('Sidik jari belum cocok, kunci belum diaktifkan');
+      _snack('${_bioKind.label} belum cocok, belum diaktifkan');
       return;
     }
     await BiometricService.setEnabledFor(_username, true);
     if (mounted) setState(() => _biometricOn = true);
     _snack(
-        'Kunci sidik jari aktif. Aplikasi dibuka lagi akan minta sidik jari.');
+        'Masuk ${_bioKind.label} aktif. Aplikasi dibuka lagi tinggal ${_bioKind.label}.');
   }
 
   Future<void> _testSound() async {
@@ -648,6 +656,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _tile(Icons.insights_rounded, 'Pusat Wawasan',
                     'tugas, target, lencana & rekap peranmu',
                     () => _open(const InsightsScreen())),
+                _tile(Icons.calendar_month_rounded, 'Kalender Sekolah',
+                    'agenda, pengumuman & ujian sebulan',
+                    () => _open(const SchoolCalendarScreen())),
+                _tile(Icons.markunread_mailbox_rounded, 'Kotak Saran',
+                    'sampaikan saran untuk sekolah',
+                    () => _open(const SuggestionBoxScreen())),
+                _tile(Icons.contact_phone_rounded, 'Kontak Penting',
+                    'WA & telepon kontak sekolah',
+                    () => _open(const ImportantContactsScreen())),
                 _tile(Icons.search_rounded, 'Cari Menu Cepat',
                     'ketik nama menu, langsung terbuka',
                     () => _open(const QuickMenuScreen())),
@@ -927,14 +944,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           () => _open(const NotificationsScreen())),
                       _tile(Icons.devices_rounded, 'Perangkat Terdaftar',
                           'HP terhubung untuk notifikasi dorong', _showDevices),
-                      _tile(
-                          Icons.cloud_done_rounded,
-                          'Notifikasi Dorong (Push)',
-                          FcmService.status, () async {
-                        await FcmService.start();
-                        if (mounted) setState(() {});
-                        _snack('Push: ${FcmService.status}');
-                      }),
+                      ValueListenableBuilder<String>(
+                        valueListenable: FcmService.statusListenable,
+                        builder: (context, status, _) => _tile(
+                            Icons.cloud_done_rounded,
+                            'Notifikasi Dorong (Push)',
+                            status, () async {
+                          await FcmService.start();
+                          _snack('Push: ${FcmService.status}');
+                        }),
+                      ),
                     ]),
                     Padding(
                       padding: const EdgeInsets.only(top: 7),
@@ -970,8 +989,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Text(
                         'Catatan: pengingat di atas dibuat HP sendiri dari jadwal '
                         'asli (tetap bunyi walau internet mati). Notifikasi dorong '
-                        'dari server sekolah masuk lewat Firebase (push); ketuk '
-                        'Notifikasi Dorong di atas untuk memeriksa status HP ini.',
+                        'dari server sekolah masuk lewat Firebase (push) dan '
+                        'terdaftar otomatis saat login/aplikasi dibuka.',
                         style: TextStyle(
                             fontSize: 10.4, color: AppColors.textSecondary),
                       ),
@@ -982,9 +1001,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'Akun & Keamanan',
                   _group([
                     _switchTile(
-                      Icons.fingerprint_rounded,
-                      'Login Sidik Jari / Face ID',
-                      'kunci aplikasi, buka pakai sidik jari/wajah',
+                      _bioKind == BiometricKind.face
+                          ? Icons.face_retouching_natural_rounded
+                          : Icons.fingerprint_rounded,
+                      'Login ${_bioKind.label}',
+                      'masuk tanpa kata sandi pakai ${_bioKind.label} HP ini',
                       _biometricOn,
                       _toggleBiometric,
                     ),

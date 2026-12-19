@@ -46,12 +46,15 @@ class ApiClient {
   static const _kRefreshToken = 'smk_refresh_token';
   static const _kUserJson = 'smk_user_json';
   static const _kDeviceId = 'smk_device_id';
+  static const _kBiometricLocked = 'smk_biometric_locked';
 
   String? _accessToken;
   String? _refreshToken;
   Map<String, dynamic>? _cachedUser;
   Future<bool>? _refreshing;
   int _session = 0;
+  bool _biometricLocked = false;
+  bool get biometricLocked => _biometricLocked;
 
   Map<String, dynamic>? get currentUser => _cachedUser;
   String get currentRole {
@@ -67,6 +70,13 @@ class ApiClient {
   }
 
   bool get isParent => currentRole == 'orang_tua';
+
+  /// Admin atau kepala sekolah (school_role kepala_sekolah pada
+  /// akun guru, atau role kepala_sekolah langsung dari server).
+  bool get isAdminOrPrincipal =>
+      currentRole == 'admin' ||
+      currentRole == 'kepala_sekolah' ||
+      (_cachedUser?['school_role'] ?? '').toString() == 'kepala_sekolah';
 
   /// Data orang tua: siswa tidak boleh edit/hapus; orang tua hanya
   /// usul; wali kelas kelasnya + admin yang isi/edit langsung.
@@ -88,6 +98,7 @@ class ApiClient {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
+    _biometricLocked = prefs.getBool(_kBiometricLocked) ?? false;
     try {
       final saved = await _vault.invokeMethod<String>('read');
       if (saved != null) {
@@ -159,6 +170,8 @@ class ApiClient {
     _accessToken = accessToken;
     _refreshToken = refreshToken;
     final prefs = await SharedPreferences.getInstance();
+    _biometricLocked = false;
+    await prefs.remove(_kBiometricLocked);
 
     if (user != null) {
       _cachedUser = user;
@@ -177,6 +190,23 @@ class ApiClient {
     await prefs.remove(_kAccessToken);
     await prefs.remove(_kRefreshToken);
     await prefs.remove(_kUserJson);
+    _biometricLocked = false;
+    await prefs.remove(_kBiometricLocked);
+  }
+
+  /// Kunci sesi yang masih tersimpan: halaman login tampil dengan
+  /// tombol sidik jari/Face ID, kata sandi tetap bisa dipakai.
+  /// Ini bukan logout penuh (sesi tidak dicabut di server).
+  Future<void> lockForBiometricLogin() async {
+    _biometricLocked = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kBiometricLocked, true);
+  }
+
+  Future<void> unlockBiometric() async {
+    _biometricLocked = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kBiometricLocked);
   }
 
   Map<String, String> _headers({bool auth = true}) {
@@ -384,6 +414,7 @@ class ApiClient {
       // Always clear local session even if offline
     } finally {
       await clearSession();
+      FcmService.resetForLogout();
     }
   }
 
@@ -438,6 +469,39 @@ class ApiClient {
   Future<List<dynamic>> getExams() async {
     final data = await _request('GET', '/exams');
     return data is List ? data : [];
+  }
+
+  /// Kotak Saran (API_REQUEST butir 20, menunggu server):
+  /// POST /suggestions {category, body, is_anonymous}.
+  Future<dynamic> createSuggestion({
+    required String category,
+    required String body,
+    required bool isAnonymous,
+  }) async {
+    return _request('POST', '/suggestions', body: {
+      'category': category,
+      'body': body.trim(),
+      'is_anonymous': isAnonymous,
+    });
+  }
+
+  /// Daftar saran untuk admin/kepala sekolah saja (butir 20).
+  Future<List<dynamic>> getSuggestions() async {
+    final data = await _request('GET', '/suggestions');
+    if (data is List) return data;
+    if (data is Map && data['data'] is List) return data['data'] as List;
+    if (data is Map && data['items'] is List) return data['items'] as List;
+    return [];
+  }
+
+  /// Kontak penting sekolah (API_REQUEST butir 21, menunggu server):
+  /// GET /school-contacts -> [{name, role_label, phone, whatsapp}].
+  Future<List<dynamic>> getSchoolContacts() async {
+    final data = await _request('GET', '/school-contacts');
+    if (data is List) return data;
+    if (data is Map && data['data'] is List) return data['data'] as List;
+    if (data is Map && data['items'] is List) return data['items'] as List;
+    return [];
   }
 
   Future<Map<String, dynamic>> getStudentDigitalCard() async {

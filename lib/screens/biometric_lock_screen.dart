@@ -18,11 +18,22 @@ class BiometricLockScreen extends StatefulWidget {
 class _BiometricLockScreenState extends State<BiometricLockScreen> {
   bool _busy = false;
   String? _message;
+  BiometricKind _kind = BiometricKind.both;
+
+  IconData get _icon => _kind == BiometricKind.face
+      ? Icons.face_retouching_natural_rounded
+      : Icons.fingerprint_rounded;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final kind = await BiometricService.availableKind();
+      if (mounted && kind != BiometricKind.none) {
+        setState(() => _kind = kind);
+      }
+      await _unlock();
+    });
   }
 
   Future<void> _unlock() async {
@@ -32,7 +43,7 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
       _message = null;
     });
     final ok = await BiometricService.authenticate(
-        'Tempelkan sidik jari atau hadapkan wajah untuk membuka Syafiiyah Mobile');
+        '${_kind.prompt} untuk membuka Syafiiyah Mobile');
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
@@ -41,12 +52,14 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
       );
     } else {
       setState(() => _message =
-          'Sidik jari/wajah belum cocok. Coba lagi, atau masuk dengan kata sandi.');
+          '${_kind.label} belum cocok. Coba lagi, atau masuk dengan kata sandi.');
     }
   }
 
   Future<void> _loginWithPassword() async {
-    await ApiClient.instance.logout();
+    // Bukan logout penuh: sesi dikunci, halaman login tetap
+    // menawarkan tombol biometrik + kata sandi.
+    await ApiClient.instance.lockForBiometricLogin();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -82,8 +95,7 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
                       color: Colors.white.withValues(alpha: 0.12),
                       border: Border.all(color: AppColors.goldMain, width: 2),
                     ),
-                    child: const Icon(Icons.fingerprint_rounded,
-                        size: 46, color: AppColors.goldLight),
+                    child: Icon(_icon, size: 46, color: AppColors.goldLight),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -96,8 +108,8 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Aplikasi terkunci. Buka dengan sidik jari atau Face ID.',
+                  Text(
+                    'Aplikasi terkunci. Buka dengan ${_kind.label}.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white70, fontSize: 12),
                   ),
@@ -122,11 +134,11 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
                             borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: _busy ? null : _unlock,
-                      icon: const Icon(Icons.fingerprint_rounded),
+                      icon: Icon(_icon),
                       label: Text(
                         _busy
-                            ? 'Menunggu sidik jari...'
-                            : 'Buka dengan Sidik Jari / Face ID',
+                            ? 'Menunggu ${_kind.label}...'
+                            : 'Buka dengan ${_kind.label}',
                         style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),
