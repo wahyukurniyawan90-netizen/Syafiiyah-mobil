@@ -86,5 +86,94 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Catatan/kekurangan yang diketahui:
   - Kartu pelajar web (`studentcard`) sudah CR80 emerald-gold + QR verifikasi; penyelarasan detail v12 + ekspor PNG `1011x638` dan bukti screenshot berdampingan web vs Android (sertifikat + kartu depan/belakang + validasi) akan dilanjutkan setelah 1 sertifikat uji diterbitkan untuk perbandingan visual bersama Icol.
 
-### Catatan Tugas Lain Berstatus `BARU` (T-03, T-04, T-05, T-06, T-07, T-09)
-- Seluruh rute untuk T-03 s/d T-07 dan T-09 sudah aktif di server (termasuk seragamisasi channel FCM `syafiiyah_default_v11` di `Mobile_fcm.php` & `Api_mobile_admin_v1.php`). Status di `ANTIGRAVITY_INBOX.md` dibiarkan `BARU` sampai jalur positif & `403` selesai dibuktikan bersama Icol memakai akun uji (`admin`, `nur676`, `melli`, `ortu_uji`, `1234567`, `ameli`, `Fahri`).
+### Laporan T-03 · Butir 3 — Pengumuman/agenda bersasaran + Berita
+- Tanggal: 2026-12-19 14:42 WIB
+- Yang dibuat/diubah:
+  - `application/controllers/Api_mobile_roles_v1.php`: `POST /admin/announcements` menerima `category: pengumuman|berita` (validasi `422`), `audience: semua|guru|siswa|orang_tua|kelas` (`kelas` wajib `class_id` valid `422`), push FCM channel `syafiiyah_default_v11` hanya ke sasaran, membalas `category`, `audience`, `class_id`, `class_name`, `notification_sent`, `notification_devices`. `POST /admin/agenda` menerima `audience` + `class_id` (validasi `422`) + push FCM channel `syafiiyah_default_v11` hanya ke sasaran.
+  - `application/controllers/Api_mobile_admin_v1.php`: `GET /admin/announcements` memuat `pengumuman` + `berita` (opsional `?category=`) dengan `category`, `audience`, `class_id`, `class_name`; `GET /admin/agenda` memperbaiki kolom `start_date/end_date` → `start_at/end_at` dan mengeluarkan `audience`, `class_id`, `class_name`.
+  - `application/controllers/Api_mobile_v1.php` & `Api_mobile_parent_v1.php`: `GET /announcements`, `GET /agenda`, dan `GET /parent/announcements` memfilter ketat sesuai peran & kelas pembaca (bukan sasaran tidak menerima).
+- Contoh respons JSON (tanpa kredensial):
+  - `POST /admin/announcements` (`audience: kelas, class_id: 1, category: berita`): `{"success":true,"message":"Berita dibuat","data":{"id":22,"title":"[UJI] Berita Kelas TKJ XII","category":"berita","audience":"kelas","class_id":1,"class_name":"TKJ XII","notification_sent":false,"notification_devices":0}}`
+  - `GET /admin/announcements`: `{"id":23,"title":"[UJI] Info Khusus Siswa","category":"pengumuman","audience":"siswa","class_id":null,"class_name":null,"status":"published"}`
+- Bukti tes:
+  - Tanpa token: `HTTP 401`; non-admin (`guru`): `HTTP 403`; `audience=kelas` tanpa `class_id`: `HTTP 422`.
+  - `POST orang_tua` (`201`): tampil di `admin` & `ortu_uji`, **TIDAK tampil** di `Fahri` (siswa) & `reni551` (guru).
+  - `POST siswa` (`201`): tampil di `admin` & `Fahri`, **TIDAK tampil** di `ortu_uji` & `reni551`.
+  - `POST berita kelas=1` (`201`): tampil di `admin` & `ortu_uji` (anak TKJ XII), **TIDAK tampil** di `reni551` (wali TKJ XI).
+  - `POST /admin/agenda` (`audience: orang_tua`, `201`) & `GET /admin/agenda` (`200`): `GET /agenda` tampil di `ortu_uji`, **TIDAK tampil** di `Fahri`. Semua data uji dihapus kembali sesudah tes.
+- Akun uji peran: `admin`, `reni551` (guru wali TKJ XI), `Fahri` (siswa), `ortu_uji` (orang tua anak TKJ XII).
+- Catatan/kekurangan yang diketahui: Siap diverifikasi live oleh Icol (laporan juga sudah dikirim via `/icol-bridge/reports`).
+
+### Laporan T-04 · Butir 4 — Kenaikan kelas (`POST /admin/classes/promote`)
+- Tanggal: 2026-12-19 14:42 WIB
+- Yang dibuat/diubah:
+  - Verifikasi live `Api_mobile_admin_v1::classes_promote` (`POST /api/mobile/v1/admin/classes/promote`): khusus admin, transaksi DB, audit log `admin_classes_promoted`, dukungan `dry_run: true`.
+- Contoh respons JSON (tanpa kredensial):
+  - `{"success":true,"message":"Pratinjau kenaikan kelas (dry_run, tidak ada data diubah)","data":{"dry_run":true,"from_class_id":3,"from_class_name":"TKJ X","to_class_id":2,"to_class_name":"TKJ XI","academic_year":"2026/2027","affected_count":12,"students":[...]}}`
+- Bukti tes:
+  - Tanpa token: `HTTP 401`; non-admin (`reni551`): `HTTP 403`; `from_class_id == to_class_id`: `HTTP 422`; admin `dry_run: true` (`TKJ X → TKJ XI`): `HTTP 200`, `affected_count: 12`, data DB tetap utuh.
+- Akun uji peran: `admin`, `reni551` (uji 403).
+- Catatan/kekurangan yang diketahui: Siap diverifikasi live oleh Icol (juga dikirim via `/icol-bridge/reports`).
+
+### Laporan T-05 · Butir 5 — Impor akun CSV (`POST /admin/users/import`)
+- Tanggal: 2026-12-19 14:42 WIB
+- Yang dibuat/diubah:
+  - `application/controllers/Api_mobile_admin_v1.php::users_import`: batas maksimum dinaikkan menjadi **500 baris**, mendukung payload `rows` (array objek) **maupun** `csv` (string CSV mentah dengan header `name,username,email,phone`), validasi per baris, transaksi (1 error → 0 akun dibuat), kata sandi awal acak server + `must_change_password: true`, audit log, dan `dry_run: true`.
+- Contoh respons JSON (tanpa kredensial):
+  - `dry_run` (`rows`): `{"success":true,"message":"Pratinjau impor valid (dry_run, tidak ada akun dibuat)","data":{"dry_run":true,"role":"siswa","valid_count":2,"errors_count":0}}`
+  - `dry_run` (`csv`): `{"success":true,"data":{"dry_run":true,"role":"orang_tua","valid_count":1,"errors_count":0}}`
+  - Duplikat (`422`): `{"success":false,"message":"Validasi impor gagal, tidak ada akun yang dibuat","errors":{"row_1":["username sudah terdaftar di database"]}}`
+- Bukti tes:
+  - Tanpa token: `HTTP 401`; non-admin (`reni551`): `HTTP 403`; username duplikat (`admin`): `HTTP 422` (0 akun dibuat); admin `dry_run: true` (`rows` 2 siswa): `HTTP 200`; admin `dry_run: true` (`csv` 1 orang_tua): `HTTP 200`.
+- Akun uji peran: `admin`, `reni551` (uji 403).
+- Catatan/kekurangan yang diketahui: Siap diverifikasi live oleh Icol (juga dikirim via `/icol-bridge/reports`).
+
+### Laporan T-06 · Butir 6 — Tes push per pengguna + channel `syafiiyah_default_v11`
+- Tanggal: 2026-12-19 14:42 WIB
+- Yang dibuat/diubah:
+  - Verifikasi live `POST /api/mobile/v1/admin/notifications/test`, `GET /api/mobile/v1/devices`, dan `GET /api/mobile/v1/admin/system` dengan channel seragam `syafiiyah_default_v11`.
+- Contoh respons JSON (tanpa kredensial):
+  - `POST /admin/notifications/test` (`username: reni551`): `{"success":true,"message":"Tes notifikasi diproses","data":{"sent":1,"failed":0,"devices":1,"firebase_configured":true}}`
+  - `GET /devices` (`reni551`): `{"has_fcm_token":true,"fcm_token_updated_at":"2026-12-18T18:21:40+07:00"}` (tanpa nilai token mentah)
+  - `GET /admin/system`: `{"firebase_configured":true,"active_device_tokens":1}`
+- Bukti tes:
+  - Tanpa token: `HTTP 401`; non-admin: `HTTP 403`; `title`/`body` kosong: `HTTP 422`; `GET /admin/system`: `HTTP 200`; `GET /devices` (`reni551`): `HTTP 200` (`has_fcm_token: true`); `POST /admin/notifications/test` ke `reni551` saja: `HTTP 200`, `sent: 1, failed: 0, devices: 1` (terkirim nyata hanya ke HP akun wali kelas `reni551`, tidak membuat pengumuman, tidak dikirim ke semua orang).
+- Akun uji peran: `admin`, `reni551` (wali kelas TKJ XI).
+- Catatan/kekurangan yang diketahui: Mohon konfirmasi notifikasi muncul di HP Sandi (`reni551`), lalu Icol dapat memverifikasi untuk menutup butir 6.
+
+### Laporan T-07 · Butir 7 — Keamanan orang tua `/parent/*`
+- Tanggal: 2026-12-19 14:42 WIB
+- Yang dibuat/diubah:
+  - `application/controllers/Api_mobile_parent_v1.php`: peran `ppl` juga ditolak `403` (sebelumnya `401`), dan `GET /parent/announcements` mendukung `pengumuman` + `berita` khusus sasaran `semua|orang_tua|kelas anak` (tidak membocorkan khusus `siswa`/`guru`).
+- Contoh respons JSON (tanpa kredensial):
+  - `GET /parent/children` (`ortu_uji`): `HTTP 200` (1 anak terhubung di `parent_students`).
+  - Anak orang lain (`id=2`): `{"success":false,"message":"Anda tidak memiliki akses ke data siswa ini"}` (`HTTP 403`).
+- Bukti tes:
+  - Tanpa token: `HTTP 401`.
+  - Peran lain (`admin`, `reni551` guru, `Fahri` siswa, `1234567` ppl): semuanya `HTTP 403`.
+  - Akun `ortu_uji` untuk anak sendiri (`id=1`) vs anak orang lain (`id=2`):
+    - `GET /parent/children/{id}/summary`: `200` vs `403`
+    - `GET /parent/children/{id}/attendance`: `200` vs `403`
+    - `GET /parent/children/{id}/schedule`: `200` vs `403`
+    - `GET /parent/children/{id}/grades`: `200` vs `403`
+    - `GET /parent/children/{id}/tasks`: `200` vs `403`
+    - `GET /parent/children/{id}/permissions`: `200` vs `403`
+    - `POST /parent/children/1/permissions` (kosong): `422`; `POST /parent/children/2/permissions`: `403`.
+    - `GET /parent/announcements`: `200` (16 item).
+- Akun uji peran: `ortu_uji` (orang tua), `admin`, `reni551`, `Fahri`, `1234567`.
+- Catatan/kekurangan yang diketahui: Siap diverifikasi live oleh Icol (juga dikirim via `/icol-bridge/reports`).
+
+### Laporan T-09 · Butir 9 — Ganti username semua akun (`POST /auth/credentials`)
+- Tanggal: 2026-12-19 14:42 WIB
+- Yang dibuat/diubah:
+  - `application/controllers/Api_mobile_v1.php::update_credentials`: menerima `new_username` maupun `username`, format validasi 3–30 karakter `[a-zA-Z0-9_.-]`, mengembalikan `data.username` + `data.user.username`.
+  - `application/models/Mobile_api_model.php::updateCredentials`: menjaga email asli untuk peran `admin`/`orang_tua`/`ppl` serta menyinkronkan `ppl_peserta.username` bagi peserta PPL.
+- Contoh respons JSON (tanpa kredensial):
+  - `{"success":true,"message":"Perubahan akun berhasil disimpan","data":{"username":"uji_ok_b8139","user":{"username":"uji_ok_b8139",...}}}`
+- Bukti tes (menggunakan akun uji sementara yang dihapus kembali sesudah tes):
+  - Tanpa token: `HTTP 401`; kata sandi saat ini salah: `HTTP 422`; username duplikat (`admin`): `HTTP 422`; username `<3` karakter (`ab`): `HTTP 422`.
+  - Ganti username valid: `HTTP 200` (`data.username` baru keluar).
+  - Sesi berjalan (`GET /auth/me` pakai JWT lama): `HTTP 200` dengan username baru.
+  - Login username lama: `HTTP 401` (gagal); login username baru: `HTTP 200` (berhasil); audit `credentials_updated` tercatat.
+- Akun uji peran: berlaku semua peran (`admin`, `guru`, `siswa`, `orang_tua`, `ppl`).
+- Catatan/kekurangan yang diketahui: Siap diverifikasi live oleh Icol (juga dikirim via `/icol-bridge/reports`).

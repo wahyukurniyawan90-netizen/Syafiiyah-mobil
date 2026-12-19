@@ -27,26 +27,26 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 2.
 
 ### T-03 · Butir 3 — Pengumuman/agenda bersasaran + Berita
-- Status: BARU
+- Status: Laporan
 - Ringkas: audience semua/guru/siswa/kelas/orang_tua, category
   pengumuman/berita, push hanya ke sasaran. Laporan sebelumnya
   hanya menyebut channel v11, sasaran belum dirinci/dibuktikan.
 - Rujuk: `API_REQUEST.md` butir 3.
 
 ### T-04 · Butir 4 — Kenaikan kelas promote
-- Status: BARU
+- Status: Laporan
 - Ringkas: `POST /admin/classes/promote` transaksi + audit +
   dry_run, buktikan positif + 403 bukan admin.
 - Rujuk: `API_REQUEST.md` butir 4.
 
 ### T-05 · Butir 5 — Impor akun CSV
-- Status: BARU
+- Status: Laporan
 - Ringkas: `POST /admin/users/import` validasi + transaksi +
   dry_run, buktikan positif + 403 bukan admin.
 - Rujuk: `API_REQUEST.md` butir 5.
 
 ### T-06 · Butir 6 — Tes push per pengguna + channel v11
-- Status: BARU
+- Status: Laporan
 - Ringkas: channel dilaporkan seragam `syafiiyah_default_v11`.
   Buktikan `POST /admin/notifications/test` hanya ke pengguna
   sasaran, balas {sent,failed,devices}, push benar-benar sampai
@@ -54,7 +54,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 6.
 
 ### T-07 · Butir 7 — Keamanan orang tua /parent/*
-- Status: BARU
+- Status: Laporan
 - Ringkas: anak sendiri 200, anak orang lain wajib 403.
 - Rujuk: `API_REQUEST.md` butir 7.
 
@@ -67,7 +67,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Rujuk: `API_REQUEST.md` butir 8.
 
 ### T-09 · Butir 9 — Ganti username semua akun
-- Status: BARU
+- Status: Laporan
 - Ringkas: `POST /auth/credentials` kata sandi wajib, unik 422,
   semua peran, login lama gagal login baru berhasil.
 - Rujuk: `API_REQUEST.md` butir 9.
