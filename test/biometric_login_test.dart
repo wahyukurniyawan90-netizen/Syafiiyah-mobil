@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:safiyah_mobile/core/biometric_service.dart';
+import 'package:safiyah_mobile/screens/biometric_lock_screen.dart';
 import 'package:safiyah_mobile/screens/login_screen.dart';
+import 'package:safiyah_mobile/widgets/biometric_premium.dart';
 
 void main() {
   group('jenis biometrik', () {
@@ -74,7 +76,10 @@ void main() {
           ));
           await tester.pump(const Duration(milliseconds: 400));
           expect(find.text(label), findsOneWidget);
+          expect(find.byType(BiometricOrb), findsNothing);
           expect(find.text('Masuk Sekarang  →'), findsOneWidget);
+          expect(tester.getSize(find.byType(OutlinedButton)).height,
+              lessThanOrEqualTo(54));
           expect(tester.takeException(), isNull);
         });
       }
@@ -87,4 +92,29 @@ void main() {
     expect(find.textContaining('Masuk dengan Sidik'), findsNothing);
     expect(find.textContaining('Masuk dengan Face'), findsNothing);
   });
+
+  for (final width in [320.0, 360.0, 412.0]) {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('layar kunci sidik jari ${width}dp skala $scale',
+          (tester) async {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: const BiometricLockScreen(
+              previewKind: BiometricKind.fingerprint, previewName: 'Reni'),
+        ));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('Buka dengan Sidik Jari'), findsOneWidget);
+        expect(find.text('Masuk dengan kata sandi'), findsOneWidget);
+        expect(find.byType(BiometricOrb), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

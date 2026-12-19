@@ -39,12 +39,11 @@ class _LoginScreenState extends State<LoginScreen> {
       BiometricService.shouldShowLoginButton(
         kind: _bioKind,
         enabled: _bioUsername.isNotEmpty,
-        hasLockedSession: ApiClient.instance.isLoggedIn &&
-            ApiClient.instance.biometricLocked,
+        hasLockedSession:
+            ApiClient.instance.isLoggedIn && ApiClient.instance.biometricLocked,
       );
 
-  BiometricKind get _shownKind =>
-      widget.previewBiometricKind ?? _bioKind;
+  BiometricKind get _shownKind => widget.previewBiometricKind ?? _bioKind;
 
   IconData get _bioIcon => _shownKind == BiometricKind.face
       ? Icons.face_retouching_natural_rounded
@@ -65,8 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (username.isEmpty) username = current;
     // Tombol hanya untuk akun sesi terkunci yang sama.
     if (current.isNotEmpty && username != current) username = '';
-    if (username.isNotEmpty &&
-        !await BiometricService.isEnabledFor(username)) {
+    if (username.isNotEmpty && !await BiometricService.isEnabledFor(username)) {
       username = '';
     }
     if (!mounted) return;
@@ -119,8 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       setState(() {
         _bioBusy = false;
-        _error =
-            'Belum bisa memeriksa sesi. Periksa koneksi, lalu coba lagi.';
+        _error = 'Belum bisa memeriksa sesi. Periksa koneksi, lalu coba lagi.';
       });
       return;
     }
@@ -277,7 +274,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(22, 38, 22, 16),
+                    padding: EdgeInsets.fromLTRB(22, 38, 22, 16),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         maxWidth: 460,
@@ -386,7 +383,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     color: Colors.white.withValues(alpha: 0.68),
                                     fontSize: 12),
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 14),
                               Container(
                                 padding:
                                     const EdgeInsets.fromLTRB(18, 16, 18, 18),
@@ -592,69 +589,88 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ),
                                       ),
                                       if (_showBiometric) ...[
-                                        const SizedBox(height: 14),
+                                        const SizedBox(height: 10),
                                         Row(children: [
                                           Expanded(
                                               child: Container(
                                                   height: 1,
-                                                  color: AppColors
-                                                      .emeraldSoft)),
+                                                  color:
+                                                      AppColors.emeraldSoft)),
                                           const Padding(
                                             padding: EdgeInsets.symmetric(
                                                 horizontal: 10),
                                             child: Text('atau',
                                                 style: TextStyle(
                                                     fontSize: 11.5,
-                                                    fontWeight:
-                                                        FontWeight.w700,
+                                                    fontWeight: FontWeight.w700,
                                                     color: AppColors
                                                         .textSecondary)),
                                           ),
                                           Expanded(
                                               child: Container(
                                                   height: 1,
-                                                  color: AppColors
-                                                      .emeraldSoft)),
+                                                  color:
+                                                      AppColors.emeraldSoft)),
                                         ]),
-                                        const SizedBox(height: 12),
-                                        OutlinedButton.icon(
-                                          onPressed: _bioBusy || _loading
-                                              ? null
-                                              : _biometricLogin,
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor:
-                                                AppColors.emeraldDeep,
-                                            backgroundColor:
-                                                const Color(0xFFFFF8E1),
-                                            side: const BorderSide(
-                                                color: AppColors.goldMain,
-                                                width: 1.4),
-                                            minimumSize:
-                                                const Size(0, 52),
-                                            shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                        16)),
-                                          ),
-                                          icon: _bioBusy
-                                              ? const SizedBox(
-                                                  width: 20,
-                                                  height: 20,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                          strokeWidth: 2.2,
-                                                          color: AppColors
-                                                              .emeraldDeep))
-                                              : Icon(_bioIcon, size: 24),
-                                          label: Text(
-                                            _bioBusy
-                                                ? 'Menunggu ${_shownKind.label}...'
-                                                : 'Masuk dengan ${_shownKind.label}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w900),
+                                        const SizedBox(height: 10),
+                                        PressableScale(
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              gradient: const LinearGradient(
+                                                colors: [
+                                                  Color(0xFFFFF8E1),
+                                                  Color(0xFFFFECB3)
+                                                ],
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              border: Border.all(
+                                                  color: AppColors.goldMain,
+                                                  width: 1.2),
+                                            ),
+                                            child: OutlinedButton.icon(
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor:
+                                                    AppColors.emeraldDeep,
+                                                side: BorderSide.none,
+                                                minimumSize:
+                                                    const Size.fromHeight(48),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 14,
+                                                        vertical: 10),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                ),
+                                              ),
+                                              onPressed: _bioBusy || _loading
+                                                  ? null
+                                                  : _biometricLogin,
+                                              icon: _bioBusy
+                                                  ? const SizedBox(
+                                                      width: 18,
+                                                      height: 18,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color: AppColors
+                                                            .emeraldDeep,
+                                                      ),
+                                                    )
+                                                  : Icon(_bioIcon, size: 20),
+                                              label: Text(
+                                                _bioBusy
+                                                    ? 'Menunggu ${_shownKind.label}...'
+                                                    : 'Masuk dengan ${_shownKind.label}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                    fontSize: 13.5,
+                                                    fontWeight:
+                                                        FontWeight.w800),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(height: 6),
@@ -665,8 +681,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                               fontSize: 11,
-                                              color:
-                                                  AppColors.textSecondary),
+                                              color: AppColors.textSecondary),
                                         ),
                                       ],
                                     ],
@@ -780,9 +795,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _logoCircle(String assetPath) {
+    const d = 60.0;
     return Container(
-      width: 60,
-      height: 60,
+      width: d,
+      height: d,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: Colors.white,

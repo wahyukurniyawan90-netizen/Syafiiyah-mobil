@@ -51,6 +51,28 @@ class ApiClient {
 
   String? _accessToken;
   String? _refreshToken;
+
+  /// Cache GET singkat + dedupe request sama (Sandi 2026-12-20:
+  /// pindah menu lambat/delay). Pindah menu dalam 60 detik tidak
+  /// menembak server lagi; request GET sama yang bersamaan hanya
+  /// satu yang jalan. Data sensitif BK TIDAK dicache. Cache
+  /// dibersihkan saat login/logout/ganti sesi dan sesudah
+  /// POST/PUT/DELETE berhasil, jadi data tidak basi sesudah ubah.
+  static const Duration getCacheTtl = Duration(seconds: 60);
+  final _getCache = <String, _GetCacheEntry>{};
+  final _inFlightGets = <String, Future<dynamic>>{};
+
+  @visibleForTesting
+  static bool shouldCacheGetPath(String path) => !path.startsWith('/bk');
+
+  void _clearGetCache() {
+    _getCache.clear();
+    _inFlightGets.clear();
+  }
+
+  static dynamic _cloneJson(dynamic v) =>
+      v == null ? null : jsonDecode(jsonEncode(v));
+
   Map<String, dynamic>? _cachedUser;
   Future<bool>? _refreshing;
   int _session = 0;
@@ -174,6 +196,7 @@ class ApiClient {
     required String refreshToken,
     Map<String, dynamic>? user,
   }) async {
+    _clearGetCache();
     await _vault.invokeMethod<void>(
         'write', jsonEncode([accessToken, refreshToken]));
     _accessToken = accessToken;
@@ -183,8 +206,10 @@ class ApiClient {
     await prefs.remove(_kBiometricLocked);
     // Cache offline per-akun tidak boleh terbaca akun berikutnya
     // di HP yang sama (kartu pelajar/draf saran/kontak lama).
-    for (final k in prefs.getKeys().where(
-        (k) => k.startsWith('offline_cache_')).toList()) {
+    for (final k in prefs
+        .getKeys()
+        .where((k) => k.startsWith('offline_cache_'))
+        .toList()) {
       await prefs.remove(k);
     }
 
@@ -195,6 +220,7 @@ class ApiClient {
   }
 
   Future<void> clearSession() async {
+    _clearGetCache();
     _session++;
     _refreshing = null;
     _accessToken = null;
@@ -236,6 +262,52 @@ class ApiClient {
   }
 
   Future<dynamic> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+    bool auth = true,
+    bool allowRetry = true,
+    int timeoutSeconds = 35,
+  }) async {
+    if (method != 'GET' || !shouldCacheGetPath(path)) {
+      final data = await _requestNetwork(method, path,
+          body: body,
+          query: query,
+          auth: auth,
+          allowRetry: allowRetry,
+          timeoutSeconds: timeoutSeconds);
+      if (method != 'GET') _getCache.clear();
+      return data;
+    }
+    final q = query == null || query.isEmpty
+        ? ''
+        : (query.keys.toList()..sort()).map((k) => '$k=${query[k]}').join('&');
+    final key = '$_session|$auth|$path?$q';
+    final hit = _getCache[key];
+    if (hit != null && DateTime.now().isBefore(hit.expiresAt)) {
+      return _cloneJson(hit.data);
+    }
+    final running = _inFlightGets[key];
+    if (running != null) return _cloneJson(await running);
+    final future = _requestNetwork(method, path,
+        body: body,
+        query: query,
+        auth: auth,
+        allowRetry: allowRetry,
+        timeoutSeconds: timeoutSeconds);
+    _inFlightGets[key] = future;
+    try {
+      final data = await future;
+      _getCache[key] =
+          _GetCacheEntry(_cloneJson(data), DateTime.now().add(getCacheTtl));
+      return data;
+    } finally {
+      if (identical(_inFlightGets[key], future)) _inFlightGets.remove(key);
+    }
+  }
+
+  Future<dynamic> _requestNetwork(
     String method,
     String path, {
     Map<String, dynamic>? body,
@@ -288,7 +360,7 @@ class ApiClient {
     if (res.statusCode == 401 && auth && allowRetry && _refreshToken != null) {
       final refreshed = sentToken != _accessToken || await _tryRefreshToken();
       if (refreshed && session == _session && isLoggedIn) {
-        return _request(
+        return _requestNetwork(
           method,
           path,
           body: body,
@@ -682,6 +754,7 @@ class ApiClient {
         res.statusCode < 300 &&
         decoded is Map &&
         decoded['success'] == true) {
+      _getCache.clear();
       if (decoded['data'] is Map) {
         final userMap = Map<String, dynamic>.from(decoded['data']);
         _cachedUser = userMap;
@@ -839,6 +912,7 @@ class ApiClient {
       }
       throw ApiException(msg, statusCode: res.statusCode);
     }
+    _getCache.clear();
     return decoded['data'];
   }
 
@@ -960,8 +1034,10 @@ class ApiClient {
   Future<Map<String, dynamic>> updateHomeroomParentContact(
       dynamic studentId, Map<String, dynamic> fields) async {
     if (!canEditParentContact) {
-      throw ApiException('Siswa/orang tua tidak boleh mengubah langsung '
-          'data orang tua', statusCode: 403);
+      throw ApiException(
+          'Siswa/orang tua tidak boleh mengubah langsung '
+          'data orang tua',
+          statusCode: 403);
     }
     final data = await _request(
         'PUT', '/homeroom/students/$studentId/parent-contact',
@@ -970,8 +1046,7 @@ class ApiClient {
   }
 
   /// Tandai terakhir dihubungi + catatan tindak lanjut.
-  Future<Map<String, dynamic>> markHomeroomParentContacted(
-      dynamic studentId,
+  Future<Map<String, dynamic>> markHomeroomParentContacted(dynamic studentId,
       {String? note, String channel = 'whatsapp'}) async {
     if (!canEditParentContact) {
       throw ApiException('Tidak berhak', statusCode: 403);
@@ -987,8 +1062,7 @@ class ApiClient {
     if (!canEditParentContact) {
       throw ApiException('Tidak berhak', statusCode: 403);
     }
-    final data =
-        await _request('GET', '/homeroom/parent-contact-proposals');
+    final data = await _request('GET', '/homeroom/parent-contact-proposals');
     return _listOf(data);
   }
 
@@ -1012,8 +1086,10 @@ class ApiClient {
   Future<Map<String, dynamic>> submitParentContactProposal(
       dynamic childId, Map<String, dynamic> fields) async {
     if (!canProposeParentContact) {
-      throw ApiException('Hanya orang tua yang bisa mengusulkan '
-          'perubahan data kontak', statusCode: 403);
+      throw ApiException(
+          'Hanya orang tua yang bisa mengusulkan '
+          'perubahan data kontak',
+          statusCode: 403);
     }
     final data = await _request(
         'POST', '/parent/children/$childId/parent-contact-proposal',
@@ -1262,7 +1338,40 @@ class ApiClient {
   List<dynamic> _listOf(dynamic data) {
     if (data is List) return data;
     if (data is Map) {
-      for (final k in ['data','children','items','results','announcements','agenda','grades','materials','tasks','exams','documents','sessions','records','users','students','teachers','classes','subjects','schedules','attendance','journals','audit_logs','audit','suggestions','contacts','participants','permissions','notes','proposals','devices','crash_reports','logs']) {
+      for (final k in [
+        'data',
+        'children',
+        'items',
+        'results',
+        'announcements',
+        'agenda',
+        'grades',
+        'materials',
+        'tasks',
+        'exams',
+        'documents',
+        'sessions',
+        'records',
+        'users',
+        'students',
+        'teachers',
+        'classes',
+        'subjects',
+        'schedules',
+        'attendance',
+        'journals',
+        'audit_logs',
+        'audit',
+        'suggestions',
+        'contacts',
+        'participants',
+        'permissions',
+        'notes',
+        'proposals',
+        'devices',
+        'crash_reports',
+        'logs'
+      ]) {
         if (data[k] is List) return data[k] as List;
       }
     }
@@ -1380,8 +1489,7 @@ class ApiClient {
     if (list.isNotEmpty) return list;
     // Ada kunci daftar walau kosong = memang kosong, bukan 1 item
     // palsu. Map tunggal hanya untuk modul sertifikat/detail.
-    final hasListKey = data is Map &&
-        data.values.any((v) => v is List);
+    final hasListKey = data is Map && data.values.any((v) => v is List);
     if (hasListKey) return [];
     return data is Map && data.isNotEmpty
         ? [Map<String, dynamic>.from(data)]
@@ -1609,7 +1717,14 @@ class ApiClient {
     // <modul>/items/data/results/officers/members. Map tanpa
     // daftar = kosong jujur, jangan dibungkus jadi 1 item palsu.
     if (data is Map) {
-      for (final k in [module, 'items', 'data', 'results', 'officers', 'members']) {
+      for (final k in [
+        module,
+        'items',
+        'data',
+        'results',
+        'officers',
+        'members'
+      ]) {
         if (data[k] is List) {
           return (data[k] as List)
               .whereType<Map>()
@@ -1674,10 +1789,7 @@ class ApiClient {
     });
     final raw = data is Map ? (data['data'] ?? data['records']) : data;
     return raw is List
-        ? raw
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList()
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
         : [];
   }
 
@@ -1687,8 +1799,7 @@ class ApiClient {
     return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
-  Future<Map<String, dynamic>> createBkRecord(
-      Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> createBkRecord(Map<String, dynamic> body) async {
     _guardBk();
     final data = await _request('POST', '/bk/records', body: body);
     return data is Map ? Map<String, dynamic>.from(data) : {};
@@ -1702,20 +1813,15 @@ class ApiClient {
   }
 
   /// Siswa untuk pemilih form (BK semua, wali kelas kelasnya).
-  Future<List<Map<String, dynamic>>> getBkStudents(
-      {String query = ''}) async {
+  Future<List<Map<String, dynamic>>> getBkStudents({String query = ''}) async {
     _guardBk();
     final data = await _request('GET', '/bk/students',
         query: {if (query.isNotEmpty) 'q': query, 'per_page': '500'});
     final raw = data is Map ? (data['data'] ?? data['students']) : data;
     return raw is List
-        ? raw
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList()
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
         : [];
   }
-
 
   Future<void> reportCrash({
     required String errorType,
@@ -1744,4 +1850,10 @@ class ApiClient {
       // Never throw from crash reporter
     }
   }
+}
+
+class _GetCacheEntry {
+  final dynamic data;
+  final DateTime expiresAt;
+  const _GetCacheEntry(this.data, this.expiresAt);
 }

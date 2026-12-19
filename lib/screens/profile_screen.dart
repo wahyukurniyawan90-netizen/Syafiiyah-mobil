@@ -47,10 +47,10 @@ class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  State<ProfileScreen> createState() => ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class ProfileScreenState extends State<ProfileScreen> {
   String _versionLabel = 'v2.5.0';
   bool _uploadingPhoto = false;
   bool _biometricOn = false;
@@ -72,6 +72,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _refreshMe();
     // Status push aktif otomatis tanpa ketuk manual.
     FcmService.start();
+  }
+
+  /// Dibuka lagi dari tab: profil lama tampil seketika,
+  /// segarkan di latar (anti delay 2026-12-20).
+  void refreshInBackground() {
+    _refreshMe();
+    _loadSettings();
   }
 
   Future<void> _refreshMe() async {
@@ -491,9 +498,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           schoolRole
               .replaceAll('_', ' ')
               .split(' ')
-              .map((w) => w.isEmpty
-                  ? w
-                  : '${w[0].toUpperCase()}${w.substring(1)}')
+              .map((w) =>
+                  w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
               .join(' ')
         ),
       if ((teacher['code'] ?? '').toString().isNotEmpty)
@@ -504,11 +510,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('Status Kepegawaian', teacher['employment_status'].toString()),
       if ((teacher['active_status'] ?? '').toString().isNotEmpty)
         ('Status Aktif', teacher['active_status'].toString()),
-      if ((teacher['homeroom_class_name'] ??
-                  user['homeroom_class_name'] ??
-                  '')
-              .toString()
-              .isNotEmpty)
+      if ((teacher['homeroom_class_name'] ?? user['homeroom_class_name'] ?? '')
+          .toString()
+          .isNotEmpty)
         (
           'Wali Kelas',
           (teacher['homeroom_class_name'] ?? user['homeroom_class_name'])
@@ -589,6 +593,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     CachedNetworkImage(
                                       imageUrl:
                                           ApiClient.resolveMediaUrl(photoUrl),
+                                      memCacheWidth: 168,
+                                      memCacheHeight: 168,
                                       fit: BoxFit.cover,
                                       placeholder: (_, __) =>
                                           _profileInitials(name),
@@ -714,22 +720,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               const SizedBox(height: 8),
               _group([
-                _tile(Icons.insights_rounded, 'Pusat Wawasan',
+                _tile(
+                    Icons.insights_rounded,
+                    'Pusat Wawasan',
                     'tugas, target, lencana & rekap peranmu',
                     () => _open(const InsightsScreen())),
-                _tile(Icons.calendar_month_rounded, 'Kalender Sekolah',
+                _tile(
+                    Icons.calendar_month_rounded,
+                    'Kalender Sekolah',
                     'agenda, pengumuman & ujian sebulan',
                     () => _open(const SchoolCalendarScreen())),
-                _tile(Icons.markunread_mailbox_rounded, 'Kotak Saran',
+                _tile(
+                    Icons.markunread_mailbox_rounded,
+                    'Kotak Saran',
                     'sampaikan saran untuk sekolah',
                     () => _open(const SuggestionBoxScreen())),
-                _tile(Icons.contact_phone_rounded, 'Kontak Penting',
+                _tile(
+                    Icons.contact_phone_rounded,
+                    'Kontak Penting',
                     'WA & telepon kontak sekolah',
                     () => _open(const ImportantContactsScreen())),
-                _tile(Icons.search_rounded, 'Cari Menu Cepat',
+                _tile(
+                    Icons.search_rounded,
+                    'Cari Menu Cepat',
                     'ketik nama menu, langsung terbuka',
                     () => _open(const QuickMenuScreen())),
-                _switchTile(Icons.dark_mode_rounded, 'Mode Gelap Premium',
+                _switchTile(
+                    Icons.dark_mode_rounded,
+                    'Mode Gelap Premium',
                     'hijau-emas gelap, nyaman di mata',
                     ThemeController.instance.dark, (v) async {
                   await ThemeController.instance.setDark(v);
@@ -883,8 +901,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Icons.family_restroom_rounded,
                           'Lengkapi Data Orang Tua',
                           'isi WhatsApp + biodata orang tua kelas Anda',
-                          () => _open(
-                              const HomeroomParentContactsScreen())),
+                          () => _open(const HomeroomParentContactsScreen())),
                     ])),
               if (role == 'admin')
                 _accordion(

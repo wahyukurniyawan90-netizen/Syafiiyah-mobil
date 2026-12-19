@@ -251,14 +251,12 @@ class _OsisScreenState extends State<OsisScreen> {
           currentUser: ApiClient.instance.currentUser,
           currentJabatan: _jabatan,
         );
-        _programs = results[1].isNotEmpty
-            ? results[1]
-            : _listOf(dash['programs']);
+        _programs =
+            results[1].isNotEmpty ? results[1] : _listOf(dash['programs']);
         _agenda = results[2].isNotEmpty
             ? results[2]
             : _listOf(dash['agenda'] ?? dash['events']);
-        _announcements =
-            results[3].isNotEmpty ? results[3] : dashAnnouncements;
+        _announcements = results[3].isNotEmpty ? results[3] : dashAnnouncements;
         _portalUrl = (dash['portal_url'] ?? '').toString();
         _loading = false;
       });
@@ -300,8 +298,7 @@ class _OsisScreenState extends State<OsisScreen> {
         '${a['id'] ?? ''}|${_s(a, ['title', 'name'], '')}|'
         '${_agendaDate(a)?.toIso8601String() ?? ''}';
     final upcomingKeys = upcoming.map(keyOf).toSet();
-    final past =
-        _agenda.where((a) => !upcomingKeys.contains(keyOf(a))).toList()
+    final past = _agenda.where((a) => !upcomingKeys.contains(keyOf(a))).toList()
       ..sort((a, b) {
         final da = _agendaDate(a);
         final db = _agendaDate(b);
@@ -314,12 +311,11 @@ class _OsisScreenState extends State<OsisScreen> {
   }
 
   List<Map<String, dynamic>> get _sortedAnnouncements {
-    final list = [..._announcements]
-      ..sort((a, b) {
-        final da = dateOfFields(
-            a, ['published_at', 'created_at', 'date', 'start_at']);
-        final db = dateOfFields(
-            b, ['published_at', 'created_at', 'date', 'start_at']);
+    final list = [..._announcements]..sort((a, b) {
+        final da =
+            dateOfFields(a, ['published_at', 'created_at', 'date', 'start_at']);
+        final db =
+            dateOfFields(b, ['published_at', 'created_at', 'date', 'start_at']);
         if (da == null && db == null) return 0;
         if (da == null) return 1;
         if (db == null) return -1;
@@ -350,15 +346,18 @@ class _OsisScreenState extends State<OsisScreen> {
   }
 
   String _coordinatorPhoto(Map<String, dynamic> d) {
-    final direct = _s(d, [
-      'coordinator_photo_url',
-      'coordinator_avatar_url',
-      'coordinator_foto_url',
-      'coordinator_image_url',
-      'coordinator_photo',
-      'coordinator_avatar',
-      'coordinator_foto',
-    ], '');
+    final direct = _s(
+        d,
+        [
+          'coordinator_photo_url',
+          'coordinator_avatar_url',
+          'coordinator_foto_url',
+          'coordinator_image_url',
+          'coordinator_photo',
+          'coordinator_avatar',
+          'coordinator_foto',
+        ],
+        '');
     if (direct.isNotEmpty) return direct;
     final nested = d['coordinator'];
     if (nested is Map) {
@@ -371,14 +370,14 @@ class _OsisScreenState extends State<OsisScreen> {
     final url = ApiClient.resolveMediaUrl(_portalUrl);
     var ok = false;
     try {
-      ok = await launchUrl(Uri.parse(url),
-          mode: LaunchMode.externalApplication);
+      ok =
+          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } catch (_) {
       ok = false;
     }
     if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Portal OSIS tidak bisa dibuka.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Portal OSIS tidak bisa dibuka.')));
     }
   }
 
@@ -386,9 +385,13 @@ class _OsisScreenState extends State<OsisScreen> {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return _officers;
     return _officers.where((o) {
-      final hay = [o['name'], o['osis_role'], o['position'], o['class_name'], o['division']]
-          .map((e) => (e ?? '').toString().toLowerCase())
-          .join(' ');
+      final hay = [
+        o['name'],
+        o['osis_role'],
+        o['position'],
+        o['class_name'],
+        o['division']
+      ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
       return hay.contains(q);
     }).toList();
   }
@@ -926,8 +929,8 @@ class _OsisScreenState extends State<OsisScreen> {
                 dt == null
                     ? ''
                     : end != null &&
-                            DateTime(end.year, end.month, end.day).isAfter(
-                                DateTime(dt.year, dt.month, dt.day))
+                            DateTime(end.year, end.month, end.day)
+                                .isAfter(DateTime(dt.year, dt.month, dt.day))
                         ? '${formatDateId(dt)} – ${formatDateId(end)}'
                         : formatDateId(dt),
                 style: const TextStyle(
@@ -948,8 +951,7 @@ class _OsisScreenState extends State<OsisScreen> {
         _emptyCard('Belum ada agenda kegiatan dari server.')
       else
         for (var i = 0; i < _sortedAgenda.length; i++) ...[
-          GenZEntrance(
-              index: i + 1, child: _agendaSorotan(_sortedAgenda[i])),
+          GenZEntrance(index: i + 1, child: _agendaSorotan(_sortedAgenda[i])),
           const SizedBox(height: 8),
         ],
       const SizedBox(height: 8),
@@ -973,7 +975,8 @@ class _OsisScreenState extends State<OsisScreen> {
           GenZEntrance(
               index: i + 1,
               child: _simpleCard(
-                  _sortedAnnouncements[i], Icons.campaign_rounded,
+                  _sortedAnnouncements[i],
+                  Icons.campaign_rounded,
                   const [Color(0xFFD97706), AppColors.goldMain])),
           const SizedBox(height: 8),
         ],
@@ -1011,7 +1014,8 @@ class _OsisScreenState extends State<OsisScreen> {
       _judulBagian(Icons.account_tree_rounded,
           'Struktur OSIS (${_filteredOfficers.length})'),
       const SizedBox(height: 4),
-      const Text('Bagan pengurus dari Ketua sampai koordinator seksi. '
+      const Text(
+          'Bagan pengurus dari Ketua sampai koordinator seksi. '
           'Ketuk kartu untuk detailnya.',
           style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
       const SizedBox(height: 8),
@@ -1164,8 +1168,7 @@ class _OsisScreenState extends State<OsisScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style:
-                TextStyle(fontSize: 9.5, color: AppColors.textSecondary)),
+            style: TextStyle(fontSize: 9.5, color: AppColors.textSecondary)),
       ]),
     );
   }
@@ -1406,8 +1409,7 @@ class _OsisScreenState extends State<OsisScreen> {
                                 fontSize: 13, fontWeight: FontWeight.w900)),
                         const Text('Koordinator seksi',
                             style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary)),
+                                fontSize: 11, color: AppColors.textSecondary)),
                       ]),
                 ),
               ]),
@@ -1530,9 +1532,7 @@ class _OsisScreenState extends State<OsisScreen> {
   // resolveMediaUrl) tampil lingkaran; belum ada/gagal dimuat =
   // inisial nama di gradasi, jangan lingkaran kosong/ikon saja.
   Widget _officerAvatar(Map<String, dynamic> o,
-      {required double size,
-      required List<Color> grad,
-      bool ketua = false}) {
+      {required double size, required List<Color> grad, bool ketua = false}) {
     final name = _s(o, ['name', 'full_name'], 'Pengurus OSIS');
     final initials = name
         .replaceFirst('Contoh: ', '')
@@ -1569,6 +1569,8 @@ class _OsisScreenState extends State<OsisScreen> {
         imageUrl: ApiClient.resolveMediaUrl(raw),
         width: size,
         height: size,
+        memCacheWidth: (size * 3).round(),
+        memCacheHeight: (size * 3).round(),
         fit: BoxFit.cover,
         placeholder: (_, __) => fallback(),
         errorWidget: (_, __, ___) => fallback(),
@@ -1658,8 +1660,7 @@ class _OsisScreenState extends State<OsisScreen> {
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Stack(clipBehavior: Clip.none, children: [
-                _officerAvatar(o,
-                    size: avatarSize, grad: grad, ketua: ketua),
+                _officerAvatar(o, size: avatarSize, grad: grad, ketua: ketua),
                 if (ketua)
                   const Positioned(
                     top: -13,
@@ -1710,8 +1711,10 @@ class _OsisScreenState extends State<OsisScreen> {
                             ? const [AppColors.goldDark, AppColors.goldMain]
                             : grad),
                     if (kelas.isNotEmpty)
-                      _pill(kelas,
-                          const [AppColors.emeraldMain, AppColors.emeraldLight]),
+                      _pill(kelas, const [
+                        AppColors.emeraldMain,
+                        AppColors.emeraldLight
+                      ]),
                   ]),
             ]),
           ),
@@ -2014,16 +2017,12 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
     // seksi dashboard + akun login).
     if (_items.isEmpty) setState(() => _loading = true);
     List<Map<String, dynamic>> listOf(dynamic raw) => raw is List
-        ? raw
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList()
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
         : [];
     List<Map<String, dynamic>>? moduleItems;
     Object? moduleError;
     try {
-      moduleItems =
-          await ApiClient.instance.getOsisModule(widget.module.key);
+      moduleItems = await ApiClient.instance.getOsisModule(widget.module.key);
     } catch (e) {
       moduleError = e;
     }
@@ -2293,8 +2292,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
               if (_error != null && _items.isNotEmpty) ...[
                 GenZCard(
                   accent: AppColors.goldMain,
-                  child: Text(_error!,
-                      style: const TextStyle(fontSize: 11.5)),
+                  child: Text(_error!, style: const TextStyle(fontSize: 11.5)),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -2590,8 +2588,11 @@ class _BusConnector extends StatelessWidget {
             child: Container(
               height: 3,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    colors: [Color(0xFF0369A1), Color(0xFF7C3AED), Color(0xFFD97706)]),
+                gradient: const LinearGradient(colors: [
+                  Color(0xFF0369A1),
+                  Color(0xFF7C3AED),
+                  Color(0xFFD97706)
+                ]),
                 borderRadius: BorderRadius.circular(99),
               ),
             ),

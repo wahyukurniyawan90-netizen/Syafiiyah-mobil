@@ -28,11 +28,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   final _visited = <int>{0};
   int _index = 0;
 
-  /// Epoch refresh tab Notifikasi/Profil: memilih kembali tab
-  /// yang sudah pernah dibuka mengganti key -> halaman dimuat
-  /// ulang dari server, tab lain tidak tersentuh.
-  int _notifEpoch = 0;
-  int _profileEpoch = 0;
+  /// Tab Notifikasi/Profil TIDAK dibangun ulang saat dibuka lagi
+  /// (penyebab delay, Sandi 2026-12-20): data lama tampil seketika,
+  /// segarkan di latar lewat kunci state ini.
+  final _notifKey = GlobalKey<NotificationsScreenState>();
+  final _profileKey = GlobalKey<ProfileScreenState>();
+
+  void _selectTab(int i) {
+    final revisit = _visited.contains(i) && i != _index;
+    setState(() => _index = i);
+    if (revisit && i == 2) _notifKey.currentState?.refreshInBackground();
+    if (revisit && i == 3) _profileKey.currentState?.refreshInBackground();
+  }
 
   bool get _isTeacher => ApiClient.instance.currentRole == 'guru';
   bool get _isStudent => ApiClient.instance.currentRole == 'siswa';
@@ -124,8 +131,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _visited.add(_index);
     final pages = [
       HomeDashboardScreen(
-        onOpenScheduleTab: () => setState(() => _index = 1),
-        onOpenNotificationsTab: () => setState(() => _index = 2),
+        onOpenScheduleTab: () => _selectTab(1),
+        onOpenNotificationsTab: () => _selectTab(2),
       ),
       // Admin fokus pengelolaan (Sandi 2026-12-18): tab kedua bukan
       // Jadwal, melainkan Pengguna. Peran lain tetap Jadwal.
@@ -134,8 +141,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           : _isParent
               ? const ParentDashboardScreen()
               : const ScheduleScreen(),
-      NotificationsScreen(key: ValueKey('notif-$_notifEpoch')),
-      ProfileScreen(key: ValueKey('profil-$_profileEpoch')),
+      NotificationsScreen(key: _notifKey),
+      ProfileScreen(key: _profileKey),
     ];
 
     return Scaffold(
@@ -173,11 +180,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     clipper: _CurvedNavClipper(),
                     child: BackdropFilter(
                       filter: ui.ImageFilter.blur(
-                        sigmaX: AppMotion.reduced(context) ? 0 : 14,
-                        sigmaY: AppMotion.reduced(context) ? 0 : 14,
+                        sigmaX: AppMotion.reduced(context) ? 0 : 8,
+                        sigmaY: AppMotion.reduced(context) ? 0 : 8,
                       ),
                       child: Container(
-                        color: Colors.white.withValues(alpha: 0.72),
+                        color: Colors.white.withValues(alpha: 0.80),
                         constraints: const BoxConstraints(minHeight: 72),
                         padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
                         child: LayoutBuilder(
@@ -277,23 +284,28 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Widget _tabPage(int i, Widget page) {
     final active = _index == i;
     final reduced = AppMotion.reduced(context);
-    return IgnorePointer(
-      ignoring: !active,
-      child: AnimatedOpacity(
-        opacity: active ? 1 : 0,
-        duration: reduced ? Duration.zero : AppMotion.normal,
-        curve: Curves.easeOutCubic,
-        child: AnimatedSlide(
-          offset: active || reduced
-              ? Offset.zero
-              : Offset(i < _index ? -0.035 : 0.035, 0.008),
+    // Animasi hidup hanya tab aktif: tab tersembunyi berhenti
+    // mengecat ulang (TickerMode), hemat HP kelas bawah.
+    return TickerMode(
+      enabled: active,
+      child: IgnorePointer(
+        ignoring: !active,
+        child: AnimatedOpacity(
+          opacity: active ? 1 : 0,
           duration: reduced ? Duration.zero : AppMotion.normal,
           curve: Curves.easeOutCubic,
-          child: AnimatedScale(
-            scale: active || reduced ? 1 : 0.985,
+          child: AnimatedSlide(
+            offset: active || reduced
+                ? Offset.zero
+                : Offset(i < _index ? -0.035 : 0.035, 0.008),
             duration: reduced ? Duration.zero : AppMotion.normal,
-            curve: Curves.easeOutBack,
-            child: page,
+            curve: Curves.easeOutCubic,
+            child: AnimatedScale(
+              scale: active || reduced ? 1 : 0.985,
+              duration: reduced ? Duration.zero : AppMotion.normal,
+              curve: Curves.easeOutBack,
+              child: page,
+            ),
           ),
         ),
       ),
@@ -329,7 +341,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const QrAttendanceScreen()));
           } else if (_isParent) {
-            setState(() => _index = 1);
+            _selectTab(1);
           } else if (_isTeacher) {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const AcademicModuleScreen(
@@ -389,16 +401,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       child: PressableScale(
         pressedScale: 0.92,
         child: InkWell(
-          onTap: () => setState(() {
-            if (_visited.contains(i) && i == 2) _notifEpoch++;
-            if (_visited.contains(i) && i == 3) _profileEpoch++;
-            _index = i;
-          }),
+          onTap: () => _selectTab(i),
           borderRadius: BorderRadius.circular(22),
           splashColor: AppColors.emeraldSoft,
           highlightColor: Colors.transparent,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 280),
+            duration: AppMotion.normal,
             curve: Curves.easeOutCubic,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 56),
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -409,7 +417,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               children: [
                 AnimatedScale(
                   scale: active ? 1.08 : 1.0,
-                  duration: const Duration(milliseconds: 280),
+                  duration: AppMotion.normal,
                   curve: Curves.easeOutBack,
                   child: Icon(
                     active ? activeIcon : icon,
@@ -419,7 +427,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 3),
                 AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 280),
+                  duration: AppMotion.normal,
                   style: TextStyle(
                     fontSize: 10.5,
                     height: 1.15,
@@ -435,7 +443,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 2),
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 280),
+                  duration: AppMotion.normal,
                   curve: Curves.easeOutCubic,
                   width: active ? 14 : 0,
                   height: 3,

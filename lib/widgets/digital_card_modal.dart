@@ -450,11 +450,9 @@ class StudentCardFace extends StatelessWidget {
             (nestedStudent is Map ? nestedStudent['photo_url'] : null) ??
             '')
         .toString());
-    final verifyUrl = (c['verification_url'] ??
-            c['barcode_payload'] ??
-            c['nis'] ??
-            '-')
-        .toString();
+    final verifyUrl =
+        (c['verification_url'] ?? c['barcode_payload'] ?? c['nis'] ?? '-')
+            .toString();
 
     return _cr80(
         context,
@@ -700,6 +698,7 @@ class StudentCardFace extends StatelessWidget {
                                       child: photoUrl.isNotEmpty
                                           ? Image.network(
                                               photoUrl,
+                                              cacheWidth: 400,
                                               fit: BoxFit.cover,
                                               errorBuilder: (_, __, ___) =>
                                                   const Icon(
@@ -756,8 +755,7 @@ class StudentCardFace extends StatelessWidget {
                                       ),
                                     ),
                                     child: Text(
-                                      (c['status'] ?? '-')
-                                          .toString(),
+                                      (c['status'] ?? '-').toString(),
                                       textAlign: TextAlign.center,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -811,9 +809,12 @@ class StudentCardFace extends StatelessWidget {
                                       (c['birth_info'] ?? '-').toString()),
                                   _row('ALAMAT',
                                       (c['address'] ?? '-').toString()),
-                                  _row('KEAHLIAN',
-                                      (c['major_name'] ?? c['major'] ?? '-').toString(),
-                                      color: AppColors.emeraldMain, bold: true),
+                                  _row(
+                                      'KEAHLIAN',
+                                      (c['major_name'] ?? c['major'] ?? '-')
+                                          .toString(),
+                                      color: AppColors.emeraldMain,
+                                      bold: true),
                                   const SizedBox(height: 2),
                                   // Blok tanda tangan di pojok kanan bawah,
                                   // isinya RATA TENGAH satu sumbu (permintaan

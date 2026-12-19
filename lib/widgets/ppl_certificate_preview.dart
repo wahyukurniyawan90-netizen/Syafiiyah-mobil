@@ -522,6 +522,7 @@ class PplCertificatePreview extends StatelessWidget {
                                 : signatureUrl.isNotEmpty
                                     ? Image.network(
                                         signatureUrl,
+                                        cacheWidth: 600,
                                         fit: BoxFit.contain,
                                         errorBuilder: (_, __, ___) =>
                                             _signatureWaiting(),

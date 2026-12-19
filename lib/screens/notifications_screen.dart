@@ -16,14 +16,15 @@ import '../widgets/premium_motion.dart';
 /// tanpa HTML, tanggal Indonesia, animasi masuk halus.
 /// Fungsi tetap: cari, filter, ketuk detail, bagikan, offline.
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key, this.seedAnnouncements, this.seedAgenda});
+  const NotificationsScreen(
+      {super.key, this.seedAnnouncements, this.seedAgenda});
 
   /// Hanya pratinjau/tes (data contoh berlabel di pratinjau).
   final List<Map<String, dynamic>>? seedAnnouncements;
   final List<Map<String, dynamic>>? seedAgenda;
 
   @override
-  State<NotificationsScreen> createState() => _NotificationsScreenState();
+  State<NotificationsScreen> createState() => NotificationsScreenState();
 }
 
 enum _Kind { berita, pengumuman, agenda }
@@ -41,7 +42,10 @@ extension on _Kind {
       };
   List<Color> get gradient => switch (this) {
         _Kind.berita => const [Color(0xFFB45309), Color(0xFFF59E0B)],
-        _Kind.pengumuman => const [AppColors.emeraldDeep, AppColors.emeraldLight],
+        _Kind.pengumuman => const [
+            AppColors.emeraldDeep,
+            AppColors.emeraldLight
+          ],
         _Kind.agenda => const [Color(0xFF0F766E), Color(0xFF2DD4BF)],
       };
   Color get soft => switch (this) {
@@ -52,7 +56,7 @@ extension on _Kind {
   Color get deep => gradient.first;
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen>
+class NotificationsScreenState extends State<NotificationsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tab;
   bool _loading = true;
@@ -86,11 +90,21 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     super.dispose();
   }
 
-  Future<void> _load() async {
-    if (_seeded) return;
-    setState(() => _loading = true);
-    Future<List<dynamic>> safe(String key, Future<List<dynamic>> f,
-        void Function(String) e) async {
+  bool _refreshing = false;
+
+  /// Dibuka lagi dari tab: data lama tetap tampil, segarkan di
+  /// latar tanpa spinner layar penuh (anti delay 2026-12-20).
+  void refreshInBackground() {
+    if (_seeded || _loading || _refreshing) return;
+    _load(silent: true);
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (_seeded || _refreshing) return;
+    _refreshing = true;
+    if (!silent) setState(() => _loading = true);
+    Future<List<dynamic>> safe(
+        String key, Future<List<dynamic>> f, void Function(String) e) async {
       try {
         final data = await f;
         await OfflineCache.save(key, data);
@@ -115,6 +129,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         if (t != null && (saved == null || t.isBefore(saved))) saved = t;
       }
     }
+    _refreshing = false;
     if (!mounted) return;
     setState(() {
       _ann = res[0];
@@ -133,9 +148,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         .toString()
         .trim()
         .toLowerCase();
-    return (cat == 'berita' || cat == 'news')
-        ? _Kind.berita
-        : _Kind.pengumuman;
+    return (cat == 'berita' || cat == 'news') ? _Kind.berita : _Kind.pengumuman;
   }
 
   /// Isi rantai body/isi/excerpt/description: yang pertama terisi
@@ -175,9 +188,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         .where(_match)
         .toList();
     if (!agenda && _filterAnn != 'Semua') {
-      list = list
-          .where((m) => _kindOf(m, false).label == _filterAnn)
-          .toList();
+      list = list.where((m) => _kindOf(m, false).label == _filterAnn).toList();
     }
     if (agenda && _filterAgenda != 'Semua') {
       final now = DateTime.now();
@@ -245,6 +256,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                         ClipRRect(
                           borderRadius: BorderRadius.circular(16),
                           child: Image.network(image,
+                              cacheWidth: 720,
                               fit: BoxFit.cover,
                               width: double.infinity,
                               errorBuilder: (_, __, ___) =>
@@ -253,8 +265,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                         const SizedBox(height: 10),
                       ],
                       Text(body.isEmpty ? 'Tidak ada isi tambahan.' : body,
-                          style:
-                              const TextStyle(fontSize: 12.5, height: 1.55)),
+                          style: const TextStyle(fontSize: 12.5, height: 1.55)),
                     ]),
               ),
             ),
@@ -358,6 +369,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                     ClipRRect(
                       borderRadius: BorderRadius.circular(14),
                       child: Image.network(image,
+                          cacheWidth: 156,
+                          cacheHeight: 156,
                           width: 52,
                           height: 52,
                           fit: BoxFit.cover,
@@ -365,8 +378,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                                 width: 40,
                                 height: 40,
                                 decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                      colors: kind.gradient),
+                                  gradient:
+                                      LinearGradient(colors: kind.gradient),
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: Icon(kind.icon,
@@ -528,7 +541,11 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.emeraldDark, AppColors.emeraldDeep, Color(0xFF0B7A5C)],
+          colors: [
+            AppColors.emeraldDark,
+            AppColors.emeraldDeep,
+            Color(0xFF0B7A5C)
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -609,8 +626,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
-                    borderSide:
-                        const BorderSide(color: AppColors.goldLight, width: 0.8),
+                    borderSide: const BorderSide(
+                        color: AppColors.goldLight, width: 0.8),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -625,8 +642,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.25)),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.25)),
                 ),
                 child: TabBar(
                   controller: _tab,

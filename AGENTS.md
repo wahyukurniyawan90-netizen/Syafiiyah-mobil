@@ -853,3 +853,31 @@ Aturan wajib setiap mengubah tampilan:
   admin wajib konfirmasi + tampilkan kata sandi baru dari
   server; (9) teks server semua lewat stripHtml/cleanField,
   termasuk nama/judul/status, bukan hanya isi.
+
+## Login biometrik sama seperti awal (koreksi Sandi 2026-12-20)
+- Halaman login WAJIB sama seperti susunan awal yang disetujui
+  Sandi, jangan beda: logo, judul, kartu form kata sandi, motto,
+  footer tetap. DILARANG hero/orb biometrik besar di atas form
+  (pernah dibuat, Sandi menolak: login beda dari awal).
+- Tombol sidik jari/Face ID saja yang menyesuaikan: kecil kompak
+  premium di dalam kartu form di bawah tombol Masuk + pemisah
+  "atau", tinggi target sentuh 48dp, ikon 20, label 1 baris
+  ellipsis, keterangan akun kecil di bawahnya. Logo/padding
+  login tidak dikecilkan karena biometrik tampil.
+- Layar kunci biometrik terpisah boleh orb premium senada.
+  Hormati kurangi-animasi, no overflow 320/360/412 skala 1.3,
+  tes `test/biometric_login_test.dart` (login tanpa orb).
+
+## Kecepatan pindah menu (2026-12-20)
+- Perintah Sandi: aplikasi lambat, banyak delay pindah menu.
+  DILARANG mengembalikan penyebabnya: transisi halaman 260ms /
+  tab 200ms (`AppMotion`), tab Notifikasi/Profil TIDAK dibangun
+  ulang saat dibuka lagi (data lama tampil seketika, segarkan di
+  latar `refreshInBackground`), animasi hidup hanya tab aktif
+  (`TickerMode` di main_shell), blur kaca menu bawah sigma 8,
+  cache GET 60 detik + dedupe request sama di `ApiClient`
+  (dibersihkan saat login/logout/POST-PUT-DELETE-multipart
+  berhasil; data sensitif BK tidak dicache), foto wajib
+  `memCacheWidth/cacheWidth` sesuai ukuran tampil.
+- Tampilan premium/animasi hidup tetap, hanya lebih cepat.
+  Tes: `test/performance_test.dart` + overflow wajib lulus.

@@ -106,7 +106,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   /// Guru termasuk alias server teacher/wali_kelas (normalisasi
   /// utama di ApiClient.currentRole oleh induk; ini jaring aman).
-  bool get _isGuru => _role == 'guru' || _role == 'teacher' || _role == 'wali_kelas';
+  bool get _isGuru =>
+      _role == 'guru' || _role == 'teacher' || _role == 'wali_kelas';
 
   /// Jurnal sesi terisi dari semua bentuk server: journal_filled,
   /// journal berupa map berisi / teks, atau journal_note terisi.
@@ -1342,6 +1343,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     imageUrl: resolved,
                     width: size - 5,
                     height: size - 5,
+                    memCacheWidth: ((size - 5) * 3).round(),
+                    memCacheHeight: ((size - 5) * 3).round(),
                     fit: BoxFit.cover,
                     placeholder: (_, __) => _initialsAvatar(name, size - 5),
                     errorWidget: (_, __, ___) =>

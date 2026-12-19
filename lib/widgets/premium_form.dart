@@ -287,7 +287,9 @@ class PremiumDialog extends StatelessWidget {
             if (showCancel) ...[
               PremiumCancelButton(
                   label: cancelLabel,
-                  onPressed: loading ? null : (onCancel ?? () => Navigator.pop(context))),
+                  onPressed: loading
+                      ? null
+                      : (onCancel ?? () => Navigator.pop(context))),
               const SizedBox(width: 8),
             ],
             Expanded(
@@ -341,7 +343,6 @@ class PremiumSheetHeader extends StatelessWidget {
   }
 }
 
-
 /// AppBar premium hidup bersama (perintah Sandi 2026-12-19: header
 /// kaku gradasi diam dilarang). Semua halaman sub-menu memakai ini:
 /// gradasi hijau-emas bergerak + blob/ring/shimmer + tepi bawah
@@ -374,15 +375,13 @@ PreferredSizeWidget premiumAppBar({
             AppColors.emeraldDeep,
             AppColors.emeraldMain,
           ],
-      borderRadius:
-          const BorderRadius.vertical(bottom: Radius.circular(22)),
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
       shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.35),
       goldBottomLine: true,
       builder: (context, wave) => const SizedBox.expand(),
     ),
   );
 }
-
 
 /// Avatar foto orang bersama: foto asli dari server (semua kunci
 /// umum photo/photo_url/avatar/foto, URL relatif dirapikan),
@@ -460,6 +459,8 @@ class PersonAvatar extends StatelessWidget {
             ? fallback()
             : CachedNetworkImage(
                 imageUrl: url,
+                memCacheWidth: (size * 3).round(),
+                memCacheHeight: (size * 3).round(),
                 fit: BoxFit.cover,
                 placeholder: (_, __) => fallback(),
                 errorWidget: (_, __, ___) => fallback(),

@@ -31,13 +31,13 @@ class GenZEntrance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (AppMotion.reduced(context)) return child;
-    final delay = (index.clamp(0, 10)) * 55;
+    final delay = (index.clamp(0, 8)) * 30;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 560 + delay),
+      duration: Duration(milliseconds: 340 + delay),
       curve: Curves.easeOutCubic,
       builder: (context, t, child) {
-        final start = delay / (560 + delay);
+        final start = delay / (340 + delay);
         final local = ((t - start) / (1 - start)).clamp(0.0, 1.0);
         final spring = Curves.easeOutBack.transform(local);
         return Opacity(
@@ -445,7 +445,8 @@ class GenZModuleTile extends StatelessWidget {
                   ],
                 ),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: safeColors.first.withValues(alpha: 0.26)),
+                border:
+                    Border.all(color: safeColors.first.withValues(alpha: 0.26)),
                 boxShadow: [
                   BoxShadow(
                     color: safeColors.first.withValues(alpha: 0.18),

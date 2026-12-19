@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 /// kaca (menu bawah/dialog), tanpa paket baru. Hormati
 /// "kurangi animasi" HP (MediaQuery.disableAnimations).
 class AppMotion {
-  static const Duration fast = Duration(milliseconds: 180);
-  static const Duration normal = Duration(milliseconds: 320);
-  static const Duration page = Duration(milliseconds: 420);
+  // Kecepatan (Sandi 2026-12-20: aplikasi lambat/delay pindah
+  // menu): transisi dipersingkat, kesan cair tetap.
+  static const Duration fast = Duration(milliseconds: 140);
+  static const Duration normal = Duration(milliseconds: 200);
+  static const Duration page = Duration(milliseconds: 260);
   static const Curve spring = Curves.easeOutBack;
   static const Curve smooth = Curves.easeOutCubic;
 
@@ -161,7 +163,7 @@ class GlassSurface extends StatelessWidget {
     required this.child,
     this.borderRadius = const BorderRadius.all(Radius.circular(28)),
     this.tint,
-    this.blur = 14,
+    this.blur = 8,
   });
 
   @override
