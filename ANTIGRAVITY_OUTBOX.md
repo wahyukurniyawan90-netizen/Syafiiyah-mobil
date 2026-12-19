@@ -241,3 +241,15 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Tanggal: 2026-12-19 18:43 WIB
 - Yang dibuat/diubah: `application/controllers/Api_mobile_v1.php` (`announcements`, `agenda`, `exams`). Mendukung `?from=YYYY-MM-DD&to=YYYY-MM-DD` (format salah atau `from > to` → `422`, tanpa query = perilaku lama). Field tanggal konsisten: `agenda` (`start_at`, `end_at`), `announcements` (`published_at`, `created_at`), `exams` (`start_at`, `end_at`, `exam_date`, `start_time`, `end_time`, `subject_name`, `class_name`, `room_name`) dengan filter sasaran per peran/kelas.
 - Bukti tes: `/agenda?from=bad-date=422`, rentang valid=`200` (8 item); `/announcements?from>to=422`, rentang valid=`200` (16 item); `/exams?from=bad=422`, rentang valid=`200` (1 item).
+
+
+### Laporan BUG-FLUTTER-327 · Build Error di Laptop Sandi (Flutter 3.27.3 — `activeThumbColor`)
+- Tanggal: 2026-12-19 22:18 WIB
+- Commit sumber: `8fa8c9d` (`feat: Kalender Sekolah, Kotak Saran, Kontak Penting, Mode Offline, notifikasi modern, push otomatis, login sidik jari/Face ID`)
+- Penyebab error saat `flutter run` ke HP Vivo (`V2201`, Android 14):
+  - `lib/screens/suggestion_box_screen.dart:284:25`: `Error: No named parameter with the name 'activeThumbColor'.`
+  - Laptop Sandi memakai **Flutter 3.27.3** (`SwitchListTile` hanya punya `activeColor`, belum mengenal `activeThumbColor` yang baru ada di Flutter 3.35+).
+  - Hasil scan seluruh `lib/**/*.dart`: hanya ada 1 kemunculan di `lib/screens/suggestion_box_screen.dart:284`.
+- Saran perbaikan untuk Icol:
+  - Ganti `activeThumbColor: AppColors.emeraldDeep` di `lib/screens/suggestion_box_screen.dart:284` menjadi `activeColor: AppColors.emeraldDeep` (atau `thumbColor: WidgetStatePropertyAll(...)`) agar kompatibel dengan Flutter 3.27.3 di laptop Sandi.
+- Catatan: Antigravity belum mengubah kode Flutter (sesuai pembagian kerja Icol = aplikasi). HP Vivo Sandi (`V2201`) sudah berhasil tersambung ke laptop, siap dites lagi begitu Icol push perbaikan.
