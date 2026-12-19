@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/text_clean.dart';
+import '../widgets/premium_form.dart';
 
 /// Laporan Pembelajaran siswa dari data asli API:
 /// kehadiran (/attendance), nilai (/grades), tugas, materi, ujian.
@@ -46,11 +48,11 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
 
     try {
       final results = await Future.wait<dynamic>([
-        safe('kehadiran', ApiClient.instance.getAttendance(), null),
-        safe('nilai', ApiClient.instance.getGrades(), <dynamic>[]),
-        safe('tugas', ApiClient.instance.getTasks(), <dynamic>[]),
-        safe('materi', ApiClient.instance.getMaterials(), <dynamic>[]),
-        safe('ujian', ApiClient.instance.getExams(), <dynamic>[]),
+        safe('kehadiran', ApiClient.instance.getAttendance(), _attendance),
+        safe('nilai', ApiClient.instance.getGrades(), _grades),
+        safe('tugas', ApiClient.instance.getTasks(), _tasks),
+        safe('materi', ApiClient.instance.getMaterials(), _materials),
+        safe('ujian', ApiClient.instance.getExams(), _exams),
       ]);
       if (!mounted) return;
       setState(() {
@@ -177,16 +179,14 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
     final bars = <(String, double)>[];
     for (final raw in _grades) {
       final item = _asMap(raw);
-      final v = item['akhir'] ?? item['nilai'] ?? item['score'];
+      final v = gradeValueOf(item);
       final parsed =
           v is num ? v.toDouble() : double.tryParse((v ?? '').toString());
       if (parsed == null || parsed < 0 || parsed > 100) continue;
-      final label = (item['nama_mapel'] ??
-              item['mapel'] ??
-              item['subject_name'] ??
-              item['mata_pelajaran'] ??
-              'Mapel')
-          .toString();
+      final label = cleanField(
+          item,
+          ['nama_mapel', 'mapel', 'subject_name', 'mata_pelajaran'],
+          'Mapel');
       bars.add((label, parsed));
     }
     return bars;
@@ -217,12 +217,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Laporan Pembelajaran',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
-      ),
+      appBar: premiumAppBar(title: 'Laporan Pembelajaran'),
       body: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,

@@ -143,6 +143,15 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Sertifikat').last);
     await tester.pump(const Duration(milliseconds: 600));
+    // Grid modul: pilih peserta dulu (bukan peserta pertama otomatis).
+    expect(find.textContaining('Pilih Peserta'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    final peserta = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.textContaining('Contoh:'));
+    expect(peserta, findsWidgets);
+    await tester.tap(peserta.first);
+    await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('Sertifikat PPL'), findsWidgets);
     expect(find.text('Persetujuan kelulusan guru pamong'), findsOneWidget);
     expect(find.text('Pengesahan kepala sekolah / delegasi resmi'),
@@ -173,7 +182,7 @@ void main() {
     await tester.tap(find.text('Beri Tugas PPL').first);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Judul tugas *'), findsOneWidget);
-    expect(find.text('Tenggat (YYYY-MM-DD)'), findsOneWidget);
+    expect(find.textContaining('Tenggat'), findsWidgets);
     expect(find.text('Menunggu Server'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

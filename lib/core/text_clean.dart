@@ -43,8 +43,12 @@ String stripHtml(dynamic raw) {
           caseSensitive: false, dotAll: true),
       ' ');
   s = s.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
+  // Sel tabel dipisah spasi, baris tabel jadi baris baru —
+  // tanpa ini "A</td><td>B" menyatu jadi "AB".
+  s = s.replaceAll(RegExp(r'</t[dh]>', caseSensitive: false), ' ');
+  s = s.replaceAll(RegExp(r'</tr>', caseSensitive: false), '\n');
   s = s.replaceAll(
-      RegExp(r'</(p|div|h[1-6]|tr|blockquote|section|article)>',
+      RegExp(r'</(p|div|h[1-6]|blockquote|section|article)>',
           caseSensitive: false),
       '\n\n');
   s = s.replaceAll(RegExp(r'<li[^>]*>', caseSensitive: false), '\n• ');
@@ -80,11 +84,45 @@ String cleanField(Map m, List<String> keys, [String fallback = '']) {
   return fallback;
 }
 
-/// Parse tanggal server apa adanya (ISO / "yyyy-MM-dd HH:mm:ss").
+/// Parse tanggal server apa adanya: ISO / "yyyy-MM-dd HH:mm:ss",
+/// "dd/MM/yyyy" (boleh + jam), dan epoch detik/milidetik
+/// (angka atau string angka panjang).
 DateTime? parseServerDate(dynamic raw) {
+  if (raw is num) return _epochDate(raw);
   final s = (raw ?? '').toString().trim();
   if (s.isEmpty || s == 'null') return null;
-  return DateTime.tryParse(s.replaceFirst(' ', 'T'))?.toLocal();
+  // Epoch murni angka: >= 12 digit = milidetik, 9-11 = detik.
+  if (RegExp(r'^\d{9,}$').hasMatch(s)) {
+    final n = int.tryParse(s);
+    if (n != null) return _epochDate(n);
+  }
+  final iso = DateTime.tryParse(s.replaceFirst(' ', 'T'));
+  if (iso != null) return iso.toLocal();
+  final m = RegExp(
+          r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$')
+      .firstMatch(s);
+  if (m != null) {
+    final day = int.parse(m.group(1)!);
+    final month = int.parse(m.group(2)!);
+    final year = int.parse(m.group(3)!);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    final d = DateTime(year, month, day, int.tryParse(m.group(4) ?? '') ?? 0,
+        int.tryParse(m.group(5) ?? '') ?? 0,
+        int.tryParse(m.group(6) ?? '') ?? 0);
+    // Tolak tanggal mustahil yang "digeser" DateTime (31/02).
+    if (d.day != day || d.month != month) return null;
+    return d;
+  }
+  return null;
+}
+
+DateTime? _epochDate(num n) {
+  if (n <= 0) return null;
+  final ms = n >= 100000000000 ? n.toInt() : (n * 1000).toInt();
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  // Buang epoch tak masuk akal (di luar 2000-2100).
+  if (d.year < 2000 || d.year > 2100) return null;
+  return d;
 }
 
 DateTime? dateOfFields(Map m, List<String> keys) {
@@ -100,13 +138,29 @@ DateTime? dateOfFields(Map m, List<String> keys) {
 String formatDateId(dynamic raw, {bool withTime = true}) {
   final d = raw is DateTime ? raw : parseServerDate(raw);
   if (d == null) return '';
-  final base = DateFormat('EEE, d MMM yyyy', 'id_ID').format(d);
-  if (!withTime || (d.hour == 0 && d.minute == 0)) return base;
-  return '$base • ${DateFormat('HH.mm', 'id_ID').format(d)}';
+  try {
+    final base = DateFormat('EEE, d MMM yyyy', 'id_ID').format(d);
+    if (!withTime || (d.hour == 0 && d.minute == 0)) return base;
+    return '$base • ${DateFormat('HH.mm', 'id_ID').format(d)}';
+  } catch (_) {
+    // Locale id_ID belum diinisialisasi (tes/pratinjau): jangan
+    // layar merah, tampilkan tanggal angka yang tetap jelas.
+    final base = '${d.day}/${d.month}/${d.year}';
+    if (!withTime || (d.hour == 0 && d.minute == 0)) return base;
+    final hh = d.hour.toString().padLeft(2, '0');
+    final mm = d.minute.toString().padLeft(2, '0');
+    return '$base • $hh.$mm';
+  }
 }
 
 const agendaDateKeys = [
   'start_at', 'date', 'tanggal', 'start_date', 'event_date', 'tgl',
+  'scheduled_at', 'starts_at', 'begin_at', 'waktu_mulai',
+];
+
+const agendaEndKeys = [
+  'end_at', 'end_date', 'tanggal_selesai', 'ends_at', 'finish_at',
+  'selesai_at',
 ];
 
 /// Agenda dashboard: HANYA mendatang (tanggal >= hari ini),
@@ -121,11 +175,29 @@ List<Map<String, dynamic>> upcomingAgenda(List<dynamic> items,
       .map((e) => Map<String, dynamic>.from(e))
       .where((m) {
         final d = dateOfFields(m, agendaDateKeys);
-        return d != null &&
-            !DateTime(d.year, d.month, d.day).isBefore(today);
+        if (d == null) return false;
+        if (!DateTime(d.year, d.month, d.day).isBefore(today)) return true;
+        // Acara multi-hari yang SEDANG berlangsung (mulai kemarin,
+        // selesai besok) tetap tampil, bukan hilang dari dashboard.
+        final end = dateOfFields(m, agendaEndKeys);
+        return end != null &&
+            !DateTime(end.year, end.month, end.day).isBefore(today);
       })
       .toList()
     ..sort((a, b) => dateOfFields(a, agendaDateKeys)!
         .compareTo(dateOfFields(b, agendaDateKeys)!));
   return list;
+}
+
+/// Nilai akhir dari semua kunci yang pernah dipakai server.
+/// Satu helper bersama agar dashboard/modul/laporan/orang tua
+/// tidak beda kesimpulan "belum ada nilai".
+num? gradeValueOf(Map m) {
+  for (final k in ['akhir', 'final_grade', 'nilai', 'score', 'value']) {
+    final v = m[k];
+    if (v is num) return v;
+    final parsed = num.tryParse((v ?? '').toString().replaceAll(',', '.'));
+    if (parsed != null) return parsed;
+  }
+  return null;
 }

@@ -11,12 +11,36 @@ import '../widgets/premium_form.dart';
 enum _Kind { agenda, pengumuman, ujian }
 
 class _Event {
-  const _Event(this.kind, this.title, this.body, this.date, this.meta);
+  const _Event(this.kind, this.title, this.body, this.date, this.meta,
+      {this.endDate});
   final _Kind kind;
   final String title;
   final String body;
   final DateTime date;
+  final DateTime? endDate;
   final String meta;
+
+  bool get multiDay =>
+      endDate != null &&
+      DateTime(endDate!.year, endDate!.month, endDate!.day)
+          .isAfter(DateTime(date.year, date.month, date.day));
+
+  bool coversDay(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    final start = DateTime(date.year, date.month, date.day);
+    final end = endDate == null
+        ? start
+        : DateTime(endDate!.year, endDate!.month, endDate!.day);
+    return !d.isBefore(start) && !d.isAfter(end);
+  }
+
+  String get dateLabel {
+    final start = DateFormat('EEE, d MMM', 'id_ID').format(date);
+    if (!multiDay) {
+      return '$start • ${DateFormat('HH.mm', 'id_ID').format(date)}';
+    }
+    return '$start – ${DateFormat('EEE, d MMM yyyy', 'id_ID').format(endDate!)}';
+  }
   String get kindLabel => switch (kind) {
         _Kind.agenda => 'Agenda',
         _Kind.pengumuman => 'Pengumuman',
@@ -50,6 +74,7 @@ class SchoolCalendarScreen extends StatefulWidget {
 class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
   bool _loading = true;
   bool _offline = false;
+  String? _partialFail;
   DateTime? _savedAt;
   String _filter = 'Semua';
   late DateTime _month;
@@ -86,15 +111,7 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
     return _parse(kind, m);
   }
 
-  DateTime? _dateOf(Map m, List<String> keys) {
-    for (final k in keys) {
-      final raw = (m[k] ?? '').toString().trim();
-      if (raw.isEmpty) continue;
-      final d = DateTime.tryParse(raw.replaceFirst(' ', 'T'));
-      if (d != null) return d.toLocal();
-    }
-    return null;
-  }
+  DateTime? _dateOf(Map m, List<String> keys) => dateOfFields(m, keys);
 
   String _s(Map m, List<String> keys) {
     for (final k in keys) {
@@ -106,20 +123,27 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
 
   _Event? _parse(_Kind kind, Map raw) {
     final date = _dateOf(raw, [
-      'start_at', 'date', 'start_date', 'exam_date', 'scheduled_at',
-      'published_at', 'created_at', 'deadline',
+      ...agendaDateKeys,
+      'exam_date', 'published_at', 'created_at', 'deadline',
     ]);
     if (date == null) return null;
-    final title = cleanField(raw, ['title', 'name', 'subject_name', 'nama_mapel']);
+    final title = cleanField(
+        raw, ['title', 'judul', 'name', 'subject', 'subject_name', 'nama_mapel']);
+    var body = '';
+    for (final k in ['body', 'isi', 'description', 'excerpt', 'note']) {
+      body = stripHtml(raw[k]);
+      if (body.isNotEmpty) break;
+    }
     return _Event(
       kind,
       title.isEmpty ? 'Tanpa judul' : title,
-      stripHtml(_s(raw, ['body', 'isi', 'description', 'excerpt', 'note'])),
+      body,
       date,
       [
         cleanField(raw, ['location', 'room', 'class_name', 'nama_kelas']),
         _s(raw, ['category']),
       ].where((e) => e.isNotEmpty).join(' • '),
+      endDate: _dateOf(raw, agendaEndKeys),
     );
   }
 
@@ -136,13 +160,23 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
   }
 
   Future<void> _load() async {
+    if (widget.seedEvents != null) return;
     setState(() => _loading = true);
-    var failed = false;
     final api = ApiClient.instance;
+    final failedSources = <String>[];
+    // Ujian hanya untuk peran yang memang punya ujian; peran lain
+    // tidak memanggilnya (403 bukan berarti offline).
+    final role = api.currentRole;
+    final canExams =
+        role == 'siswa' || role == 'guru' || role == 'kepala_sekolah';
     final results = await Future.wait([
-      _fetch('agenda', api.getAgenda(), () => failed = true),
-      _fetch('announcements', api.getAnnouncements(), () => failed = true),
-      _fetch('exams', api.getExams(), () => failed = true),
+      _fetch('agenda', api.getAgenda(), () => failedSources.add('agenda')),
+      _fetch('announcements', api.getAnnouncements(),
+          () => failedSources.add('pengumuman')),
+      if (canExams)
+        _fetch('exams', api.getExams(), () => failedSources.add('ujian'))
+      else
+        Future.value(<dynamic>[]),
     ]);
     final kinds = [_Kind.agenda, _Kind.pengumuman, _Kind.ujian];
     final events = <_Event>[];
@@ -153,8 +187,11 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
       }
     }
     events.sort((a, b) => a.date.compareTo(b.date));
+    // Gagal SEMUA sumber = offline penuh. Gagal sebagian (mis.
+    // ujian 403) = banner sebagian, bukan klaim offline.
+    final allFailed = failedSources.length >= (canExams ? 3 : 2);
     DateTime? saved;
-    if (failed) {
+    if (allFailed) {
       for (final k in ['agenda', 'announcements', 'exams']) {
         final t = await OfflineCache.savedAt(k);
         if (t != null && (saved == null || t.isBefore(saved))) saved = t;
@@ -163,7 +200,11 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
     if (!mounted) return;
     setState(() {
       _events = events;
-      _offline = failed;
+      _offline = allFailed;
+      _partialFail = !allFailed && failedSources.isNotEmpty
+          ? 'Sebagian data gagal dimuat: ${failedSources.join(', ')}. '
+              'Yang tampil dari sumber lain tetap data asli.'
+          : null;
       _savedAt = saved;
       _loading = false;
     });
@@ -172,18 +213,20 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
   bool _match(_Event e) =>
       _filter == 'Semua' || e.kindLabel == _filter;
 
-  List<_Event> get _monthEvents => _events
-      .where((e) =>
-          _match(e) && e.date.year == _month.year && e.date.month == _month.month)
-      .toList();
+  List<_Event> get _monthEvents {
+    final first = DateTime(_month.year, _month.month, 1);
+    final last = DateTime(_month.year, _month.month + 1, 0);
+    return _events
+        .where((e) =>
+            _match(e) &&
+            !DateTime(e.date.year, e.date.month, e.date.day).isAfter(last) &&
+            e.coversDay(
+                e.date.isBefore(first) ? first : e.date))
+        .toList();
+  }
 
-  List<_Event> get _dayEvents => _events
-      .where((e) =>
-          _match(e) &&
-          e.date.year == _selected.year &&
-          e.date.month == _selected.month &&
-          e.date.day == _selected.day)
-      .toList();
+  List<_Event> get _dayEvents =>
+      _events.where((e) => _match(e) && e.coversDay(_selected)).toList();
 
   void _shiftMonth(int delta) => setState(() {
         _month = DateTime(_month.year, _month.month + delta);
@@ -191,7 +234,10 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
       });
 
   void _detail(_Event e) {
-    final when = DateFormat('EEEE, d MMMM yyyy • HH.mm', 'id_ID').format(e.date);
+    final when = e.multiDay
+        ? '${DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(e.date)} – '
+            '${DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(e.endDate!)}'
+        : DateFormat('EEEE, d MMMM yyyy • HH.mm', 'id_ID').format(e.date);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -312,13 +358,8 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
   Widget _cell(int day, int daysInMonth, DateTime now) {
     if (day < 1 || day > daysInMonth) return const SizedBox(height: 44);
     final date = DateTime(_month.year, _month.month, day);
-    final dayEvents = _events
-        .where((e) =>
-            _match(e) &&
-            e.date.year == date.year &&
-            e.date.month == date.month &&
-            e.date.day == day)
-        .toList();
+    final dayEvents =
+        _events.where((e) => _match(e) && e.coversDay(date)).toList();
     final selected = date == _selected;
     final today = date.year == now.year &&
         date.month == now.month &&
@@ -393,7 +434,7 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
         subtitle: Text(
           [
             e.kindLabel,
-            DateFormat('EEE, d MMM • HH.mm', 'id_ID').format(e.date),
+            e.dateLabel,
             if (e.meta.isNotEmpty) e.meta,
           ].join(' • '),
           maxLines: 1,
@@ -411,9 +452,8 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
     final day = _dayEvents;
     final month = _monthEvents;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kalender Sekolah',
-            style: TextStyle(fontWeight: FontWeight.w800)),
+      appBar: premiumAppBar(
+        title: 'Kalender Sekolah',
         actions: [
           IconButton(
             onPressed: widget.seedEvents == null ? _load : null,
@@ -434,6 +474,8 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
                   children: [
                     if (_offline)
                       OfflineBanner(savedAt: _savedAt, onRetry: _load),
+                    if (_partialFail != null)
+                      OfflineBanner(label: _partialFail, onRetry: _load),
                     _chips(),
                     const SizedBox(height: 8),
                     _grid(),

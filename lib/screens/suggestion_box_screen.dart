@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -39,6 +41,7 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
   bool _hasDraft = false;
   String? _notice;
   bool _listLoading = false;
+  Timer? _draftTimer;
   String? _listError;
   List<dynamic> _suggestions = [];
 
@@ -59,8 +62,30 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
 
   @override
   void dispose() {
+    _draftTimer?.cancel();
     _ctrl.dispose();
     super.dispose();
+  }
+
+  bool _truthy(dynamic v) {
+    if (v == true) return true;
+    if (v is num) return v != 0;
+    final t = (v ?? '').toString().trim().toLowerCase();
+    return t == 'true' || t == '1' || t == 'ya';
+  }
+
+  /// Draf tersimpan saat mengetik (debounce), bukan hanya saat
+  /// kirim gagal — aplikasi tertutup pun draf tidak hilang.
+  void _queueDraftSave() {
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 600), () {
+      if (_ctrl.text.trim().isEmpty) {
+        OfflineCache.remove(_draftKey);
+        if (mounted) setState(() => _hasDraft = false);
+      } else {
+        _saveDraft();
+      }
+    });
   }
 
   Future<void> _restoreDraft() async {
@@ -71,7 +96,7 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
           ? draft['category'].toString()
           : _categories.first;
       _ctrl.text = (draft['body'] ?? '').toString();
-      _anonymous = draft['is_anonymous'] == true;
+      _anonymous = _truthy(draft['is_anonymous']);
       _hasDraft = _ctrl.text.trim().isNotEmpty;
       if (_hasDraft) {
         _notice = 'Draf saran tersimpan di HP, menunggu server. '
@@ -86,7 +111,9 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
       'body': _ctrl.text.trim(),
       'is_anonymous': _anonymous,
     });
-    if (mounted) setState(() => _hasDraft = true);
+    if (mounted) {
+      setState(() => _hasDraft = _ctrl.text.trim().isNotEmpty);
+    }
   }
 
   Future<void> _deleteDraft() async {
@@ -125,13 +152,28 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
         _notice = 'Terima kasih, saranmu sudah terkirim ke sekolah.';
       });
       if (_canViewList && widget.seedSuggestions == null) _loadList();
+    } on ApiException catch (e) {
+      await _saveDraft();
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        // Bedakan: server menolak dengan pesan (tampilkan apa
+        // adanya) vs server/endpoint belum siap / offline
+        // (draf menunggu). Jangan semua dibilang "menunggu".
+        _notice = (e.statusCode == 0 || e.statusCode == 404)
+            ? 'Belum terkirim: server Kotak Saran belum terjangkau. '
+                'Saranmu tersimpan sebagai draf di HP ini (menunggu '
+                'server), coba kirim lagi nanti.'
+            : 'Server menolak saran: ${e.message} '
+                'Draf tetap tersimpan di HP, perbaiki lalu kirim lagi.';
+      });
     } catch (_) {
       await _saveDraft();
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _notice = 'Belum terkirim: server Kotak Saran masih disiapkan. '
-            'Saranmu tersimpan sebagai draf di HP ini (menunggu server), '
+        _notice = 'Belum terkirim: koneksi bermasalah. Saranmu '
+            'tersimpan sebagai draf di HP ini (menunggu server), '
             'coba kirim lagi nanti.';
       });
     }
@@ -166,11 +208,11 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
   }
 
   Widget _suggestionCard(Map m) {
-    final anon = m['is_anonymous'] == true || m['anonymous'] == true;
+    final anon = _truthy(m['is_anonymous']) || _truthy(m['anonymous']);
     final name = anon
         ? 'Anonim'
-        : (m['sender_name'] ?? m['name'] ?? 'Pengirim').toString();
-    final status = (m['status'] ?? 'baru').toString();
+        : cleanField(m, ['sender_name', 'name'], 'Pengirim');
+    final status = cleanField(m, ['status'], 'baru');
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(11),
@@ -200,7 +242,7 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
           const SizedBox(height: 3),
           Text(
             [
-              (m['category'] ?? 'Lainnya').toString(),
+              cleanField(m, ['category', 'kategori'], 'Lainnya'),
               if ((m['created_at'] ?? '').toString().isNotEmpty)
                 _fmt(m['created_at'].toString()),
             ].join(' • '),
@@ -212,7 +254,10 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
                 color: AppColors.emeraldMain),
           ),
           const SizedBox(height: 5),
-          Text(stripHtml(m['body'] ?? m['isi']),
+          Text(
+              stripHtml(m['body']).isNotEmpty
+                  ? stripHtml(m['body'])
+                  : stripHtml(m['isi']),
               style: const TextStyle(fontSize: 12, height: 1.45)),
         ]),
       ),
@@ -222,10 +267,7 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kotak Saran',
-            style: TextStyle(fontWeight: FontWeight.w800)),
-      ),
+      appBar: premiumAppBar(title: 'Kotak Saran'),
       body: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 24),
@@ -253,8 +295,10 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
                             label: Text(c,
                                 style: const TextStyle(fontSize: 11)),
                             selected: _category == c,
-                            onSelected: (_) =>
-                                setState(() => _category = c),
+                            onSelected: (_) {
+                              setState(() => _category = c);
+                              _queueDraftSave();
+                            },
                             selectedColor: AppColors.emeraldDeep,
                             labelStyle: TextStyle(
                                 color: _category == c
@@ -267,6 +311,7 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
                       const SizedBox(height: 10),
                       TextField(
                         controller: _ctrl,
+                        onChanged: (_) => _queueDraftSave(),
                         minLines: 4,
                         maxLines: 7,
                         maxLength: 1000,
@@ -280,7 +325,10 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
                         contentPadding: EdgeInsets.zero,
                         dense: true,
                         value: _anonymous,
-                        onChanged: (v) => setState(() => _anonymous = v),
+                        onChanged: (v) {
+                          setState(() => _anonymous = v);
+                          _queueDraftSave();
+                        },
                         activeColor: AppColors.emeraldDeep,
                         title: const Text('Kirim sebagai anonim',
                             style: TextStyle(

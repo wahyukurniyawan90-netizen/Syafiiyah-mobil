@@ -304,6 +304,18 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
      perangkat.
    - Tes nyata disetujui Sandi: Wahyu menitip ke Reni.
      Buktikan Reni menerima push + titip tampil di daftarnya.
+   - **Endpoint keputusan titip masuk (baru, audit 2026-12-19):**
+     guru pengganti harus bisa Terima/Tolak dari aplikasi.
+     Buat `POST /teacher/kbm-delegations/{id}/decision`
+     `{decision: accepted|rejected, note?}` — hanya guru
+     pengganti titip itu (403 guru lain/penitip), hanya saat
+     status `pending` (422 bila sudah diputuskan), status
+     berubah `approved|rejected`, audit + push ke penitip.
+     GET sertakan penanda arah (`direction: incoming|outgoing`
+     atau `substitute_teacher_id`+`from_teacher_id`) agar
+     aplikasi tahu titip masuk. Selama endpoint ini belum ada,
+     aplikasi jujur menampilkan "tombol Terima/Tolak belum bisa
+     dipakai" di kartu titip masuk pending, bukan pura-pura.
 
 9. **⚠️ BELUM TERBUKTI — Ganti username semua akun.**
    Aplikasi sudah ada menu Profil > Akun & Keamanan >
@@ -545,10 +557,46 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
        di bawah. Jangan ubah data PPL nyata untuk tes.
 
 11. **⚠️ BELUM TERBUKTI — Modul OSIS + penanda OSIS.**
-    Cek live Icol 2026-12-19 tanpa kredensial:
-    `GET /osis/members` = 401 JSON (rute ADA), `GET /osis`
-    = 200 JSON data asli. Positif + penanda + 403 bukan OSIS
-    BELUM TERBUKTI.
+    Cek live Icol 2026-12-19 23.08 WIB tanpa kredensial
+    (keluhan Sandi: tab Pengurus OSIS (0) di HP padahal data
+    ada): `GET /osis` = 200, 12 seksi bidang, **5 koordinator
+    terisi** (Kedisiplinan, Pendidikan, Keamanan,
+    Keterampilan, Kebersihan), 2 pengumuman, events kosong,
+    TETAPI **tidak ada kunci officers/members**;
+    `GET /osis/members|programs|agenda|announcements|
+    documentation` = 401 JSON (rute ADA). Aplikasi sudah
+    diperbaiki lokal: tab Pengurus menggabung
+    `GET /osis/members` (login OSIS) + koordinator seksi +
+    akun login berpenanda, dedupe per nama
+    (`mergeOsisOfficers`), jadi tidak kosong lagi dari data
+    yang ada. Yang tetap wajib server buktikan/penuhi:
+    `GET /osis/members` login siswa OSIS mengembalikan SEMUA
+    pengurus per jabatan (Ketua/Wakil/Sekretaris/Bendahara/
+    koordinator/anggota) `{id,name,osis_role,class_name,
+    division,photo_url}` — bukan kosong — ATAU tambahkan
+    `officers:[...]` yang sama ke `GET /osis`; laporan
+    Antigravity wajib menyebut jumlah pengurus yang keluar +
+    contoh bentuk respons tanpa kredensial/HP/email pribadi.
+    FOTO PENGURUS (Sandi 2026-12-19 23.15 WIB: foto pengurus
+    kok tidak tampil di bagan struktur): cek live `GET /osis`
+    divisions TIDAK memuat field foto koordinator sama sekali
+    (hanya coordinator_name). Aplikasi sudah diperbaiki lokal:
+    bagan menggambar photo_url tiap pengurus (lingkaran, gagal/
+    kosong = inisial), foto digabung dari members
+    (photo_url/avatar/foto, termasuk bersarang student/user) +
+    koordinator seksi + photo_url akun login /auth/me.
+    Server wajib kirim fotonya: `GET /osis/members` tiap
+    pengurus `photo_url` TERISI bila foto siswa ada di data
+    sekolah (URL absolut atau path relatif /uploads/...,
+    kosong jujur bila memang belum ada foto — jangan URL
+    karangan); `GET /osis` divisions tambahkan
+    `coordinator_photo_url` + `coordinator_class_name` per
+    seksi (atau `coordinator:{name,class_name,photo_url}`);
+    `/auth/me` siswa OSIS `photo_url` terisi. Laporan
+    Antigravity wajib menyebut berapa pengurus/koordinator
+    yang photo_url-nya terisi dari berapa total, tanpa
+    kredensial/HP/email pribadi. Tugas T-11C.
+    Positif + penanda + 403 bukan OSIS BELUM TERBUKTI.
     `GET /osis` sudah selesai terbukti dan dihapus dari
     daftar kerja (aplikasi memakainya: seksi bidang,
     pengumuman, agenda, tombol Portal OSIS). Yang belum:

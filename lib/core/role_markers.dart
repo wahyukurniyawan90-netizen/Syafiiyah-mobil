@@ -183,4 +183,50 @@ class RoleMarkers {
     }
     return false;
   }
+
+  // ---- Kepala sekolah & wali kelas (satu deteksi bersama) ----
+
+  static String _roleText(Map<String, dynamic> m) => [
+        m['school_role'],
+        m['role'],
+        m['position'],
+        m['jabatan'],
+      ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
+
+  /// Kepala sekolah: role langsung atau school_role bersarang
+  /// di teacher/user. Satu helper untuk semua layar.
+  static bool isPrincipal(Map<String, dynamic>? user) {
+    for (final m in maps(user)) {
+      final r = _roleText(m);
+      if (r.contains('kepala_sekolah') ||
+          r.contains('kepala sekolah') ||
+          r.contains('kepsek') ||
+          r.contains('principal')) {
+        return true;
+      }
+      if (truthy(m['is_principal']) || truthy(m['is_kepala_sekolah'])) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Wali kelas: semua penanda yang pernah dipakai server.
+  static bool isHomeroom(Map<String, dynamic>? user) {
+    for (final m in maps(user)) {
+      if (truthy(m['is_homeroom']) ||
+          truthy(m['is_wali_kelas']) ||
+          truthy(m['homeroom'])) {
+        return true;
+      }
+      final r = _roleText(m);
+      if (r.contains('wali_kelas') || r.contains('wali kelas')) return true;
+      if (textOf(m['homeroom_class_name']).isNotEmpty ||
+          textOf(m['homeroom_class_id']).isNotEmpty ||
+          textOf(m['wali_kelas_id']).isNotEmpty) {
+        return true;
+      }
+    }
+    return false;
+  }
 }

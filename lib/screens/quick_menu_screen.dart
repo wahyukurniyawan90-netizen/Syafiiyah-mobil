@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/role_markers.dart';
+import '../widgets/digital_card_modal.dart';
+import '../widgets/premium_form.dart';
 import 'academic_module_screen.dart';
 import 'bk_records_screen.dart';
 import 'api_features_screen.dart';
@@ -18,6 +21,7 @@ import 'parent_dashboard_screen.dart';
 import 'ppl_screen.dart';
 import 'profile_screen.dart';
 import 'qr_attendance_screen.dart';
+import 'role_api_screen.dart';
 import 'schedule_screen.dart';
 
 /// Cari menu cepat untuk semua peran: ketik, ketuk, langsung terbuka.
@@ -28,12 +32,16 @@ class QuickMenuScreen extends StatefulWidget {
 }
 
 class _Item {
-  const _Item(this.icon, this.title, this.subtitle, this.page, {this.roles});
+  const _Item(this.icon, this.title, this.subtitle, this.page,
+      {this.roles, this.onTap});
   final IconData icon;
   final String title;
   final String subtitle;
-  final Widget page;
+  final Widget? page;
   final Set<String>? roles;
+
+  /// Aksi khusus (mis. Kartu Pelajar membuka sheet, bukan halaman).
+  final void Function(BuildContext context)? onTap;
 }
 
 class _QuickMenuScreenState extends State<QuickMenuScreen> {
@@ -41,6 +49,15 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
 
   List<_Item> get _items {
     final api = ApiClient.instance;
+    final user = api.currentUser;
+    final isPrincipal = RoleMarkers.isPrincipal(user);
+    final isHomeroom = RoleMarkers.isHomeroom(user);
+    final role = api.currentRole;
+    // Menu PPL hanya peserta/pamong/admin/kepsek.
+    final canPpl = role == 'ppl' ||
+        role == 'admin' ||
+        isPrincipal ||
+        api.isPplMentor;
     final all = <_Item>[
       const _Item(Icons.insights_rounded, 'Pusat Wawasan',
           'tugas, target, lencana, rekap per peran', InsightsScreen()),
@@ -51,17 +68,18 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
       const _Item(Icons.contact_phone_rounded, 'Kontak Penting',
           'kontak WA telepon sekolah', ImportantContactsScreen()),
       const _Item(Icons.schedule_rounded, 'Jadwal', 'jadwal pelajaran/mengajar',
-          ScheduleScreen()),
+          ScheduleScreen(),
+          roles: {'siswa', 'guru', 'ppl', 'kepala_sekolah'}),
       const _Item(Icons.notifications_rounded, 'Notifikasi & Pengumuman',
           'berita, agenda, pengumuman', NotificationsScreen()),
       const _Item(Icons.person_rounded, 'Profil', 'akun & pengaturan',
           ProfileScreen()),
       const _Item(Icons.assignment_rounded, 'Tugas & PR', 'tugas siswa',
-          AcademicModuleScreen(type: AcademicModuleType.tasks, title: 'Tugas & PR')),
+          AcademicModuleScreen(type: AcademicModuleType.tasks, title: 'Tugas & PR'), roles: {'siswa', 'guru'}),
       const _Item(Icons.menu_book_rounded, 'Materi', 'materi ajar',
-          AcademicModuleScreen(type: AcademicModuleType.materials, title: 'Materi')),
+          AcademicModuleScreen(type: AcademicModuleType.materials, title: 'Materi'), roles: {'siswa', 'guru'}),
       const _Item(Icons.quiz_rounded, 'Ujian', 'ujian CBT',
-          AcademicModuleScreen(type: AcademicModuleType.exams, title: 'Ujian')),
+          AcademicModuleScreen(type: AcademicModuleType.exams, title: 'Ujian'), roles: {'siswa', 'guru'}),
       const _Item(Icons.grade_rounded, 'Nilai', 'nilai siswa',
           AcademicModuleScreen(type: AcademicModuleType.grades, title: 'Nilai'),
           roles: {'siswa'}),
@@ -75,7 +93,7 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
           'kehadiran, nilai, tugas', LearningReportScreen(),
           roles: {'siswa'}),
       const _Item(Icons.folder_rounded, 'Dokumen', 'dokumen sekolah',
-          DocumentsScreen()),
+          DocumentsScreen(), roles: {'siswa', 'guru'}),
       const _Item(Icons.cast_for_education_rounded, 'Ruang Mengajar',
           'sesi & jurnal', AcademicModuleScreen(
               type: AcademicModuleType.teacherSessions, title: 'Ruang Mengajar'),
@@ -89,7 +107,25 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
           roles: {'guru'}),
       const _Item(Icons.event_rounded, 'Agenda', 'agenda sekolah',
           AcademicModuleScreen(type: AcademicModuleType.agenda, title: 'Agenda')),
-      const _Item(Icons.school_rounded, 'Peserta PPL', 'magang PPL', PplScreen()),
+      if (canPpl)
+        const _Item(Icons.school_rounded, 'Peserta PPL', 'magang PPL peserta',
+            PplScreen()),
+      if (api.isPplMentor)
+        const _Item(Icons.support_agent_rounded, 'Guru Pamong',
+            'peserta bimbingan PPL guru pamong', PplScreen()),
+      if (role == 'siswa')
+        _Item(Icons.badge_rounded, 'Kartu Pelajar',
+            'kartu pelajar digital siswa', null,
+            onTap: (ctx) => DigitalCardModal.show(ctx)),
+      if (isPrincipal)
+        const _Item(Icons.monitor_heart_rounded, 'Pantau Sekolah',
+            'jurnal guru & kehadiran kelas kepsek', PrincipalMonitorScreen()),
+      if (role == 'admin')
+        const _Item(Icons.people_rounded, 'Pengguna',
+            'daftar akun pengguna admin', AdminUsersScreen()),
+      if (isHomeroom && role == 'guru')
+        const _Item(Icons.groups_rounded, 'Kelas Saya',
+            'kelas wali siswa orang tua', HomeroomScreen()),
       if (api.isOsisStudent)
         const _Item(Icons.groups_rounded, 'OSIS', 'pengurus OSIS', OsisScreen()),
       if (api.canAccessBk)
@@ -102,7 +138,6 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
         const _Item(Icons.child_care_rounded, 'Anak Saya',
             'ringkasan anak', ParentDashboardScreen()),
     ];
-    final role = api.currentRole;
     return all.where((i) => i.roles == null || i.roles!.contains(role)).toList();
   }
 
@@ -116,17 +151,17 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
             i.subtitle.toLowerCase().contains(q))
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Cari Menu Cepat')),
+      appBar: premiumAppBar(title: 'Cari Menu Cepat'),
       body: ResponsiveContent(
         child: Column(children: [
           Padding(
             padding: AppResponsive.pagePadding(context, bottom: 8),
             child: TextField(
-              autofocus: true,
               onChanged: (v) => setState(() => _q = v),
-              decoration: const InputDecoration(
-                hintText: 'Ketik nama menu… misalnya tugas, jadwal, WA',
-                prefixIcon: Icon(Icons.search_rounded),
+              decoration: premiumFieldDecoration(
+                label: 'Cari menu',
+                hint: 'Ketik nama menu… misalnya tugas, jadwal, WA',
+                icon: Icons.search_rounded,
               ),
             ),
           ),
@@ -158,8 +193,14 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
                           subtitle: Text(it.subtitle,
                               style: const TextStyle(fontSize: 11)),
                           trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => it.page)),
+                          onTap: () {
+                            if (it.onTap != null) {
+                              it.onTap!(context);
+                            } else if (it.page != null) {
+                              Navigator.of(context).push(MaterialPageRoute(
+                                  builder: (_) => it.page!));
+                            }
+                          },
                         ),
                       );
                     },

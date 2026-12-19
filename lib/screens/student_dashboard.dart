@@ -7,7 +7,7 @@ extension _StudentView on _HomeDashboardScreenState {
   String _firstText(
       Map<String, dynamic> item, List<String> keys, String fallback) {
     for (final k in keys) {
-      final v = (item[k] ?? '').toString().trim();
+      final v = stripHtmlInline(item[k]);
       if (v.isNotEmpty) return v;
     }
     return fallback;
@@ -1621,7 +1621,7 @@ extension _StudentView on _HomeDashboardScreenState {
     final values = <double>[];
     for (final raw in _grades) {
       final item = _asMap(raw);
-      final v = item['akhir'] ?? item['nilai'];
+      final v = gradeValueOf(item);
       final parsed =
           v is num ? v.toDouble() : double.tryParse((v ?? '').toString());
       if (parsed != null && parsed >= 0 && parsed <= 100) values.add(parsed);

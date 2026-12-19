@@ -13,6 +13,14 @@ import 'premium_motion.dart';
 /// tanpa blur besar, tanpa paket baru. Hormati kurangi-animasi
 /// HP (MediaQuery.disableAnimations): semua gerak berhenti.
 
+/// Gradasi butuh minimal 2 warna; pemanggil yang mengirim
+/// 0/1 warna tidak boleh membuat aplikasi error (audit).
+List<Color> _safeColors(List<Color> colors) {
+  if (colors.length >= 2) return colors;
+  if (colors.length == 1) return [colors.first, colors.first];
+  return const [AppColors.emeraldDark, AppColors.emeraldMain];
+}
+
 /// Masuk bertahap: tiap item telat sedikit dari sebelumnya,
 /// naik + membesar spring + memudar.
 class GenZEntrance extends StatelessWidget {
@@ -110,11 +118,12 @@ class _GenZHeroState extends State<GenZHero>
       builder: (context, _) {
         final t = _c.value;
         final wave = math.sin(t * math.pi * 2);
+        final colors = _safeColors(widget.colors);
         return Container(
           constraints: const BoxConstraints(minHeight: 104),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: widget.colors,
+              colors: colors,
               begin: Alignment(-1 + t * 0.9, -1),
               end: Alignment(1, 1 - t * 0.7),
             ),
@@ -123,7 +132,7 @@ class _GenZHeroState extends State<GenZHero>
                 color: AppColors.goldLight.withValues(alpha: 0.65), width: 1.2),
             boxShadow: [
               BoxShadow(
-                color: widget.colors[1].withValues(alpha: 0.45),
+                color: colors[1].withValues(alpha: 0.45),
                 blurRadius: 22,
                 offset: const Offset(0, 10),
               ),
@@ -413,6 +422,7 @@ class GenZModuleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final safeColors = _safeColors(colors);
     return GenZEntrance(
       index: index,
       child: PressableScale(
@@ -431,14 +441,14 @@ class GenZModuleTile extends StatelessWidget {
                   end: Alignment.bottomRight,
                   colors: [
                     Colors.white,
-                    colors.last.withValues(alpha: 0.14),
+                    safeColors.last.withValues(alpha: 0.14),
                   ],
                 ),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: colors.first.withValues(alpha: 0.26)),
+                border: Border.all(color: safeColors.first.withValues(alpha: 0.26)),
                 boxShadow: [
                   BoxShadow(
-                    color: colors.first.withValues(alpha: 0.18),
+                    color: safeColors.first.withValues(alpha: 0.18),
                     blurRadius: 13,
                     offset: const Offset(0, 5),
                   ),
@@ -454,12 +464,12 @@ class GenZModuleTile extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: colors,
+                          colors: safeColors,
                         ),
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: [
                           BoxShadow(
-                            color: colors.first.withValues(alpha: 0.50),
+                            color: safeColors.first.withValues(alpha: 0.50),
                             blurRadius: 10,
                             offset: const Offset(0, 4),
                           ),
@@ -725,10 +735,11 @@ class _LivingGradientState extends State<LivingGradient>
         final t = _c.value;
         final wave = math.sin(t * math.pi * 2);
         final wave2 = math.cos(t * math.pi * 2);
+        final colors = _safeColors(widget.colors);
         return Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: widget.colors,
+              colors: colors,
               begin: Alignment(-1 + t * 0.9, -1),
               end: Alignment(1, 1 - t * 0.7),
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/phone_number.dart';
 import '../core/text_clean.dart';
 import '../widgets/genz_premium.dart';
 import '../widgets/premium_form.dart';
@@ -308,6 +309,7 @@ class _BkRecordsScreenState extends State<BkRecordsScreen> {
   bool _loading = true;
   bool _preview = false;
   String? _waiting;
+  String? _loadError;
   List<Map<String, dynamic>> _records = [];
   String _query = '';
   String _status = 'Semua';
@@ -332,6 +334,7 @@ class _BkRecordsScreenState extends State<BkRecordsScreen> {
     setState(() {
       _loading = true;
       _waiting = null;
+      _loadError = null;
       _preview = false;
     });
     try {
@@ -341,14 +344,22 @@ class _BkRecordsScreenState extends State<BkRecordsScreen> {
         _records = items;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
+      // Bedakan menunggu server (404/405/portal HTML 200) vs
+      // error lain: pesan asli server + coba lagi.
+      final waiting = e is ApiException &&
+          (e.statusCode == 404 || e.statusCode == 405 || e.statusCode == 200);
       setState(() {
         _loading = false;
-        _waiting = 'Server BK belum siap (API_REQUEST.md butir 23). '
-            'Catatan asli tampil di sini setelah Antigravity '
-            'membuat endpoint-nya. Data sensitif tidak disimpan '
-            'di HP.';
+        if (waiting) {
+          _waiting = 'Server BK belum siap (API_REQUEST.md butir 23). '
+              'Catatan asli tampil di sini setelah Antigravity '
+              'membuat endpoint-nya. Data sensitif tidak disimpan '
+              'di HP.';
+        } else {
+          _loadError = e is ApiException ? e.message : '$e';
+        }
       });
     }
   }
@@ -490,18 +501,24 @@ class _BkRecordsScreenState extends State<BkRecordsScreen> {
               ? 'PRATINJAU'
               : _waiting != null
                   ? 'MENUNGGU SERVER'
-                  : 'RAHASIA',
-          chips: [
-            GenZGlassChip(
-                icon: Icons.folder_shared_rounded,
-                label: '${_records.length} catatan'),
-            GenZGlassChip(
-                icon: Icons.handshake_rounded,
-                label: '${_count('Ditangani')} ditangani'),
-            GenZGlassChip(
-                icon: Icons.track_changes_rounded,
-                label: '${_count('Tindak Lanjut')} tindak lanjut'),
-          ],
+                  : _loadError != null
+                      ? 'GAGAL DIMUAT'
+                      : 'RAHASIA',
+          // Chip hitungan 0 disembunyikan saat gagal muat:
+          // 0 di sini bukan data asli.
+          chips: (_waiting != null || _loadError != null)
+              ? const []
+              : [
+                  GenZGlassChip(
+                      icon: Icons.folder_shared_rounded,
+                      label: '${_records.length} catatan'),
+                  GenZGlassChip(
+                      icon: Icons.handshake_rounded,
+                      label: '${_count('Ditangani')} ditangani'),
+                  GenZGlassChip(
+                      icon: Icons.track_changes_rounded,
+                      label: '${_count('Tindak Lanjut')} tindak lanjut'),
+                ],
         ),
         Expanded(
             child: ResponsiveContent(
@@ -578,6 +595,35 @@ class _BkRecordsScreenState extends State<BkRecordsScreen> {
                           ]),
                         ]),
                   ),
+                if (_loadError != null && !_preview)
+                  _BkCard(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(children: [
+                            Icon(Icons.cloud_off_rounded,
+                                color: Color(0xFFB91C1C), size: 20),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text('Catatan BK gagal dimuat',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900)),
+                            ),
+                          ]),
+                          const SizedBox(height: 6),
+                          Text(_loadError!,
+                              style: const TextStyle(
+                                  fontSize: 11.5,
+                                  height: 1.45,
+                                  color: AppColors.textSecondary)),
+                          const SizedBox(height: 10),
+                          PremiumPrimaryButton(
+                              label: 'Coba Lagi',
+                              icon: Icons.refresh_rounded,
+                              onPressed: _load),
+                        ]),
+                  ),
                 if (_loading)
                   const Padding(
                     padding: EdgeInsets.only(top: 36),
@@ -585,7 +631,7 @@ class _BkRecordsScreenState extends State<BkRecordsScreen> {
                         child: CircularProgressIndicator(
                             color: AppColors.emeraldDeep)),
                   )
-                else ...[
+                else if (_waiting == null && _loadError == null) ...[
                   TextField(
                     onChanged: (v) => setState(() => _query = v),
                     decoration: _bkFieldDecoration(
@@ -667,12 +713,15 @@ class _BkRecordsScreenState extends State<BkRecordsScreen> {
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (_) =>
-                    BkRecordDetailScreen(record: r, previewSample: _preview)),
-          ),
+          onTap: () async {
+            final changed = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                  builder: (_) =>
+                      BkRecordDetailScreen(record: r, previewSample: _preview)),
+            );
+            if (changed == true && !_preview && mounted) _load();
+          },
           child: _BkCard(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -769,7 +818,11 @@ class _BkRecordsScreenState extends State<BkRecordsScreen> {
 /// Form A–H persis form kertas, premium hijau-emas.
 class BkRecordFormScreen extends StatefulWidget {
   final bool previewSample;
-  const BkRecordFormScreen({super.key, this.previewSample = false});
+
+  /// Catatan yang diubah (mode Ubah dari detail); null = baru.
+  final Map<String, dynamic>? existing;
+  const BkRecordFormScreen(
+      {super.key, this.previewSample = false, this.existing});
 
   @override
   State<BkRecordFormScreen> createState() => _BkRecordFormScreenState();
@@ -796,7 +849,12 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
   final _homeroomName = TextEditingController();
   final _parentSignName = TextEditingController();
 
-  String _gender = 'Laki-laki';
+  // Gender WAJIB dipilih eksplisit, tidak ada bawaan diam-diam.
+  String _gender = '';
+  dynamic _studentId;
+  List<Map<String, dynamic>> _studentOptions = [];
+  bool _studentsLoading = false;
+  bool _studentsFailed = false;
   DateTime _incidentDate = DateTime.now();
   DateTime _signDate = DateTime.now();
   final Set<String> _types = {};
@@ -810,12 +868,69 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
   bool _saving = false;
   String? _error;
 
+  String _v(Map<String, dynamic> m, List<String> keys) {
+    for (final k in keys) {
+      final v = stripHtmlInline(m[k]);
+      if (v.isNotEmpty) return v;
+    }
+    return '';
+  }
+
   @override
   void initState() {
     super.initState();
-    if (widget.previewSample) {
+    final ex = widget.existing;
+    if (ex != null) {
+      _studentId = ex['student_id'];
+      _name.text = _v(ex, ['student_name', 'name']);
+      _className.text = _v(ex, ['class_name', 'nama_kelas']);
+      final g = _v(ex, ['gender', 'jenis_kelamin']).toLowerCase();
+      _gender = g.startsWith('p') || g == 'female'
+          ? 'Perempuan'
+          : g.startsWith('l') || g == 'male'
+              ? 'Laki-laki'
+              : '';
+      _birth.text = _v(ex, ['birth_place_date', 'tempat_tanggal_lahir']);
+      _parentName.text = _v(ex, ['parent_name', 'guardian_name']);
+      _parentPhone.text =
+          PhoneNumber.format(_v(ex, ['parent_phone', 'guardian_phone']));
+      _address.text = _v(ex, ['address', 'parent_address']);
+      _time.text = _v(ex, ['incident_time']);
+      _place.text = _v(ex, ['incident_place', 'place']);
+      _reporter.text = _v(ex, ['reporter_name', 'reporter']);
+      _description.text = _v(ex, ['description']);
+      _factorOther.text = _v(ex, ['causal_factor_other', 'factor_other']);
+      _actionOther.text = _v(ex, ['action_other']);
+      _actionNote.text = _v(ex, ['action_note']);
+      _followUpResult.text = _v(ex, ['follow_up_result']);
+      _nextService.text = _v(ex, ['next_service_plan', 'next_service']);
+      _evalNote.text = _v(ex, ['evaluation_note']);
+      _evaluation = _v(ex, ['evaluation']);
+      _status = _v(ex, ['status']).isEmpty ? 'Baru' : _v(ex, ['status']);
+      Set<String> setOf(dynamic raw) => raw is List
+          ? raw.map((e) => e.toString()).where((e) => e.isNotEmpty).toSet()
+          : {if (stripHtmlInline(raw).isNotEmpty) stripHtmlInline(raw)};
+      _types.addAll(setOf(ex['problem_types'] ?? ex['problem_type']));
+      _factors.addAll(setOf(ex['causal_factors'] ?? ex['factors']));
+      _actions.addAll(setOf(ex['actions_taken'] ?? ex['actions']));
+      final sig = ex['signatures'] is Map
+          ? Map<String, dynamic>.from(ex['signatures'] as Map)
+          : ex;
+      _bkName.text = _v(sig, ['bk_teacher_name', 'bk_name']);
+      _homeroomName.text = _v(sig, ['homeroom_teacher_name', 'homeroom_name']);
+      _parentSignName.text = _v(sig, ['parent_name', 'parent_sign_name']);
+      bool signed(List<String> keys) => keys
+          .any((k) => sig[k] == true || sig[k] == 1 || '${sig[k]}' == 'true');
+      _signBk = signed(['bk_signed', 'bk_teacher_signed']);
+      _signHomeroom = signed(['homeroom_signed', 'homeroom_teacher_signed']);
+      _signParent = signed(['parent_signed']);
+      _incidentDate =
+          DateTime.tryParse('${ex['incident_date'] ?? ''}') ?? _incidentDate;
+      _signDate = DateTime.tryParse('${sig['signed_date'] ?? ''}') ?? _signDate;
+    } else if (widget.previewSample) {
       _name.text = 'Contoh: Ahmad Fauzi';
       _className.text = 'TKJ XI';
+      _gender = 'Laki-laki';
       _parentName.text = 'Contoh: Bapak Fauzi';
       _place.text = 'Gerbang sekolah';
       _reporter.text = 'Guru piket';
@@ -827,6 +942,46 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
       _evaluation = 'Baik';
       _status = 'Ditangani';
     }
+    if (!widget.previewSample) _loadStudents();
+  }
+
+  /// Pemilih siswa dari server bila tersedia; gagal = isi manual
+  /// tetap jalan (jujur, bukan form mati).
+  Future<void> _loadStudents() async {
+    setState(() => _studentsLoading = true);
+    try {
+      final rows = await ApiClient.instance.getBkStudents();
+      if (!mounted) return;
+      setState(() {
+        _studentOptions = rows;
+        _studentsLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _studentsLoading = false;
+        _studentsFailed = true;
+      });
+    }
+  }
+
+  void _pickStudent(dynamic id) {
+    final match =
+        _studentOptions.where((x) => '${x['student_id'] ?? x['id']}' == '$id');
+    if (match.isEmpty) return;
+    final st = match.first;
+    setState(() {
+      _studentId = st['student_id'] ?? st['id'];
+      _name.text = _v(st, ['student_name', 'name']);
+      _className.text = _v(st, ['class_name', 'nama_kelas', 'kelas']);
+      final g = _v(st, ['gender', 'jenis_kelamin']).toLowerCase();
+      if (g.startsWith('p')) _gender = 'Perempuan';
+      if (g.startsWith('l')) _gender = 'Laki-laki';
+      final phone = _v(st, ['parent_phone', 'guardian_phone']);
+      if (phone.isNotEmpty) _parentPhone.text = PhoneNumber.format(phone);
+      final parent = _v(st, ['parent_name', 'father_name', 'mother_name']);
+      if (parent.isNotEmpty) _parentName.text = parent;
+    });
   }
 
   @override
@@ -880,11 +1035,17 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
   Future<void> _save() async {
     if (_name.text.trim().isEmpty ||
         _className.text.trim().isEmpty ||
+        _gender.isEmpty ||
         _description.text.trim().isEmpty ||
         _types.isEmpty) {
-      setState(
-          () => _error = 'Wajib diisi: nama siswa, kelas, jenis permasalahan, '
-              'dan uraian permasalahan.');
+      setState(() => _error =
+          'Wajib diisi: nama siswa, kelas, jenis kelamin (pilih eksplisit), '
+              'jenis permasalahan, dan uraian permasalahan.');
+      return;
+    }
+    final phoneError = PhoneNumber.validate(_parentPhone.text);
+    if (phoneError != null) {
+      setState(() => _error = 'Nomor HP orang tua: $phoneError');
       return;
     }
     if (widget.previewSample) {
@@ -898,13 +1059,14 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
       _error = null;
     });
     try {
-      await ApiClient.instance.createBkRecord({
+      final body = <String, dynamic>{
+        if (_studentId != null) 'student_id': _studentId,
         'student_name': _name.text.trim(),
         'class_name': _className.text.trim(),
         'gender': _gender,
         'birth_place_date': _birth.text.trim(),
         'parent_name': _parentName.text.trim(),
-        'parent_phone': _parentPhone.text.trim(),
+        'parent_phone': PhoneNumber.normalize(_parentPhone.text) ?? '',
         'address': _address.text.trim(),
         'incident_date': _ymd(_incidentDate),
         'incident_time': _time.text.trim(),
@@ -931,18 +1093,30 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
           'parent_signed': _signParent,
           'signed_date': _ymd(_signDate),
         },
-      });
+      };
+      final existingId = widget.existing?['id'];
+      if (existingId != null) {
+        await ApiClient.instance.updateBkRecord(existingId, body);
+      } else {
+        await ApiClient.instance.createBkRecord(body);
+      }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Catatan BK tersimpan di server.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(existingId != null
+              ? 'Perubahan catatan BK tersimpan di server.'
+              : 'Catatan BK tersimpan di server.')));
       Navigator.pop(context, true);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
+      final waiting = e is ApiException &&
+          (e.statusCode == 404 || e.statusCode == 405 || e.statusCode == 200);
       setState(() {
         _saving = false;
-        _error = 'Belum tersimpan: server BK belum siap '
-            '(API_REQUEST.md butir 23). Data sensitif ini tidak '
-            'disimpan di HP. Coba lagi setelah server dibuat.';
+        _error = waiting
+            ? 'Belum tersimpan: server BK belum siap '
+                '(API_REQUEST.md butir 23). Data sensitif ini tidak '
+                'disimpan di HP. Coba lagi setelah server dibuat.'
+            : 'Belum tersimpan: ${e is ApiException ? e.message : e}';
       });
     }
   }
@@ -1129,7 +1303,9 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
       backgroundColor: AppColors.surfaceBg,
       body: Column(children: [
         _BkHeader(
-          title: 'Form Rekam Siswa Bermasalah',
+          title: widget.existing != null
+              ? 'Ubah Rekam Siswa Bermasalah'
+              : 'Form Rekam Siswa Bermasalah',
           subtitle: 'Dokumentasi & penanganan secara bijaksana • '
               'isi A sampai H, catatan rahasia',
           icon: Icons.assignment_rounded,
@@ -1141,9 +1317,65 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
             padding: AppResponsive.pagePadding(context, bottom: 40),
             children: [
               _section('A', 'Identitas Siswa', Icons.badge_rounded, [
+                if (_studentsLoading)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 9),
+                    child: Row(children: [
+                      SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                      SizedBox(width: 8),
+                      Text('Memuat daftar siswa…',
+                          style: TextStyle(fontSize: 11.5)),
+                    ]),
+                  )
+                else if (_studentOptions.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: DropdownButtonFormField<dynamic>(
+                      value: _studentOptions
+                          .where((x) =>
+                              '${x['student_id'] ?? x['id']}' == '$_studentId')
+                          .map((x) => x['student_id'] ?? x['id'])
+                          .firstOrNull,
+                      isExpanded: true,
+                      decoration: _bkFieldDecoration(context,
+                          label: 'Pilih siswa dari daftar',
+                          icon: Icons.person_search_rounded,
+                          hint: 'Nama & kelas terisi otomatis'),
+                      items: [
+                        for (final st in _studentOptions)
+                          DropdownMenuItem<dynamic>(
+                            value: st['student_id'] ?? st['id'],
+                            child: Text(
+                              '${_v(st, ['student_name', 'name'])}'
+                              '${_v(st, [
+                                    'class_name',
+                                    'nama_kelas'
+                                  ]).isEmpty ? '' : ' • ${_v(st, [
+                                      'class_name',
+                                      'nama_kelas'
+                                    ])}'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: _pickStudent,
+                    ),
+                  )
+                else if (_studentsFailed)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 9),
+                    child: Text(
+                        'Daftar siswa belum bisa dimuat; isi nama & kelas manual di bawah.',
+                        style: TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                  ),
                 _field(_name, 'Nama siswa *', Icons.person_rounded),
                 _field(_className, 'Kelas *', Icons.class_rounded),
-                const Text('Jenis kelamin',
+                const Text('Jenis kelamin * (pilih salah satu)',
                     style:
                         TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
@@ -1152,7 +1384,8 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
                 _field(_birth, 'Tempat, tanggal lahir', Icons.cake_rounded),
                 _field(_parentName, 'Nama orang tua/wali',
                     Icons.family_restroom_rounded),
-                _field(_parentPhone, 'Nomor HP orang tua', Icons.phone_rounded),
+                _field(_parentPhone, 'Nomor HP orang tua', Icons.phone_rounded,
+                    hint: '0812-3456-7890'),
                 _field(_address, 'Alamat', Icons.home_rounded, lines: 2),
               ]),
               const SizedBox(height: 10),
@@ -1241,7 +1474,9 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
               PremiumPrimaryButton(
                 label: widget.previewSample
                     ? 'Simpan (Pratinjau Contoh)'
-                    : 'Simpan Catatan BK',
+                    : widget.existing != null
+                        ? 'Simpan Perubahan BK'
+                        : 'Simpan Catatan BK',
                 icon: Icons.save_rounded,
                 loading: _saving,
                 onPressed: _saving ? null : _save,
@@ -1254,11 +1489,24 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
   }
 }
 
-class BkRecordDetailScreen extends StatelessWidget {
+class BkRecordDetailScreen extends StatefulWidget {
   final Map<String, dynamic> record;
   final bool previewSample;
   const BkRecordDetailScreen(
       {super.key, required this.record, this.previewSample = false});
+
+  @override
+  State<BkRecordDetailScreen> createState() => _BkRecordDetailScreenState();
+}
+
+class _BkRecordDetailScreenState extends State<BkRecordDetailScreen> {
+  late Map<String, dynamic> record;
+
+  @override
+  void initState() {
+    super.initState();
+    record = widget.record;
+  }
 
   String _s(List<String> keys, [String fb = '-']) {
     for (final k in keys) {
@@ -1268,27 +1516,179 @@ class BkRecordDetailScreen extends StatelessWidget {
     return fb;
   }
 
-  String _list(String key) {
-    final raw = record[key];
-    if (raw is List && raw.isNotEmpty) return raw.join(', ');
-    return stripHtmlInline(raw).isEmpty ? '-' : stripHtmlInline(raw);
+  String _list(List<String> keys) {
+    for (final key in keys) {
+      final raw = record[key];
+      if (raw is List && raw.isNotEmpty) {
+        return raw.map((e) => stripHtmlInline(e)).join(', ');
+      }
+      final v = stripHtmlInline(raw);
+      if (v.isNotEmpty) return v;
+    }
+    return '-';
+  }
+
+  Map<String, dynamic> get _sig => record['signatures'] is Map
+      ? Map<String, dynamic>.from(record['signatures'] as Map)
+      : record;
+
+  String _sigText(
+      String label, List<String> nameKeys, List<String> signedKeys) {
+    var name = '-';
+    for (final k in nameKeys) {
+      final v = stripHtmlInline(_sig[k]);
+      if (v.isNotEmpty) {
+        name = v;
+        break;
+      }
+    }
+    final signed = signedKeys
+        .any((k) => _sig[k] == true || _sig[k] == 1 || '${_sig[k]}' == 'true');
+    return '$name — ${signed ? 'sudah tanda tangan' : 'belum tanda tangan'}';
+  }
+
+  String _person(dynamic v) {
+    if (v is Map) {
+      final m = Map<String, dynamic>.from(v);
+      for (final k in ['name', 'nama', 'username']) {
+        final t = stripHtmlInline(m[k]);
+        if (t.isNotEmpty) return t;
+      }
+      return '-';
+    }
+    final t = stripHtmlInline(v);
+    return t.isEmpty ? '-' : t;
+  }
+
+  Future<void> _edit() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BkRecordFormScreen(
+            previewSample: widget.previewSample, existing: record),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    if (widget.previewSample) return;
+    // Muat ulang detail dari server; gagal = kembali ke daftar
+    // agar daftar yang memuat ulang (tidak tampil data lama).
+    try {
+      final fresh = await ApiClient.instance.getBkRecord(record['id']);
+      if (!mounted) return;
+      if (fresh.isNotEmpty) {
+        setState(() => record = {...record, ...fresh});
+        return;
+      }
+    } catch (_) {}
+    if (mounted) Navigator.pop(context, true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final rows = <(String, String)>[
-      ('Nama siswa', _s(['student_name', 'name'])),
-      ('Kelas', _s(['class_name'])),
-      ('Jenis kelamin', _s(['gender'])),
-      ('Tanggal kejadian', fmtDateId(record['incident_date'])),
-      ('Jenis permasalahan', _list('problem_types')),
-      ('Uraian', _s(['description'])),
-      ('Faktor penyebab', _list('causal_factors')),
-      ('Tindakan', _list('actions_taken')),
-      ('Hasil tindak lanjut', _s(['follow_up_result'])),
-      ('Rencana layanan', _s(['next_service_plan'])),
-      ('Evaluasi', _s(['evaluation'])),
-      ('Status', _s(['status'], 'Baru')),
+    // SEMUA field A–H form kertas + audit pencatat.
+    final sections = <(String, List<(String, String)>)>[
+      (
+        'A. Identitas Siswa',
+        [
+          ('Nama siswa', _s(['student_name', 'name'])),
+          ('Kelas', _s(['class_name', 'nama_kelas'])),
+          ('Jenis kelamin', _s(['gender', 'jenis_kelamin'])),
+          (
+            'Tempat, tanggal lahir',
+            _s(['birth_place_date', 'tempat_tanggal_lahir'])
+          ),
+          ('Nama orang tua/wali', _s(['parent_name', 'guardian_name'])),
+          (
+            'Nomor HP orang tua',
+            _s(['parent_phone', 'guardian_phone']) == '-'
+                ? '-'
+                : PhoneNumber.format(_s(['parent_phone', 'guardian_phone']))
+          ),
+          ('Alamat', _s(['address', 'parent_address'])),
+        ]
+      ),
+      (
+        'B. Data Permasalahan',
+        [
+          ('Tanggal kejadian', fmtDateId(record['incident_date'])),
+          ('Waktu kejadian', _s(['incident_time'])),
+          ('Tempat', _s(['incident_place', 'place'])),
+          ('Pelapor', _s(['reporter_name', 'reporter'])),
+          ('Jenis permasalahan', _list(['problem_types', 'problem_type'])),
+          ('Uraian permasalahan', _s(['description'])),
+        ]
+      ),
+      (
+        'C. Faktor Penyebab',
+        [
+          ('Faktor penyebab', _list(['causal_factors', 'factors'])),
+          ('Faktor lainnya', _s(['causal_factor_other', 'factor_other'])),
+        ]
+      ),
+      (
+        'D. Tindakan yang Telah Dilakukan',
+        [
+          ('Tindakan', _list(['actions_taken', 'actions'])),
+          ('Tindakan lainnya', _s(['action_other'])),
+          ('Keterangan tindakan', _s(['action_note'])),
+        ]
+      ),
+      (
+        'E. Hasil Tindak Lanjut',
+        [
+          ('Hasil tindak lanjut', _s(['follow_up_result'])),
+        ]
+      ),
+      (
+        'F. Rencana Layanan Berikutnya',
+        [
+          ('Rencana layanan', _s(['next_service_plan', 'next_service'])),
+        ]
+      ),
+      (
+        'G. Evaluasi Perkembangan',
+        [
+          ('Evaluasi', _s(['evaluation'])),
+          ('Catatan evaluasi', _s(['evaluation_note'])),
+          ('Status penanganan', _s(['status'], 'Baru')),
+        ]
+      ),
+      (
+        'H. Tanda Tangan',
+        [
+          (
+            'Guru BK',
+            _sigText('Guru BK', ['bk_teacher_name', 'bk_name'],
+                ['bk_signed', 'bk_teacher_signed'])
+          ),
+          (
+            'Wali Kelas',
+            _sigText('Wali Kelas', ['homeroom_teacher_name', 'homeroom_name'],
+                ['homeroom_signed', 'homeroom_teacher_signed'])
+          ),
+          (
+            'Orang Tua/Wali',
+            _sigText('Orang Tua/Wali', ['parent_name', 'parent_sign_name'],
+                ['parent_signed'])
+          ),
+          ('Tanggal tanda tangan', fmtDateId(_sig['signed_date'])),
+        ]
+      ),
+      (
+        'Catatan Sistem',
+        [
+          (
+            'Dicatat oleh',
+            _person(record['created_by'] ?? record['created_by_name'])
+          ),
+          ('Dibuat', fmtDateId(record['created_at'])),
+          (
+            'Terakhir diubah oleh',
+            _person(record['updated_by'] ?? record['updated_by_name'])
+          ),
+          ('Terakhir diubah', fmtDateId(record['updated_at'])),
+        ]
+      ),
     ];
     return Scaffold(
       backgroundColor: AppColors.surfaceBg,
@@ -1297,14 +1697,14 @@ class BkRecordDetailScreen extends StatelessWidget {
           title: 'Detail Catatan BK',
           subtitle: 'Rekam siswa bermasalah • pendampingan bijaksana',
           icon: Icons.favorite_rounded,
-          badge: previewSample ? 'PRATINJAU' : 'RAHASIA',
+          badge: widget.previewSample ? 'PRATINJAU' : 'RAHASIA',
         ),
         Expanded(
             child: ResponsiveContent(
           child: ListView(
             padding: AppResponsive.pagePadding(context, bottom: 40),
             children: [
-              if (previewSample)
+              if (widget.previewSample)
                 const Padding(
                   padding: EdgeInsets.only(bottom: 10),
                   child: Text('PRATINJAU DATA CONTOH',
@@ -1312,27 +1712,39 @@ class BkRecordDetailScreen extends StatelessWidget {
                           fontWeight: FontWeight.w900,
                           color: AppColors.goldDark)),
                 ),
-              _BkCard(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final r in rows)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 9),
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(r.$1,
-                                    style: const TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w900,
-                                        color: AppColors.emeraldDeep)),
-                                Text(r.$2,
-                                    style: const TextStyle(
-                                        fontSize: 12, height: 1.4)),
-                              ]),
-                        ),
-                    ]),
+              for (final section in sections) ...[
+                _BkCard(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(section.$1,
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 9),
+                        for (final r in section.$2)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 9),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(r.$1,
+                                      style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: AppColors.emeraldDeep)),
+                                  Text(r.$2,
+                                      style: const TextStyle(
+                                          fontSize: 12, height: 1.4)),
+                                ]),
+                          ),
+                      ]),
+                ),
+                const SizedBox(height: 10),
+              ],
+              PremiumPrimaryButton(
+                label: 'Ubah Catatan BK',
+                icon: Icons.edit_note_rounded,
+                onPressed: _edit,
               ),
             ],
           ),

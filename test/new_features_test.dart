@@ -62,18 +62,18 @@ void main() {
         await tester.pump();
         expect(find.text('Kalender Sekolah'), findsOneWidget);
         await tester.ensureVisible(find.text('Ujian').first);
-        await tester.pumpAndSettle();
+        await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
         await tester.tap(find.text('Ujian').first);
         await tester.pump();
         expect(find.textContaining('Ujian Matematika'), findsWidgets);
         await tester.ensureVisible(
             find.textContaining('Ujian Matematika').first);
-        await tester.pumpAndSettle();
+        await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
         await tester.tap(find.textContaining('Ujian Matematika').first);
-        await tester.pumpAndSettle();
+        await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('Tutup'), findsOneWidget);
         await tester.tap(find.text('Tutup'));
-        await tester.pumpAndSettle();
+        await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(_app(
@@ -189,13 +189,13 @@ void main() {
             ],
           ),
           1.0));
-      await tester.pumpAndSettle();
+      await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Notifikasi & Pengumuman'), findsOneWidget);
       expect(find.textContaining('<p'), findsNothing);
       expect(find.textContaining('Libur mulai Senin'), findsOneWidget);
       expect(find.text('Berita'), findsWidgets);
       await tester.tap(find.text('Libur Semester'));
-      await tester.pumpAndSettle();
+      await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Bagikan'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

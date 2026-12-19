@@ -28,6 +28,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   final _visited = <int>{0};
   int _index = 0;
 
+  /// Epoch refresh tab Notifikasi/Profil: memilih kembali tab
+  /// yang sudah pernah dibuka mengganti key -> halaman dimuat
+  /// ulang dari server, tab lain tidak tersentuh.
+  int _notifEpoch = 0;
+  int _profileEpoch = 0;
+
   bool get _isTeacher => ApiClient.instance.currentRole == 'guru';
   bool get _isStudent => ApiClient.instance.currentRole == 'siswa';
   bool get _isAdmin => ApiClient.instance.currentRole == 'admin';
@@ -128,8 +134,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           : _isParent
               ? const ParentDashboardScreen()
               : const ScheduleScreen(),
-      const NotificationsScreen(),
-      const ProfileScreen(),
+      NotificationsScreen(key: ValueKey('notif-$_notifEpoch')),
+      ProfileScreen(key: ValueKey('profil-$_profileEpoch')),
     ];
 
     return Scaffold(
@@ -383,7 +389,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       child: PressableScale(
         pressedScale: 0.92,
         child: InkWell(
-          onTap: () => setState(() => _index = i),
+          onTap: () => setState(() {
+            if (_visited.contains(i) && i == 2) _notifEpoch++;
+            if (_visited.contains(i) && i == 3) _profileEpoch++;
+            _index = i;
+          }),
           borderRadius: BorderRadius.circular(22),
           splashColor: AppColors.emeraldSoft,
           highlightColor: Colors.transparent,

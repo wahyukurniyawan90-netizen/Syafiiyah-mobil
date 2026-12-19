@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,6 +8,7 @@ import '../core/app_theme.dart';
 import '../widgets/genz_premium.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
+import '../core/osis_officers.dart';
 import '../core/text_clean.dart';
 import 'api_features_screen.dart' show fmtDateId;
 
@@ -16,12 +18,13 @@ import 'api_features_screen.dart' show fmtDateId;
 ///
 /// Isi: pengurus/jabatan, seksi bidang, program kerja,
 /// agenda/kegiatan, pengumuman OSIS, dokumentasi.
-/// Cek live 2026-12-19: GET /osis SUDAH ada (data asli portal
-/// OSIS: 9 seksi bidang + koordinator, pengumuman, events,
-/// portal_url) dan halaman ini memakainya. Endpoint modul
-/// pengurus/program/dokumentasi + penanda is_osis di /auth/me
-/// BELUM ada: kebutuhan lengkap API_REQUEST.md butir 11,
-/// pratinjau contoh tetap BERLABEL.
+/// Cek live 2026-12-19: GET /osis SUDAH ada (12 seksi bidang +
+/// koordinator, pengumuman, events, portal_url) TETAPI tidak
+/// memuat officers/members; /osis/members ada (401 tanpa token).
+/// Tab Pengurus WAJIB menggabung members + koordinator seksi +
+/// akun login berpenanda (mergeOsisOfficers) — jangan hanya
+/// membaca officers dari GET /osis, itu yang membuat Pengurus
+/// (0) padahal data ada (Sandi 2026-12-19 23.08 WIB).
 class OsisScreen extends StatefulWidget {
   final bool previewSample;
   const OsisScreen({super.key, this.previewSample = false});
@@ -62,6 +65,7 @@ class _OsisScreenState extends State<OsisScreen> {
   List<Map<String, dynamic>> _announcements = [];
   List<Map<String, dynamic>> _divisions = [];
   String _portalUrl = '';
+  final List<String> _failedModules = [];
   String _query = '';
   String _divisionQuery = '';
   int _tab = 0; // 0 Beranda, 1 Kegiatan, 2 Pengurus, 3 Seksi
@@ -86,17 +90,22 @@ class _OsisScreenState extends State<OsisScreen> {
       {
         'name': 'Contoh: Nadia Prameswari',
         'osis_role': 'Ketua OSIS',
-        'class_name': 'TKJ XI'
+        'class_name': 'TKJ XI',
+        // Foto contoh pratinjau (logo sekolah); data asli foto
+        // siswa dari photo_url server.
+        'photo_url': 'assets/images/logo-smk-salafiyah.png'
       },
       {
         'name': 'Contoh: Rizki Ramadhan',
         'osis_role': 'Wakil Ketua',
-        'class_name': 'TKJ XI'
+        'class_name': 'TKJ XI',
+        'photo_url': 'assets/images/logo-pondok-al-fadly.png'
       },
       {
         'name': 'Contoh: Salsa Aulia',
         'osis_role': 'Sekretaris',
-        'class_name': 'TKJ X'
+        'class_name': 'TKJ X',
+        'photo_url': 'assets/images/logo-smk-salafiyah.png'
       },
       {
         'name': 'Contoh: Fajar Nugroho',
@@ -106,7 +115,8 @@ class _OsisScreenState extends State<OsisScreen> {
       {
         'name': 'Contoh: Dina Amelia',
         'osis_role': 'Sie Kerohanian',
-        'class_name': 'TKJ X'
+        'class_name': 'TKJ X',
+        'photo_url': 'assets/images/logo-pondok-al-fadly.png'
       },
       {
         'name': 'Contoh: Bima Aditya',
@@ -171,7 +181,8 @@ class _OsisScreenState extends State<OsisScreen> {
       {
         'name': 'Humas & Dokumentasi',
         'description': 'Publikasi kegiatan dan dokumentasi foto.',
-        'coordinator_name': 'Contoh: Salsa Aulia'
+        'coordinator_name': 'Contoh: Raka Pratama',
+        'coordinator_photo_url': 'assets/images/logo-smk-salafiyah.png'
       },
       {
         'name': 'Kebersihan & Lingkungan',
@@ -186,6 +197,9 @@ class _OsisScreenState extends State<OsisScreen> {
         'date': '2026-12-19'
       },
     ];
+    // Pratinjau memakai jalur gabung yang sama dengan data asli:
+    // pengurus inti + koordinator seksi, dedupe per nama.
+    _officers = mergeOsisOfficers(members: _officers, divisions: _divisions);
   }
 
   List<Map<String, dynamic>> _listOf(dynamic raw) => raw is List
@@ -197,16 +211,54 @@ class _OsisScreenState extends State<OsisScreen> {
       _loading = true;
       _waiting = null;
       _preview = false;
+      _failedModules.clear();
     });
     try {
       final dash = await ApiClient.instance.getOsisDashboard();
+      // Modul internal (login OSIS): members/programs/agenda/
+      // announcements. Satu modul gagal tidak menjatuhkan yang
+      // lain; pengurus tetap tampil dari koordinator seksi +
+      // akun login bila members belum mengeluarkan data.
+      Future<List<Map<String, dynamic>>> module(
+          String key, String label) async {
+        try {
+          return await ApiClient.instance.getOsisModule(key);
+        } catch (_) {
+          // Dicatat: banner sebagian gagal + badge bukan
+          // TERHUBUNG penuh.
+          _failedModules.add(label);
+          return [];
+        }
+      }
+
+      final results = await Future.wait([
+        module('members', 'pengurus'),
+        module('programs', 'program kerja'),
+        module('agenda', 'agenda'),
+        module('announcements', 'pengumuman'),
+      ]);
       if (!mounted) return;
+      final divisions = _listOf(dash['divisions']);
+      final dashAnnouncements = _listOf(dash['announcements']);
       setState(() {
-        _officers = _listOf(dash['officers'] ?? dash['members']);
-        _programs = _listOf(dash['programs']);
-        _agenda = _listOf(dash['agenda'] ?? dash['events']);
-        _announcements = _listOf(dash['announcements']);
-        _divisions = _listOf(dash['divisions']);
+        _divisions = divisions;
+        _officers = mergeOsisOfficers(
+          members: [
+            ..._listOf(dash['officers'] ?? dash['members']),
+            ...results[0],
+          ],
+          divisions: divisions,
+          currentUser: ApiClient.instance.currentUser,
+          currentJabatan: _jabatan,
+        );
+        _programs = results[1].isNotEmpty
+            ? results[1]
+            : _listOf(dash['programs']);
+        _agenda = results[2].isNotEmpty
+            ? results[2]
+            : _listOf(dash['agenda'] ?? dash['events']);
+        _announcements =
+            results[3].isNotEmpty ? results[3] : dashAnnouncements;
         _portalUrl = (dash['portal_url'] ?? '').toString();
         _loading = false;
       });
@@ -237,11 +289,104 @@ class _OsisScreenState extends State<OsisScreen> {
     return fb;
   }
 
+  DateTime? _agendaDate(Map<String, dynamic> a) =>
+      dateOfFields(a, [...agendaDateKeys, 'published_at', 'created_at']);
+
+  /// Agenda: mendatang terdekat dulu (termasuk multi-hari yang
+  /// sedang berlangsung), lampau sesudahnya terbaru dulu.
+  List<Map<String, dynamic>> get _sortedAgenda {
+    final upcoming = upcomingAgenda(_agenda);
+    String keyOf(Map<String, dynamic> a) =>
+        '${a['id'] ?? ''}|${_s(a, ['title', 'name'], '')}|'
+        '${_agendaDate(a)?.toIso8601String() ?? ''}';
+    final upcomingKeys = upcoming.map(keyOf).toSet();
+    final past =
+        _agenda.where((a) => !upcomingKeys.contains(keyOf(a))).toList()
+      ..sort((a, b) {
+        final da = _agendaDate(a);
+        final db = _agendaDate(b);
+        if (da == null && db == null) return 0;
+        if (da == null) return 1;
+        if (db == null) return -1;
+        return db.compareTo(da);
+      });
+    return [...upcoming, ...past];
+  }
+
+  List<Map<String, dynamic>> get _sortedAnnouncements {
+    final list = [..._announcements]
+      ..sort((a, b) {
+        final da = dateOfFields(
+            a, ['published_at', 'created_at', 'date', 'start_at']);
+        final db = dateOfFields(
+            b, ['published_at', 'created_at', 'date', 'start_at']);
+        if (da == null && db == null) return 0;
+        if (da == null) return 1;
+        if (db == null) return -1;
+        return db.compareTo(da);
+      });
+    return list;
+  }
+
+  /// Program yang benar-benar berjalan (status), bukan asal pertama.
+  List<Map<String, dynamic>> get _runningPrograms => _programs.where((p) {
+        final s = _s(p, ['status'], '').toLowerCase();
+        return s.contains('jalan') ||
+            s.contains('aktif') ||
+            s.contains('ongoing') ||
+            s.contains('progress') ||
+            s.contains('berlangsung');
+      }).toList();
+
+  String _coordinatorName(Map<String, dynamic> d) {
+    final direct = _s(d, ['coordinator_name'], '');
+    if (direct.isNotEmpty) return direct;
+    final nested = d['coordinator'];
+    if (nested is Map) {
+      return _s(Map<String, dynamic>.from(nested),
+          ['name', 'full_name', 'student_name', 'nama'], '');
+    }
+    return '';
+  }
+
+  String _coordinatorPhoto(Map<String, dynamic> d) {
+    final direct = _s(d, [
+      'coordinator_photo_url',
+      'coordinator_avatar_url',
+      'coordinator_foto_url',
+      'coordinator_image_url',
+      'coordinator_photo',
+      'coordinator_avatar',
+      'coordinator_foto',
+    ], '');
+    if (direct.isNotEmpty) return direct;
+    final nested = d['coordinator'];
+    if (nested is Map) {
+      return osisOfficerPhoto(Map<String, dynamic>.from(nested));
+    }
+    return '';
+  }
+
+  Future<void> _openPortal() async {
+    final url = ApiClient.resolveMediaUrl(_portalUrl);
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Portal OSIS tidak bisa dibuka.')));
+    }
+  }
+
   List<Map<String, dynamic>> get _filteredOfficers {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return _officers;
     return _officers.where((o) {
-      final hay = [o['name'], o['osis_role'], o['position'], o['class_name']]
+      final hay = [o['name'], o['osis_role'], o['position'], o['class_name'], o['division']]
           .map((e) => (e ?? '').toString().toLowerCase())
           .join(' ');
       return hay.contains(q);
@@ -302,6 +447,28 @@ class _OsisScreenState extends State<OsisScreen> {
                 _bannerWaiting(),
                 const SizedBox(height: 10),
               ],
+              if (_failedModules.isNotEmpty && !_preview && !_loading) ...[
+                GenZCard(
+                  accent: AppColors.goldMain,
+                  child: Row(children: [
+                    const Icon(Icons.cloud_off_rounded,
+                        color: AppColors.goldDark, size: 19),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Sebagian modul gagal dimuat: '
+                        '${_failedModules.join(', ')}. Data lain tetap '
+                        'asli; tarik ke bawah untuk coba lagi.',
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            height: 1.4,
+                            color: AppColors.textSecondary),
+                      ),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+              ],
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.only(top: 36),
@@ -349,7 +516,9 @@ class _OsisScreenState extends State<OsisScreen> {
             ? 'MEMUAT'
             : _waiting != null
                 ? 'MENUNGGU SERVER'
-                : 'TERHUBUNG';
+                : _failedModules.isNotEmpty
+                    ? 'SEBAGIAN TERHUBUNG'
+                    : 'TERHUBUNG';
     // Hero HIDUP (cek perintah Sandi 2026-12-19 header kaku):
     // LivingGradient ungu Gen Z — gradasi bergerak, blob/ring/
     // shimmer/sparkle, ikon melayang, badge berdenyut.
@@ -567,9 +736,12 @@ class _OsisScreenState extends State<OsisScreen> {
   }
 
   Widget _tabBeranda() {
-    final nextAgenda = _agenda.isEmpty ? null : _agenda.first;
-    final latestNews = _announcements.isEmpty ? null : _announcements.first;
-    final running = _programs.isEmpty ? null : _programs.first;
+    final upcoming = upcomingAgenda(_agenda);
+    final nextAgenda = upcoming.isEmpty ? null : upcoming.first;
+    final sortedNews = _sortedAnnouncements;
+    final latestNews = sortedNews.isEmpty ? null : sortedNews.first;
+    final runningList = _runningPrograms;
+    final running = runningList.isEmpty ? null : runningList.first;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Mau ngapain hari ini?',
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
@@ -590,8 +762,11 @@ class _OsisScreenState extends State<OsisScreen> {
           onAll: () => setState(() => _tab = 1)),
       const SizedBox(height: 8),
       if (nextAgenda == null)
-        _emptyCard('Belum ada agenda dari server. '
-            'Agenda OSIS berikutnya tampil di sini.')
+        _emptyCard(_agenda.isEmpty
+            ? 'Belum ada agenda dari server. '
+                'Agenda OSIS berikutnya tampil di sini.'
+            : 'Belum ada agenda mendatang. Agenda lampau ada di '
+                'tab Kegiatan.')
       else
         _agendaSorotan(nextAgenda),
       const SizedBox(height: 16),
@@ -617,8 +792,7 @@ class _OsisScreenState extends State<OsisScreen> {
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(20),
             child: InkWell(
-              onTap: () => launchUrl(Uri.parse(_portalUrl),
-                  mode: LaunchMode.externalApplication),
+              onTap: _openPortal,
               borderRadius: BorderRadius.circular(20),
               child: GenZCard(
                 accent: const Color(0xFF7C3AED),
@@ -689,8 +863,8 @@ class _OsisScreenState extends State<OsisScreen> {
   }
 
   Widget _agendaSorotan(Map<String, dynamic> a) {
-    final raw = (a['date'] ?? a['start_date'] ?? '').toString();
-    final dt = DateTime.tryParse(raw);
+    final dt = _agendaDate(a);
+    final end = dateOfFields(a, agendaEndKeys);
     const months = [
       'JAN',
       'FEB',
@@ -739,15 +913,23 @@ class _OsisScreenState extends State<OsisScreen> {
                 overflow: TextOverflow.ellipsis,
                 style:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-            if (_s(a, ['description'], '').isNotEmpty)
-              Text(_s(a, ['description']),
+            if (cleanField(a, ['description', 'body', 'isi', 'excerpt'])
+                .isNotEmpty)
+              Text(cleanField(a, ['description', 'body', 'isi', 'excerpt']),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       fontSize: 11,
                       height: 1.4,
                       color: AppColors.textSecondary)),
-            Text(fmtDateId(raw),
+            Text(
+                dt == null
+                    ? ''
+                    : end != null &&
+                            DateTime(end.year, end.month, end.day).isAfter(
+                                DateTime(dt.year, dt.month, dt.day))
+                        ? '${formatDateId(dt)} – ${formatDateId(end)}'
+                        : formatDateId(dt),
                 style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w900,
@@ -765,8 +947,9 @@ class _OsisScreenState extends State<OsisScreen> {
       if (_agenda.isEmpty)
         _emptyCard('Belum ada agenda kegiatan dari server.')
       else
-        for (var i = 0; i < _agenda.length; i++) ...[
-          GenZEntrance(index: i + 1, child: _agendaSorotan(_agenda[i])),
+        for (var i = 0; i < _sortedAgenda.length; i++) ...[
+          GenZEntrance(
+              index: i + 1, child: _agendaSorotan(_sortedAgenda[i])),
           const SizedBox(height: 8),
         ],
       const SizedBox(height: 8),
@@ -786,10 +969,11 @@ class _OsisScreenState extends State<OsisScreen> {
       if (_announcements.isEmpty)
         _emptyCard('Belum ada pengumuman OSIS dari server.')
       else
-        for (var i = 0; i < _announcements.length; i++) ...[
+        for (var i = 0; i < _sortedAnnouncements.length; i++) ...[
           GenZEntrance(
               index: i + 1,
-              child: _simpleCard(_announcements[i], Icons.campaign_rounded,
+              child: _simpleCard(
+                  _sortedAnnouncements[i], Icons.campaign_rounded,
                   const [Color(0xFFD97706), AppColors.goldMain])),
           const SizedBox(height: 8),
         ],
@@ -802,10 +986,34 @@ class _OsisScreenState extends State<OsisScreen> {
     ]);
   }
 
+  // Bagan struktur organisasi (perintah Sandi 2026-12-19
+  // 23.12 WIB: jangan daftar biasa, buat bentuk struktur
+  // yang keren modern): Ketua di atas -> Wakil ->
+  // Sekretaris & Bendahara sejajar -> pengurus lain ->
+  // koordinator seksi, garis penghubung beranimasi ungu
+  // Gen Z. Jabatan inti yang belum diisi server tampil
+  // sebagai slot kosong jujur, bukan nama karangan.
   Widget _tabPengurus() {
+    final searching = _query.trim().isNotEmpty;
+    List<Map<String, dynamic>> tier(int r) => _filteredOfficers
+        .where((o) => osisOfficerRank(_s(o, ['osis_role'], '')) == r)
+        .toList();
+    final ketua = tier(0);
+    final wakil = tier(1);
+    final sekretaris = tier(2);
+    final bendahara = tier(3);
+    final lain = tier(4);
+    final koordinator = tier(5);
+    var step = 0;
+    Widget masuk(Widget w) => GenZEntrance(index: ++step, child: w);
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _judulBagian(
-          Icons.groups_rounded, 'Pengurus OSIS (${_filteredOfficers.length})'),
+      _judulBagian(Icons.account_tree_rounded,
+          'Struktur OSIS (${_filteredOfficers.length})'),
+      const SizedBox(height: 4),
+      const Text('Bagan pengurus dari Ketua sampai koordinator seksi. '
+          'Ketuk kartu untuk detailnya.',
+          style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
       const SizedBox(height: 8),
       if (_officers.isNotEmpty) ...[
         TextField(
@@ -816,20 +1024,203 @@ class _OsisScreenState extends State<OsisScreen> {
             hint: 'nama, jabatan, kelas',
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
       ],
       if (_filteredOfficers.isEmpty)
         _emptyCard(_officers.isEmpty
-            ? 'Daftar pengurus per jabatan belum dikeluarkan server. '
-                'Koordinator tiap seksi bisa dilihat di tab Seksi.'
+            ? 'Belum ada pengurus yang dikeluarkan server. '
+                'Koordinator seksi dan jabatan akunmu tampil di '
+                'bagan ini begitu datanya terisi di server.'
             : 'Tidak ada pengurus yang cocok dengan pencarian.')
-      else
-        for (var i = 0; i < _filteredOfficers.length; i++) ...[
-          GenZEntrance(
-              index: i + 1, child: _officerCard(_filteredOfficers[i], i)),
-          const SizedBox(height: 8),
+      else ...[
+        _orgLevelLabel('PENGURUS INTI'),
+        const SizedBox(height: 8),
+        // Tingkat 1: Ketua, paling besar di tengah.
+        if (ketua.isNotEmpty)
+          for (final o in ketua) ...[
+            masuk(Center(child: _orgNode(o, ketua: true))),
+            const _FlowConnector(),
+          ]
+        else if (!searching) ...[
+          masuk(Center(child: _orgEmptySlot('Ketua OSIS'))),
+          const _FlowConnector(),
         ],
+        // Tingkat 2: Wakil Ketua.
+        if (wakil.isNotEmpty)
+          for (final o in wakil) ...[
+            masuk(Center(child: _orgNode(o))),
+            const _FlowConnector(),
+          ]
+        else if (!searching) ...[
+          masuk(Center(child: _orgEmptySlot('Wakil Ketua'))),
+          const _FlowConnector(),
+        ],
+        // Tingkat 3: Sekretaris & Bendahara sejajar, disambung
+        // garis bus horizontal dari tengah.
+        if (sekretaris.isNotEmpty || bendahara.isNotEmpty || !searching) ...[
+          const _BusConnector(),
+          masuk(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+                child: sekretaris.isNotEmpty
+                    ? _orgNode(sekretaris.first, compact: true)
+                    : _orgEmptySlot('Sekretaris', compact: true)),
+            const SizedBox(width: 10),
+            Expanded(
+                child: bendahara.isNotEmpty
+                    ? _orgNode(bendahara.first, compact: true)
+                    : _orgEmptySlot('Bendahara', compact: true)),
+          ])),
+          // Sekretaris/bendahara tambahan (mis. wakilnya) di
+          // bawahnya, tetap sejajar dua kolom.
+          if (sekretaris.length > 1 || bendahara.length > 1) ...[
+            const SizedBox(height: 8),
+            _orgGrid([...sekretaris.skip(1), ...bendahara.skip(1)], masuk),
+          ],
+        ],
+        // Tingkat 4: pengurus lain (sie/bidang dari members).
+        if (lain.isNotEmpty) ...[
+          const _FlowConnector(),
+          _orgLevelLabel('PENGURUS BIDANG'),
+          const SizedBox(height: 8),
+          _orgGrid(lain, masuk),
+        ],
+        // Tingkat 5: koordinator tiap seksi bidang.
+        if (koordinator.isNotEmpty) ...[
+          const _FlowConnector(),
+          _orgLevelLabel('KOORDINATOR SEKSI'),
+          const SizedBox(height: 8),
+          _orgGrid(koordinator, masuk),
+        ],
+      ],
     ]);
+  }
+
+  Widget _orgLevelLabel(String text) {
+    return Row(children: [
+      const Expanded(child: _OrgLine()),
+      Container(
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+              colors: [Color(0xFF7C3AED), Color(0xFFBE185D)]),
+          borderRadius: BorderRadius.circular(99),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF7C3AED).withValues(alpha: 0.4),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Text(text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9.5,
+                letterSpacing: 1.1,
+                fontWeight: FontWeight.w900)),
+      ),
+      const Expanded(child: _OrgLine()),
+    ]);
+  }
+
+  Widget _orgGrid(
+      List<Map<String, dynamic>> items, Widget Function(Widget) masuk) {
+    return LayoutBuilder(builder: (context, c) {
+      final w = (c.maxWidth - 10) / 2;
+      return Wrap(spacing: 10, runSpacing: 10, children: [
+        for (final o in items)
+          SizedBox(width: w, child: masuk(_orgNode(o, compact: true))),
+      ]);
+    });
+  }
+
+  Widget _orgEmptySlot(String jabatan, {bool compact = false}) {
+    return Container(
+      width: compact ? null : 250,
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+            color: const Color(0xFF7C3AED).withValues(alpha: 0.4), width: 1.2),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.person_add_alt_1_rounded,
+            color: Color(0xFF7C3AED), size: 20),
+        const SizedBox(height: 4),
+        Text(jabatan,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF4C1D95))),
+        const Text('belum diisi server',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style:
+                TextStyle(fontSize: 9.5, color: AppColors.textSecondary)),
+      ]),
+    );
+  }
+
+  void _showOfficer(Map<String, dynamic> o) {
+    final name = _s(o, ['name', 'full_name'], 'Pengurus OSIS');
+    final jabatan = _s(o, ['osis_role', 'position', 'jabatan'], 'Pengurus');
+    final kelas = _s(o, ['class_name'], '');
+    final division = _s(o, ['division'], '');
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _officerAvatar(o,
+                size: 72,
+                grad: const [Color(0xFF7C3AED), Color(0xFFBE185D)],
+                ketua: osisOfficerRank(jabatan) == 0),
+            const SizedBox(height: 10),
+            PremiumSheetHeader(
+              icon: osisOfficerRank(jabatan) == 0
+                  ? Icons.emoji_events_rounded
+                  : Icons.groups_rounded,
+              title: name,
+              subtitle: jabatan,
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                  [
+                    if (kelas.isNotEmpty) 'Kelas: $kelas',
+                    if (division.isNotEmpty) 'Seksi bidang: $division',
+                    'Bagian dari struktur pengurus OSIS sekolah.',
+                  ].join('\n'),
+                  style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: AppColors.textSecondary)),
+            ),
+            const SizedBox(height: 16),
+            PremiumPrimaryButton(
+              label: 'Mengerti',
+              icon: Icons.check_rounded,
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   IconData _divisionIcon(String name) {
@@ -864,9 +1255,10 @@ class _OsisScreenState extends State<OsisScreen> {
     final divisions = q.isEmpty
         ? _divisions
         : _divisions
-            .where((d) => '${d['name']} ${d['coordinator_name'] ?? ''}'
-                .toLowerCase()
-                .contains(q))
+            .where((d) =>
+                '${d['name']} ${_coordinatorName(d)} ${d['description'] ?? ''}'
+                    .toLowerCase()
+                    .contains(q))
             .toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _judulBagian(
@@ -907,7 +1299,8 @@ class _OsisScreenState extends State<OsisScreen> {
 
   Widget _divisionTile(Map<String, dynamic> d, int i) {
     final grad = _avatarGradients[i % _avatarGradients.length];
-    final coordinator = _s(d, ['coordinator_name'], '');
+    final coordinator = _coordinatorName(d);
+    final coordinatorPhoto = _coordinatorPhoto(d);
     return PressableScale(
       child: Material(
         color: Colors.transparent,
@@ -955,9 +1348,20 @@ class _OsisScreenState extends State<OsisScreen> {
                   style: const TextStyle(
                       fontSize: 12.5, fontWeight: FontWeight.w900)),
               const SizedBox(height: 5),
-              _pill(
-                  coordinator.isEmpty ? 'Koordinator belum diisi' : coordinator,
-                  grad),
+              Row(children: [
+                if (coordinator.isNotEmpty) ...[
+                  PersonAvatar(
+                      name: coordinator, photo: coordinatorPhoto, size: 24),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: _pill(
+                      coordinator.isEmpty
+                          ? 'Koordinator belum diisi'
+                          : coordinator,
+                      grad),
+                ),
+              ]),
             ]),
           ),
         ),
@@ -966,7 +1370,8 @@ class _OsisScreenState extends State<OsisScreen> {
   }
 
   void _showDivision(Map<String, dynamic> d, List<Color> grad) {
-    final coordinator = _s(d, ['coordinator_name'], '');
+    final coordinator = _coordinatorName(d);
+    final coordinatorPhoto = _coordinatorPhoto(d);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -984,6 +1389,29 @@ class _OsisScreenState extends State<OsisScreen> {
                   ? 'Koordinator belum diisi server.'
                   : 'Koordinator: $coordinator',
             ),
+            if (coordinator.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                PersonAvatar(
+                    name: coordinator, photo: coordinatorPhoto, size: 44),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(coordinator,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w900)),
+                        const Text('Koordinator seksi',
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary)),
+                      ]),
+                ),
+              ]),
+            ],
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
@@ -1097,9 +1525,15 @@ class _OsisScreenState extends State<OsisScreen> {
     [AppColors.emeraldMain, AppColors.emeraldLight],
   ];
 
-  Widget _officerCard(Map<String, dynamic> o, int i) {
+  // Foto pengurus di bagan struktur (Sandi 2026-12-19 23.15 WIB:
+  // foto kok tidak tampil). photo_url server (relatif dirapikan
+  // resolveMediaUrl) tampil lingkaran; belum ada/gagal dimuat =
+  // inisial nama di gradasi, jangan lingkaran kosong/ikon saja.
+  Widget _officerAvatar(Map<String, dynamic> o,
+      {required double size,
+      required List<Color> grad,
+      bool ketua = false}) {
     final name = _s(o, ['name', 'full_name'], 'Pengurus OSIS');
-    final jabatan = _s(o, ['osis_role', 'position', 'jabatan'], 'Pengurus');
     final initials = name
         .replaceFirst('Contoh: ', '')
         .split(' ')
@@ -1107,52 +1541,182 @@ class _OsisScreenState extends State<OsisScreen> {
         .take(2)
         .map((e) => e[0].toUpperCase())
         .join();
-    final grad = _avatarGradients[i % _avatarGradients.length];
-    return GenZCard(
-      accent: grad.first,
-      child: Row(children: [
-        Container(
-          width: 46,
-          height: 46,
+    Widget fallback() => Container(
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             gradient: LinearGradient(colors: grad),
-            borderRadius: BorderRadius.circular(15),
-            boxShadow: [
-              BoxShadow(
-                color: grad.first.withValues(alpha: 0.45),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
           child: Text(initials.isEmpty ? 'O' : initials,
-              style: const TextStyle(
+              style: TextStyle(
                   color: Colors.white,
-                  fontSize: 14,
+                  fontSize: size * 0.34,
                   fontWeight: FontWeight.w900)),
-        ),
-        const SizedBox(width: 11),
-        Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
-            const SizedBox(height: 3),
-            Wrap(spacing: 6, runSpacing: 4, children: [
-              _pill(jabatan, grad),
-              if (_s(o, ['class_name'], '').isNotEmpty)
-                _pill(_s(o, ['class_name']),
-                    const [AppColors.emeraldMain, AppColors.emeraldLight]),
+        );
+    final raw = _s(o, ['photo_url'], '');
+    final Widget isi;
+    if (raw.startsWith('assets/')) {
+      // Hanya foto contoh pratinjau berlabel.
+      isi = Image.asset(raw,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback());
+    } else if (ApiClient.resolveMediaUrl(raw).isNotEmpty) {
+      isi = CachedNetworkImage(
+        imageUrl: ApiClient.resolveMediaUrl(raw),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        placeholder: (_, __) => fallback(),
+        errorWidget: (_, __, ___) => fallback(),
+      );
+    } else {
+      isi = fallback();
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+            color: ketua ? AppColors.goldLight : Colors.white, width: 2.4),
+        boxShadow: [
+          BoxShadow(
+            color: grad.first.withValues(alpha: 0.55),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: ClipOval(child: isi),
+    );
+  }
+
+  // Kartu simpul bagan struktur: Ketua paling besar gradasi
+  // ungu-pink bermahkota emas, pengurus inti putih berbingkai
+  // ungu, koordinator berikon seksinya. Ketuk = detail.
+  Widget _orgNode(Map<String, dynamic> o,
+      {bool ketua = false, bool compact = false}) {
+    final name = _s(o, ['name', 'full_name'], 'Pengurus OSIS');
+    final jabatan = _s(o, ['osis_role', 'position', 'jabatan'], 'Pengurus');
+    final rank = osisOfficerRank(jabatan);
+    final grad = switch (rank) {
+      0 => const [Color(0xFF4C1D95), Color(0xFFBE185D)],
+      1 => const [Color(0xFF7C3AED), Color(0xFFC084FC)],
+      2 => const [Color(0xFF0369A1), Color(0xFF38BDF8)],
+      3 => const [Color(0xFFD97706), AppColors.goldMain],
+      5 => _avatarGradients[
+          _s(o, ['division'], jabatan).length % _avatarGradients.length],
+      _ => const [Color(0xFFBE185D), Color(0xFFF472B6)],
+    };
+    final avatarSize = ketua ? 56.0 : (compact ? 42.0 : 48.0);
+    final kelas = _s(o, ['class_name'], '');
+    final division = _s(o, ['division'], '');
+    return PressableScale(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => _showOfficer(o),
+          child: Container(
+            width: compact ? null : (ketua ? 286 : 258),
+            constraints: BoxConstraints(minHeight: ketua ? 118 : 96),
+            padding: EdgeInsets.fromLTRB(12, ketua ? 16 : 12, 12, 12),
+            decoration: BoxDecoration(
+              gradient: ketua
+                  ? const LinearGradient(
+                      colors: [
+                        Color(0xFF4C1D95),
+                        Color(0xFF7C3AED),
+                        Color(0xFFBE185D),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : const LinearGradient(
+                      colors: [Colors.white, Color(0xFFF5F0FF)],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                  color: ketua
+                      ? AppColors.goldMain
+                      : grad.first.withValues(alpha: 0.45),
+                  width: ketua ? 1.6 : 1.2),
+              boxShadow: [
+                BoxShadow(
+                  color: grad.first.withValues(alpha: ketua ? 0.5 : 0.22),
+                  blurRadius: ketua ? 18 : 12,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Stack(clipBehavior: Clip.none, children: [
+                _officerAvatar(o,
+                    size: avatarSize, grad: grad, ketua: ketua),
+                if (ketua)
+                  const Positioned(
+                    top: -13,
+                    right: -13,
+                    child: Icon(Icons.emoji_events_rounded,
+                        color: AppColors.goldLight, size: 26),
+                  ),
+                // Ikon seksi jadi lencana kecil di foto koordinator,
+                // bukan menggantikan foto/inisialnya.
+                if (rank == 5)
+                  Positioned(
+                    right: -4,
+                    bottom: -4,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: grad),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.8),
+                      ),
+                      child: Icon(
+                          _divisionIcon(division.isEmpty ? jabatan : division),
+                          color: Colors.white,
+                          size: 12),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 7),
+              Text(name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: ketua ? 14.5 : 12,
+                      fontWeight: FontWeight.w900,
+                      height: 1.2,
+                      color: ketua ? Colors.white : AppColors.textPrimary)),
+              const SizedBox(height: 5),
+              Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 5,
+                  runSpacing: 4,
+                  children: [
+                    _pill(
+                        jabatan,
+                        ketua
+                            ? const [AppColors.goldDark, AppColors.goldMain]
+                            : grad),
+                    if (kelas.isNotEmpty)
+                      _pill(kelas,
+                          const [AppColors.emeraldMain, AppColors.emeraldLight]),
+                  ]),
             ]),
-          ]),
+          ),
         ),
-      ]),
+      ),
     );
   }
 
@@ -1222,10 +1786,11 @@ class _OsisScreenState extends State<OsisScreen> {
   }
 
   Widget _simpleCard(Map<String, dynamic> it, IconData icon, List<Color> grad) {
-    final date = fmtDateId(it['date'] ??
+    final date = fmtDateId(it['published_at'] ??
+        it['created_at'] ??
+        it['date'] ??
         it['start_date'] ??
-        it['published_at'] ??
-        it['created_at']);
+        it['start_at']);
     return GenZCard(
       accent: grad.first,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1256,8 +1821,9 @@ class _OsisScreenState extends State<OsisScreen> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w900,
                     color: AppColors.textPrimary)),
-            if (_s(it, ['description', 'content'], '').isNotEmpty)
-              Text(_s(it, ['description', 'content']),
+            if (cleanField(it, ['body', 'isi', 'excerpt', 'description'])
+                .isNotEmpty)
+              Text(cleanField(it, ['body', 'isi', 'excerpt', 'description']),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -1277,6 +1843,15 @@ class _OsisScreenState extends State<OsisScreen> {
   }
 
   void _openModule(_OsisModule m) {
+    // Dokumentasi selalu dibuka ke layar modulnya (endpoint
+    // dimuat di sana), bukan sheet "belum dibuat".
+    if (m.key == 'documentation' && !_preview) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => _OsisModuleScreen(module: m)),
+      );
+      return;
+    }
     if (!_connected) {
       showModalBottomSheet<void>(
         context: context,
@@ -1315,11 +1890,12 @@ class _OsisScreenState extends State<OsisScreen> {
       );
       return;
     }
-    // Endpoint modul /osis/<modul> belum ada (HTML portal);
-    // modul yang datanya sudah ada di GET /osis dibuka dari
-    // data asli itu, sisanya jujur menunggu server + portal.
+    // Data modul yang sudah termuat (members/programs/agenda/
+    // announcements + gabungan pengurus) dibuka langsung;
+    // dokumentasi dimuat endpoint-nya di layar modul.
     final prefetched = switch (m.key) {
-      'members' => _officers.isNotEmpty ? _officers : _divisions,
+      'members' => _officers,
+      'programs' => _programs,
       'agenda' => _agenda,
       'announcements' => _announcements,
       _ => null,
@@ -1353,8 +1929,7 @@ class _OsisScreenState extends State<OsisScreen> {
                   PremiumPrimaryButton(
                     label: 'Buka Portal OSIS',
                     icon: Icons.open_in_new_rounded,
-                    onPressed: () => launchUrl(Uri.parse(_portalUrl),
-                        mode: LaunchMode.externalApplication),
+                    onPressed: _openPortal,
                   ),
                 PremiumPrimaryButton(
                   label: 'Mengerti',
@@ -1433,52 +2008,71 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
   }
 
   Future<void> _load() async {
-    if (widget.prefetched != null) {
-      // Muat ulang data asli dari GET /osis.
+    // Refresh SELALU memuat ulang endpoint modul (termasuk
+    // program kerja), bukan hanya GET /osis. Pengurus digabung
+    // ulang mergeOsisOfficers (members modul + koordinator
+    // seksi dashboard + akun login).
+    if (_items.isEmpty) setState(() => _loading = true);
+    List<Map<String, dynamic>> listOf(dynamic raw) => raw is List
+        ? raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : [];
+    List<Map<String, dynamic>>? moduleItems;
+    Object? moduleError;
+    try {
+      moduleItems =
+          await ApiClient.instance.getOsisModule(widget.module.key);
+    } catch (e) {
+      moduleError = e;
+    }
+    Map<String, dynamic>? dash;
+    if (widget.module.key == 'members' ||
+        moduleItems == null ||
+        moduleItems.isEmpty) {
       try {
-        final dash = await ApiClient.instance.getOsisDashboard();
-        if (!mounted) return;
-        List<Map<String, dynamic>> listOf(dynamic raw) => raw is List
-            ? raw
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList()
-            : [];
-        setState(() {
-          _items = switch (widget.module.key) {
-            'members' => listOf(dash['officers'] ?? dash['members']).isNotEmpty
-                ? listOf(dash['officers'] ?? dash['members'])
-                : listOf(dash['divisions']),
-            'agenda' => listOf(dash['agenda'] ?? dash['events']),
-            'announcements' => listOf(dash['announcements']),
-            _ => _items,
-          };
-          _loading = false;
-          _error = null;
-        });
-      } catch (e) {
-        if (mounted) setState(() => _error = e.toString());
+        dash = await ApiClient.instance.getOsisDashboard();
+      } catch (_) {
+        dash = null;
       }
-      return;
+    }
+    if (!mounted) return;
+    List<Map<String, dynamic>>? next;
+    if (widget.module.key == 'members') {
+      next = mergeOsisOfficers(
+        members: [
+          ...listOf(dash?['officers'] ?? dash?['members']),
+          ...?moduleItems,
+        ],
+        divisions: listOf(dash?['divisions']),
+        currentUser: ApiClient.instance.currentUser,
+        currentJabatan: ApiClient.instance.osisRoleLabel,
+      );
+    } else if (moduleItems != null && moduleItems.isNotEmpty) {
+      next = moduleItems;
+    } else if (dash != null) {
+      final fromDash = switch (widget.module.key) {
+        'programs' => listOf(dash['programs']),
+        'agenda' => listOf(dash['agenda'] ?? dash['events']),
+        'announcements' => listOf(dash['announcements']),
+        'documentation' => listOf(dash['documentation']),
+        _ => <Map<String, dynamic>>[],
+      };
+      if (fromDash.isNotEmpty) next = fromDash;
     }
     setState(() {
-      _loading = true;
-      _error = null;
+      if (next != null && next.isNotEmpty) _items = next;
+      if (moduleItems != null && moduleItems.isEmpty && next == null) {
+        _items = [];
+      }
+      _error = moduleError == null
+          ? null
+          : (_items.isEmpty
+              ? moduleError.toString()
+              : 'Muat ulang gagal, data sebelumnya tetap tampil.');
+      _loading = false;
     });
-    try {
-      final items = await ApiClient.instance.getOsisModule(widget.module.key);
-      if (!mounted) return;
-      setState(() {
-        _items = items;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
   }
 
   String _title(Map<String, dynamic> it) {
@@ -1491,6 +2085,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
 
   String _subtitle(Map<String, dynamic> it) {
     final parts = <String>[];
+    final body = cleanField(it, ['body', 'isi', 'excerpt', 'description']);
     for (final k in [
       'osis_role',
       'coordinator_name',
@@ -1498,8 +2093,6 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
       'date',
       'published_at',
       'status',
-      'description',
-      'content',
     ]) {
       final v = stripHtmlInline(it[k]);
       if (v.isNotEmpty) {
@@ -1510,6 +2103,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                 : v);
       }
     }
+    if (body.isNotEmpty) parts.add(body);
     return parts.join(' • ');
   }
 
@@ -1663,11 +2257,13 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
             .toList();
     return Scaffold(
       backgroundColor: const Color(0xFFF3F0FF),
-      appBar: AppBar(
-        title: Text(widget.module.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+      appBar: premiumAppBar(
+        title: widget.module.label,
+        colors: const [
+          Color(0xFF4C1D95),
+          Color(0xFF7C3AED),
+          Color(0xFFDB2777),
+        ],
       ),
       floatingActionButton: _canCreate
           ? FloatingActionButton.extended(
@@ -1694,6 +2290,14 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                     icon: Icons.search_rounded),
               ),
               const SizedBox(height: 10),
+              if (_error != null && _items.isNotEmpty) ...[
+                GenZCard(
+                  accent: AppColors.goldMain,
+                  child: Text(_error!,
+                      style: const TextStyle(fontSize: 11.5)),
+                ),
+                const SizedBox(height: 10),
+              ],
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.only(top: 36),
@@ -1701,7 +2305,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                       child:
                           CircularProgressIndicator(color: Color(0xFF7C3AED))),
                 )
-              else if (_error != null)
+              else if (_error != null && _items.isEmpty)
                 GenZCard(
                   accent: AppColors.goldMain,
                   child: Column(children: [
@@ -1789,13 +2393,29 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
   }
 
   Future<void> _openItem(Map<String, dynamic> it) async {
-    final url = ApiClient.resolveMediaUrl(
-        (it['file_url'] ?? it['photo_url'] ?? it['url'] ?? '').toString());
-    if (url.isNotEmpty) {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-      return;
+    // Anggota/pengurus TIDAK dibuka ke browser (photo_url orang
+    // bukan berkas dokumentasi) — tampil detail di aplikasi.
+    // Hanya dokumentasi yang berkasnya dibuka keluar.
+    if (widget.module.key == 'documentation') {
+      final url = ApiClient.resolveMediaUrl(
+          (it['file_url'] ?? it['url'] ?? it['photo_url'] ?? '').toString());
+      if (url.isNotEmpty) {
+        var ok = false;
+        try {
+          ok = await launchUrl(Uri.parse(url),
+              mode: LaunchMode.externalApplication);
+        } catch (_) {
+          ok = false;
+        }
+        if (!ok && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Berkas dokumentasi tidak bisa dibuka.')));
+        }
+        return;
+      }
     }
     if (!mounted) return;
+    final body = cleanField(it, ['body', 'isi', 'excerpt', 'description']);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1811,6 +2431,22 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
               title: _title(it),
               subtitle: _subtitle(it),
             ),
+            if (widget.module.key == 'members') ...[
+              const SizedBox(height: 12),
+              PersonAvatar(
+                name: _title(it),
+                photo: osisOfficerPhoto(it),
+                size: 72,
+              ),
+            ],
+            if (body.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(body,
+                    style: const TextStyle(fontSize: 12.5, height: 1.5)),
+              ),
+            ],
             const SizedBox(height: 14),
             PremiumPrimaryButton(
               label: 'Tutup',
@@ -1820,6 +2456,173 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Garis mendatar tipis gradasi ungu untuk label tingkat bagan.
+class _OrgLine extends StatelessWidget {
+  const _OrgLine();
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 2,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [
+          const Color(0xFF7C3AED).withValues(alpha: 0.05),
+          const Color(0xFF7C3AED).withValues(alpha: 0.55),
+          const Color(0xFFBE185D).withValues(alpha: 0.55),
+        ]),
+        borderRadius: BorderRadius.circular(99),
+      ),
+    );
+  }
+}
+
+/// Garis penghubung tegak antar tingkat bagan: gradasi ungu
+/// dengan titik emas mengalir turun (animasi ringan, berhenti
+/// bila HP kurangi-animasi).
+class _FlowConnector extends StatefulWidget {
+  const _FlowConnector();
+  @override
+  State<_FlowConnector> createState() => _FlowConnectorState();
+}
+
+class _FlowConnectorState extends State<_FlowConnector>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1400))
+      ..repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.of(context).disableAnimations;
+    return SizedBox(
+      height: 30,
+      child: Center(
+        child: SizedBox(
+          width: 14,
+          child: Stack(alignment: Alignment.topCenter, children: [
+            Container(
+              width: 3,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF7C3AED), Color(0xFFBE185D)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            if (!reduce)
+              AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) => Positioned(
+                  top: _c.value * 21,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: AppColors.goldLight,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.6),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.goldMain.withValues(alpha: 0.8),
+                          blurRadius: 7,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Garis bus: dari tengah turun lalu menyebar ke dua kartu
+/// sejajar (Sekretaris & Bendahara).
+class _BusConnector extends StatelessWidget {
+  const _BusConnector();
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 24,
+      child: LayoutBuilder(builder: (context, c) {
+        final quarter = c.maxWidth / 4;
+        return Stack(children: [
+          // Tegak dari tengah.
+          Positioned(
+            left: c.maxWidth / 2 - 1.5,
+            top: 0,
+            child: Container(
+              width: 3,
+              height: 12,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFFBE185D), Color(0xFF7C3AED)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+            ),
+          ),
+          // Mendatar penghubung dua kartu.
+          Positioned(
+            left: quarter,
+            right: quarter,
+            top: 11,
+            child: Container(
+              height: 3,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                    colors: [Color(0xFF0369A1), Color(0xFF7C3AED), Color(0xFFD97706)]),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ),
+          // Turun ke tiap kartu + titik emas di ujung.
+          for (final x in [quarter - 1.5, c.maxWidth - quarter - 1.5])
+            Positioned(
+              left: x,
+              top: 11,
+              child: Container(
+                width: 3,
+                height: 13,
+                color: const Color(0xFF7C3AED),
+              ),
+            ),
+          for (final x in [quarter - 4.5, c.maxWidth - quarter - 4.5])
+            Positioned(
+              left: x,
+              top: 15,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: AppColors.goldLight,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.6),
+                ),
+              ),
+            ),
+        ]);
+      }),
     );
   }
 }

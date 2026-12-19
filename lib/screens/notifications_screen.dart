@@ -127,11 +127,29 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     });
   }
 
-  _Kind _kindOf(Map m, bool agenda) => agenda
-      ? _Kind.agenda
-      : (m['category'] ?? '').toString() == 'berita'
-          ? _Kind.berita
-          : _Kind.pengumuman;
+  _Kind _kindOf(Map m, bool agenda) {
+    if (agenda) return _Kind.agenda;
+    final cat = (m['category'] ?? m['kategori'] ?? m['type'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    return (cat == 'berita' || cat == 'news')
+        ? _Kind.berita
+        : _Kind.pengumuman;
+  }
+
+  /// Isi rantai body/isi/excerpt/description: yang pertama terisi
+  /// (string kosong tidak memblokir field berikutnya).
+  String _bodyOf(Map m) {
+    for (final k in ['body', 'isi', 'excerpt', 'description', 'content']) {
+      final v = stripHtml(m[k]);
+      if (v.isNotEmpty) return v;
+    }
+    return '';
+  }
+
+  String _imageOf(Map m) => ApiClient.resolveMediaUrl(
+      (m['image'] ?? m['photo_url'] ?? m['image_url'] ?? '').toString());
 
   DateTime? _dateOf(Map m, bool agenda) => dateOfFields(
       m,
@@ -143,7 +161,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     if (_query.isEmpty) return true;
     final hay = [
       cleanField(m, ['title', 'judul']),
-      stripHtmlInline(m['body'] ?? m['isi'] ?? m['description'] ?? m['excerpt']),
+      stripHtmlInline(_bodyOf(m)),
       cleanField(m, ['location', 'tempat']),
     ].join(' ').toLowerCase();
     return hay.contains(_query.toLowerCase());
@@ -190,8 +208,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   void _detail(Map<String, dynamic> m, bool agenda) {
     final kind = _kindOf(m, agenda);
     final title = cleanField(m, ['title', 'judul'], 'Informasi');
-    final body =
-        stripHtml(m['body'] ?? m['isi'] ?? m['description'] ?? m['excerpt']);
+    final body = _bodyOf(m);
+    final image = _imageOf(m);
     final date = _dateOf(m, agenda);
     final loc = cleanField(m, ['location', 'tempat']);
     showModalBottomSheet<void>(
@@ -220,12 +238,24 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             const SizedBox(height: 10),
             Flexible(
               child: SingleChildScrollView(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                      body.isEmpty ? 'Tidak ada isi tambahan.' : body,
-                      style: const TextStyle(fontSize: 12.5, height: 1.55)),
-                ),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (image.isNotEmpty) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.network(image,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink()),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      Text(body.isEmpty ? 'Tidak ada isi tambahan.' : body,
+                          style:
+                              const TextStyle(fontSize: 12.5, height: 1.55)),
+                    ]),
               ),
             ),
             const SizedBox(height: 14),
@@ -295,8 +325,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   Widget _card(Map<String, dynamic> m, bool agenda, int index) {
     final kind = _kindOf(m, agenda);
     final title = cleanField(m, ['title', 'judul'], 'Informasi');
-    final desc = stripHtmlInline(
-        m['excerpt'] ?? m['description'] ?? m['body'] ?? m['isi']);
+    final desc = cleanField(m, ['excerpt', 'description', 'body', 'isi']);
+    final image = _imageOf(m);
     final date = _dateOf(m, agenda);
     final loc = cleanField(m, ['location', 'tempat']);
     return MotionEntrance(
@@ -324,20 +354,40 @@ class _NotificationsScreenState extends State<NotificationsScreen>
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: kind.gradient,
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                  if (image.isNotEmpty)
+                    ClipRRect(
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.goldLight),
+                      child: Image.network(image,
+                          width: 52,
+                          height: 52,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                      colors: kind.gradient),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Icon(kind.icon,
+                                    color: Colors.white, size: 20),
+                              )),
+                    )
+                  else
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: kind.gradient,
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.goldLight),
+                      ),
+                      child: Icon(kind.icon, color: Colors.white, size: 20),
                     ),
-                    child: Icon(kind.icon, color: Colors.white, size: 20),
-                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

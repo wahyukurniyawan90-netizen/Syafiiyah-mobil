@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/phone_number.dart';
+import '../core/role_markers.dart';
 import '../core/text_clean.dart';
 import '../widgets/premium_form.dart';
 
@@ -32,8 +33,56 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   String get _role => ApiClient.instance.currentRole;
   bool get _isHomeroom =>
-      ApiClient.instance.currentUser?['is_homeroom'] == true ||
-      ApiClient.instance.currentUser?['homeroom_class_id'] != null;
+      RoleMarkers.isHomeroom(ApiClient.instance.currentUser);
+  bool get _isPrincipal =>
+      RoleMarkers.isPrincipal(ApiClient.instance.currentUser);
+
+  bool _failedHas(List<String> names) =>
+      names.any((n) => _failed.contains(n));
+
+  /// Hadir hanya bila benar hadir: "tidak hadir"/alfa/sakit/izin
+  /// BUKAN hadir walau mengandung kata "hadir".
+  bool _isPresent(Map<String, dynamic> a) {
+    final s = _s(a, ['status', 'keterangan']).toLowerCase();
+    if (s.contains('tidak') ||
+        s.contains('alfa') ||
+        s.contains('alpha') ||
+        s.contains('alpa') ||
+        s.contains('absent') ||
+        s.contains('sakit') ||
+        s.contains('izin') ||
+        s.contains('terlambat') ||
+        s.contains('late')) {
+      return false;
+    }
+    return s.contains('hadir') || s.contains('present') || s == 'h';
+  }
+
+  bool _taskDone(Map<String, dynamic> t) {
+    for (final k in [
+      'is_submitted', 'submitted', 'is_done', 'done', 'completed',
+      'is_completed', 'terkumpul',
+    ]) {
+      final v = t[k];
+      if (v == true || v == 1 || '$v'.toLowerCase() == 'true' || '$v' == '1') {
+        return true;
+      }
+    }
+    final s = _s(t, ['status', 'submission_status']).toLowerCase();
+    return s.contains('submitted') ||
+        s.contains('graded') ||
+        s.contains('terkumpul') ||
+        s.contains('dikumpul') ||
+        s.contains('selesai') ||
+        s == 'done';
+  }
+
+  String get _userKey {
+    final u = ApiClient.instance.currentUser ?? {};
+    final raw = (u['username'] ?? u['id'] ?? u['nis'] ?? 'pengguna')
+        .toString();
+    return raw.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  }
 
   @override
   void initState() {
@@ -82,15 +131,24 @@ class _InsightsScreenState extends State<InsightsScreen> {
         await _student(api);
       } else if (_role == 'admin') {
         await _admin(api);
-      } else if (_role == 'kepala_sekolah' || _role == 'kepsek') {
-        await _principal(api);
       } else if (api.isParent) {
         await _parent(api);
-      } else if (_role == 'guru') {
-        if (_isHomeroom) await _homeroom(api);
-        await _teacher(api);
+      } else if (_role == 'guru' || _isPrincipal) {
+        if (_isPrincipal) await _principal(api);
+        if (_role == 'guru') {
+          if (_isHomeroom) await _homeroom(api);
+          await _teacher(api);
+        }
       } else {
-        await _student(api);
+        // Peran tak dikenal/PPL: jujur, jangan disamakan siswa.
+        _sections.add(_Section(
+          icon: Icons.insights_rounded,
+          title: 'Wawasan Peran Ini',
+          subtitle:
+              'Pusat Wawasan khusus peran "$_role" belum tersedia. '
+              'Menu lain tetap bisa dipakai seperti biasa.',
+          rows: const [],
+        ));
       }
     } catch (_) {
       _failed.add('wawasan');
@@ -101,51 +159,69 @@ class _InsightsScreenState extends State<InsightsScreen> {
   // ---------- SISWA ----------
   Future<void> _student(ApiClient api) async {
     final prefs = await SharedPreferences.getInstance();
-    _targetMinutes = prefs.getInt('smk_study_target') ?? 30;
+    // Kunci target per username: akun lain di HP sama tidak
+    // mewarisi target/progres akun sebelumnya.
+    _targetMinutes = prefs.getInt('smk_study_target_$_userKey') ?? 30;
     final today = DateTime.now().toIso8601String().substring(0, 10);
-    _doneMinutes = prefs.getInt('smk_study_done_$today') ?? 0;
+    _doneMinutes = prefs.getInt('smk_study_done_${_userKey}_$today') ?? 0;
     final tasks = await _safe('tugas', api.getTasks(), <dynamic>[]);
     final att = await _safe('kehadiran', api.getAttendance(), null);
     final grades = await _safe('nilai', api.getGrades(), <dynamic>[]);
-    bool done(Map<String, dynamic> t) {
-      final s = _s(t, ['status']).toLowerCase();
-      return s.contains('submitted') || s.contains('graded') || s == 'selesai';
-    }
-
-    final pending = tasks.map(_m).where((t) => !done(t)).toList();
+    final pending = tasks.map(_m).where((t) => !_taskDone(t)).toList()
+      ..sort((a, b) {
+        final da = dateOfFields(
+            a, ['deadline', 'due_date', 'tenggat', 'due_at']);
+        final db = dateOfFields(
+            b, ['deadline', 'due_date', 'tenggat', 'due_at']);
+        if (da == null && db == null) return 0;
+        if (da == null) return 1;
+        if (db == null) return -1;
+        return da.compareTo(db);
+      });
     final submitted = tasks.length - pending.length;
     final items = _l(att).map(_m).toList();
-    final present = items.where((a) {
-      final s = _s(a, ['status', 'keterangan']).toLowerCase();
-      return s.contains('hadir') || s.contains('present') || s == 'h';
-    }).length;
+    final present = items.where(_isPresent).length;
     final attPct = items.isEmpty ? 0 : (present * 100 ~/ items.length);
-    final scores = grades
-        .map(_m)
-        .map((g) => num.tryParse(_s(g, ['score', 'nilai', 'final_grade'])))
-        .whereType<num>()
-        .toList();
+    final scores = grades.map(_m).map(gradeValueOf).whereType<num>().toList();
+    final tasksFailed = _failedHas(['tugas']);
     final avg = scores.isEmpty
         ? 0
         : scores.reduce((a, b) => a + b) / scores.length;
     _sections.add(_Section(
       icon: Icons.assignment_late_rounded,
       title: 'Tugas Belum Dikumpul',
-      subtitle: pending.isEmpty
-          ? 'Semua tugas sudah dikumpul. Hebat!'
-          : '${pending.length} tugas menunggu, kerjakan yang paling dekat tenggatnya.',
+      subtitle: tasksFailed
+          ? 'Data tugas gagal dimuat, belum bisa dipastikan.'
+          : pending.isEmpty
+              ? 'Semua tugas sudah dikumpul. Hebat!'
+              : '${pending.length} tugas menunggu, kerjakan yang paling dekat tenggatnya.'
+                  '${pending.length > 8 ? ' Menampilkan 8 terdekat.' : ''}',
       rows: [
         for (final t in pending.take(8))
-          _Row(_s(t, ['title', 'judul', 'name']).isEmpty
-              ? 'Tugas'
-              : _s(t, ['title', 'judul', 'name']),
-              _s(t, ['subject_name', 'mapel', 'deadline', 'due_date'])),
+          _Row(
+              _s(t, ['title', 'judul', 'name']).isEmpty
+                  ? 'Tugas'
+                  : _s(t, ['title', 'judul', 'name']),
+              [
+                _s(t, ['subject_name', 'mapel', 'subject']),
+                if (dateOfFields(
+                        t, ['deadline', 'due_date', 'tenggat', 'due_at']) !=
+                    null)
+                  'tenggat ${formatDateId(dateOfFields(t, [
+                        'deadline',
+                        'due_date',
+                        'tenggat',
+                        'due_at'
+                      ]))}',
+              ].where((e) => e.isNotEmpty).join(' • ')),
       ],
     ));
     _sections.add(_Section(
       icon: Icons.emoji_events_rounded,
       title: 'Lencana Rajin',
-      subtitle: 'Dari kehadiran, tugas, dan nilai aslimu.',
+      subtitle: _failedHas(['kehadiran', 'tugas', 'nilai'])
+          ? 'Sebagian data gagal dimuat, lencana belum lengkap.'
+          : 'Dari kehadiran, tugas, dan nilai aslimu.',
       rows: [
         _Row(attPct >= 90 ? '🏆 Rajin Hadir' : 'Rajin Hadir',
             'kehadiran $attPct%${attPct >= 90 ? ' — lencana diraih' : ' — capai 90%'}'),
@@ -162,9 +238,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   Future<void> _saveTarget() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('smk_study_target', _targetMinutes);
+    await prefs.setInt('smk_study_target_$_userKey', _targetMinutes);
     final today = DateTime.now().toIso8601String().substring(0, 10);
-    await prefs.setInt('smk_study_done_$today', _doneMinutes);
+    await prefs.setInt('smk_study_done_${_userKey}_$today', _doneMinutes);
   }
 
   // ---------- GURU ----------
@@ -192,9 +268,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _sections.add(_Section(
       icon: Icons.assignment_ind_rounded,
       title: 'Siswa Belum Lengkap',
-      subtitle: missing == 0
-          ? 'Semua siswa kelasmu sudah lengkap.'
-          : '$missing siswa nilai/tugasnya belum lengkap.',
+      subtitle: _failedHas(['kelas', 'nilai kelas'])
+          ? 'Sebagian data kelas/nilai gagal dimuat, belum bisa '
+              'dipastikan lengkap.'
+          : missing == 0
+              ? 'Semua siswa kelasmu sudah lengkap.'
+                  '${classes.length > 6 ? ' (6 kelas pertama)' : ''}'
+              : '$missing siswa nilai/tugasnya belum lengkap.'
+                  '${classes.length > 6 ? ' Dari 6 kelas pertama.' : ''}'
+                  '${rows.length >= 10 && missing > 10 ? ' Menampilkan 10 pertama.' : ''}',
       rows: rows,
       actionLabel: missing == 0 ? null : 'Ingatkan Siswa',
       onAction: missing == 0
@@ -227,34 +309,68 @@ class _InsightsScreenState extends State<InsightsScreen> {
       final a = _m(raw);
       final s = _s(a, ['status', 'keterangan']).toLowerCase();
       if (s.contains('late') || s.contains('terlambat') ||
-          s.contains('alpa') || s.contains('absent') || s.contains('alpha')) {
+          s.contains('alfa') || s.contains('alpa') ||
+          s.contains('absent') || s.contains('alpha') ||
+          s.contains('tidak hadir')) {
         late.add(_Row(_s(a, ['student_name', 'name', 'nama']),
             s.contains('late') || s.contains('terlambat') ? 'Terlambat' : 'Alfa'));
       }
     }
-    final withWa = contacts.map(_m).where((c) =>
-        _s(c, ['parent_phone', 'phone', 'whatsapp', 'wa']).isNotEmpty).length;
-    final total = students.isNotEmpty ? students.length : contacts.length;
+    // Gabung kontak + daftar siswa: yang BELUM punya WA juga
+    // tampil (justru itu yang perlu dilengkapi wali kelas).
+    final entries = <({String name, String phone})>[];
+    final seenNames = <String>{};
+    for (final c in contacts.map(_m)) {
+      final name = _s(c, ['student_name', 'name', 'nama']);
+      if (name.isEmpty) continue;
+      seenNames.add(name.toLowerCase());
+      entries.add((
+        name: name,
+        phone: _s(c, ['parent_phone', 'phone', 'whatsapp', 'wa'])
+      ));
+    }
+    for (final st in students.map(_m)) {
+      final name = _s(st, ['student_name', 'name', 'nama']);
+      if (name.isEmpty || seenNames.contains(name.toLowerCase())) continue;
+      seenNames.add(name.toLowerCase());
+      entries.add((
+        name: name,
+        phone: _s(st, ['parent_phone', 'phone', 'whatsapp', 'wa'])
+      ));
+    }
+    final withWa = entries.where((e) => e.phone.isNotEmpty).length;
+    final total = entries.length;
     _sections.add(_Section(
       icon: Icons.warning_amber_rounded,
       title: 'Terlambat & Alfa',
-      subtitle: late.isEmpty
-          ? 'Tidak ada catatan terlambat/alfa pada data terakhir.'
-          : '${late.length} catatan perlu ditindaklanjuti.',
+      subtitle: _failedHas(['kehadiran kelas'])
+          ? 'Data kehadiran kelas gagal dimuat.'
+          : late.isEmpty
+              ? 'Tidak ada catatan terlambat/alfa pada data terakhir.'
+              : '${late.length} catatan perlu ditindaklanjuti.'
+                  '${late.length > 10 ? ' Menampilkan 10 pertama.' : ''}',
       rows: late.take(10).toList(),
     ));
     _sections.add(_Section(
       icon: Icons.chat_rounded,
       title: 'Rekap WA Orang Tua',
-      subtitle: total == 0
-          ? 'Data kontak belum terbaca dari server.'
-          : 'WA terisi $withWa dari $total siswa.',
+      subtitle: _failedHas(['kontak orang tua', 'siswa kelas'])
+          ? 'Sebagian data kontak gagal dimuat. WA terbaca $withWa dari $total siswa.'
+          : total == 0
+              ? 'Data kontak belum terbaca dari server.'
+              : 'WA terisi $withWa dari $total siswa.'
+                  '${total > 8 ? ' Menampilkan 8 pertama (belum WA didahulukan).' : ''}',
       rows: [
-        for (final c in contacts.map(_m).where((c) =>
-            _s(c, ['parent_phone', 'phone', 'whatsapp', 'wa']).isNotEmpty).take(6))
-          _Row(_s(c, ['student_name', 'name', 'nama']),
-              'Chat WA orang tua',
-              onTap: () => _chatWa(_s(c, ['parent_phone', 'phone', 'whatsapp', 'wa']))),
+        for (final e in ([...entries]
+              ..sort((a, b) => (a.phone.isEmpty ? 0 : 1)
+                  .compareTo(b.phone.isEmpty ? 0 : 1)))
+            .take(8))
+          _Row(
+              e.name,
+              e.phone.isEmpty
+                  ? 'BELUM punya WA orang tua'
+                  : 'Chat WA orang tua',
+              onTap: e.phone.isEmpty ? null : () => _chatWa(e.phone)),
       ],
     ));
   }
@@ -263,9 +379,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final normalized = PhoneNumber.normalize(phone);
     if (normalized == null) return _snack('Nomor WA tidak valid.');
     final uri = Uri.parse('https://wa.me/$normalized');
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
-      _snack('WhatsApp tidak bisa dibuka.');
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
     }
+    if (!ok && mounted) _snack('WhatsApp tidak bisa dibuka.');
   }
 
   // ---------- ORANG TUA ----------
@@ -283,23 +403,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
       }
 
       final attWeek = _l(att).map(_m).where(recent).toList();
-      final present = attWeek.where((a) {
-        final s = _s(a, ['status', 'keterangan']).toLowerCase();
-        return s.contains('hadir') || s.contains('present');
-      }).length;
-      final pending = tasks.map(_m).where((t) {
-        final s = _s(t, ['status']).toLowerCase();
-        return !s.contains('submitted') && !s.contains('graded');
-      }).length;
-      final scores = grades
-          .map(_m)
-          .map((g) => num.tryParse(_s(g, ['score', 'nilai', 'final_grade'])))
-          .whereType<num>()
-          .toList();
+      final present = attWeek.where(_isPresent).length;
+      final pending =
+          tasks.map(_m).where((t) => !_taskDone(t)).length;
+      final scores =
+          grades.map(_m).map(gradeValueOf).whereType<num>().toList();
       _sections.add(_Section(
         icon: Icons.family_restroom_rounded,
         title: 'Ringkasan ${_s(kid, ['name', 'nama'])} Minggu Ini',
-        subtitle: '7 hari terakhir dari data sekolah.',
+        subtitle: _failedHas(
+                ['kehadiran anak', 'tugas anak', 'nilai anak'])
+            ? 'Sebagian data anak gagal dimuat.'
+            : '7 hari terakhir dari data sekolah.',
         rows: [
           _Row('Kehadiran', attWeek.isEmpty ? 'belum ada catatan' : 'hadir $present dari ${attWeek.length} catatan'),
           _Row('Tugas belum dikumpul', '$pending tugas'),
@@ -309,11 +424,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
       ));
     }
     if (kids.isEmpty) {
-      _sections.add(const _Section(
+      _sections.add(_Section(
         icon: Icons.family_restroom_rounded,
         title: 'Ringkasan Anak Minggu Ini',
-        subtitle: 'Data anak belum terbaca dari server.',
-        rows: [],
+        subtitle: _failedHas(['anak'])
+            ? 'Data anak gagal dimuat dari server.'
+            : 'Data anak belum terbaca dari server.',
+        rows: const [],
       ));
     }
   }
@@ -357,17 +474,22 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _sections.add(_Section(
       icon: Icons.menu_book_rounded,
       title: 'Guru Belum Isi Jurnal',
-      subtitle: noJournal.isEmpty
-          ? 'Semua jurnal terbaca sudah terisi.'
-          : '${noJournal.length} sesi jurnalnya belum terisi.',
+      subtitle: _failedHas(['jurnal'])
+          ? 'Data jurnal gagal dimuat, belum bisa dipastikan.'
+          : noJournal.isEmpty
+              ? 'Semua jurnal terbaca sudah terisi.'
+              : '${noJournal.length} sesi jurnalnya belum terisi.'
+                  '${noJournal.length > 10 ? ' Menampilkan 10 pertama.' : ''}',
       rows: noJournal.take(10).toList(),
     ));
     _sections.add(_Section(
       icon: Icons.emoji_events_rounded,
       title: 'Kelas Paling Rajin',
-      subtitle: classRows.isEmpty
-          ? 'Data kehadiran per kelas belum terbaca.'
-          : 'Urutan kehadiran tertinggi.',
+      subtitle: _failedHas(['kehadiran'])
+          ? 'Data kehadiran gagal dimuat.'
+          : classRows.isEmpty
+              ? 'Data kehadiran per kelas belum terbaca.'
+              : 'Urutan kehadiran tertinggi.',
       rows: [
         for (final c in classRows.take(5))
           _Row(c.name, 'kehadiran ${c.pct.toStringAsFixed(0)}%'),
@@ -392,7 +514,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _sections.add(_Section(
       icon: Icons.admin_panel_settings_rounded,
       title: 'Data Belum Lengkap',
-      subtitle: 'Dari ${students.length} siswa dan ${users.length} akun terbaca.',
+      subtitle: _failedHas(['pengguna', 'siswa'])
+          ? 'Sebagian data gagal dimuat: ${students.length} siswa, '
+              '${users.length} akun terbaca.'
+          : 'Dari ${students.length} siswa dan ${users.length} akun '
+              'terbaca (maks 200 akun pertama).',
       rows: [
         _Row('Akun belum aktif', '${inactive.length} akun'),
         _Row('Foto siswa kosong', '${noPhoto.length} siswa'),
@@ -413,7 +539,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pusat Wawasan')),
+      appBar: premiumAppBar(title: 'Pusat Wawasan'),
       body: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,

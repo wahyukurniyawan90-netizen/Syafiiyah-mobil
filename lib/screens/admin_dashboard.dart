@@ -383,6 +383,11 @@ extension _AdminView on _HomeDashboardScreenState {
             // Semangat Mengelola: kalimat khas admin, beda peran lain.
             child: _semangatStripForRole(),
           ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _smartToolsRow(),
+          ),
 
           _tSection('Perlu Perhatian', Icons.priority_high_rounded),
           _tCard(
@@ -394,8 +399,10 @@ extension _AdminView on _HomeDashboardScreenState {
                       const SizedBox(width: 9),
                       Expanded(
                         child: Text(
-                          summary.isEmpty
-                              ? 'Ringkasan pengelolaan belum termuat. Tarik ke bawah untuk memuat ulang.'
+                          summary.isEmpty ||
+                                  (crashOpen == null && crashToday == null) ||
+                                  usersInactive == null
+                              ? 'Ringkasan pengelolaan belum termuat lengkap, belum bisa dipastikan aman. Tarik ke bawah untuk memuat ulang.'
                               : 'Semua aman. Tidak ada log error atau pengguna nonaktif yang perlu ditangani.',
                           style: const TextStyle(
                               fontSize: 11.3,
@@ -422,8 +429,7 @@ extension _AdminView on _HomeDashboardScreenState {
               children: [
                 _kpiBox(
                     icon: Icons.campaign_rounded,
-                    value:
-                        '${summary['announcements_active'] ?? _announcements.length}',
+                    value: '${summary['announcements_active'] ?? '-'}',
                     label: 'Pengumuman Aktif',
                     bg: const Color(0xFFFFFBEB),
                     fg: AppColors.goldDark,
@@ -432,7 +438,7 @@ extension _AdminView on _HomeDashboardScreenState {
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.event_rounded,
-                    value: '${summary['agenda_upcoming'] ?? upcomingAgenda(_agenda).length}',
+                    value: '${summary['agenda_upcoming'] ?? '-'}',
                     label: 'Agenda Depan',
                     bg: const Color(0xFFF5F3FF),
                     fg: const Color(0xFF7C3AED),
@@ -590,8 +596,11 @@ extension _AdminView on _HomeDashboardScreenState {
           _tSection('Pengumuman & Agenda Mendatang', Icons.campaign_rounded),
           _tCard(
             _announcements.isEmpty && upcomingAgenda(_agenda).isEmpty
-                ? const Text('Belum ada pengumuman atau agenda mendatang.',
-                    style: TextStyle(
+                ? Text(
+                    _error != null
+                        ? 'Pengumuman & agenda gagal dimuat. Tarik ke bawah untuk mencoba lagi.'
+                        : 'Belum ada pengumuman atau agenda mendatang.',
+                    style: const TextStyle(
                         fontSize: 11.5, color: AppColors.textSecondary))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

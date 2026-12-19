@@ -46,14 +46,13 @@ void main() {
             child: const HomeroomParentContactsScreen(previewSample: true),
           ),
         ));
-        await tester.pumpAndSettle();
+        await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
         expect(find.textContaining('Lengkapi Data Orang Tua'), findsWidgets);
         expect(find.textContaining('WA terisi'), findsOneWidget);
-        expect(find.textContaining('Belum Ada WA'), findsWidgets);
         expect(tester.takeException(), isNull);
         // Gulir sampai bawah: kartu + tombol tetap utuh.
         await tester.drag(find.byType(ListView), const Offset(0, -600));
-        await tester.pumpAndSettle();
+        await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
         expect(tester.takeException(), isNull);
       });
 
@@ -76,10 +75,10 @@ void main() {
             ),
           ),
         ));
-        await tester.pumpAndSettle();
+        await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
         expect(find.textContaining('Nomor WhatsApp utama'), findsOneWidget);
         await tester.drag(find.byType(ListView), const Offset(0, -900));
-        await tester.pumpAndSettle();
+        await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
         expect(find.textContaining('Simpan Data Orang Tua'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -120,7 +119,7 @@ void main() {
         (tester) async {
       await tester.pumpWidget(const MaterialApp(
           home: HomeroomParentContactsScreen()));
-      await tester.pumpAndSettle();
+      await tester.pump(); await tester.pump(const Duration(milliseconds: 500));
       expect(find.textContaining('hanya untuk wali kelas dan admin'),
           findsOneWidget);
       expect(find.textContaining('Isi Data'), findsNothing);

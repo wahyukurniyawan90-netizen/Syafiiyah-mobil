@@ -77,14 +77,28 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
     if (_exporting) return;
     setState(() => _exporting = true);
     try {
+      final photoRaw = (_card?['photo'] ??
+              _card?['photo_url'] ??
+              _card?['avatar'] ??
+              _card?['foto'] ??
+              '')
+          .toString();
+      final photoUrl = ApiClient.resolveMediaUrl(photoRaw);
+      if (photoUrl.isNotEmpty && mounted) {
+        try {
+          await precacheImage(NetworkImage(photoUrl), context);
+        } catch (_) {}
+      }
       final boundary =
           _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) return;
+      if (boundary == null) {
+        throw Exception('kartu belum siap diekspor, coba lagi');
+      }
       // CR80 @300dpi = 1011 x 638 px; rasio kartu sudah 85,60:53,98.
       final pixelRatio = 1011 / boundary.size.width;
       final image = await boundary.toImage(pixelRatio: pixelRatio);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) return;
+      if (byteData == null) throw Exception('gambar kartu gagal dibuat');
       final dir = await getTemporaryDirectory();
       final name = (_card?['nis'] ?? 'santri')
           .toString()
@@ -196,6 +210,16 @@ class _DigitalCardModalState extends State<DigitalCardModal> {
                         ElevatedButton(
                             onPressed: _load, child: const Text('Coba Lagi')),
                       ],
+                    ),
+                  )
+                else if ((_card?['name'] ?? '').toString().trim().isEmpty &&
+                    (_card?['nis'] ?? '').toString().trim().isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      'Data kartu pelajar belum tersedia dari server. Minta admin sekolah memeriksa data siswa Anda.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70),
                     ),
                   )
                 else ...[
@@ -418,9 +442,19 @@ class StudentCardFace extends StatelessWidget {
 
   Widget _front(BuildContext context) {
     final c = data;
-    final photoUrl = ApiClient.resolveMediaUrl((c['photo'] ?? '').toString());
-    final verifyUrl =
-        (c['verification_url'] ?? c['barcode_payload'] ?? 'SMKSS').toString();
+    final nestedStudent = c['student'];
+    final photoUrl = ApiClient.resolveMediaUrl((c['photo'] ??
+            c['photo_url'] ??
+            c['avatar'] ??
+            c['foto'] ??
+            (nestedStudent is Map ? nestedStudent['photo_url'] : null) ??
+            '')
+        .toString());
+    final verifyUrl = (c['verification_url'] ??
+            c['barcode_payload'] ??
+            c['nis'] ??
+            '-')
+        .toString();
 
     return _cr80(
         context,
@@ -722,7 +756,7 @@ class StudentCardFace extends StatelessWidget {
                                       ),
                                     ),
                                     child: Text(
-                                      (c['status'] ?? 'SANTRI AKTIF')
+                                      (c['status'] ?? '-')
                                           .toString(),
                                       textAlign: TextAlign.center,
                                       maxLines: 1,
@@ -778,7 +812,7 @@ class StudentCardFace extends StatelessWidget {
                                   _row('ALAMAT',
                                       (c['address'] ?? '-').toString()),
                                   _row('KEAHLIAN',
-                                      (c['major_name'] ?? 'TKJ').toString(),
+                                      (c['major_name'] ?? c['major'] ?? '-').toString(),
                                       color: AppColors.emeraldMain, bold: true),
                                   const SizedBox(height: 2),
                                   // Blok tanda tangan di pojok kanan bawah,
@@ -1104,7 +1138,7 @@ class StudentCardFace extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    'Status: ${c['status'] ?? 'SANTRI AKTIF'} • TA ${c['academic_year'] ?? ''}',
+                                    'Status: ${c['status'] ?? '-'} • TA ${c['academic_year'] ?? ''}',
                                     style: const TextStyle(
                                         fontSize: 7.4,
                                         color: AppColors.textSecondary),

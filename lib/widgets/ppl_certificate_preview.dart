@@ -82,6 +82,10 @@ class PplCertificatePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = gate ?? PplCertificateGate.from(participant);
+    // Terkunci (bukan pratinjau contoh): watermark TERKUNCI dan
+    // TANPA QR/kode/nomor/tanda tangan/stempel tervalidasi.
+    // QR contoh hanya di mode pratinjau, berlabel jelas.
+    final locked = !g.unlocked && !preview;
     final name = _s(['name', 'participant_name'], 'Nama Peserta PPL')
         .replaceFirst(RegExp(r'^Contoh:\s*'), '');
     final university = _s(['university', 'campus'], 'Universitas');
@@ -242,7 +246,8 @@ class PplCertificatePreview extends StatelessWidget {
                   child: Column(children: [
                     // Kop sekolah + pondok.
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      _logo('assets/images/logo-pondok-al-fadly.png', wide: true),
+                      _logo('assets/images/logo-pondok-al-fadly.png',
+                          wide: true),
                       const SizedBox(width: 14),
                       Flexible(
                         child: FittedBox(
@@ -339,7 +344,7 @@ class PplCertificatePreview extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Nomor: $number',
+                      locked ? 'Nomor: — (terkunci)' : 'Nomor: $number',
                       style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
@@ -410,38 +415,72 @@ class PplCertificatePreview extends StatelessWidget {
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(7),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                      color: AppColors.goldMain, width: 1.6),
+                              if (locked)
+                                Container(
+                                  width: 78,
+                                  height: 78,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.goldSoft,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                        color: AppColors.goldMain, width: 1.6),
+                                  ),
+                                  child: const Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.lock_rounded,
+                                            size: 30,
+                                            color: AppColors.goldDark),
+                                        SizedBox(height: 3),
+                                        Text('TERKUNCI',
+                                            style: TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: 1,
+                                                color: AppColors.goldDark)),
+                                      ]),
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.all(7),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                        color: AppColors.goldMain, width: 1.6),
+                                  ),
+                                  child: QrImageView(
+                                    data: qrData,
+                                    size: 64,
+                                    padding: EdgeInsets.zero,
+                                    eyeStyle: const QrEyeStyle(
+                                        eyeShape: QrEyeShape.square,
+                                        color: AppColors.emeraldDark),
+                                    dataModuleStyle: const QrDataModuleStyle(
+                                        dataModuleShape:
+                                            QrDataModuleShape.square,
+                                        color: AppColors.emeraldDark),
+                                  ),
                                 ),
-                                child: QrImageView(
-                                  data: qrData,
-                                  size: 64,
-                                  padding: EdgeInsets.zero,
-                                  eyeStyle: const QrEyeStyle(
-                                      eyeShape: QrEyeShape.square,
-                                      color: AppColors.emeraldDark),
-                                  dataModuleStyle: const QrDataModuleStyle(
-                                      dataModuleShape: QrDataModuleShape.square,
-                                      color: AppColors.emeraldDark),
-                                ),
-                              ),
                               const SizedBox(height: 6),
-                              const Text(
-                                'Pindai QR untuk validasi\nsertifikat di website sekolah',
-                                style: TextStyle(
+                              Text(
+                                locked
+                                    ? 'QR validasi muncul setelah\nsertifikat disahkan'
+                                    : preview
+                                        ? 'Pindai QR untuk validasi\n(contoh pratinjau, bukan asli)'
+                                        : 'Pindai QR untuk validasi\nsertifikat di website sekolah',
+                                style: const TextStyle(
                                     fontSize: 10,
                                     height: 1.35,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.textSecondary),
                               ),
-                              if (verifyCode.isNotEmpty)
+                              if (!locked && verifyCode.isNotEmpty)
                                 Text(
-                                  'Kode: $verifyCode',
+                                  preview
+                                      ? 'Kode contoh: $verifyCode'
+                                      : 'Kode: $verifyCode',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -452,13 +491,13 @@ class PplCertificatePreview extends StatelessWidget {
                             ]),
                       ),
                       const Spacer(),
-                      _seal(),
+                      _seal(locked: locked),
                       const Spacer(),
                       SizedBox(
                         width: 250,
                         child: Column(children: [
                           Text(
-                            issued.isNotEmpty
+                            !locked && issued.isNotEmpty
                                 ? 'Sumenep, $issued'
                                 : 'Sumenep, ....................',
                             style: const TextStyle(
@@ -478,14 +517,16 @@ class PplCertificatePreview extends StatelessWidget {
                           // pernah dipalsukan aplikasi.
                           SizedBox(
                             height: 36,
-                            child: signatureUrl.isNotEmpty
-                                ? Image.network(
-                                    signatureUrl,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) =>
-                                        _signatureWaiting(),
-                                  )
-                                : _signatureWaiting(),
+                            child: locked
+                                ? _signatureLocked()
+                                : signatureUrl.isNotEmpty
+                                    ? Image.network(
+                                        signatureUrl,
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) =>
+                                            _signatureWaiting(),
+                                      )
+                                    : _signatureWaiting(),
                           ),
                           Container(
                               height: 1.6,
@@ -493,7 +534,7 @@ class PplCertificatePreview extends StatelessWidget {
                               color: AppColors.emeraldDeep),
                           const SizedBox(height: 5),
                           Text(
-                            principalName,
+                            locked ? '........................' : principalName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -503,7 +544,9 @@ class PplCertificatePreview extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            g.endorsementLabel,
+                            locked
+                                ? 'Belum disahkan — menunggu pamong + kepsek'
+                                : g.endorsementLabel,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
@@ -517,6 +560,21 @@ class PplCertificatePreview extends StatelessWidget {
                     ]),
                   ]),
                 ),
+                if (locked)
+                  Center(
+                    child: Transform.rotate(
+                      angle: -0.42,
+                      child: Text(
+                        'TERKUNCI',
+                        style: TextStyle(
+                          fontSize: 92,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 14,
+                          color: AppColors.goldDark.withValues(alpha: 0.16),
+                        ),
+                      ),
+                    ),
+                  ),
               ]),
             ),
           ),
@@ -555,7 +613,7 @@ class PplCertificatePreview extends StatelessWidget {
         ),
       );
 
-  Widget _seal() => Container(
+  Widget _seal({bool locked = false}) => Container(
         width: 70,
         height: 70,
         decoration: BoxDecoration(
@@ -574,16 +632,41 @@ class PplCertificatePreview extends StatelessWidget {
           ],
         ),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Icon(Icons.workspace_premium_rounded,
+          Icon(locked ? Icons.lock_rounded : Icons.workspace_premium_rounded,
               color: Colors.white, size: 34),
           const SizedBox(height: 2),
           Text(
-            preview ? 'CONTOH' : 'TERVALIDASI',
+            locked
+                ? 'TERKUNCI'
+                : preview
+                    ? 'CONTOH'
+                    : 'TERVALIDASI',
             style: const TextStyle(
                 color: Colors.white,
                 fontSize: 9.5,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.2),
+          ),
+        ]),
+      );
+
+  Widget _signatureLocked() => Container(
+        width: 220,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.goldSoft.withValues(alpha: 0.7),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.goldMain),
+        ),
+        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.lock_rounded, size: 16, color: AppColors.goldDark),
+          SizedBox(width: 6),
+          Text(
+            'Tanda tangan terkunci',
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                color: AppColors.goldDark),
           ),
         ]),
       );

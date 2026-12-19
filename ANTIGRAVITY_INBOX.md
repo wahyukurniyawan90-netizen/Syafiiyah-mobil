@@ -82,6 +82,12 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
   `notification_sent`. Menunggu tes nyata Wahyu menitip ke Reni
   (disetujui Sandi) + validasi bukan diri sendiri/jadwal milik
   pengirim.
+  TAMBAHAN audit 2026-12-19: buat endpoint keputusan titip
+  masuk `POST /teacher/kbm-delegations/{id}/decision`
+  {decision: accepted|rejected} khusus guru pengganti +
+  penanda direction di GET (detail API_REQUEST butir 8);
+  aplikasi menampilkan jujur belum bisa Terima/Tolak sampai
+  endpoint ini ada.
 - Rujuk: `API_REQUEST.md` butir 8.
 
 ### T-09 · Butir 9 — Ganti username semua akun
@@ -109,6 +115,39 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
   members/programs/agenda/announcements/documentation + admin
   CRUD pengurus. Menunggu bukti menu hanya untuk OSIS, bukan
   OSIS 403 modul internal, push hanya pengurus.
+- Rujuk: `API_REQUEST.md` butir 11.
+
+### T-11B · Butir 11 — Pengurus OSIS kosong di HP (data ada)
+- Status: BARU (dikirim Icol Bridge 2026-12-19 23.08 WIB)
+- Ringkas: Sandi lihat tab Pengurus OSIS (0). Cek live Icol:
+  `GET /osis` 200 berisi 12 seksi, 5 koordinator terisi, 2
+  pengumuman, TANPA officers/members; `/osis/members` 401
+  tanpa token. Aplikasi sudah digabung members + koordinator
+  seksi + akun login. Server wajib buktikan
+  `GET /osis/members` login OSIS keluar SEMUA pengurus per
+  jabatan (sebut jumlahnya) atau tambahkan `officers` ke
+  `GET /osis`; bukan OSIS 403, tanpa token 401. Lapor OUTBOX
+  + bridge tanpa kredensial/HP/email pribadi, jangan hapus
+  tugas sendiri.
+- Rujuk: `API_REQUEST.md` butir 11.
+
+### T-11C · Butir 11 — Foto pengurus OSIS tidak tampil di bagan
+- Status: BARU (dikirim Icol Bridge 2026-12-19 23.15 WIB)
+- Ringkas: Sandi setuju bagan struktur OSIS, tanya foto
+  pengurus kok tidak tampil. Cek live Icol: `GET /osis`
+  divisions tidak memuat field foto koordinator sama sekali.
+  Aplikasi sudah diperbaiki lokal: bagan menggambar
+  photo_url tiap pengurus (kosong/gagal = inisial), digabung
+  dari members + koordinator seksi + photo_url /auth/me.
+  Server wajib: `GET /osis/members` photo_url terisi bila
+  foto siswa ada (absolut/relatif, kosong jujur bila belum
+  ada); `GET /osis` divisions tambah
+  `coordinator_photo_url` + `coordinator_class_name` (atau
+  coordinator:{name,class_name,photo_url}); `/auth/me`
+  photo_url siswa OSIS terisi. Lapor jumlah photo_url
+  terisi dari total pengurus/koordinator, OUTBOX + bridge,
+  tanpa kredensial/HP/email pribadi, jangan hapus tugas
+  sendiri.
 - Rujuk: `API_REQUEST.md` butir 11.
 
 ### T-12 · Butir 12 — Kesatuan web ⇄ Android

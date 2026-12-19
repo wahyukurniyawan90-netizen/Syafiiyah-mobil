@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/role_markers.dart';
 
 class AiAssistantSheet extends StatefulWidget {
   final String? initialPrompt;
@@ -35,32 +37,115 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
   final List<_ChatMessage> _messages = [];
   bool _sending = false;
 
-  bool get _isStudent => ApiClient.instance.currentRole == 'siswa';
-  String get _userName => (ApiClient.instance.currentUser?['name'] ??
-          (_isStudent ? 'Santri' : 'Bapak/Ibu Guru'))
-      .toString();
+  String get _role => ApiClient.instance.currentRole;
+  bool get _isStudent => _role == 'siswa';
+  bool get _isPrincipal =>
+      RoleMarkers.isPrincipal(ApiClient.instance.currentUser);
 
-  List<String> get _quickPrompts => _isStudent
-      ? const [
-          'Bantu Konsep & Cara Kerjakan PR',
-          'Rangkum Materi TKJ & Umum',
-          'Buatkan Latihan Soal CBT',
-        ]
-      : const [
-          'Buatkan Materi PPT 5 Slide',
-          'Susun Bank Soal CBT & Kunci Jawaban',
-          'Buatkan Modul Ajar Kurikulum Merdeka',
-        ];
+  /// Sapaan/judul persis peran — orang tua/admin/kepsek/PPL
+  /// bukan disapa sebagai guru.
+  String get _aiTitle => switch (_role) {
+        'siswa' => 'Safiyah AI Santri',
+        'guru' => _isPrincipal ? 'Syafiiyah AI Kepala Sekolah' : 'Syafiiyah AI Guru',
+        'kepala_sekolah' => 'Syafiiyah AI Kepala Sekolah',
+        'admin' => 'Syafiiyah AI Admin',
+        'orang_tua' => 'Syafiiyah AI Orang Tua',
+        'ppl' => 'Syafiiyah AI Peserta PPL',
+        _ => 'Syafiiyah AI Sekolah',
+      };
+
+  String get _userName {
+    final name =
+        (ApiClient.instance.currentUser?['name'] ?? '').toString().trim();
+    if (name.isNotEmpty) return name;
+    return switch (_role) {
+      'siswa' => 'Santri',
+      'guru' => 'Bapak/Ibu Guru',
+      'kepala_sekolah' => 'Bapak/Ibu Kepala Sekolah',
+      'admin' => 'Admin Sekolah',
+      'orang_tua' => 'Bapak/Ibu Wali Murid',
+      'ppl' => 'Peserta PPL',
+      _ => 'Pengguna',
+    };
+  }
+
+  List<String> get _quickPrompts => switch (_role) {
+        'siswa' => const [
+            'Bantu Konsep & Cara Kerjakan PR',
+            'Rangkum Materi TKJ & Umum',
+            'Buatkan Latihan Soal CBT',
+          ],
+        'orang_tua' => const [
+            'Jelaskan Cara Memantau Nilai Anak',
+            'Tips Mendampingi Anak Belajar di Rumah',
+            'Buatkan Pesan Sopan untuk Wali Kelas',
+          ],
+        'admin' => const [
+            'Buatkan Pengumuman Sekolah',
+            'Susun Surat Resmi Sekolah',
+            'Ringkas Data untuk Laporan',
+          ],
+        'ppl' => const [
+            'Bantu Susun RPP PPL',
+            'Buatkan Jurnal Kegiatan PPL',
+            'Tips Mengajar di Kelas',
+          ],
+        'kepala_sekolah' => const [
+            'Buatkan Sambutan Kepala Sekolah',
+            'Susun Agenda Rapat Guru',
+            'Buatkan Pengumuman Resmi',
+          ],
+        'guru' => _isPrincipal
+            ? const [
+                'Buatkan Sambutan Kepala Sekolah',
+                'Susun Agenda Rapat Guru',
+                'Buatkan Pengumuman Resmi',
+              ]
+            : const [
+                'Buatkan Materi PPT 5 Slide',
+                'Susun Bank Soal CBT & Kunci Jawaban',
+                'Buatkan Modul Ajar Kurikulum Merdeka',
+              ],
+        _ => const [
+            'Buatkan Pengumuman Sekolah',
+            'Jelaskan Informasi Sekolah',
+          ],
+      };
+
+  String get _greeting => switch (_role) {
+        'siswa' =>
+          'Assalamu\'alaikum **$_userName**!\n\nSaya **Safiyah AI Santri (Tutor 24/7)** siap membimbing kamu:\n- Memahami konsep pelajaran TKJ & umum\n- Strategi mengerjakan PR & tugas mandiri\n- Latihan soal dan persiapan ujian CBT\n\nKetik pertanyaanmu atau pilih tombol cepat di atas!',
+        'orang_tua' =>
+          'Assalamu\'alaikum Wr. Wb. **$_userName**!\n\nSaya **Syafiiyah AI Orang Tua** siap membantu Bapak/Ibu:\n- Memahami perkembangan belajar anak\n- Tips mendampingi anak belajar di rumah\n- Menyusun pesan sopan untuk wali kelas\n\nSilakan ketik pertanyaan Bapak/Ibu.',
+        'admin' =>
+          'Assalamu\'alaikum Wr. Wb. **$_userName**!\n\nSaya **Syafiiyah AI Admin** siap membantu pengelolaan sekolah:\n- Menyusun pengumuman & surat resmi\n- Merapikan data dan laporan\n- Membuat agenda kegiatan sekolah',
+        'ppl' =>
+          'Assalamu\'alaikum **$_userName**!\n\nSaya **Syafiiyah AI Peserta PPL** siap membantu:\n- Menyusun RPP & materi ajar\n- Menulis jurnal kegiatan PPL\n- Persiapan mengajar di kelas',
+        'kepala_sekolah' =>
+          'Assalamu\'alaikum Wr. Wb. **$_userName**!\n\nSaya **Syafiiyah AI Kepala Sekolah** siap membantu Bapak/Ibu memimpin sekolah:\n- Sambutan & pengumuman resmi\n- Agenda rapat guru\n- Ringkasan untuk pengambilan keputusan',
+        'guru' => _isPrincipal
+            ? 'Assalamu\'alaikum Wr. Wb. **$_userName**!\n\nSaya **Syafiiyah AI Kepala Sekolah** siap membantu Bapak/Ibu memimpin sekolah:\n- Sambutan & pengumuman resmi\n- Agenda rapat guru\n- Ringkasan untuk pengambilan keputusan'
+            : 'Assalamu\'alaikum Wr. Wb. Pak/Bu **$_userName**!\n\nSaya **Syafiiyah AI Guru** siap membantu Bapak/Ibu dalam:\n- **Pembuatan Presentasi PPT Interaktif**\n- **Penyusunan Bank Soal CBT & Kunci Jawaban Lengkap**\n- **Modul Ajar Kurikulum Merdeka & Administrasi KBM**\n\nSilakan ketik materi atau klik menu cepat di bawah!',
+        _ =>
+          'Assalamu\'alaikum **$_userName**!\n\nSaya **Syafiiyah AI Sekolah** siap membantu. Silakan ketik pertanyaanmu.',
+      };
+
+  String get _hint => switch (_role) {
+        'siswa' => 'Tanyakan materi, PR, atau latihan CBT...',
+        'orang_tua' => 'Tanyakan perkembangan anak atau tips belajar...',
+        'admin' => 'Minta buatkan pengumuman, surat, atau ringkasan...',
+        'ppl' => 'Tanyakan RPP, jurnal, atau persiapan mengajar...',
+        'kepala_sekolah' => 'Minta sambutan, agenda rapat, atau pengumuman...',
+        'guru' => _isPrincipal
+            ? 'Minta sambutan, agenda rapat, atau pengumuman...'
+            : 'Tanyakan materi, slide PPT, atau modul ajar...',
+        _ => 'Ketik pertanyaanmu...',
+      };
 
   @override
   void initState() {
     super.initState();
-    _messages.add(_ChatMessage(
-      isUser: false,
-      text: _isStudent
-          ? 'Assalamu\'alaikum **$_userName**!\n\nSaya **Safiyah AI Santri (Tutor 24/7)** siap membimbing kamu:\n- Memahami konsep pelajaran TKJ & umum\n- Strategi mengerjakan PR & tugas mandiri\n- Latihan soal dan persiapan ujian CBT\n\nKetik pertanyaanmu atau pilih tombol cepat di atas!'
-          : 'Assalamu\'alaikum Wr. Wb. Pak/Bu **$_userName**!\n\nSaya **Syafiiyah AI Guru** siap membantu Bapak/Ibu dalam:\n- **Pembuatan Presentasi PPT Interaktif**\n- **Penyusunan Bank Soal CBT & Kunci Jawaban Lengkap**\n- **Modul Ajar Kurikulum Merdeka & Administrasi KBM**\n\nSilakan ketik materi atau klik menu cepat di bawah!',
-    ));
+    _messages.add(_ChatMessage(isUser: false, text: _greeting));
     if (widget.initialPrompt != null &&
         widget.initialPrompt!.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -87,7 +172,27 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
     _scrollToBottom();
 
     try {
-      final reply = await ApiClient.instance.askAiAssistant(text);
+      // API /ai/chat hanya menerima message+context (belum ada
+      // field messages), jadi riwayat terbatas diselipkan ringkas
+      // di depan pertanyaan agar AI nyambung konteksnya.
+      final history = _messages
+          .where((m) => m.text != _greeting)
+          .toList();
+      var payload = text;
+      if (history.length > 1) {
+        final recent = history.length > 7
+            ? history.sublist(history.length - 7, history.length - 1)
+            : history.sublist(0, history.length - 1);
+        final lines = recent.map((m) {
+          final t = m.text.length > 300
+              ? '${m.text.substring(0, 300)}…'
+              : m.text;
+          return '${m.isUser ? 'Pengguna' : 'AI'}: $t';
+        }).join('\n');
+        payload = 'Riwayat obrolan sebelumnya:\n$lines\n\n'
+            'Pertanyaan terbaru: $text';
+      }
+      final reply = await ApiClient.instance.askAiAssistant(payload);
       if (!mounted) return;
       setState(() {
         _messages.add(_ChatMessage(
@@ -204,9 +309,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    _isStudent
-                                        ? 'Safiyah AI Santri'
-                                        : 'Syafiiyah AI Guru',
+                                    _aiTitle,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w800,
@@ -371,9 +474,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                                   size: 15, color: AppColors.emeraldMain),
                               const SizedBox(width: 6),
                               Text(
-                                _isStudent
-                                    ? 'Safiyah AI Santri'
-                                    : 'Syafiiyah AI Guru',
+                                _aiTitle,
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -402,6 +503,26 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                           MarkdownBody(
                             data: msg.text,
                             selectable: true,
+                            onTapLink: (text, href, title) async {
+                              final uri = Uri.tryParse(href ?? '');
+                              var ok = false;
+                              if (uri != null &&
+                                  (uri.scheme == 'http' ||
+                                      uri.scheme == 'https')) {
+                                try {
+                                  ok = await launchUrl(uri,
+                                      mode: LaunchMode.externalApplication);
+                                } catch (_) {
+                                  ok = false;
+                                }
+                              }
+                              if (!ok && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text(
+                                            'Tautan tidak bisa dibuka.')));
+                              }
+                            },
                             styleSheet: MarkdownStyleSheet(
                               p: const TextStyle(
                                 fontSize: 12.5,
@@ -434,9 +555,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                         textInputAction: TextInputAction.send,
                         onSubmitted: _sendMessage,
                         decoration: InputDecoration(
-                          hintText: _isStudent
-                              ? 'Tanyakan materi, PR, atau latihan CBT...'
-                              : 'Tanyakan materi, slide PPT, atau modul ajar...',
+                          hintText: _hint,
                           hintStyle: const TextStyle(
                               fontSize: 12.5, color: AppColors.textMuted),
                           filled: true,

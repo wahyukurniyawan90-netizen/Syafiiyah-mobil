@@ -57,6 +57,13 @@ extension _PrincipalView on _HomeDashboardScreenState {
 
     final agendaSorted = upcomingAgenda(_agenda);
     final principalUpcoming = agendaSorted;
+    // Tile/KPI kepsek: sesudah kembali dari layar tujuan, data
+    // dimuat ulang agar angka tidak basi.
+    void open(Widget screen) => Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => screen))
+        .then((_) => _loadAll());
+    final summaryLoaded = _principalSummary.isNotEmpty;
+    final monitorFailed = (_error ?? '').contains('pantau sekolah');
 
     return ResponsiveContent(
       child: ListView(
@@ -70,7 +77,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
             todayStr: todayStr,
             tp: tp,
             smt: smt,
-            journals: '${counts['journals'] ?? 0}',
+            journals: '${counts['journals'] ?? '-'}',
             roleLabel:
                 code.isEmpty ? 'Kepala Sekolah' : 'Kepala Sekolah • Kode $code',
           ),
@@ -108,39 +115,68 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     label: 'Siswa',
                     bg: AppColors.emeraldSoft,
                     fg: AppColors.emeraldDeep,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const PrincipalMonitorScreen()))),
+                    onTap: () => open(const PrincipalMonitorScreen())),
                 const SizedBox(width: 8),
+                // Hitungan dari jadwal hari ini TIDAK dilabeli total:
+                // labelnya jujur "Guru Hari Ini" bila total server
+                // belum termuat.
                 _kpiBox(
                     icon: Icons.badge_rounded,
                     value:
-                        '${_principalSummary['teachers_total'] ?? teachersToday.length}',
-                    label: 'Guru',
+                        '${_principalSummary['teachers_total'] ?? (lessons.isEmpty ? '-' : teachersToday.length)}',
+                    label: _principalSummary['teachers_total'] == null
+                        ? 'Guru Hari Ini'
+                        : 'Guru',
                     bg: const Color(0xFFEFF6FF),
                     fg: const Color(0xFF2563EB),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const PrincipalMonitorScreen()))),
+                    onTap: () => open(const PrincipalMonitorScreen())),
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.meeting_room_rounded,
                     value:
-                        '${_principalSummary['classes_total'] ?? classEntries.length}',
-                    label: 'Kelas',
+                        '${_principalSummary['classes_total'] ?? (lessons.isEmpty ? '-' : classEntries.length)}',
+                    label: _principalSummary['classes_total'] == null
+                        ? 'Kelas Hari Ini'
+                        : 'Kelas',
                     bg: const Color(0xFFFFFBEB),
                     fg: AppColors.goldDark,
                     onTap: widget.onOpenScheduleTab),
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.event_busy_rounded,
-                    value: '${_principalSummary['permissions_pending'] ?? 0}',
+                    value: '${_principalSummary['permissions_pending'] ?? '-'}',
                     label: 'Izin Menunggu',
                     bg: const Color(0xFFF5F3FF),
                     fg: const Color(0xFF7C3AED),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const TeacherPermissionsScreen()))),
+                    onTap: () => open(const TeacherPermissionsScreen())),
               ],
             ),
           ),
+          if (!summaryLoaded && !_loading)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.goldSoft,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.goldLight),
+                ),
+                child: const Row(children: [
+                  Icon(Icons.cloud_off_rounded,
+                      size: 16, color: AppColors.goldDark),
+                  SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'Ringkasan pantau sekolah belum termuat, angka bertanda - belum tentu kosong. Tarik ke bawah untuk memuat ulang.',
+                      style: TextStyle(
+                          fontSize: 10.8, color: AppColors.textSecondary),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
           // Grafik pelajaran per kelas hari ini.
           if (classEntries.isNotEmpty) ...[
             _tSection('Pelajaran per Kelas', Icons.bar_chart_rounded,
@@ -215,7 +251,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                   Expanded(
                     child: Text(
                       _principalSummary['journals'] is Map
-                          ? 'Jurnal semua guru hari ini: ${(_principalSummary['journals'] as Map)['filled'] ?? 0} dari ${(_principalSummary['journals'] as Map)['total_sessions'] ?? 0} sesi terisi'
+                          ? 'Jurnal semua guru hari ini: ${(_principalSummary['journals'] as Map)['filled'] ?? '-'} dari ${(_principalSummary['journals'] as Map)['total_sessions'] ?? '-'} sesi terisi'
                           : 'Jurnal Anda hari ini: ${sessions.length - journalPending} dari ${sessions.length} sesi terisi',
                       style: const TextStyle(
                           fontSize: 11.5, fontWeight: FontWeight.w900),
@@ -254,16 +290,17 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     style:
                         TextStyle(fontSize: 11, color: AppColors.textSecondary))
               else if (_principalAttendanceToday.isEmpty)
-                const Text(
-                    'Kehadiran kelas belum ada data dari server hari ini.',
-                    style:
-                        TextStyle(fontSize: 11, color: AppColors.textSecondary))
+                Text(
+                    monitorFailed
+                        ? 'Kehadiran kelas gagal dimuat dari server. Tarik ke bawah untuk mencoba lagi.'
+                        : 'Kehadiran kelas belum ada data dari server hari ini.',
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textSecondary))
               else
                 for (var i = 0; i < _principalAttendanceToday.length; i++) ...[
                   if (i > 0) const SizedBox(height: 9),
                   InkWell(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const PrincipalMonitorScreen())),
+                    onTap: () => open(const PrincipalMonitorScreen()),
                     child: Row(
                       children: [
                         SizedBox(
@@ -414,11 +451,13 @@ extension _PrincipalView on _HomeDashboardScreenState {
               _attentionRow(
                 Icons.edit_note_rounded,
                 sessions.isEmpty
-                    ? 'Hari ini Anda tidak ada jadwal mengajar'
+                    ? (_error != null
+                        ? 'Jadwal mengajar hari ini belum termuat'
+                        : 'Hari ini Anda tidak ada jadwal mengajar')
                     : journalPending > 0
                         ? '$journalPending jurnal mengajar Anda belum diisi'
                         : 'Jurnal mengajar Anda hari ini lengkap',
-                'Total jurnal Anda: ${counts['journals'] ?? 0} • ketuk Ruang Mengajar',
+                'Total jurnal Anda: ${counts['journals'] ?? '-'} • ketuk Ruang Mengajar',
                 () => _openModule(
                     AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
               ),
@@ -432,15 +471,12 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     'Pantau Sekolah',
                     Icons.monitor_heart_rounded,
                     const Color(0xFF0B5D47),
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const PrincipalMonitorScreen()))),
+                    () => open(const PrincipalMonitorScreen())),
                 _quickMenuTile(
                     'Buat Pengumuman',
                     Icons.campaign_rounded,
                     const Color(0xFFD97706),
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) =>
-                            const CreateAnnouncementScreen(admin: false)))),
+                    () => open(const CreateAnnouncementScreen(admin: false))),
                 _quickMenuTile('Jadwal Sekolah', Icons.schedule_rounded,
                     const Color(0xFF059669), widget.onOpenScheduleTab,
                     badge: lessons.isEmpty ? null : '${lessons.length}'),
@@ -491,14 +527,12 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     'Izin Siswa',
                     Icons.event_busy_rounded,
                     const Color(0xFF0891B2),
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const TeacherPermissionsScreen()))),
+                    () => open(const TeacherPermissionsScreen())),
                 _quickMenuTile(
                     'Laporan Kelas',
                     Icons.groups_rounded,
                     const Color(0xFFBE185D),
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const TeacherClassReportScreen()))),
+                    () => open(const TeacherClassReportScreen())),
                 _quickMenuTile(
                     'AI Kepala Sekolah',
                     Icons.auto_awesome,
@@ -516,7 +550,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
               children: [
                 _kpiBox(
                     icon: Icons.groups_rounded,
-                    value: '$allTeachers',
+                    value: _teacherDuty.isEmpty ? '-' : '$allTeachers',
                     label: 'Guru Terdaftar',
                     bg: const Color(0xFFEFF6FF),
                     fg: const Color(0xFF2563EB),
@@ -525,7 +559,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.calendar_view_week_rounded,
-                    value: '${dutyStats['total_roster'] ?? 0}',
+                    value: '${dutyStats['total_roster'] ?? '-'}',
                     label: 'Jadwal Piket',
                     bg: AppColors.emeraldSoft,
                     fg: AppColors.emeraldDeep,
@@ -534,7 +568,9 @@ extension _PrincipalView on _HomeDashboardScreenState {
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.campaign_rounded,
-                    value: '${_announcements.length}',
+                    value: _error != null && _announcements.isEmpty
+                        ? '-'
+                        : '${_announcements.length}',
                     label: 'Pengumuman',
                     bg: const Color(0xFFFFFBEB),
                     fg: AppColors.goldDark,
@@ -542,7 +578,9 @@ extension _PrincipalView on _HomeDashboardScreenState {
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.event_rounded,
-                    value: '${principalUpcoming.length}',
+                    value: _error != null && _agenda.isEmpty
+                        ? '-'
+                        : '${principalUpcoming.length}',
                     label: 'Agenda Depan',
                     bg: const Color(0xFFF5F3FF),
                     fg: const Color(0xFF7C3AED),
@@ -555,8 +593,11 @@ extension _PrincipalView on _HomeDashboardScreenState {
           _tSection('Pengumuman & Agenda', Icons.campaign_rounded),
           _tCard(
             _announcements.isEmpty && agendaSorted.isEmpty
-                ? const Text('Belum ada pengumuman atau agenda mendatang.',
-                    style: TextStyle(
+                ? Text(
+                    _error != null
+                        ? 'Pengumuman & agenda gagal dimuat. Tarik ke bawah untuk mencoba lagi.'
+                        : 'Belum ada pengumuman atau agenda mendatang.',
+                    style: const TextStyle(
                         fontSize: 11.5, color: AppColors.textSecondary))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

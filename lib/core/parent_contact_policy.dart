@@ -16,8 +16,18 @@ class ParentContactPolicy {
     if (r == 'wali_murid' || r == 'parent' || r == 'orangtua') {
       r = 'orang_tua';
     }
+    // Alias server yang sama artinya dengan guru (selaras
+    // deteksi wali di dashboard): teacher = guru, dan role
+    // wali_kelas langsung berarti guru wali kelas.
+    if (r == 'teacher') r = 'guru';
     return r;
   }
+
+  static bool _truthy(dynamic v) =>
+      v == true ||
+      (v is num && v != 0) ||
+      const {'1', 'true', 'ya', 'yes'}
+          .contains((v ?? '').toString().trim().toLowerCase());
 
   static Map<String, dynamic> _teacher(Map<String, dynamic>? user) =>
       user?['teacher'] is Map
@@ -27,12 +37,33 @@ class ParentContactPolicy {
   static bool isAdmin(Map<String, dynamic>? user) => _role(user) == 'admin';
 
   static bool isHomeroomTeacher(Map<String, dynamic>? user) {
-    if (_role(user) != 'guru') return false;
-    final t = _teacher(user);
-    return t['is_homeroom'] == true ||
-        user?['is_homeroom'] == true ||
-        (t['homeroom_class_name'] ?? '').toString().trim().isNotEmpty ||
-        (t['school_role'] ?? '').toString() == 'wali_kelas';
+    final role = _role(user);
+    if (role == 'wali_kelas' || role == 'homeroom_teacher') return true;
+    if (role != 'guru') return false;
+    // Penanda longgar selaras dashboard: is_homeroom bisa
+    // true/1/'true', school_role/role wali_kelas, atau ada
+    // nama/id kelas wali — di user maupun nested teacher.
+    for (final m in [user ?? const {}, _teacher(user)]) {
+      if (_truthy(m['is_homeroom']) || _truthy(m['is_wali_kelas'])) {
+        return true;
+      }
+      for (final k in ['school_role', 'role', 'position', 'jabatan']) {
+        final v = (m[k] ?? '').toString().toLowerCase();
+        if (v.contains('wali_kelas') || v.contains('wali kelas')) {
+          return true;
+        }
+      }
+      for (final k in [
+        'homeroom_class_name',
+        'homeroom_class_id',
+        'homeroom_class',
+        'wali_kelas',
+      ]) {
+        final v = (m[k] ?? '').toString().trim();
+        if (v.isNotEmpty && v != 'null' && v != 'false') return true;
+      }
+    }
+    return false;
   }
 
   /// Isi/edit langsung: wali kelas (kelasnya) atau admin saja.

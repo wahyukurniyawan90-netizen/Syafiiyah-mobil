@@ -69,7 +69,10 @@ class BkPolicy {
     }
     if (role == 'admin') return true;
     if (isPrincipal(user, role)) return true;
-    if (role != 'guru') return false;
+    // Alias longgar selaras dashboard/policy kontak ortu:
+    // role wali_kelas langsung = wali kelas; teacher = guru.
+    if (role == 'wali_kelas' || role == 'homeroom_teacher') return true;
+    if (role != 'guru' && role != 'teacher') return false;
     return isBkTeacher(user) || isHomeroom(user);
   }
 
@@ -77,7 +80,11 @@ class BkPolicy {
     if (role == 'admin') return 'Admin';
     if (isPrincipal(user, role)) return 'Kepala Sekolah';
     if (isBkTeacher(user)) return 'Guru BK';
-    if (isHomeroom(user)) return 'Wali Kelas';
+    if (role == 'wali_kelas' ||
+        role == 'homeroom_teacher' ||
+        isHomeroom(user)) {
+      return 'Wali Kelas';
+    }
     return '';
   }
 }

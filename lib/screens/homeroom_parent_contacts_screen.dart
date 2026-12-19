@@ -29,8 +29,44 @@ String _s(Map<String, dynamic> m, List<String> keys, [String fb = '']) {
   return fb;
 }
 
-String _waOf(Map<String, dynamic> s) =>
-    _s(s, ['parent_phone', 'guardian_phone', 'phone_parent']);
+/// Nomor yang bisa dihubungi: utama, cadangan, lalu wali —
+/// semuanya dihitung "kontak ada" (selaras dashboard wali).
+String _waOf(Map<String, dynamic> s) => _s(s, [
+      'parent_phone',
+      'parent_phone_alt',
+      'guardian_phone',
+      'guardian_phone_alt',
+      'father_phone',
+      'mother_phone',
+      'phone_parent',
+    ]);
+
+String _classOf(Map<String, dynamic> s) {
+  final direct = _s(s, ['class_name', 'nama_kelas', 'kelas']);
+  if (direct.isNotEmpty) return direct;
+  final nested = s['class'] ?? s['school_class'];
+  if (nested is Map) {
+    return _s(Map<String, dynamic>.from(nested), ['name', 'nama']);
+  }
+  return '';
+}
+
+/// "Terakhir diubah oleh X • 19 Des 2026" dari updated_by/at.
+String _updatedText(Map<String, dynamic> s) {
+  var by = _s(s, ['updated_by_name', 'last_updated_by']);
+  if (by.isEmpty && s['updated_by'] is Map) {
+    by = _s(Map<String, dynamic>.from(s['updated_by'] as Map),
+        ['name', 'nama', 'username']);
+  }
+  if (by.isEmpty) by = _s(s, ['updated_by']);
+  final at = _s(s, ['updated_at', 'last_updated_at']);
+  final date = at.isEmpty ? '' : at.split('T').first.split(' ').first;
+  if (by.isEmpty && date.isEmpty) return '';
+  return [
+    if (by.isNotEmpty) 'Diubah oleh $by',
+    if (date.isNotEmpty) date,
+  ].join(' • ');
+}
 
 String _parentName(Map<String, dynamic> s) =>
     _s(s, ['parent_name', 'father_name', 'mother_name', 'guardian_name']);
@@ -43,8 +79,7 @@ bool _isComplete(Map<String, dynamic> s) =>
     _parentName(s).isNotEmpty &&
     _s(s, ['parent_address', 'address']).isNotEmpty;
 
-Map<String, String> _templates(
-    Map<String, dynamic> s, String className) {
+Map<String, String> _templates(Map<String, dynamic> s, String className) {
   final name = _s(s, ['student_name', 'name'], 'Siswa');
   final parent = _parentName(s);
   final greet = parent.isEmpty
@@ -82,14 +117,16 @@ class HomeroomParentContactsScreen extends StatefulWidget {
       _HomeroomParentContactsState();
 }
 
-class _HomeroomParentContactsState
-    extends State<HomeroomParentContactsScreen> {
+class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
   List<Map<String, dynamic>> _students = [];
   List<Map<String, dynamic>> _proposals = [];
   String _className = '';
   bool _loading = true;
   bool _waitingSave = false;
   bool _proposalsWaiting = false;
+  String? _proposalsError;
+  String _classFilter = '';
+  final Set<String> _decidingProposals = {};
   String? _error;
   String _filter = 'semua'; // semua | belum_wa | lengkap
   final _search = TextEditingController();
@@ -157,8 +194,7 @@ class _HomeroomParentContactsState
       });
       return;
     }
-    if (!ParentContactPolicy.canEditDirect(
-        ApiClient.instance.currentUser)) {
+    if (!ParentContactPolicy.canEditDirect(ApiClient.instance.currentUser)) {
       setState(() {
         _loading = false;
         _error = 'Menu ini hanya untuk wali kelas dan admin. '
@@ -171,21 +207,52 @@ class _HomeroomParentContactsState
       _loading = true;
       _error = null;
     });
+    bool isWaitingCode(int code) => code == 404 || code == 405 || code == 200;
+    Future<void> loadProposals() async {
+      try {
+        final rows =
+            await ApiClient.instance.getHomeroomParentContactProposals();
+        _proposals = rows
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where(
+                (p) => _s(p, ['status'], 'pending').toLowerCase() == 'pending')
+            .toList();
+        _proposalsWaiting = false;
+        _proposalsError = null;
+      } on ApiException catch (e) {
+        _proposals = [];
+        // Banner "menunggu server" HANYA 404/405/portal(200);
+        // kegagalan lain ditampilkan apa adanya.
+        _proposalsWaiting = isWaitingCode(e.statusCode);
+        _proposalsError = _proposalsWaiting ? null : e.message;
+      } catch (e) {
+        _proposals = [];
+        _proposalsWaiting = false;
+        _proposalsError = '$e';
+      }
+    }
+
     try {
       if (widget.adminMode) {
         _className = 'Semua Kelas (Admin)';
-        final rows =
-            await ApiClient.instance.getAdminList('/admin/students');
+        final rows = await ApiClient.instance.getAdminList('/admin/students');
         _students = rows
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
-        _waitingSave = true;
-        _proposalsWaiting = false;
+        // Admin TIDAK hardcoded "menunggu server": simpan dicoba
+        // sungguhan, gagalnya jujur saat menyimpan.
+        _waitingSave = false;
+        await loadProposals();
         return;
       }
-      final cls = await ApiClient.instance.getHomeroomClass();
-      _className = _s(cls, ['class_name', 'name']);
+      try {
+        final cls = await ApiClient.instance.getHomeroomClass();
+        _className = _s(cls, ['class_name', 'name']);
+      } catch (_) {
+        // Nama kelas gagal tidak membatalkan daftar siswa.
+      }
       try {
         final rows = await ApiClient.instance.getHomeroomParentContacts();
         _students = rows
@@ -193,35 +260,23 @@ class _HomeroomParentContactsState
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
         _waitingSave = false;
-      } on ApiException catch (e) {
-        // Endpoint kontak belum ada: daftar tetap dari siswa kelas
-        // wali, simpan jujur menunggu server.
-        // Rute belum ada membalas HTML portal (200) di server ini.
-        if (e.statusCode == 404 || e.statusCode == 405 || e.statusCode == 200) {
-          final rows = await ApiClient.instance.getHomeroomStudents();
-          _students = rows
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList();
-          _waitingSave = true;
-        } else {
-          rethrow;
-        }
-      }
-      try {
-        final rows =
-            await ApiClient.instance.getHomeroomParentContactProposals();
-        _proposals = rows
+      } catch (e) {
+        // Fallback daftar siswa untuk SEMUA kegagalan kecuali 401
+        // (sesi habis harus login lagi, bukan ditutupi fallback).
+        if (e is ApiException && e.statusCode == 401) rethrow;
+        final rows = await ApiClient.instance.getHomeroomStudents();
+        _students = rows
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
-            .where((p) =>
-                _s(p, ['status'], 'pending').toLowerCase() == 'pending')
             .toList();
-        _proposalsWaiting = false;
-      } on ApiException {
-        _proposals = [];
-        _proposalsWaiting = true;
+        _waitingSave = e is ApiException && isWaitingCode(e.statusCode);
+        if (!_waitingSave) {
+          _error =
+              'Daftar kontak gagal dimuat (${e is ApiException ? e.message : e}). '
+              'Menampilkan daftar siswa kelas Anda; data kontak mungkin belum lengkap.';
+        }
       }
+      await loadProposals();
     } catch (e) {
       _error = '$e';
     } finally {
@@ -231,8 +286,7 @@ class _HomeroomParentContactsState
 
   void _snack(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _open(Uri uri) async {
@@ -241,12 +295,19 @@ class _HomeroomParentContactsState
     }
   }
 
+  List<String> get _classes =>
+      _students.map(_classOf).where((c) => c.isNotEmpty).toSet().toList()
+        ..sort();
+
   int get _waCount => _students.where(_hasWa).length;
   int get _completeCount => _students.where(_isComplete).length;
 
   List<Map<String, dynamic>> get _shown {
     final q = _search.text.trim().toLowerCase();
     return _students.where((s) {
+      if (_classFilter.isNotEmpty && _classOf(s) != _classFilter) {
+        return false;
+      }
       if (_filter == 'belum_wa' && _hasWa(s)) return false;
       if (_filter == 'lengkap' && !_isComplete(s)) return false;
       if (q.isEmpty) return true;
@@ -270,8 +331,8 @@ class _HomeroomParentContactsState
     );
     if (updated == null || !mounted) return;
     setState(() {
-      final i = _students.indexWhere(
-          (x) => '${x['student_id'] ?? x['id']}' == '${s['student_id'] ?? s['id']}');
+      final i = _students.indexWhere((x) =>
+          '${x['student_id'] ?? x['id']}' == '${s['student_id'] ?? s['id']}');
       if (i >= 0) _students[i] = {..._students[i], ...updated};
       _waitingSave = false;
     });
@@ -281,15 +342,17 @@ class _HomeroomParentContactsState
   }
 
   Future<void> _markContacted(Map<String, dynamic> s) async {
-    final noteCtl = TextEditingController(
-        text: _s(s, ['contact_note', 'follow_up_note']));
+    final noteCtl =
+        TextEditingController(text: _s(s, ['contact_note', 'follow_up_note']));
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => PremiumDialog(
         icon: Icons.mark_chat_read_rounded,
         title: 'Tandai Terakhir Dihubungi',
-        subtitle:
-            'Orang tua ${_s(s, ['student_name', 'name'], 'siswa')} dicatat sudah dihubungi hari ini.',
+        subtitle: 'Orang tua ${_s(s, [
+              'student_name',
+              'name'
+            ], 'siswa')} dicatat sudah dihubungi hari ini.',
         primaryLabel: 'Simpan Catatan',
         primaryIcon: Icons.check_rounded,
         onPrimary: () => Navigator.of(ctx).pop(true),
@@ -330,25 +393,48 @@ class _HomeroomParentContactsState
     }
   }
 
-  Future<void> _decideProposal(
-      Map<String, dynamic> p, String decision) async {
-    if (widget.previewSample) {
-      setState(() => _proposals.remove(p));
-      _snack(decision == 'approved'
-          ? 'Pratinjau: usulan disetujui'
-          : 'Pratinjau: usulan ditolak');
-      return;
-    }
+  Future<void> _decideProposal(Map<String, dynamic> p, String decision) async {
+    final key = '${p['id'] ?? p.hashCode}';
+    if (_decidingProposals.contains(key)) return; // kunci ketuk ganda
+    final approve = decision == 'approved';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => PremiumDialog(
+        icon: approve ? Icons.check_circle_rounded : Icons.cancel_rounded,
+        title: approve ? 'Setujui Usulan?' : 'Tolak Usulan?',
+        subtitle: 'Usulan data orang tua ${_s(p, [
+              'student_name'
+            ], 'siswa')} akan ${approve ? 'diterapkan menggantikan data lama' : 'ditolak, data lama tetap dipakai'}. Periksa perbandingan lama vs baru di kartu usulan dulu.',
+        primaryLabel: approve ? 'Ya, Setujui' : 'Ya, Tolak',
+        primaryIcon: approve ? Icons.check_rounded : Icons.close_rounded,
+        onPrimary: () => Navigator.of(ctx).pop(true),
+        child: const SizedBox.shrink(),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _decidingProposals.add(key));
     try {
+      if (widget.previewSample) {
+        setState(() => _proposals.remove(p));
+        _snack(approve
+            ? 'Pratinjau: usulan disetujui'
+            : 'Pratinjau: usulan ditolak');
+        return;
+      }
       await ApiClient.instance
           .decideHomeroomParentContactProposal(p['id'], decision);
+      if (!mounted) return;
       setState(() => _proposals.remove(p));
-      _snack(decision == 'approved'
+      _snack(approve
           ? 'Usulan disetujui, data orang tua diperbarui'
           : 'Usulan ditolak');
       _load();
     } on ApiException catch (e) {
       _snack(e.message);
+    } catch (e) {
+      _snack('$e');
+    } finally {
+      if (mounted) setState(() => _decidingProposals.remove(key));
     }
   }
 
@@ -397,16 +483,27 @@ class _HomeroomParentContactsState
                   row('Ayah', _s(s, ['father_name'])),
                   row('Ibu', _s(s, ['mother_name'])),
                   if (_s(s, ['guardian_name']).isNotEmpty)
-                    row('Wali',
-                        '${_s(s, ['guardian_name'])}${_s(s, ['guardian_relation']).isEmpty ? '' : ' (${_s(s, ['guardian_relation'])})'}'),
+                    row(
+                        'Wali',
+                        '${_s(s, ['guardian_name'])}${_s(s, [
+                              'guardian_relation'
+                            ]).isEmpty ? '' : ' (${_s(s, [
+                                'guardian_relation'
+                              ])})'}'),
                   row('WA utama',
                       phone.isEmpty ? '' : PhoneNumber.format(phone)),
                   if (_s(s, ['parent_phone_alt']).isNotEmpty)
                     row('WA cadangan',
                         PhoneNumber.format(_s(s, ['parent_phone_alt']))),
                   row('Alamat', _s(s, ['parent_address', 'address'])),
-                  row('Pekerjaan',
-                      _s(s, ['father_job', 'mother_job', 'guardian_job'])),
+                  if (_s(s, ['father_job']).isNotEmpty)
+                    row('Pekerjaan ayah', _s(s, ['father_job'])),
+                  if (_s(s, ['mother_job']).isNotEmpty)
+                    row('Pekerjaan ibu', _s(s, ['mother_job'])),
+                  if (_s(s, ['guardian_job']).isNotEmpty)
+                    row('Pekerjaan wali', _s(s, ['guardian_job'])),
+                  if (_updatedText(s).isNotEmpty)
+                    row('Terakhir diubah', _updatedText(s)),
                   if (_s(s, ['last_contacted_at']).isNotEmpty)
                     row('Terakhir dihubungi',
                         _s(s, ['last_contacted_at']).split('T').first),
@@ -453,8 +550,8 @@ class _HomeroomParentContactsState
                     ),
                     OutlinedButton.icon(
                       onPressed: _hasWa(s)
-                          ? () => _open(Uri.parse(
-                              'tel:+${PhoneNumber.normalize(phone)}'))
+                          ? () => _open(
+                              Uri.parse('tel:+${PhoneNumber.normalize(phone)}'))
                           : null,
                       icon: const Icon(Icons.call_rounded, size: 16),
                       label: const Text('Telepon'),
@@ -471,12 +568,11 @@ class _HomeroomParentContactsState
                     if (phone.isNotEmpty)
                       OutlinedButton.icon(
                         onPressed: () async {
-                          await Clipboard.setData(ClipboardData(
-                              text: PhoneNumber.format(phone)));
+                          await Clipboard.setData(
+                              ClipboardData(text: PhoneNumber.format(phone)));
                           _snack('Nomor disalin');
                         },
-                        icon: const Icon(Icons.contact_phone_rounded,
-                            size: 16),
+                        icon: const Icon(Icons.contact_phone_rounded, size: 16),
                         label: const Text('Salin Nomor'),
                       ),
                     OutlinedButton.icon(
@@ -484,8 +580,7 @@ class _HomeroomParentContactsState
                         Navigator.of(ctx).pop();
                         _markContacted(s);
                       },
-                      icon: const Icon(Icons.mark_chat_read_rounded,
-                          size: 16),
+                      icon: const Icon(Icons.mark_chat_read_rounded, size: 16),
                       label: const Text('Tandai Dihubungi'),
                     ),
                     OutlinedButton.icon(
@@ -508,17 +603,11 @@ class _HomeroomParentContactsState
   Widget build(BuildContext context) {
     final total = _students.length;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Lengkapi Data Orang Tua',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-      ),
+      appBar: premiumAppBar(title: 'Lengkapi Data Orang Tua'),
       body: ResponsiveContent(
         child: _loading
             ? const Center(
-                child:
-                    CircularProgressIndicator(color: AppColors.emeraldMain))
+                child: CircularProgressIndicator(color: AppColors.emeraldMain))
             : _error != null && _students.isEmpty
                 ? ListView(padding: const EdgeInsets.all(24), children: [
                     const SizedBox(height: 48),
@@ -529,8 +618,7 @@ class _HomeroomParentContactsState
                     const SizedBox(height: 12),
                     Center(
                         child: ElevatedButton(
-                            onPressed: _load,
-                            child: const Text('Muat Ulang'))),
+                            onPressed: _load, child: const Text('Muat Ulang'))),
                   ])
                 : RefreshIndicator(
                     onRefresh: _load,
@@ -545,6 +633,11 @@ class _HomeroomParentContactsState
                               'PRATINJAU DATA CONTOH — bukan data orang tua asli.',
                               const Color(0xFFFFF7ED),
                               const Color(0xFF9A3412)),
+                          const SizedBox(height: 9),
+                        ],
+                        if (_error != null && _students.isNotEmpty) ...[
+                          _banner(Icons.cloud_off_rounded, _error!,
+                              const Color(0xFFFFF7ED), const Color(0xFF9A3412)),
                           const SizedBox(height: 9),
                         ],
                         _progressCard(total),
@@ -563,7 +656,16 @@ class _HomeroomParentContactsState
                                   fontSize: 13, fontWeight: FontWeight.w900)),
                           const SizedBox(height: 7),
                           for (final p in _proposals) _proposalCard(p),
-                        ] else if (_proposalsWaiting && !widget.previewSample) ...[
+                        ] else if (_proposalsError != null &&
+                            !widget.previewSample) ...[
+                          const SizedBox(height: 9),
+                          _banner(
+                              Icons.cloud_off_rounded,
+                              'Usulan orang tua gagal dimuat: $_proposalsError',
+                              const Color(0xFFFFF7ED),
+                              const Color(0xFF9A3412)),
+                        ] else if (_proposalsWaiting &&
+                            !widget.previewSample) ...[
                           const SizedBox(height: 9),
                           _banner(
                               Icons.hourglass_top_rounded,
@@ -580,6 +682,25 @@ class _HomeroomParentContactsState
                             icon: Icons.search_rounded,
                           ),
                         ),
+                        if (widget.adminMode && _classes.length > 1) ...[
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String>(
+                            value: _classFilter,
+                            isExpanded: true,
+                            decoration: premiumFieldDecoration(
+                              label: 'Saring kelas',
+                              icon: Icons.groups_rounded,
+                            ),
+                            items: [
+                              const DropdownMenuItem(
+                                  value: '', child: Text('Semua kelas')),
+                              for (final c in _classes)
+                                DropdownMenuItem(value: c, child: Text(c)),
+                            ],
+                            onChanged: (v) =>
+                                setState(() => _classFilter = v ?? ''),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         Wrap(spacing: 7, runSpacing: 7, children: [
                           ChoiceChip(
@@ -697,51 +818,119 @@ class _HomeroomParentContactsState
     );
   }
 
-  Widget _proposalCard(Map<String, dynamic> p) => Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.goldLight),
+  Widget _proposalCard(Map<String, dynamic> p) {
+    // Semua field usulan: lama vs baru. Bentuk server bisa flat,
+    // {proposed/new_data/changes:{...}}, lama dari {current/old_data}
+    // atau data siswa yang sedang tampil.
+    Map<String, dynamic> mapOf(dynamic v) =>
+        v is Map ? Map<String, dynamic>.from(v) : const {};
+    final proposed = {
+      ...p,
+      ...mapOf(p['proposed']),
+      ...mapOf(p['new_data']),
+      ...mapOf(p['changes']),
+      ...mapOf(p['data']),
+    };
+    var current = {
+      ...mapOf(p['current']),
+      ...mapOf(p['old_data']),
+      ...mapOf(p['previous']),
+    };
+    if (current.isEmpty) {
+      final sid = '${p['student_id'] ?? ''}';
+      final match = _students.where((x) =>
+          (sid.isNotEmpty && '${x['student_id'] ?? x['id']}' == sid) ||
+          _s(x, ['student_name', 'name']) == _s(p, ['student_name']));
+      if (match.isNotEmpty) current = match.first;
+    }
+    const labels = {
+      'father_name': 'Nama ayah',
+      'mother_name': 'Nama ibu',
+      'guardian_name': 'Nama wali',
+      'guardian_relation': 'Hubungan wali',
+      'parent_name': 'Nama orang tua',
+      'parent_phone': 'WA utama',
+      'parent_phone_alt': 'WA cadangan',
+      'guardian_phone': 'WA wali',
+      'parent_address': 'Alamat',
+      'father_job': 'Pekerjaan ayah',
+      'mother_job': 'Pekerjaan ibu',
+      'guardian_job': 'Pekerjaan wali',
+      'contact_note': 'Catatan',
+    };
+    String fmtVal(String key, String v) =>
+        key.contains('phone') && v.isNotEmpty ? PhoneNumber.format(v) : v;
+    final rows = <Widget>[];
+    for (final e in labels.entries) {
+      final newVal = _s(proposed, [e.key]);
+      if (newVal.isEmpty) continue;
+      final oldVal = _s(current, [e.key]);
+      rows.add(Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Text(
+          '${e.value}: ${oldVal.isEmpty ? '(belum terisi)' : fmtVal(e.key, oldVal)} → ${fmtVal(e.key, newVal)}',
+          style: const TextStyle(
+              fontSize: 11, color: AppColors.textSecondary, height: 1.35),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(
-              '${_s(p, ['student_name'], 'Siswa')} — ${_s(p, ['parent_name', 'father_name', 'mother_name'], 'Orang tua')}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 3),
-          Text(
-              'Usulan WA: ${PhoneNumber.format(_s(p, ['parent_phone']))}'
-              '${_s(p, ['parent_address']).isEmpty ? '' : ' • ${_s(p, ['parent_address'])}'}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 11, color: AppColors.textSecondary)),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _decideProposal(p, 'rejected'),
-                icon: const Icon(Icons.close_rounded, size: 16),
-                label: const Text('Tolak',
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
+      ));
+    }
+    final deciding = _decidingProposals.contains('${p['id'] ?? p.hashCode}');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.goldLight),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+            '${_s(p, ['student_name'], 'Siswa')} — ${_s(p, [
+                  'parent_name',
+                  'father_name',
+                  'mother_name',
+                  'guardian_name'
+                ], 'Orang tua')}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+        if (rows.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 3),
+            child: Text('Isi usulan tidak terbaca dari server.',
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+          )
+        else
+          ...rows,
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: deciding ? null : () => _decideProposal(p, 'rejected'),
+              icon: const Icon(Icons.close_rounded, size: 16),
+              label: const Text('Tolak',
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => _decideProposal(p, 'approved'),
-                icon: const Icon(Icons.check_rounded, size: 16),
-                label: const Text('Setujui',
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: deciding ? null : () => _decideProposal(p, 'approved'),
+              icon: deciding
+                  ? const SizedBox(
+                      width: 15,
+                      height: 15,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.check_rounded, size: 16),
+              label: Text(deciding ? 'Memproses…' : 'Setujui',
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
-          ]),
+          ),
         ]),
-      );
+      ]),
+    );
+  }
 
   Widget _studentCard(Map<String, dynamic> s) {
     final name = _s(s, ['student_name', 'name'], '-');
@@ -759,18 +948,7 @@ class _HomeroomParentContactsState
           onTap: () => _detailSheet(s),
           borderRadius: BorderRadius.circular(10),
           child: Row(children: [
-            CircleAvatar(
-              radius: 19,
-              backgroundColor: AppColors.emeraldSoft,
-              child: Text(
-                  name.trim().isEmpty
-                      ? '?'
-                      : name.trim().split(' ').take(2).map((w) => w[0]).join(),
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.emeraldDeep)),
-            ),
+            PersonAvatar(name: name, photo: PersonAvatar.photoOf(s), size: 38),
             const SizedBox(width: 9),
             Expanded(
               child: Column(
@@ -782,12 +960,13 @@ class _HomeroomParentContactsState
                         style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w900)),
                     Text(
-                        'NIS ${_s(s, ['nis'], '-')} • ${_parentName(s).isEmpty ? 'orang tua belum terisi' : _parentName(s)}',
+                        'NIS ${_s(s, ['nis'], '-')}'
+                        '${_classOf(s).isEmpty ? '' : ' • ${_classOf(s)}'}'
+                        ' • ${_parentName(s).isEmpty ? 'orang tua belum terisi' : _parentName(s)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 10.5,
-                            color: AppColors.textSecondary)),
+                            fontSize: 10.5, color: AppColors.textSecondary)),
                     Text(
                         hasWa
                             ? 'WA ${PhoneNumber.format(_waOf(s))}'
@@ -800,26 +979,31 @@ class _HomeroomParentContactsState
                             color: hasWa
                                 ? AppColors.emeraldDeep
                                 : const Color(0xFFDC2626))),
+                    if (_updatedText(s).isNotEmpty)
+                      Text(_updatedText(s),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 10, color: AppColors.textSecondary)),
                     if (_s(s, ['last_contacted_at']).isNotEmpty)
                       Text(
-                          'Terakhir dihubungi ${_s(s, ['last_contacted_at']).split('T').first}',
+                          'Terakhir dihubungi ${_s(s, [
+                                'last_contacted_at'
+                              ]).split('T').first}',
                           style: const TextStyle(
-                              fontSize: 10,
-                              color: AppColors.textSecondary)),
+                              fontSize: 10, color: AppColors.textSecondary)),
                   ]),
             ),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: complete
-                    ? AppColors.emeraldSoft
-                    : const Color(0xFFFFFBEB),
+                color:
+                    complete ? AppColors.emeraldSoft : const Color(0xFFFFFBEB),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                    color: complete
-                        ? AppColors.emeraldMain
-                        : AppColors.goldMain),
+                    color:
+                        complete ? AppColors.emeraldMain : AppColors.goldMain),
               ),
               child: Text(complete ? 'Lengkap' : 'Belum Lengkap',
                   style: TextStyle(
@@ -885,8 +1069,7 @@ class ParentContactFormScreen extends StatefulWidget {
   });
 
   @override
-  State<ParentContactFormScreen> createState() =>
-      _ParentContactFormState();
+  State<ParentContactFormScreen> createState() => _ParentContactFormState();
 }
 
 class _ParentContactFormState extends State<ParentContactFormScreen> {
@@ -919,14 +1102,15 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
       'guardian_name': TextEditingController(text: v(['guardian_name'])),
       'parent_phone': TextEditingController(
           text: PhoneNumber.format(v(['parent_phone', 'guardian_phone']))),
-      'parent_phone_alt':
-          TextEditingController(text: PhoneNumber.format(v(['parent_phone_alt']))),
+      'parent_phone_alt': TextEditingController(
+          text: PhoneNumber.format(v(['parent_phone_alt']))),
       'parent_address':
           TextEditingController(text: v(['parent_address', 'address'])),
       'father_job': TextEditingController(text: v(['father_job'])),
       'mother_job': TextEditingController(text: v(['mother_job'])),
-      'contact_note': TextEditingController(
-          text: v(['contact_note', 'follow_up_note'])),
+      'guardian_job': TextEditingController(text: v(['guardian_job'])),
+      'contact_note':
+          TextEditingController(text: v(['contact_note', 'follow_up_note'])),
     };
     final rel = v(['guardian_relation']);
     _relation = _relations.contains(rel) ? rel : (rel.isEmpty ? '' : 'Lainnya');
@@ -951,11 +1135,11 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
                 ? _c['mother_name']!.text.trim()
                 : _c['guardian_name']!.text.trim(),
         'parent_phone': PhoneNumber.normalize(_c['parent_phone']!.text),
-        'parent_phone_alt':
-            PhoneNumber.normalize(_c['parent_phone_alt']!.text),
+        'parent_phone_alt': PhoneNumber.normalize(_c['parent_phone_alt']!.text),
         'parent_address': _c['parent_address']!.text.trim(),
         'father_job': _c['father_job']!.text.trim(),
         'mother_job': _c['mother_job']!.text.trim(),
+        'guardian_job': _c['guardian_job']!.text.trim(),
         'contact_note': _c['contact_note']!.text.trim(),
       };
 
@@ -1025,13 +1209,12 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
     final name = _s(widget.student, ['student_name', 'name'], 'Siswa');
     final allowed = widget.previewSample ||
         (widget.proposalMode
-            ? ParentContactPolicy.canPropose(
-                ApiClient.instance.currentUser)
+            ? ParentContactPolicy.canPropose(ApiClient.instance.currentUser)
             : ParentContactPolicy.canEditDirect(
                 ApiClient.instance.currentUser));
     if (!allowed) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Data Orang Tua')),
+        appBar: premiumAppBar(title: 'Data Orang Tua'),
         body: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
@@ -1046,15 +1229,10 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-            widget.proposalMode
-                ? 'Usul Ubah Data Orang Tua'
-                : 'Data Orang Tua — $name',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-      ),
+      appBar: premiumAppBar(
+          title: widget.proposalMode
+              ? 'Usul Ubah Data Orang Tua'
+              : 'Data Orang Tua — $name'),
       body: ResponsiveContent(
         child: Form(
           key: _form,
@@ -1092,18 +1270,16 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
                       DropdownMenuItem(
                           value: r,
                           child: Text(r.isEmpty ? '— pilih bila ada wali —' : r,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis)),
+                              maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ],
                   onChanged: (v) => setState(() => _relation = v ?? ''),
                 ),
               ),
-              _field('parent_phone', 'Nomor WhatsApp utama *',
-                  Icons.chat_rounded,
+              _field(
+                  'parent_phone', 'Nomor WhatsApp utama *', Icons.chat_rounded,
                   hint: '0812-3456-7890',
                   keyboard: TextInputType.phone,
-                  validator: (v) =>
-                      PhoneNumber.validate(v, required: true)),
+                  validator: (v) => PhoneNumber.validate(v, required: true)),
               _field('parent_phone_alt', 'Nomor WA cadangan',
                   Icons.phone_iphone_rounded,
                   hint: 'Boleh kosong',
@@ -1117,25 +1293,25 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
                 }
                 return null;
               }),
-              _field('parent_address', 'Alamat orang tua/wali',
-                  Icons.home_rounded,
+              _field(
+                  'parent_address', 'Alamat orang tua/wali', Icons.home_rounded,
                   hint: 'Dusun/desa, kecamatan, kabupaten', maxLines: 2),
               _field('father_job', 'Pekerjaan ayah', Icons.work_rounded),
               _field('mother_job', 'Pekerjaan ibu', Icons.work_rounded),
+              _field('guardian_job', 'Pekerjaan wali (bila ada)',
+                  Icons.work_rounded),
               _field('contact_note', 'Catatan tindak lanjut',
                   Icons.note_alt_rounded,
-                  hint: 'Mis. lebih mudah dihubungi sore hari',
-                  maxLines: 2),
+                  hint: 'Mis. lebih mudah dihubungi sore hari', maxLines: 2),
               const Text(
                   '* Wajib. Nomor 08… otomatis disimpan baku 628… untuk WhatsApp. Isi minimal satu nama ayah/ibu/wali.',
-                  style: TextStyle(
-                      fontSize: 11, color: AppColors.textSecondary)),
+                  style:
+                      TextStyle(fontSize: 11, color: AppColors.textSecondary)),
               const SizedBox(height: 14),
               Row(children: [
                 PremiumCancelButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop()),
+                    onPressed:
+                        _saving ? null : () => Navigator.of(context).pop()),
                 const SizedBox(width: 8),
                 Expanded(
                   child: PremiumPrimaryButton(

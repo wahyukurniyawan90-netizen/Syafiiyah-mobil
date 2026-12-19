@@ -289,7 +289,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     }
     if (_filter == 'Nilai terendah' || _filter == 'Nilai tertinggi') {
       double v(dynamic r) =>
-          double.tryParse('${m(r)['akhir'] ?? m(r)['nilai'] ?? m(r)['score'] ?? ''}') ?? 0;
+          (gradeValueOf(m(r)) ?? 0).toDouble();
       list.sort((a, b) => _filter == 'Nilai terendah'
           ? v(a).compareTo(v(b))
           : v(b).compareTo(v(a)));
@@ -304,11 +304,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       return const KbmDelegationScreen();
     }
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w800)),
+      appBar: premiumAppBar(
+        title: widget.title,
         actions: [
           if (widget.type == AcademicModuleType.exams ||
               widget.type == AcademicModuleType.teacherSessions)
@@ -568,7 +565,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                         style: const TextStyle(
                             fontSize: 11, color: AppColors.textSecondary)),
                   ],
-                  if (item['status'] != 'graded' &&
+                  if (widget.type == AcademicModuleType.tasks &&
+                      item['status'] != 'graded' &&
                       ApiClient.instance.currentRole == 'siswa') ...[
                     const SizedBox(height: 8),
                     ElevatedButton.icon(
@@ -592,8 +590,16 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                 if (link != null && link.isNotEmpty) ...[
                   const SizedBox(height: 7),
                   InkWell(
-                    onTap: () => launchUrl(Uri.parse(link),
-                        mode: LaunchMode.externalApplication),
+                    onTap: () async {
+                      final ok = await launchUrl(Uri.parse(link),
+                          mode: LaunchMode.externalApplication);
+                      if (!ok && mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content:
+                                    Text('Tidak bisa membuka tautan.')));
+                      }
+                    },
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 48),
                       alignment: Alignment.centerLeft,
@@ -693,6 +699,15 @@ List<dynamic> academicItems(dynamic response) {
       return items;
     }
     for (final key in [
+      'data',
+      'results',
+      'children',
+      'grades',
+      'tasks',
+      'materials',
+      'exams',
+      'announcements',
+      'agenda',
       'items',
       'sessions',
       'records',
@@ -707,8 +722,13 @@ List<dynamic> academicItems(dynamic response) {
       }
     }
     // Semua daftar kosong: jujur kosong, bukan satu kartu mentah.
+    // Map ringkasan (kehadiran/nilai) juga bukan kartu "Item".
     final hasList = response.values.any((v) => v is List);
-    return hasList ? [] : [response];
+    final looksSummary = response.keys.any((k) => const {
+          'hadir','izin','sakit','alpa','alpha','present','absent',
+          'attendance_percent','average','rata_rata','total'
+        }.contains(k.toString().toLowerCase()));
+    return (hasList || looksSummary) ? [] : [response];
   }
   return [];
 }

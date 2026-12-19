@@ -101,17 +101,28 @@ class _LoginScreenState extends State<LoginScreen> {
       await ApiClient.instance.fetchMe();
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (e.statusCode == 401) {
+      // Hanya offline (status 0) yang boleh memakai sesi
+      // tersimpan. 401/403/5xx = jangan masuk aplikasi.
+      if (e.statusCode != 0) {
         setState(() {
           _bioBusy = false;
-          _bioUsername = '';
-          _error =
-              'Sesi sudah berakhir. Masuk dengan kata sandi dulu, lalu aktifkan lagi ${_shownKind.label} bila mau.';
+          if (e.statusCode == 401 || e.statusCode == 403) {
+            _bioUsername = '';
+          }
+          _error = (e.statusCode == 401 || e.statusCode == 403)
+              ? 'Sesi sudah berakhir. Masuk dengan kata sandi dulu, lalu aktifkan lagi ${_shownKind.label} bila mau.'
+              : 'Server sedang bermasalah (${e.statusCode}). Coba lagi nanti, atau masuk dengan kata sandi.';
         });
         return;
       }
     } catch (_) {
-      // Offline: sesi tersimpan tetap dipakai.
+      if (!mounted) return;
+      setState(() {
+        _bioBusy = false;
+        _error =
+            'Belum bisa memeriksa sesi. Periksa koneksi, lalu coba lagi.';
+      });
+      return;
     }
     await ApiClient.instance.unlockBiometric();
     if (!mounted) return;
@@ -185,7 +196,11 @@ class _LoginScreenState extends State<LoginScreen> {
       await ApiClient.instance.login(_usernameCtrl.text, _passwordCtrl.text);
       try {
         await ApiClient.instance.fetchMe();
-      } catch (_) {}
+      } on ApiException catch (e) {
+        // 401/403/5xx sesudah login: jangan masuk aplikasi.
+        // Offline (0) saja yang boleh memakai sesi tersimpan.
+        if (e.statusCode != 0) rethrow;
+      }
       if (!mounted) return;
       final username =
           (ApiClient.instance.currentUser?['username'] ?? _usernameCtrl.text)
@@ -430,7 +445,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       const Text(
-                                        'Gunakan akun Santri/Siswa, Guru, atau Admin SyafiiyahCBT.',
+                                        'Gunakan akun Siswa, Guru, Admin, Orang Tua, atau Peserta PPL.',
                                         style: TextStyle(
                                             fontSize: 12.5,
                                             color: AppColors.textSecondary),
@@ -471,7 +486,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         controller: _usernameCtrl,
                                         textInputAction: TextInputAction.next,
                                         decoration: _loginField(
-                                            'Username / NIS / NIP',
+                                            'Username / NIS / NUPTK',
                                             Icons.person_outline_rounded),
                                         validator: (v) =>
                                             (v == null || v.trim().isEmpty)

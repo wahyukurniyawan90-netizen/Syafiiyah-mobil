@@ -3,6 +3,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/text_clean.dart';
 import '../widgets/premium_form.dart';
 
 class QrAttendanceScreen extends StatefulWidget {
@@ -52,7 +53,13 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
         ),
       ),
     );
-    if (code != null && code.isNotEmpty) await _submit(code);
+    c.dispose();
+    if (code != null && code.isNotEmpty) {
+      await _submit(code);
+    } else if (code != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Kode presensi masih kosong.')));
+    }
   }
 
   Future<void> _submit(String raw) async {
@@ -64,10 +71,9 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
     try {
       final result = await ApiClient.instance.scanQrAttendance(raw.trim());
       if (!mounted) return;
-      final msg = (result['message'] ??
-              result['status'] ??
-              'Presensi kehadiran KBM berhasil tercatat!')
-          .toString();
+      final msg = stripHtmlInline(result['message'] ??
+          result['status'] ??
+          'Presensi kehadiran KBM berhasil tercatat!');
       await showDialog(
         context: context,
         barrierDismissible: false,
@@ -89,6 +95,7 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
       if (!mounted) return;
       await showDialog(
         context: context,
+        barrierDismissible: false,
         builder: (ctx) => PremiumDialog(
           icon: Icons.error_outline_rounded,
           title: 'Presensi Gagal',
@@ -97,15 +104,17 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
           primaryIcon: Icons.qr_code_scanner_rounded,
           showCancel: false,
           danger: true,
-          onPrimary: () {
-            Navigator.pop(ctx);
-            _scanner.start();
-          },
+          onPrimary: () => Navigator.pop(ctx),
           child: Text(e.toString(),
               style: const TextStyle(fontSize: 12.5, height: 1.45)),
         ),
       );
-      if (mounted) setState(() => _processing = false);
+      if (mounted) {
+        setState(() => _processing = false);
+        try {
+          await _scanner.start();
+        } catch (_) {}
+      }
     }
   }
 
@@ -113,22 +122,35 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: const Text('Scan QR Presensi KBM',
-            style: TextStyle(fontWeight: FontWeight.w800)),
+      appBar: premiumAppBar(
+        title: 'Scan QR Presensi KBM',
         actions: [
           IconButton(
             tooltip: 'Lampu Kilat',
             onPressed: () async {
-              try { await _scanner.toggleTorch(); } catch (_) {}
-              if (mounted) setState(() => _torchOn = !_torchOn);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await _scanner.toggleTorch();
+                if (mounted) setState(() => _torchOn = !_torchOn);
+              } catch (_) {
+                messenger.showSnackBar(const SnackBar(
+                    content: Text('Lampu kilat tidak bisa dinyalakan.')));
+              }
             },
             icon: Icon(
                 _torchOn ? Icons.flash_on_rounded : Icons.flash_off_rounded),
           ),
           IconButton(
             tooltip: 'Ganti Kamera',
-            onPressed: () async { try { await _scanner.switchCamera(); } catch (_) {} },
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await _scanner.switchCamera();
+              } catch (_) {
+                messenger.showSnackBar(const SnackBar(
+                    content: Text('Kamera tidak bisa diganti.')));
+              }
+            },
             icon: const Icon(Icons.cameraswitch_rounded),
           ),
         ],

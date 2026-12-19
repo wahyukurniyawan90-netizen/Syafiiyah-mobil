@@ -42,6 +42,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
   List<dynamic> _attendance = [];
   List<String> _failedParts = [];
   final Set<String> _expanded = {};
+  int _loadGen = 0; // abaikan respons anak lama yang lambat
 
   Map<String, dynamic> get _child => _children.isEmpty
       ? {}
@@ -87,8 +88,22 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
   }
 
   Future<void> _loadChild() async {
-    final id = _child['id'] ?? _child['student_id'];
-    if (id == null) return;
+    final gen = ++_loadGen;
+    final nested = _child['student'];
+    final id = _child['id'] ??
+        _child['student_id'] ??
+        _child['child_id'] ??
+        (nested is Map ? nested['id'] : null);
+    if (id == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _waiting =
+              'Data anak dari server belum lengkap (id anak tidak ada). Minta admin sekolah memeriksa tautan akun Anda.';
+        });
+      }
+      return;
+    }
     setState(() => _loading = true);
     final failed = <String>[];
     Future<T> safe<T>(String name, Future<T> f, T fallback) async {
@@ -101,15 +116,15 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
     }
 
     final r = await Future.wait<dynamic>([
-      safe('ringkasan', ApiClient.instance.getParentChildSummary(id), <String, dynamic>{}),
-      safe('jadwal', ApiClient.instance.getParentChildSchedule(id), <dynamic>[]),
-      safe('nilai', ApiClient.instance.getParentChildGrades(id), <dynamic>[]),
-      safe('tugas', ApiClient.instance.getParentChildTasks(id), <dynamic>[]),
-      safe('izin', ApiClient.instance.getParentChildPermissions(id), <dynamic>[]),
-      safe('pengumuman', ApiClient.instance.getParentAnnouncements(), <dynamic>[]),
-      safe('kehadiran', ApiClient.instance.getParentChildAttendance(id), <dynamic>[]),
+      safe('ringkasan', ApiClient.instance.getParentChildSummary(id), _summary),
+      safe('jadwal', ApiClient.instance.getParentChildSchedule(id), _schedule),
+      safe('nilai', ApiClient.instance.getParentChildGrades(id), _grades),
+      safe('tugas', ApiClient.instance.getParentChildTasks(id), _tasks),
+      safe('izin', ApiClient.instance.getParentChildPermissions(id), _permissions),
+      safe('pengumuman', ApiClient.instance.getParentAnnouncements(), _announcements),
+      safe('kehadiran', ApiClient.instance.getParentChildAttendance(id), _attendance),
     ]);
-    if (!mounted) return;
+    if (!mounted || gen != _loadGen) return;
     setState(() {
       _summary = r[0] as Map<String, dynamic>;
       _schedule = r[1] as List<dynamic>;
@@ -383,7 +398,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                           Icons.grade_rounded,
                           _grades,
                           (m) => _row(_s(m['subject_name'] ?? m['nama_mapel']),
-                              'Nilai ${_s(m['final_grade'] ?? m['nilai'] ?? m['score'])}')),
+                              'Nilai ${gradeValueOf(m) ?? '-'}')),
                       _section(
                           'Tugas Anak',
                           Icons.assignment_rounded,
@@ -431,17 +446,11 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
       ),
       child: ResponsiveContent(
         child: Row(children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                  colors: [AppColors.goldLight, AppColors.goldMain]),
-              border: Border.all(color: Colors.white, width: 2),
-            ),
-            child: const Icon(Icons.family_restroom_rounded,
-                color: AppColors.emeraldDark, size: 27),
+          PersonAvatar(
+            name: name,
+            photo: PersonAvatar.photoOf(ApiClient.instance.currentUser),
+            size: 52,
+            fallbackIcon: Icons.family_restroom_rounded,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -545,9 +554,11 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
     return Wrap(spacing: 7, runSpacing: 7, children: [
       for (var i = 0; i < _children.length; i++)
         ChoiceChip(
-          avatar: Icon(Icons.school_rounded,
-              size: 16,
-              color: i == _childIndex ? Colors.white : AppColors.emeraldMain),
+          avatar: PersonAvatar(
+              name: _s(_children[i]['name']),
+              photo: PersonAvatar.photoOf(_children[i]),
+              size: 22,
+              fallbackIcon: Icons.school_rounded),
           label: Text(
               '${_s(_children[i]['name'])} • ${_s(_children[i]['class_name'], '')}',
               maxLines: 1,

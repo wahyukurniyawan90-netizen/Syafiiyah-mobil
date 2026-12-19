@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../widgets/premium_form.dart';
 import '../widgets/digital_card_modal.dart';
 import 'api_features_screen.dart' show fmtDateId;
 
@@ -73,12 +74,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Dokumen',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
-      ),
+      appBar: premiumAppBar(title: 'Dokumen'),
       body: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,

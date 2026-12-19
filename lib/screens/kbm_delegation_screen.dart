@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/text_clean.dart';
 import 'academic_module_screen.dart' show academicItems;
 import 'api_features_screen.dart' show fmtDateId;
 import '../widgets/premium_form.dart';
@@ -22,6 +23,7 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
   String? _error;
   List<dynamic> _items = [];
   List<Map<String, dynamic>> _teachers = [];
+  bool _sessionsLoading = false;
 
   @override
   void initState() {
@@ -51,39 +53,74 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _loadMySessions() async {
-    final out = <Map<String, dynamic>>[];
+  /// Muat sesi 7 hari PARALEL. Hasil: (sesi, adaHariGagal) agar
+  /// form bisa membedakan "gagal memuat" vs "memang tak ada jadwal".
+  /// Sesi hari ini yang sudah lewat dibuang.
+  Future<(List<Map<String, dynamic>>, bool)> _loadMySessions() async {
     final now = DateTime.now();
-    for (var i = 0; i < 7; i++) {
-      final d = now.add(Duration(days: i));
-      final date =
-          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-      try {
-        final res = await ApiClient.instance.getTeacherSessions(date: date);
-        for (final raw in academicItems(res)) {
-          if (raw is Map) {
-            final m = Map<String, dynamic>.from(raw);
-            if (m['is_break'] == true) continue;
-            m['_date'] = (m['date'] ?? m['tanggal'] ?? date).toString();
-            out.add(m);
-          }
-        }
-      } catch (_) {
-        // Hari tanpa sesi / gagal: lanjut hari berikutnya.
+    String fmt(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    bool alreadyPassed(Map<String, dynamic> m, DateTime day) {
+      if (day.year != now.year ||
+          day.month != now.month ||
+          day.day != now.day) {
+        return false;
       }
+      final raw = (m['end_time'] ??
+              m['jam_selesai'] ??
+              m['start_time'] ??
+              m['jam_mulai'] ??
+              '')
+          .toString();
+      final parts = raw.split(':');
+      if (parts.length < 2) return false;
+      final h = int.tryParse(parts[0]);
+      final min = int.tryParse(parts[1].substring(0, 2));
+      if (h == null || min == null) return false;
+      return !DateTime(now.year, now.month, now.day, h, min).isAfter(now);
     }
-    return out;
+
+    final perDay = await Future.wait([
+      for (var i = 0; i < 7; i++)
+        () async {
+          final d = now.add(Duration(days: i));
+          try {
+            final res =
+                await ApiClient.instance.getTeacherSessions(date: fmt(d));
+            final rows = <Map<String, dynamic>>[];
+            for (final raw in academicItems(res)) {
+              if (raw is! Map) continue;
+              final m = Map<String, dynamic>.from(raw);
+              if (m['is_break'] == true || m['type'] == 'break') continue;
+              if (alreadyPassed(m, d)) continue;
+              m['_date'] = (m['date'] ?? m['tanggal'] ?? fmt(d)).toString();
+              rows.add(m);
+            }
+            return (rows, false);
+          } catch (_) {
+            return (<Map<String, dynamic>>[], true);
+          }
+        }(),
+    ]);
+    return (
+      [for (final r in perDay) ...r.$1],
+      perDay.any((r) => r.$2),
+    );
   }
 
   Future<void> _openForm() async {
-    final sessions = await _loadMySessions();
+    if (_sessionsLoading) return;
+    setState(() => _sessionsLoading = true);
+    final (sessions, sessionsFailed) = await _loadMySessions();
     if (!mounted) return;
+    setState(() => _sessionsLoading = false);
     final sent = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => KbmDelegationForm(
         sessions: sessions,
+        sessionsLoadFailed: sessionsFailed,
         teachers: _teachers,
         onSubmit: (body) => ApiClient.instance.createKbmDelegation(body),
       ),
@@ -96,22 +133,46 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
     }
   }
 
+  /// Titip MASUK: saya guru penggantinya (bukan penitipnya),
+  /// atau server menandai direction/is_incoming/can_respond.
+  bool _isIncoming(dynamic raw) {
+    if (raw is! Map) return false;
+    final m = Map<String, dynamic>.from(raw);
+    final dir = (m['direction'] ?? m['type'] ?? '').toString().toLowerCase();
+    if (dir.contains('incoming') || dir.contains('masuk')) return true;
+    if (m['is_incoming'] == true || m['can_respond'] == true) return true;
+    final user = ApiClient.instance.currentUser ?? {};
+    final teacher = user['teacher'] is Map
+        ? Map<String, dynamic>.from(user['teacher'] as Map)
+        : const <String, dynamic>{};
+    final myIds = {
+      '${user['id'] ?? ''}',
+      '${teacher['id'] ?? ''}',
+      '${user['teacher_id'] ?? ''}',
+    }..remove('');
+    final subId = '${m['substitute_teacher_id'] ?? m['substitute_id'] ?? ''}';
+    final fromId =
+        '${m['teacher_id'] ?? m['from_teacher_id'] ?? m['requester_id'] ?? ''}';
+    return subId.isNotEmpty && myIds.contains(subId) && !myIds.contains(fromId);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Titip KBM',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.w800)),
-      ),
+      appBar: premiumAppBar(title: 'Titip KBM'),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _loading ? null : _openForm,
+        onPressed: _loading || _sessionsLoading ? null : _openForm,
         backgroundColor: AppColors.emeraldDeep,
         foregroundColor: Colors.white,
-        icon: const Icon(Icons.forward_to_inbox_rounded, size: 20),
-        label: const Text('Titip KBM',
-            style: TextStyle(fontWeight: FontWeight.w900)),
+        icon: _sessionsLoading
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2.4, color: Colors.white))
+            : const Icon(Icons.forward_to_inbox_rounded, size: 20),
+        label: Text(_sessionsLoading ? 'Memuat jadwal…' : 'Titip KBM',
+            style: const TextStyle(fontWeight: FontWeight.w900)),
       ),
       body: ResponsiveContent(
         child: RefreshIndicator(
@@ -155,7 +216,8 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
                           itemCount: _items.length,
                           separatorBuilder: (_, __) =>
                               const SizedBox(height: 8),
-                          itemBuilder: (_, i) => kbmDelegationCard(_items[i]),
+                          itemBuilder: (_, i) => kbmDelegationCard(_items[i],
+                              incoming: _isIncoming(_items[i])),
                         ),
         ),
       ),
@@ -171,10 +233,18 @@ List<Map<String, dynamic>> kbmTeacherOptions(dynamic res) {
   final options = res['options'];
   if (list == null && options is Map) list = options['teachers'];
   if (list is! List) return [];
-  return list
-      .whereType<Map>()
-      .map((m) => Map<String, dynamic>.from(m))
-      .toList();
+  // Dedupe: id kosong/null dibuang (dropdown tak bisa nilai null
+  // berulang), id sama hanya satu — sisanya form nama manual.
+  final seen = <String>{};
+  final out = <Map<String, dynamic>>[];
+  for (final m in list.whereType<Map>()) {
+    final row = Map<String, dynamic>.from(m);
+    final id = row['id'] ?? row['teacher_id'];
+    if (id == null || '$id'.trim().isEmpty || '$id' == 'null') continue;
+    if (!seen.add('$id')) continue;
+    out.add(row);
+  }
+  return out;
 }
 
 String kbmStatusLabel(dynamic status) {
@@ -199,36 +269,64 @@ String kbmStatusLabel(dynamic status) {
     case 'dibatalkan':
       return 'Dibatalkan';
     default:
-      final s = (status ?? '').toString();
-      return s.isEmpty ? 'Menunggu' : s;
+      final s = (status ?? '').toString().trim();
+      // Status kosong = '-', bukan dikarang "Menunggu".
+      return s.isEmpty || s == 'null' ? '-' : s;
   }
 }
 
-Widget kbmDelegationCard(dynamic raw) {
+String _kbmNestedName(dynamic v) {
+  if (v is Map) {
+    return (v['name'] ?? v['nama'] ?? v['title'] ?? '').toString().trim();
+  }
+  return (v ?? '').toString().trim();
+}
+
+Widget kbmDelegationCard(dynamic raw, {bool incoming = false}) {
   final item =
       raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
-  final subject = (item['subject_name'] ??
-          item['nama_mapel'] ??
-          item['subject'] ??
-          item['title'] ??
-          'Titip KBM')
-      .toString();
-  final cls =
-      (item['class_name'] ?? item['nama_kelas'] ?? item['class'] ?? '')
-          .toString();
-  final substitute = (item['substitute_teacher_name'] ??
-          item['substitute_name'] ??
-          item['teacher_name'] ??
-          item['nama_guru_pengganti'] ??
-          '')
-      .toString();
-  final reason = (item['reason'] ?? item['alasan'] ?? '').toString();
-  final task = (item['task_for_students'] ??
-          item['student_task'] ??
-          item['message'] ??
-          item['pesan'] ??
-          '')
-      .toString();
+  // Field bersarang subject.name/class.name/substitute.name didukung.
+  final subject = [
+    item['subject_name'],
+    item['nama_mapel'],
+    _kbmNestedName(item['subject']),
+    item['title'],
+  ]
+      .map((e) => (e ?? '').toString().trim())
+      .firstWhere((e) => e.isNotEmpty, orElse: () => 'Titip KBM');
+  final cls = [
+    item['class_name'],
+    item['nama_kelas'],
+    _kbmNestedName(item['class']),
+    _kbmNestedName(item['school_class']),
+  ]
+      .map((e) => (e ?? '').toString().trim())
+      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+  final substitute = [
+    item['substitute_teacher_name'],
+    item['substitute_name'],
+    _kbmNestedName(item['substitute_teacher']),
+    _kbmNestedName(item['substitute']),
+    item['nama_guru_pengganti'],
+    if (!incoming) item['teacher_name'],
+  ]
+      .map((e) => (e ?? '').toString().trim())
+      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+  final fromTeacher = [
+    item['from_teacher_name'],
+    item['requester_name'],
+    _kbmNestedName(item['from_teacher']),
+    if (incoming) item['teacher_name'],
+  ]
+      .map((e) => (e ?? '').toString().trim())
+      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+  final reason = stripHtml(item['reason'] ?? item['alasan']);
+  final task = stripHtml(item['task_for_students'] ??
+      item['student_task'] ??
+      item['message'] ??
+      item['pesan']);
+  final isPending = const {'pending', 'menunggu', 'requested'}
+      .contains((item['status'] ?? '').toString().toLowerCase());
   final when = item['date'] ?? item['tanggal'] ?? item['created_at'];
   final time = [item['start_time'], item['end_time']]
       .where((v) => v != null && v.toString().isNotEmpty)
@@ -274,7 +372,8 @@ Widget kbmDelegationCard(dynamic raw) {
             [
               if (when != null) fmtDateId(when),
               if (time.isNotEmpty) time,
-              if (substitute.isNotEmpty) 'Pengganti: $substitute',
+              if (incoming && fromTeacher.isNotEmpty) 'Dari: $fromTeacher',
+              if (!incoming && substitute.isNotEmpty) 'Pengganti: $substitute',
             ].join(' • '),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
@@ -288,6 +387,21 @@ Widget kbmDelegationCard(dynamic raw) {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                     fontSize: 11, color: AppColors.textSecondary)),
+          ],
+          if (incoming && isPending) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.goldSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.goldLight),
+              ),
+              child: const Text(
+                'Titip masuk ini menunggu keputusan Anda. Tombol Terima/Tolak belum bisa dipakai di aplikasi: server belum menyediakan endpoint keputusannya (diminta di API_REQUEST.md butir 8). Konfirmasi manual ke guru penitip/admin dulu.',
+                style: TextStyle(fontSize: 10.8, height: 1.4),
+              ),
+            ),
           ],
           if (task.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -325,14 +439,24 @@ Widget kbmDelegationCard(dynamic raw) {
 }
 
 String kbmSessionLabel(Map<String, dynamic> s) {
-  final subject =
-      (s['subject_name'] ?? s['nama_mapel'] ?? s['subject'] ?? 'Pelajaran')
-          .toString();
-  final cls = (s['class_name'] ?? s['nama_kelas'] ?? s['class'] ?? '')
-      .toString();
-  final time = [s['start_time'] ?? s['jam_mulai'], s['end_time'] ?? s['jam_selesai']]
-      .where((v) => v != null && v.toString().isNotEmpty)
-      .join('–');
+  final subject = [
+    s['subject_name'],
+    s['nama_mapel'],
+    _kbmNestedName(s['subject']),
+  ]
+      .map((e) => (e ?? '').toString().trim())
+      .firstWhere((e) => e.isNotEmpty, orElse: () => 'Pelajaran');
+  final cls = [
+    s['class_name'],
+    s['nama_kelas'],
+    _kbmNestedName(s['class']),
+  ]
+      .map((e) => (e ?? '').toString().trim())
+      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+  final time = [
+    s['start_time'] ?? s['jam_mulai'],
+    s['end_time'] ?? s['jam_selesai']
+  ].where((v) => v != null && v.toString().isNotEmpty).join('–');
   final date = fmtDateId(s['_date'] ?? s['date'] ?? s['tanggal']);
   return [
     if (date.isNotEmpty) date,
@@ -347,11 +471,16 @@ class KbmDelegationForm extends StatefulWidget {
   final List<Map<String, dynamic>> teachers;
   final Future<void> Function(Map<String, dynamic> body) onSubmit;
 
+  /// True bila sebagian hari gagal dimuat: kosong belum tentu
+  /// memang tidak ada jadwal.
+  final bool sessionsLoadFailed;
+
   const KbmDelegationForm({
     super.key,
     required this.sessions,
     required this.teachers,
     required this.onSubmit,
+    this.sessionsLoadFailed = false,
   });
 
   @override
@@ -385,8 +514,10 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
       'date': s['_date'] ?? s['date'] ?? s['tanggal'],
       'start_time': s['start_time'] ?? s['jam_mulai'],
       'end_time': s['end_time'] ?? s['jam_selesai'],
-      'subject_name': s['subject_name'] ?? s['nama_mapel'],
-      'class_name': s['class_name'] ?? s['nama_kelas'],
+      'subject_name': (s['subject_name'] ?? s['nama_mapel']) ??
+          _kbmNestedName(s['subject']),
+      'class_name':
+          (s['class_name'] ?? s['nama_kelas']) ?? _kbmNestedName(s['class']),
       'class_id': s['class_id'],
       'subject_id': s['subject_id'],
       if (_teacherId != null) 'substitute_teacher_id': _teacherId,
@@ -417,12 +548,24 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     return premiumFieldDecoration(label: label, icon: icon, hint: hint);
   }
 
+  /// Guru pengganti unik ber-id (jaring aman walau pemanggil
+  /// mengirim daftar mentah ber-id null/sama).
+  List<Map<String, dynamic>> get _uniqueTeachers {
+    final seen = <String>{};
+    return [
+      for (final t in widget.teachers)
+        if ((t['id'] ?? t['teacher_id']) != null &&
+            seen.add('${t['id'] ?? t['teacher_id']}'))
+          t,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
     return Container(
-      constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.92),
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -442,7 +585,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                     'Titipkan jam mengajar ke guru pengganti, lengkap dengan tugas untuk siswa. Guru pengganti menerima notifikasi.',
               ),
               const SizedBox(height: 14),
-              if (widget.sessions.isEmpty)
+              if (widget.sessionsLoadFailed && widget.sessions.isNotEmpty) ...[
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(11),
@@ -452,8 +595,26 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                     border: Border.all(color: AppColors.goldLight),
                   ),
                   child: const Text(
-                    'Jadwal mengajar 7 hari ke depan belum ditemukan. Coba lagi nanti, atau hubungi admin bila jadwalmu belum terdaftar.',
+                    'Sebagian hari gagal dimuat, daftar jadwal di bawah mungkin belum lengkap.',
                     style: TextStyle(fontSize: 11.5, height: 1.4),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (widget.sessions.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: AppColors.goldSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.goldLight),
+                  ),
+                  child: Text(
+                    widget.sessionsLoadFailed
+                        ? 'Jadwal mengajar gagal dimuat dari server, jadi belum bisa dipastikan ada/tidak ada jadwal. Tutup lalu coba lagi; bila tetap gagal, hubungi admin.'
+                        : 'Jadwal mengajar 7 hari ke depan belum ditemukan. Coba lagi nanti, atau hubungi admin bila jadwalmu belum terdaftar.',
+                    style: const TextStyle(fontSize: 11.5, height: 1.4),
                   ),
                 )
               else
@@ -475,14 +636,14 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                   onChanged: (v) => setState(() => _sessionIndex = v),
                 ),
               const SizedBox(height: 10),
-              if (widget.teachers.isNotEmpty)
+              if (_uniqueTeachers.isNotEmpty)
                 DropdownButtonFormField<dynamic>(
                   value: _teacherId,
                   isExpanded: true,
-                  decoration: _dec(
-                      'Guru pengganti', Icons.person_search_rounded),
+                  decoration:
+                      _dec('Guru pengganti', Icons.person_search_rounded),
                   items: [
-                    for (final t in widget.teachers)
+                    for (final t in _uniqueTeachers)
                       DropdownMenuItem(
                         value: t['id'] ?? t['teacher_id'],
                         child: Text(
@@ -491,15 +652,14 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                             overflow: TextOverflow.ellipsis),
                       ),
                   ],
-                  validator: (v) =>
-                      v == null ? 'Pilih guru pengganti' : null,
+                  validator: (v) => v == null ? 'Pilih guru pengganti' : null,
                   onChanged: (v) => setState(() => _teacherId = v),
                 )
               else
                 TextFormField(
                   controller: _substituteNameCtrl,
-                  decoration: _dec('Nama guru pengganti',
-                      Icons.person_search_rounded,
+                  decoration: _dec(
+                      'Nama guru pengganti', Icons.person_search_rounded,
                       hint: 'Contoh: Ust. Ahmad'),
                   validator: (v) => (v ?? '').trim().isEmpty
                       ? 'Isi nama guru pengganti'
@@ -520,8 +680,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                 controller: _taskCtrl,
                 maxLines: 3,
                 maxLength: 1000,
-                decoration: _dec('Tugas / pesan untuk siswa',
-                    Icons.assignment_rounded,
+                decoration: _dec(
+                    'Tugas / pesan untuk siswa', Icons.assignment_rounded,
                     hint: 'Contoh: kerjakan LKS halaman 12, dikumpul besok'),
                 validator: (v) => (v ?? '').trim().isEmpty
                     ? 'Isi tugas/pesan untuk siswa'

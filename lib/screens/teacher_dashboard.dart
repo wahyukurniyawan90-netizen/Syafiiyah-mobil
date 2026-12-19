@@ -51,23 +51,34 @@ extension _TeacherView on _HomeDashboardScreenState {
     final teacher = _tMap(_user['teacher']);
     final name = (_user['name'] ?? 'PENDIDIK').toString().toUpperCase();
     final code = (teacher['code'] ?? 'GURU').toString();
-    final photoUrl = (_user['photo_url'] ?? '').toString();
-    final tp = (period['tp'] ?? '2026/2027').toString();
-    final smt = (period['semester'] ?? period['smt'] ?? 'I')
-        .toString()
-        .split(' ')
-        .first;
+    // Foto guru dari semua kunci umum (user + nested teacher).
+    final photoUrl = PersonAvatar.photoOf(_user).isNotEmpty
+        ? PersonAvatar.photoOf(_user)
+        : PersonAvatar.photoOf(teacher);
+    // TA/semester apa adanya dari server; tak ada = '-', bukan karangan.
+    String periodText(List<String> keys) {
+      for (final k in keys) {
+        final v = (period[k] ?? '').toString().trim();
+        if (v.isNotEmpty && v != 'null') return v;
+      }
+      return '-';
+    }
+
+    final tp = periodText(['tp', 'academic_year', 'tahun_ajaran', 'year']);
+    final smt = periodText(['semester', 'smt']).split(' ').first;
     final todayStr =
         DateFormat('EEEE, d MMM yyyy', 'id_ID').format(DateTime.now());
     final sessions = _teacherSessions.map(_tMap).toList();
-    final journalPending = sessions.where((s) => s['journal'] == null).length;
+    final journalPending = sessions.where((s) => !_journalFilled(s)).length;
     final dutyTeam = (_teacherDuty['today_team'] is List)
         ? (_teacherDuty['today_team'] as List).map(_tMap).toList()
         : <Map<String, dynamic>>[];
     final onDuty = _teacherDuty['is_on_duty'] == true;
-    final requests = (_delegations['requests'] is List)
-        ? (_delegations['requests'] as List)
-        : const [];
+    // Titip KBM bisa datang sebagai requests/items/delegations.
+    final requests = <dynamic>[
+      for (final k in ['requests', 'items', 'delegations', 'data'])
+        if (_delegations[k] is List) ...(_delegations[k] as List),
+    ];
     final agendaSorted = upcomingAgenda(_agenda);
 
     return ResponsiveContent(
@@ -171,7 +182,9 @@ extension _TeacherView on _HomeDashboardScreenState {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                        (sessions[i]['subject_name'] ?? '-')
+                                        (sessions[i]['subject_name'] ??
+                                                sessions[i]['nama_mapel'] ??
+                                                '-')
                                             .toString(),
                                         style: const TextStyle(
                                             fontSize: 12,
@@ -179,7 +192,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                             color: AppColors.textPrimary)),
                                     const SizedBox(height: 2),
                                     Text(
-                                      '${sessions[i]['class_name'] ?? ''} • Jam ke-${(sessions[i]['periods'] as List?)?.join('-') ?? ''}',
+                                      '${sessions[i]['class_name'] ?? sessions[i]['nama_kelas'] ?? ''} • Jam ke-${(sessions[i]['periods'] as List?)?.join('-') ?? ''}',
                                       style: const TextStyle(
                                           fontSize: 10.8,
                                           color: AppColors.textSecondary),
@@ -189,22 +202,21 @@ extension _TeacherView on _HomeDashboardScreenState {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 2.5),
                                       decoration: BoxDecoration(
-                                        color: sessions[i]['journal'] == null
+                                        color: !_journalFilled(sessions[i])
                                             ? const Color(0xFFFEF3C7)
                                             : AppColors.emeraldSoft,
                                         borderRadius: BorderRadius.circular(18),
                                       ),
                                       child: Text(
-                                        sessions[i]['journal'] == null
+                                        !_journalFilled(sessions[i])
                                             ? 'Jurnal belum diisi'
                                             : 'Jurnal sudah diisi',
                                         style: TextStyle(
                                             fontSize: 9.5,
                                             fontWeight: FontWeight.w800,
-                                            color:
-                                                sessions[i]['journal'] == null
-                                                    ? AppColors.goldDark
-                                                    : AppColors.emeraldDeep),
+                                            color: !_journalFilled(sessions[i])
+                                                ? AppColors.goldDark
+                                                : AppColors.emeraldDeep),
                                       ),
                                     ),
                                   ],
@@ -246,10 +258,14 @@ extension _TeacherView on _HomeDashboardScreenState {
               const Divider(height: 18),
               _attentionRow(
                 Icons.forward_to_inbox_rounded,
-                requests.isEmpty
-                    ? 'Tidak ada titip KBM'
-                    : '${requests.length} data titip KBM tercatat',
-                'Kelola delegasi mengajar',
+                _delegationsFailed
+                    ? 'Titip KBM gagal dimuat'
+                    : requests.isEmpty
+                        ? 'Tidak ada titip KBM'
+                        : '${requests.length} data titip KBM tercatat',
+                _delegationsFailed
+                    ? 'Kosong di sini belum tentu data asli — tarik untuk mencoba lagi'
+                    : 'Kelola delegasi mengajar',
                 () =>
                     _openModule(AcademicModuleType.kbmDelegations, 'Titip KBM'),
               ),
@@ -488,14 +504,16 @@ extension _TeacherView on _HomeDashboardScreenState {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                          (ses['subject_name'] ?? '-')
+                                          (ses['subject_name'] ??
+                                                  ses['nama_mapel'] ??
+                                                  '-')
                                               .toString(),
                                           style: const TextStyle(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.w800,
                                               color: AppColors.textPrimary)),
                                       Text(
-                                        '${ses['class_name'] ?? ''} • Jam ke-${(ses['periods'] as List?)?.join('-') ?? ''}',
+                                        '${ses['class_name'] ?? ses['nama_kelas'] ?? ''} • Jam ke-${(ses['periods'] as List?)?.join('-') ?? ''}',
                                         style: const TextStyle(
                                             fontSize: 10.3,
                                             color: AppColors.textSecondary),
@@ -538,7 +556,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                      cleanField(a, ['title', 'judul'], 'Pengumuman'),
+                                      cleanField(
+                                          a, ['title', 'judul'], 'Pengumuman'),
                                       style: const TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w800,
@@ -578,8 +597,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                                           color: AppColors.textPrimary)),
                                   Text(
                                     [
-                                      formatDateId(dateOfFields(
-                                          a, agendaDateKeys)),
+                                      formatDateId(
+                                          dateOfFields(a, agendaDateKeys)),
                                       cleanField(a, ['location', 'tempat']),
                                     ].where((e) => e.isNotEmpty).join(' • '),
                                     maxLines: 2,
@@ -619,19 +638,47 @@ extension _TeacherView on _HomeDashboardScreenState {
   Widget _homeroomDashboardSection() {
     final cls = _homeroomClass;
     final students = _homeroomStudents.map(_tMap).toList();
-    double pctOf(Map<String, dynamic> s) =>
-        double.tryParse('${s['attendance_percent'] ?? ''}') ?? 0;
-    final withPct = students.where((s) => pctOf(s) > 0).toList();
-    final avg = withPct.isEmpty
-        ? 0.0
-        : withPct.map(pctOf).reduce((a, b) => a + b) / withPct.length;
-    final low = students.where((s) => pctOf(s) < 90).toList()
-      ..sort((a, b) => pctOf(a).compareTo(pctOf(b)));
-    final contacts = students
-        .where((s) =>
-            (s['parent_phone'] ?? '').toString().isNotEmpty ||
-            (s['guardian_phone'] ?? '').toString().isNotEmpty)
-        .length;
+    // Persen hilang BUKAN 0%: null = belum ada data, tidak ikut
+    // rata-rata dan tidak masuk daftar di bawah 90%.
+    double? pctOf(Map<String, dynamic> s) {
+      for (final k in [
+        'attendance_percent',
+        'attendance_percentage',
+        'persen_hadir',
+        'percent',
+      ]) {
+        final v = s[k];
+        if (v is num) return v.toDouble();
+        final parsed = double.tryParse(
+            '${v ?? ''}'.replaceAll('%', '').replaceAll(',', '.'));
+        if (parsed != null) return parsed;
+      }
+      return null;
+    }
+
+    final pcts = students.map(pctOf).whereType<double>().toList();
+    final double? avg =
+        pcts.isEmpty ? null : pcts.reduce((a, b) => a + b) / pcts.length;
+    final low = students.where((s) {
+      final v = pctOf(s);
+      return v != null && v < 90;
+    }).toList()
+      ..sort((a, b) => pctOf(a)!.compareTo(pctOf(b)!));
+    // Nomor utama, cadangan, dan wali semuanya dihitung kontak ada.
+    bool hasContact(Map<String, dynamic> s) => [
+          'parent_phone',
+          'parent_phone_alt',
+          'guardian_phone',
+          'guardian_phone_alt',
+          'father_phone',
+          'mother_phone',
+          'whatsapp',
+          'phone',
+        ].any((k) {
+          final v = (s[k] ?? '').toString().trim();
+          return v.isNotEmpty && v != 'null' && v != '-';
+        });
+    final contacts = students.where(hasContact).length;
     final className =
         '${cls['class_name'] ?? _tMap(_user['teacher'])['homeroom_class_name'] ?? 'Kelas Saya'}';
     void openHomeroom() => Navigator.of(context)
@@ -651,7 +698,8 @@ extension _TeacherView on _HomeDashboardScreenState {
           child: Row(children: [
             _kpiBox(
                 icon: Icons.groups_rounded,
-                value: '${cls['student_count'] ?? students.length}',
+                value:
+                    '${cls['student_count'] ?? (_homeroomStudentsFailed && students.isEmpty ? '-' : students.length)}',
                 label: 'Siswa Kelas Saya',
                 bg: AppColors.emeraldSoft,
                 fg: AppColors.emeraldDeep,
@@ -659,7 +707,7 @@ extension _TeacherView on _HomeDashboardScreenState {
             const SizedBox(width: 8),
             _kpiBox(
                 icon: Icons.fact_check_rounded,
-                value: avg == 0 ? '-' : '${avg.toStringAsFixed(1)}%',
+                value: avg == null ? '-' : '${avg.toStringAsFixed(1)}%',
                 label: 'Rata-rata Hadir',
                 bg: const Color(0xFFEFF6FF),
                 fg: const Color(0xFF2563EB),
@@ -667,7 +715,8 @@ extension _TeacherView on _HomeDashboardScreenState {
             const SizedBox(width: 8),
             _kpiBox(
                 icon: Icons.event_busy_rounded,
-                value: '${cls['permissions_pending'] ?? 0}',
+                value:
+                    '${cls['permissions_pending'] ?? (_homeroomClassFailed ? '-' : 0)}',
                 label: 'Izin Menunggu',
                 bg: const Color(0xFFECFEFF),
                 fg: const Color(0xFF0891B2),
@@ -676,7 +725,9 @@ extension _TeacherView on _HomeDashboardScreenState {
             const SizedBox(width: 8),
             _kpiBox(
                 icon: Icons.contact_phone_rounded,
-                value: '$contacts/${students.length}',
+                value: _homeroomStudentsFailed && students.isEmpty
+                    ? '-'
+                    : '$contacts/${students.length}',
                 label: 'Kontak Ortu Ada',
                 bg: const Color(0xFFFFFBEB),
                 fg: AppColors.goldDark,
@@ -690,25 +741,46 @@ extension _TeacherView on _HomeDashboardScreenState {
                   style:
                       TextStyle(fontSize: 11.5, color: AppColors.textSecondary))
               : Column(children: [
+                  if (_homeroomFailed) ...[
+                    _attentionRow(
+                      Icons.cloud_off_rounded,
+                      'Data kelas wali gagal dimuat sebagian',
+                      'Angka kosong di kartu ini belum tentu data asli — tarik untuk mencoba lagi',
+                      openHomeroom,
+                    ),
+                    const Divider(height: 18),
+                  ],
                   _attentionRow(
                     Icons.warning_amber_rounded,
-                    low.isEmpty
-                        ? 'Kehadiran kelas aman, tidak ada di bawah 90%'
-                        : '${low.length} siswa kehadirannya di bawah 90%',
-                    low.isEmpty
-                        ? 'Tetap pantau catatan dan izin siswa'
-                        : 'Terendah: ${low.first['student_name']} • ${pctOf(low.first).toStringAsFixed(1)}% — ketuk untuk bimbingan/catatan',
+                    _homeroomStudentsFailed
+                        ? 'Kehadiran kelas belum bisa dipastikan'
+                        : pcts.isEmpty
+                            ? 'Kehadiran kelas belum ada data'
+                            : low.isEmpty
+                                ? 'Kehadiran kelas aman, tidak ada di bawah 90%'
+                                : '${low.length} siswa kehadirannya di bawah 90%',
+                    _homeroomStudentsFailed
+                        ? 'Data siswa gagal dimuat, jangan simpulkan aman dulu'
+                        : pcts.isEmpty
+                            ? 'Server belum mengirim persen kehadiran siswa'
+                            : low.isEmpty
+                                ? 'Tetap pantau catatan dan izin siswa'
+                                : 'Terendah: ${low.first['student_name'] ?? low.first['name'] ?? 'Siswa'} • ${pctOf(low.first)!.toStringAsFixed(1)}% — ketuk untuk bimbingan/catatan',
                     openHomeroom,
                   ),
                   const Divider(height: 18),
                   _attentionRow(
                     Icons.family_restroom_rounded,
-                    contacts == students.length
-                        ? 'Kontak orang tua lengkap'
-                        : 'Kontak orang tua belum lengkap ($contacts dari ${students.length})',
-                    contacts == students.length
-                        ? 'WhatsApp/telepon orang tua siap dari Kelas Saya'
-                        : 'Nomor HP orang tua masih kosong di server, tombol hubungi aktif setelah data diisi',
+                    _homeroomStudentsFailed
+                        ? 'Kontak orang tua belum bisa dipastikan'
+                        : students.isNotEmpty && contacts == students.length
+                            ? 'Kontak orang tua lengkap'
+                            : 'Kontak orang tua belum lengkap ($contacts dari ${students.length})',
+                    _homeroomStudentsFailed
+                        ? 'Data siswa gagal dimuat, kelengkapan kontak belum terbukti'
+                        : students.isNotEmpty && contacts == students.length
+                            ? 'WhatsApp/telepon orang tua siap dari Kelas Saya'
+                            : 'Nomor HP orang tua masih kosong di server, tombol hubungi aktif setelah data diisi',
                     openHomeroom,
                   ),
                   const Divider(height: 18),
@@ -752,250 +824,242 @@ extension _TeacherView on _HomeDashboardScreenState {
     required String journals,
     String? roleLabel,
   }) {
-    return ClipPath(
-      clipper: IslamicHeaderClipper(),
-      child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppColors.emeraldDark,
-              AppColors.emeraldDeep,
-              AppColors.emeraldMain,
-            ],
-            stops: [0.0, 0.55, 1.0],
+    // Header guru hidup hijau-emas (LivingGradient), bukan gradasi diam.
+    return LivingGradient(
+      colors: const [
+        AppColors.emeraldDark,
+        AppColors.emeraldDeep,
+        AppColors.emeraldMain,
+      ],
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.35),
+      goldBottomLine: true,
+      builder: (context, wave) => Stack(
+        children: [
+          // Ornamen premium senada header siswa: garis lengkung emas,
+          // pola geometri Islami halus, titik emas.
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _TeacherHeaderOrnamentPainter()),
+            ),
           ),
-        ),
-        child: Stack(
-          children: [
-            // Ornamen premium senada header siswa: garis lengkung emas,
-            // pola geometri Islami halus, titik emas.
-            const Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(painter: _TeacherHeaderOrnamentPainter()),
-              ),
-            ),
-            Positioned(
-              right: -40,
-              top: -52,
-              child: _headerGlow(140, AppColors.goldMain, 0.22),
-            ),
-            Positioned(
-              left: -52,
-              bottom: -64,
-              child: _headerGlow(140, AppColors.emeraldLight, 0.16),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                  14, MediaQuery.of(context).padding.top + 10, 14, 6),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 650),
-                curve: Curves.easeOutCubic,
-                builder: (context, t, child) => Opacity(
-                  opacity: t,
-                  child: Transform.translate(
-                    offset: Offset(0, 8 * (1 - t)),
-                    child: child,
-                  ),
+          Positioned(
+            right: -40,
+            top: -52,
+            child: _headerGlow(140, AppColors.goldMain, 0.22),
+          ),
+          Positioned(
+            left: -52,
+            bottom: -64,
+            child: _headerGlow(140, AppColors.emeraldLight, 0.16),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+                14, MediaQuery.of(context).padding.top + 10, 14, 6),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 650),
+              curve: Curves.easeOutCubic,
+              builder: (context, t, child) => Opacity(
+                opacity: t,
+                child: Transform.translate(
+                  offset: Offset(0, 8 * (1 - t)),
+                  child: child,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      PersonAvatar(name: name, photo: photoUrl, size: 50),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Assalamu'alaikum,",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                fontSize: 10.6,
+                                height: 1.1,
+                              ),
+                            ),
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w900,
+                                height: 1.15,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 9, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(colors: [
+                                        AppColors.goldLight,
+                                        AppColors.goldMain,
+                                      ]),
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.55),
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: AppColors.goldMain
+                                              .withValues(alpha: 0.35),
+                                          blurRadius: 7,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      roleLabel ?? 'Pendidik • Kode $code',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: AppColors.emeraldDark,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.3,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 34,
+                                  height: 3,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(colors: [
+                                      AppColors.goldMain,
+                                      AppColors.goldLight,
+                                    ]),
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Semantics(
+                        button: true,
+                        label: 'Notifikasi',
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            _glassIconButton(
+                              Icons.notifications_none_rounded,
+                              Colors.white,
+                              widget.onOpenNotificationsTab,
+                            ),
+                            if (_announcements.isNotEmpty || _agenda.isNotEmpty)
+                              Positioned(
+                                right: 8,
+                                top: 8,
+                                child: Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.goldMain,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: AppColors.emeraldDark,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: AppColors.goldLight.withValues(alpha: 0.45)),
+                    ),
+                    child: Row(
                       children: [
-                        _avatarWidget(photoUrl, name: name, size: 50),
-                        const SizedBox(width: 10),
+                        const Icon(Icons.calendar_month_rounded,
+                            size: 15, color: AppColors.goldLight),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                "Assalamu'alaikum,",
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 10.6,
-                                  height: 1.1,
-                                ),
-                              ),
-                              Text(
-                                name,
+                                todayStr,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w900,
-                                  height: 1.15,
-                                  letterSpacing: 0.2,
-                                ),
+                                    color: Colors.white,
+                                    fontSize: 10.3,
+                                    height: 1.15,
+                                    fontWeight: FontWeight.w800),
                               ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 9, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(colors: [
-                                          AppColors.goldLight,
-                                          AppColors.goldMain,
-                                        ]),
-                                        borderRadius: BorderRadius.circular(18),
-                                        border: Border.all(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.55),
-                                        ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: AppColors.goldMain
-                                                .withValues(alpha: 0.35),
-                                            blurRadius: 7,
-                                            offset: const Offset(0, 2),
-                                          ),
-                                        ],
-                                      ),
-                                      child: Text(
-                                        roleLabel ?? 'Pendidik • Kode $code',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: AppColors.emeraldDark,
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.3,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    width: 34,
-                                    height: 3,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(colors: [
-                                        AppColors.goldMain,
-                                        AppColors.goldLight,
-                                      ]),
-                                      borderRadius: BorderRadius.circular(3),
-                                    ),
-                                  ),
-                                ],
+                              Text(
+                                'TA $tp • Semester $smt',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontSize: 9.8,
+                                    height: 1.15,
+                                    fontWeight: FontWeight.w700),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Semantics(
-                          button: true,
-                          label: 'Notifikasi',
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              _glassIconButton(
-                                Icons.notifications_none_rounded,
-                                Colors.white,
-                                widget.onOpenNotificationsTab,
-                              ),
-                              if (_announcements.isNotEmpty ||
-                                  _agenda.isNotEmpty)
-                                Positioned(
-                                  right: 8,
-                                  top: 8,
-                                  child: Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.goldMain,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: AppColors.emeraldDark,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.goldMain.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color:
+                                    AppColors.goldLight.withValues(alpha: 0.5)),
+                          ),
+                          child: Text(
+                            '$journals Jurnal',
+                            style: const TextStyle(
+                                color: AppColors.goldLight,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 11, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                            color: AppColors.goldLight.withValues(alpha: 0.45)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.calendar_month_rounded,
-                              size: 15, color: AppColors.goldLight),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  todayStr,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10.3,
-                                      height: 1.15,
-                                      fontWeight: FontWeight.w800),
-                                ),
-                                Text(
-                                  'TA $tp • Semester $smt',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.85),
-                                      fontSize: 9.8,
-                                      height: 1.15,
-                                      fontWeight: FontWeight.w700),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: AppColors.goldMain.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                  color: AppColors.goldLight
-                                      .withValues(alpha: 0.5)),
-                            ),
-                            child: Text(
-                              '$journals Jurnal',
-                              style: const TextStyle(
-                                  color: AppColors.goldLight,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w900),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1011,11 +1075,19 @@ extension _TeacherView on _HomeDashboardScreenState {
     final myName = (_user['name'] ?? '').toString().trim().toUpperCase();
     final myCode = (_tMap(_user['teacher'])['code'] ?? '').toString();
 
+    String classOf(Map<String, dynamic> i) =>
+        (i['class_name'] ?? i['nama_kelas'] ?? i['kelas'] ?? '')
+            .toString()
+            .trim();
+    String subjectOf(Map<String, dynamic> i) =>
+        (i['subject_name'] ?? i['nama_mapel'] ?? i['mapel'] ?? '')
+            .toString()
+            .trim();
     bool isLesson(Map<String, dynamic> i) =>
         i['is_break'] != true &&
         i['type'] != 'break' &&
-        (i['class_name'] ?? '').toString().isNotEmpty &&
-        (i['subject_name'] ?? '').toString().isNotEmpty;
+        classOf(i).isNotEmpty &&
+        subjectOf(i).isNotEmpty;
     final today = _liveTodayItems.map(_tMap).where(isLesson).toList();
     final tomorrow = _liveTomorrowItems.map(_tMap).where(isLesson).toList();
     final breakNow = _liveTodayItems.map(_tMap).any((i) {
@@ -1033,7 +1105,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                 ? 1
                 : 9;
     final classes = <String>{
-      for (final i in [...today, ...tomorrow]) i['class_name'].toString()
+      for (final i in [...today, ...tomorrow]) classOf(i)
     }.toList()
       ..sort((a, b) {
         final d = level(a).compareTo(level(b));
@@ -1045,7 +1117,7 @@ extension _TeacherView on _HomeDashboardScreenState {
     var anyCurrent = false;
     DateTime? earliestNext;
     for (final cls in classes) {
-      final mine = today.where((i) => i['class_name'] == cls).toList()
+      final mine = today.where((i) => classOf(i) == cls).toList()
         ..sort((a, b) => (a['start_time'] ?? '')
             .toString()
             .compareTo((b['start_time'] ?? '').toString()));
@@ -1064,9 +1136,7 @@ extension _TeacherView on _HomeDashboardScreenState {
           }
         }
       }
-      final tomorrowFirst = tomorrow
-          .where((i) => i['class_name'] == cls)
-          .toList()
+      final tomorrowFirst = tomorrow.where((i) => classOf(i) == cls).toList()
         ..sort((a, b) => (a['start_time'] ?? '')
             .toString()
             .compareTo((b['start_time'] ?? '').toString()));
@@ -1099,25 +1169,27 @@ extension _TeacherView on _HomeDashboardScreenState {
     }
 
     final summary = !_liveLoaded
-        ? 'Memuat jadwal 3 kelas…'
-        : rows.isEmpty
-            ? 'Jadwal kelas belum ada data dari server.'
-            : anyCurrent
-                ? 'Sedang berlangsung — 3 kelas'
-                : breakNow
-                    ? 'Sedang istirahat'
-                    : earliestNext != null
-                        ? 'Berikutnya mulai ${DateFormat('HH:mm').format(earliestNext)}'
-                        : tomorrow.isNotEmpty
-                            ? 'Hari ini selesai — jadwal besok'
-                            : 'Hari ini selesai';
+        ? 'Memuat jadwal kelas…'
+        : _liveFailed && rows.isEmpty
+            ? 'Live Jadwal gagal dimuat — tarik untuk mencoba lagi'
+            : rows.isEmpty
+                ? 'Jadwal kelas belum ada data dari server.'
+                : anyCurrent
+                    ? 'Sedang berlangsung — ${classes.length} kelas'
+                    : breakNow
+                        ? 'Sedang istirahat'
+                        : earliestNext != null
+                            ? 'Berikutnya mulai ${DateFormat('HH:mm').format(earliestNext)}'
+                            : tomorrow.isNotEmpty
+                                ? 'Hari ini selesai — jadwal besok'
+                                : 'Hari ini selesai';
 
     bool isMine(Map<String, dynamic> i) =>
         (myCode.isNotEmpty && (i['teacher_code'] ?? '').toString() == myCode) ||
         (i['teacher_name'] ?? '').toString().trim().toUpperCase() == myName;
 
     String shortSubject(Map<String, dynamic> i) {
-      final name = (i['subject_name'] ?? '-').toString();
+      final name = subjectOf(i).isEmpty ? '-' : subjectOf(i);
       final m = RegExp(r'\(([^)]+)\)\s*$').firstMatch(name);
       return m != null ? m.group(1)! : name;
     }
@@ -1200,7 +1272,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    r.item['class_name'].toString(),
+                    classOf(r.item),
                     maxLines: 1,
                     style: const TextStyle(
                         color: Colors.white,
@@ -1315,32 +1387,18 @@ extension _TeacherView on _HomeDashboardScreenState {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF022C22),
-              AppColors.emeraldDeep,
-              Color(0xFF0F766E),
-              AppColors.emeraldMain,
-            ],
-            stops: [0.0, 0.45, 0.78, 1.0],
-          ),
-          borderRadius: BorderRadius.circular(20),
-          border:
-              Border.all(color: AppColors.goldLight.withValues(alpha: 0.55)),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.emeraldDeep.withValues(alpha: 0.30),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
+      // Live Jadwal hidup hijau-emas (LivingGradient).
+      child: LivingGradient(
+        colors: const [
+          Color(0xFF022C22),
+          AppColors.emeraldDeep,
+          Color(0xFF0F766E),
+          AppColors.emeraldMain,
+        ],
+        borderRadius: BorderRadius.circular(20),
+        shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.30),
+        goldBottomLine: true,
+        builder: (context, wave) => Stack(
           children: [
             const Positioned.fill(
               child: IgnorePointer(
@@ -1420,11 +1478,31 @@ extension _TeacherView on _HomeDashboardScreenState {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Text(
-                        'Belum ada jadwal pelajaran dari server untuk hari ini dan besok.',
+                        _liveFailed
+                            ? 'Live Jadwal gagal dimuat. Tarik untuk mencoba lagi.'
+                            : 'Belum ada jadwal pelajaran dari server untuk hari ini dan besok.',
                         style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.85),
                             fontSize: 10.8,
                             fontWeight: FontWeight.w700),
+                      ),
+                    )
+                  else if (rows.length > 3)
+                    // Lebih dari 3 kelas: gulir horizontal, kartu
+                    // tetap lebar terbaca, tidak dipadatkan.
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var r = 0; r < rows.length; r++) ...[
+                              if (r > 0) const SizedBox(width: 7),
+                              SizedBox(
+                                  width: 118, child: liveColumn(rows[r], r)),
+                            ],
+                          ],
+                        ),
                       ),
                     )
                   else

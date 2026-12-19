@@ -6,6 +6,7 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/ppl_certificate.dart';
 import '../core/role_markers.dart';
+import '../core/text_clean.dart';
 import '../widgets/genz_premium.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/ppl_certificate_preview.dart';
@@ -30,6 +31,54 @@ import 'api_features_screen.dart' show fmtDateId;
 /// "menunggu server" + pratinjau contoh BERLABEL; begitu API
 /// butir 10 API_REQUEST.md dibuat, halaman langsung memakai data
 /// asli tanpa update aplikasi.
+/// Kolom tanggal premium: ketuk membuka date picker bertema
+/// hijau-emas, nilai tersimpan yyyy-MM-dd di [controller].
+Widget pplDateField(
+    TextEditingController controller, String label, IconData icon) {
+  return StatefulBuilder(
+    builder: (ctx, setLocal) => InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () async {
+        final initial =
+            DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
+        final picked = await showDatePicker(
+          context: ctx,
+          initialDate: initial,
+          firstDate: DateTime(2020),
+          lastDate: DateTime(2100),
+          builder: (context, child) => Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: const ColorScheme.light(
+                primary: AppColors.emeraldDeep,
+                onPrimary: Colors.white,
+                secondary: AppColors.goldMain,
+                surface: Colors.white,
+              ),
+            ),
+            child: child!,
+          ),
+        );
+        if (picked == null) return;
+        setLocal(() {
+          controller.text =
+              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        });
+      },
+      child: InputDecorator(
+        decoration: premiumFieldDecoration(label: label, icon: icon),
+        child: Text(
+          controller.text.trim().isEmpty
+              ? 'Ketuk untuk memilih tanggal'
+              : fmtDateId(controller.text.trim()),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+      ),
+    ),
+  );
+}
+
 class PplScreen extends StatefulWidget {
   /// Hanya untuk pratinjau/screenshot: data contoh berlabel jelas.
   final bool previewSample;
@@ -78,6 +127,7 @@ class _PplScreenState extends State<PplScreen> {
   bool _loading = true;
   bool _preview = false;
   String? _waiting; // pesan jujur menunggu server
+  String? _loadError; // error lain: pesan asli server
   List<Map<String, dynamic>> _participants = [];
   String _query = '';
   String _statusFilter = 'semua';
@@ -90,9 +140,44 @@ class _PplScreenState extends State<PplScreen> {
   bool get _isPrincipal =>
       _role == 'kepala_sekolah' ||
       (_user['school_role'] ?? '').toString() == 'kepala_sekolah';
-  bool get _isTeacher => _role == 'guru' || _role == 'wali_kelas';
+  bool get _isTeacher =>
+      _role == 'guru' || _role == 'wali_kelas' || _role == 'teacher';
   bool get _isMentor => _isTeacher && RoleMarkers.isPplMentor(_user);
-  bool get _connected => _waiting == null && !_preview && !_loading;
+
+  /// Siswa/orang tua/peran lain: hanya info peserta aktif,
+  /// modul pribadi PPL disembunyikan.
+  bool get _isPublicViewer =>
+      !_preview && !_isParticipant && !_isTeacher && !_isPrincipal && !_isAdmin;
+  bool get _connected =>
+      _waiting == null && _loadError == null && !_preview && !_loading;
+
+  Set<String> get _myIds => {
+        '${_user['id'] ?? ''}',
+        '${_user['user_id'] ?? ''}',
+        '${_user['teacher_id'] ?? ''}',
+        if (_user['teacher'] is Map) '${(_user['teacher'] as Map)['id'] ?? ''}',
+      }..removeWhere((e) => e.isEmpty || e == 'null');
+
+  /// Pamong peserta INI saja: mentor_teacher_id == id guru login.
+  /// Guru biasa/pamong peserta lain tidak berhak aksi apa pun.
+  bool _isMentorOf(Map<String, dynamic> p) {
+    if (_preview) return true;
+    if (!_isTeacher) return false;
+    for (final k in [
+      'mentor_teacher_id',
+      'mentor_id',
+      'supervisor_id',
+      'guru_pamong_id',
+      'pembimbing_id',
+    ]) {
+      final v = '${p[k] ?? ''}'.trim();
+      if (v.isNotEmpty && v != 'null' && _myIds.contains(v)) return true;
+    }
+    return false;
+  }
+
+  bool _canGuide(Map<String, dynamic> p) => _isMentorOf(p);
+  bool _canAssess(Map<String, dynamic> p) => _isMentorOf(p) || _isPrincipal;
 
   String get _modeTitle {
     if (_isParticipant) return 'PPL Saya';
@@ -189,21 +274,75 @@ class _PplScreenState extends State<PplScreen> {
     setState(() {
       _loading = true;
       _waiting = null;
+      _loadError = null;
       _preview = false;
     });
+    bool isWaiting(Object e) =>
+        e is ApiException &&
+        (e.statusCode == 404 || e.statusCode == 405 || e.statusCode == 200);
     try {
-      final dash = await ApiClient.instance.getPplDashboard();
       var participants = <Map<String, dynamic>>[];
-      final raw = dash['participants'];
-      if (raw is List) {
-        participants = raw
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
+      Map<String, dynamic> dash = {};
+      try {
+        dash = await ApiClient.instance.getPplDashboard();
+      } catch (e) {
+        // Dashboard gagal: coba daftar peserta langsung dulu.
+        participants = await ApiClient.instance.getPplParticipants();
+        if (participants.isEmpty) rethrow;
       }
-      if (participants.isEmpty && dash['participant'] is Map) {
-        participants = [Map<String, dynamic>.from(dash['participant'])];
+      if (participants.isEmpty) {
+        for (final k in ['participants', 'items', 'data', 'results']) {
+          if (dash[k] is List) {
+            participants = (dash[k] as List)
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+            break;
+          }
+        }
+        if (participants.isEmpty && dash['participant'] is Map) {
+          participants = [Map<String, dynamic>.from(dash['participant'])];
+        }
+        if (participants.isEmpty) {
+          // Fallback daftar peserta bila dashboard kosong.
+          try {
+            participants = await ApiClient.instance.getPplParticipants();
+          } catch (_) {
+            // Dashboard berhasil tapi kosong = jujur kosong.
+          }
+        }
       }
+      // Gabung progress dari dashboard ke tiap peserta.
+      final progressRaw = dash['progress'] ?? dash['progresses'];
+      Map<String, dynamic> progressOf(Map<String, dynamic> p) {
+        if (p['progress'] is Map) {
+          return Map<String, dynamic>.from(p['progress'] as Map);
+        }
+        if (progressRaw is List) {
+          for (final raw in progressRaw.whereType<Map>()) {
+            final m = Map<String, dynamic>.from(raw);
+            if ('${m['participant_id'] ?? m['id']}' == '${p['id']}') return m;
+          }
+        }
+        if (progressRaw is Map && participants.length == 1) {
+          return Map<String, dynamic>.from(progressRaw);
+        }
+        return const {};
+      }
+
+      participants = [
+        for (final p in participants)
+          {
+            ...progressOf(p),
+            ...p,
+            if (p['progress_percent'] == null &&
+                progressOf(p)['percent'] != null)
+              'progress_percent': progressOf(p)['percent'],
+            if (p['progress_percent'] == null &&
+                progressOf(p)['progress_percent'] != null)
+              'progress_percent': progressOf(p)['progress_percent'],
+          },
+      ];
       if (!mounted) return;
       setState(() {
         _participants = participants;
@@ -213,11 +352,15 @@ class _PplScreenState extends State<PplScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _waiting = 'Dashboard PPL di website sekolah sudah ada, tetapi '
-            'sambungan ke aplikasi (mobile API) belum dibuat di '
-            'server. Begitu Antigravity menyambungkannya '
-            '(API_REQUEST.md butir 10), halaman ini langsung '
-            'menampilkan data asli PPL dari website.';
+        if (isWaiting(e)) {
+          _waiting = 'Dashboard PPL di website sekolah sudah ada, tetapi '
+              'sambungan ke aplikasi (mobile API) belum dibuat di '
+              'server. Begitu Antigravity menyambungkannya '
+              '(API_REQUEST.md butir 10), halaman ini langsung '
+              'menampilkan data asli PPL dari website.';
+        } else {
+          _loadError = e is ApiException ? e.message : '$e';
+        }
       });
     }
   }
@@ -229,10 +372,19 @@ class _PplScreenState extends State<PplScreen> {
     });
   }
 
+  static String _statusNorm(dynamic raw) {
+    final st = (raw ?? '').toString().trim().toLowerCase();
+    if (st == 'completed' || st == 'selesai' || st == 'done') return 'selesai';
+    if (st == 'active' || st == 'aktif' || st == 'ongoing') return 'aktif';
+    return st;
+  }
+
   List<Map<String, dynamic>> get _filtered {
     final q = _query.trim().toLowerCase();
     return _participants.where((p) {
-      final status = (p['status'] ?? 'aktif').toString().toLowerCase();
+      final status = _statusNorm(p['status']);
+      // Siswa/orang tua: peserta aktif saja.
+      if (_isPublicViewer && status != 'aktif') return false;
       if (_statusFilter != 'semua' && status != _statusFilter) return false;
       if (q.isEmpty) return true;
       final hay = [
@@ -251,12 +403,7 @@ class _PplScreenState extends State<PplScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFEFFAF4),
-      appBar: AppBar(
-        title: const Text('Peserta PPL',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-      ),
+      appBar: premiumAppBar(title: 'Peserta PPL'),
       floatingActionButton: _isAdmin && _connected
           ? FloatingActionButton.extended(
               backgroundColor: AppColors.emeraldDeep,
@@ -283,6 +430,7 @@ class _PplScreenState extends State<PplScreen> {
                 const SizedBox(height: 10),
               ],
               if (_waiting != null && !_preview) _waitingBanner(),
+              if (_loadError != null && !_preview) _loadErrorBanner(),
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.only(top: 36),
@@ -291,13 +439,15 @@ class _PplScreenState extends State<PplScreen> {
                           color: AppColors.emeraldDeep)),
                 )
               else ...[
-                GenZEntrance(index: 2, child: _flowCard()),
-                const SizedBox(height: 12),
-                const GenZSectionTitle(
-                    icon: Icons.apps_rounded, title: 'Modul PPL'),
-                const SizedBox(height: 8),
-                _moduleGrid(),
-                const SizedBox(height: 14),
+                if (!_isPublicViewer) ...[
+                  GenZEntrance(index: 2, child: _flowCard()),
+                  const SizedBox(height: 12),
+                  const GenZSectionTitle(
+                      icon: Icons.apps_rounded, title: 'Modul PPL'),
+                  const SizedBox(height: 8),
+                  _moduleGrid(),
+                  const SizedBox(height: 14),
+                ],
                 GenZSectionTitle(
                     icon: Icons.groups_rounded,
                     title: _isParticipant
@@ -315,72 +465,74 @@ class _PplScreenState extends State<PplScreen> {
                       hint: 'nama, kampus, pembimbing, mapel, kelas',
                     ),
                   ),
-                  const SizedBox(height: 7),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(children: [
-                      for (final o in const [
-                        ('semua', 'Semua'),
-                        ('aktif', 'Aktif'),
-                        ('selesai', 'Selesai'),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 7),
-                          child: PressableScale(
-                            child: Material(
-                              color: Colors.transparent,
-                              borderRadius: BorderRadius.circular(99),
-                              child: InkWell(
-                                onTap: () =>
-                                    setState(() => _statusFilter = o.$1),
+                  if (!_isPublicViewer) ...[
+                    const SizedBox(height: 7),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: [
+                        for (final o in const [
+                          ('semua', 'Semua'),
+                          ('aktif', 'Aktif'),
+                          ('selesai', 'Selesai'),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 7),
+                            child: PressableScale(
+                              child: Material(
+                                color: Colors.transparent,
                                 borderRadius: BorderRadius.circular(99),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 260),
-                                  curve: Curves.easeOutCubic,
-                                  constraints:
-                                      const BoxConstraints(minHeight: 34),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    gradient: _statusFilter == o.$1
-                                        ? const LinearGradient(colors: [
-                                            AppColors.emeraldDeep,
-                                            AppColors.emeraldLight,
-                                          ])
-                                        : null,
-                                    color: _statusFilter == o.$1
-                                        ? null
-                                        : Colors.white,
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(
-                                        color: _statusFilter == o.$1
-                                            ? AppColors.goldLight
-                                            : AppColors.borderLight),
-                                    boxShadow: _statusFilter == o.$1
-                                        ? [
-                                            BoxShadow(
-                                              color: AppColors.emeraldMain
-                                                  .withValues(alpha: 0.4),
-                                              blurRadius: 10,
-                                              offset: const Offset(0, 4),
-                                            ),
-                                          ]
-                                        : null,
-                                  ),
-                                  child: Text(o.$2,
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w900,
+                                child: InkWell(
+                                  onTap: () =>
+                                      setState(() => _statusFilter = o.$1),
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 260),
+                                    curve: Curves.easeOutCubic,
+                                    constraints:
+                                        const BoxConstraints(minHeight: 34),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      gradient: _statusFilter == o.$1
+                                          ? const LinearGradient(colors: [
+                                              AppColors.emeraldDeep,
+                                              AppColors.emeraldLight,
+                                            ])
+                                          : null,
+                                      color: _statusFilter == o.$1
+                                          ? null
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
                                           color: _statusFilter == o.$1
-                                              ? Colors.white
-                                              : AppColors.textSecondary)),
+                                              ? AppColors.goldLight
+                                              : AppColors.borderLight),
+                                      boxShadow: _statusFilter == o.$1
+                                          ? [
+                                              BoxShadow(
+                                                color: AppColors.emeraldMain
+                                                    .withValues(alpha: 0.4),
+                                                blurRadius: 10,
+                                                offset: const Offset(0, 4),
+                                              ),
+                                            ]
+                                          : null,
+                                    ),
+                                    child: Text(o.$2,
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w900,
+                                            color: _statusFilter == o.$1
+                                                ? Colors.white
+                                                : AppColors.textSecondary)),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ]),
-                  ),
+                      ]),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                 ],
                 if (_filtered.isEmpty)
@@ -413,11 +565,11 @@ class _PplScreenState extends State<PplScreen> {
             ? 'MEMUAT'
             : _waiting != null
                 ? 'MENUNGGU SERVER'
-                : 'TERHUBUNG';
-    final aktif = _participants
-        .where(
-            (p) => (p['status'] ?? 'aktif').toString().toLowerCase() == 'aktif')
-        .length;
+                : _loadError != null
+                    ? 'GAGAL DIMUAT'
+                    : 'TERHUBUNG';
+    final aktif =
+        _participants.where((p) => _statusNorm(p['status']) == 'aktif').length;
     return GenZHero(
       icon: Icons.school_rounded,
       title: _modeTitle,
@@ -570,6 +722,40 @@ class _PplScreenState extends State<PplScreen> {
               onPressed: _showPreview,
             ),
           ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _loadErrorBanner() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: GenZCard(
+        accent: const Color(0xFFB91C1C),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            Icon(Icons.cloud_off_rounded, color: Color(0xFFB91C1C), size: 20),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text('Data PPL gagal dimuat',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.textPrimary)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Text(_loadError!,
+              style: const TextStyle(
+                  fontSize: 11.5,
+                  height: 1.45,
+                  color: AppColors.textSecondary)),
+          const SizedBox(height: 10),
+          PremiumPrimaryButton(
+            label: 'Coba Lagi',
+            icon: Icons.refresh_rounded,
+            onPressed: _load,
+          ),
         ]),
       ),
     );
@@ -751,18 +937,23 @@ class _PplScreenState extends State<PplScreen> {
 
   Widget _participantCard(Map<String, dynamic> p) {
     final name = _s(p, ['name', 'full_name'], 'Peserta PPL');
-    final status = _s(p, ['status'], 'aktif').toLowerCase();
-    final done = status == 'selesai' || status == 'completed';
-    final progress = p['progress_percent'] is num
-        ? (p['progress_percent'] as num).toDouble()
-        : double.tryParse('${p['progress_percent']}');
-    final initials = name
-        .replaceFirst('Contoh: ', '')
-        .split(' ')
-        .where((e) => e.isNotEmpty)
-        .take(2)
-        .map((e) => e[0].toUpperCase())
-        .join();
+    final rawStatus = _s(p, ['status'], '');
+    final status = _statusNorm(rawStatus);
+    final done = status == 'selesai';
+    // Status apa adanya: completed=selesai, aktif=Aktif,
+    // status lain tampil seperti dari server.
+    final statusLabel = rawStatus.isEmpty
+        ? '-'
+        : done
+            ? 'Selesai'
+            : status == 'aktif'
+                ? 'Aktif'
+                : rawStatus;
+    final progressRaw =
+        p['progress_percent'] ?? p['progress_percentage'] ?? p['progress'];
+    final progress = progressRaw is num
+        ? progressRaw.toDouble()
+        : double.tryParse('${progressRaw ?? ''}');
     return PressableScale(
       child: Container(
         padding: const EdgeInsets.all(1.4),
@@ -806,33 +997,10 @@ class _PplScreenState extends State<PplScreen> {
                     Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(colors: [
-                                AppColors.emeraldDeep,
-                                Color(0xFF0F766E),
-                                Color(0xFF38BDF8),
-                              ]),
-                              borderRadius: BorderRadius.circular(15),
-                              border: Border.all(color: AppColors.goldLight),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.emeraldMain
-                                      .withValues(alpha: 0.45),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(initials.isEmpty ? 'P' : initials,
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w900)),
-                          ),
+                          PersonAvatar(
+                              name: name.replaceFirst('Contoh: ', ''),
+                              photo: PersonAvatar.photoOf(p),
+                              size: 44),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -878,7 +1046,7 @@ class _PplScreenState extends State<PplScreen> {
                                 const GenZPulseDot(color: Colors.white),
                                 const SizedBox(width: 5),
                               ],
-                              Text(done ? 'Selesai' : 'Aktif',
+                              Text(statusLabel,
                                   style: TextStyle(
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w900,
@@ -901,7 +1069,7 @@ class _PplScreenState extends State<PplScreen> {
                         _s(p, ['schedule_text', 'schedule'])),
                     _infoRow(Icons.date_range_rounded, 'Masa PPL',
                         '${fmtDateId(p['start_date'])} – ${fmtDateId(p['end_date'])}'),
-                    if (progress != null) ...[
+                    if (progress != null && !_isPublicViewer) ...[
                       const SizedBox(height: 7),
                       Row(children: [
                         const Expanded(
@@ -963,10 +1131,91 @@ class _PplScreenState extends State<PplScreen> {
     );
   }
 
+  /// Peserta milik akun peserta PPL yang login.
+  Map<String, dynamic>? get _ownParticipant {
+    for (final p in _participants) {
+      final ids = {
+        '${p['id'] ?? ''}',
+        '${p['user_id'] ?? ''}',
+        '${p['participant_id'] ?? ''}',
+      };
+      if (ids.intersection(_myIds).isNotEmpty) return p;
+    }
+    return _participants.length == 1 ? _participants.first : null;
+  }
+
+  /// Kandidat peserta untuk modul grid: pamong hanya peserta
+  /// bimbingannya, kepsek/admin semua, peserta hanya dirinya.
+  List<Map<String, dynamic>> get _moduleCandidates {
+    if (_isParticipant) {
+      final own = _ownParticipant;
+      return own == null ? [] : [own];
+    }
+    if (_isTeacher && !_isPrincipal) {
+      return _participants.where(_isMentorOf).toList();
+    }
+    return _participants;
+  }
+
   void _openModule(_Module m, {Map<String, dynamic>? participant}) {
+    if (_isPublicViewer) return; // modul pribadi disembunyikan
+    // Grid tanpa peserta: pilih peserta dulu, BUKAN peserta pertama.
+    if (participant == null && !_isParticipant) {
+      final candidates = _moduleCandidates;
+      if (candidates.isEmpty) {
+        _snack(_isTeacher && !_isPrincipal
+            ? 'Anda bukan guru pamong peserta mana pun, jadi modul peserta tidak bisa dibuka.'
+            : 'Belum ada peserta PPL dari server.');
+        return;
+      }
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        builder: (ctx) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PremiumSheetHeader(
+                    icon: m.icon,
+                    title: '${m.label} — Pilih Peserta',
+                    subtitle: _isTeacher && !_isPrincipal
+                        ? 'Hanya peserta bimbingan Anda.'
+                        : 'Pilih peserta yang modulnya dibuka.',
+                  ),
+                  const SizedBox(height: 12),
+                  for (final p in candidates)
+                    ListTile(
+                      leading: PersonAvatar(
+                          name: _s(p, ['name'], 'Peserta'),
+                          photo: PersonAvatar.photoOf(p),
+                          size: 40),
+                      title: Text(_s(p, ['name'], 'Peserta PPL'),
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(
+                          '${_s(p, ['university'])} • ${_s(p, ['class_name'])}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _openModule(m, participant: p);
+                      },
+                    ),
+                ]),
+          ),
+        ),
+      );
+      return;
+    }
+    final target = participant ?? _ownParticipant;
     if (m.key == 'certificate') {
-      _certificateSheet(participant ??
-          (_participants.isNotEmpty ? _participants.first : null));
+      _certificateSheet(target);
       return;
     }
     if (!_connected) {
@@ -1012,9 +1261,11 @@ class _PplScreenState extends State<PplScreen> {
       MaterialPageRoute(
         builder: (_) => _PplModuleScreen(
           module: m,
-          participant: participant,
+          participant: target,
           isParticipant: _isParticipant,
-          canGuide: _isTeacher || _isPrincipal,
+          // Aksi pamong hanya pamong peserta itu.
+          canGuide: target != null && _canGuide(target),
+          canAssess: target != null && _canAssess(target),
         ),
       ),
     );
@@ -1238,6 +1489,14 @@ class _PplScreenState extends State<PplScreen> {
 
   Future<void> _certificateApprovalForm(Map<String, dynamic> p,
       {required bool asPrincipal}) async {
+    if (!asPrincipal && !_canGuide(p)) {
+      _snack('Hanya guru pamong peserta ini yang bisa menyetujui kelulusan.');
+      return;
+    }
+    if (asPrincipal && !_isPrincipal) {
+      _snack('Hanya kepala sekolah yang bisa mengesahkan sertifikat.');
+      return;
+    }
     final note = TextEditingController();
     final ok = await _formSheet(
       icon: Icons.workspace_premium_rounded,
@@ -1297,6 +1556,10 @@ class _PplScreenState extends State<PplScreen> {
   /// Alasan wajib; tercatat audit + notifikasi ke kepsek.
   /// Pengajuan saja tidak membuka sertifikat.
   Future<void> _bypassRequestForm(Map<String, dynamic> p) async {
+    if (!_canGuide(p) && !_preview) {
+      _snack('Hanya guru pamong peserta ini yang bisa mengajukan bypass.');
+      return;
+    }
     final reason = TextEditingController();
     final waiting = !_connected;
     final ok = await _formSheet(
@@ -1437,6 +1700,34 @@ class _PplScreenState extends State<PplScreen> {
     }
   }
 
+  /// Kepala sekolah mencabut delegasi pengesahan aktif.
+  Future<void> _revokeDelegation(Map<String, dynamic> p) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => PremiumDialog(
+        icon: Icons.block_rounded,
+        title: 'Cabut Delegasi Pengesahan?',
+        subtitle: 'Delegasi pengesahan sertifikat ${_s(p, [
+              'name'
+            ])} dicabut. Penerima delegasi tidak bisa lagi mengesahkan atas nama Anda.',
+        primaryLabel: 'Ya, Cabut',
+        primaryIcon: Icons.block_rounded,
+        danger: true,
+        onPrimary: () => Navigator.pop(ctx, true),
+        child: const SizedBox.shrink(),
+      ),
+    );
+    if (yes != true) return;
+    try {
+      await ApiClient.instance
+          .revokePplCertificateDelegation(participantId: p['id']);
+      _snack('Delegasi pengesahan dicabut.');
+      _load();
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
   /// Penerima delegasi mengesahkan atas nama kepala sekolah.
   Future<void> _delegatedApprovalForm(Map<String, dynamic> p) async {
     final note = TextEditingController();
@@ -1504,28 +1795,34 @@ class _PplScreenState extends State<PplScreen> {
                     _s(p, ['schedule_text', 'schedule'])),
                 _infoRow(Icons.date_range_rounded, 'Masa PPL',
                     '${fmtDateId(p['start_date'])} – ${fmtDateId(p['end_date'])}'),
-                const SizedBox(height: 12),
-                const Text('Lihat modul peserta ini',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.textPrimary)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 7, runSpacing: 7, children: [
-                  for (final m in _modules)
-                    ActionChip(
-                      avatar: Icon(m.icon, size: 16, color: m.color),
-                      label:
-                          Text(m.label, style: const TextStyle(fontSize: 11)),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _openModule(m, participant: p);
-                      },
-                    ),
-                ]),
-                const SizedBox(height: 14),
-                _certificateChecklist(PplCertificateGate.from(p)),
-                if (_isTeacher || _isPrincipal || _preview) ...[
+                if (!_isPublicViewer &&
+                    (_isParticipant ||
+                        _isPrincipal ||
+                        _isAdmin ||
+                        _isMentorOf(p))) ...[
+                  const SizedBox(height: 12),
+                  const Text('Lihat modul peserta ini',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.textPrimary)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 7, runSpacing: 7, children: [
+                    for (final m in _modules)
+                      ActionChip(
+                        avatar: Icon(m.icon, size: 16, color: m.color),
+                        label:
+                            Text(m.label, style: const TextStyle(fontSize: 11)),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _openModule(m, participant: p);
+                        },
+                      ),
+                  ]),
+                  const SizedBox(height: 14),
+                  _certificateChecklist(PplCertificateGate.from(p)),
+                ],
+                if ((_canGuide(p) || _preview) && !_isPublicViewer) ...[
                   const SizedBox(height: 14),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     PremiumPrimaryButton(
@@ -1556,10 +1853,10 @@ class _PplScreenState extends State<PplScreen> {
                     ],
                   ]),
                 ],
-                if (_connected && (_isTeacher || _isPrincipal)) ...[
+                if (_connected && (_isTeacher || _isPrincipal || _isAdmin)) ...[
                   const SizedBox(height: 14),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    if (_isTeacher &&
+                    if (_canGuide(p) &&
                         !PplCertificateGate.from(p).mentorApproved)
                       PremiumPrimaryButton(
                         label: 'Setujui Sertifikat / Kelulusan',
@@ -1592,6 +1889,18 @@ class _PplScreenState extends State<PplScreen> {
                         },
                       ),
                     if (_isPrincipal &&
+                        PplCertificateGate.from(p).delegationActive &&
+                        !PplCertificateGate.from(p).principalApproved)
+                      PremiumPrimaryButton(
+                        label: 'Cabut Delegasi Pengesahan',
+                        icon: Icons.block_rounded,
+                        danger: true,
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _revokeDelegation(p);
+                        },
+                      ),
+                    if (_isPrincipal &&
                         PplCertificateGate.from(p).bypassPending) ...[
                       PremiumPrimaryButton(
                         label: 'Setujui Bypass',
@@ -1611,7 +1920,7 @@ class _PplScreenState extends State<PplScreen> {
                         },
                       ),
                     ],
-                    if (_isTeacher &&
+                    if (_canGuide(p) &&
                         PplCertificateGate.from(p).mentorApproved &&
                         !PplCertificateGate.from(p).principalApproved &&
                         !PplCertificateGate.from(p).delegationActive &&
@@ -1624,8 +1933,8 @@ class _PplScreenState extends State<PplScreen> {
                           _bypassRequestForm(p);
                         },
                       ),
-                    if ((_isTeacher || _isAdmin) &&
-                        PplCertificateGate.from(p).mentorApproved &&
+                    // Penerima delegasi termasuk admin.
+                    if (PplCertificateGate.from(p).mentorApproved &&
                         !PplCertificateGate.from(p).principalApproved &&
                         _isDelegateFor(p))
                       PremiumPrimaryButton(
@@ -1636,22 +1945,24 @@ class _PplScreenState extends State<PplScreen> {
                           _delegatedApprovalForm(p);
                         },
                       ),
-                    PremiumPrimaryButton(
-                      label: 'Beri Bimbingan',
-                      icon: Icons.support_agent_rounded,
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _guidanceForm(p);
-                      },
-                    ),
-                    PremiumPrimaryButton(
-                      label: 'Beri Penilaian',
-                      icon: Icons.star_rounded,
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _assessmentForm(p);
-                      },
-                    ),
+                    if (_canGuide(p))
+                      PremiumPrimaryButton(
+                        label: 'Beri Bimbingan',
+                        icon: Icons.support_agent_rounded,
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _guidanceForm(p);
+                        },
+                      ),
+                    if (_canAssess(p))
+                      PremiumPrimaryButton(
+                        label: 'Beri Penilaian',
+                        icon: Icons.star_rounded,
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _assessmentForm(p);
+                        },
+                      ),
                   ]),
                 ],
                 if (_connected && _isAdmin) ...[
@@ -1686,6 +1997,10 @@ class _PplScreenState extends State<PplScreen> {
   /// bimbingannya. Bila server belum tersambung (pratinjau),
   /// form tetap tampil premium dan jujur menunggu server.
   Future<void> _taskForm(Map<String, dynamic> p) async {
+    if (!_canGuide(p) && !_preview) {
+      _snack('Hanya guru pamong peserta ini yang bisa memberi tugas.');
+      return;
+    }
     final title = TextEditingController();
     final desc = TextEditingController();
     final deadline = TextEditingController();
@@ -1712,12 +2027,7 @@ class _PplScreenState extends State<PplScreen> {
             decoration: premiumFieldDecoration(
                 label: 'Keterangan tugas', icon: Icons.notes_rounded)),
         const SizedBox(height: 10),
-        TextField(
-            controller: deadline,
-            decoration: premiumFieldDecoration(
-                label: 'Tenggat (YYYY-MM-DD)',
-                icon: Icons.event_rounded,
-                hint: 'contoh 2026-12-28')),
+        pplDateField(deadline, 'Tenggat tugas', Icons.event_rounded),
       ],
       primaryLabel: waiting ? 'Menunggu Server' : 'Kirim Tugas',
       validate: () =>
@@ -1737,6 +2047,10 @@ class _PplScreenState extends State<PplScreen> {
   }
 
   Future<void> _guidanceForm(Map<String, dynamic> p) async {
+    if (!_canGuide(p)) {
+      _snack('Hanya guru pamong peserta ini yang bisa memberi bimbingan.');
+      return;
+    }
     final topic = TextEditingController();
     final note = TextEditingController();
     final ok = await _formSheet(
@@ -1766,6 +2080,11 @@ class _PplScreenState extends State<PplScreen> {
   }
 
   Future<void> _assessmentForm(Map<String, dynamic> p) async {
+    if (!_canAssess(p)) {
+      _snack(
+          'Hanya guru pamong peserta ini / kepala sekolah yang bisa menilai.');
+      return;
+    }
     final score = TextEditingController();
     final note = TextEditingController();
     final ok = await _formSheet(
@@ -1799,6 +2118,16 @@ class _PplScreenState extends State<PplScreen> {
   }
 
   Future<void> _participantForm({Map<String, dynamic>? existing}) async {
+    // Daftar guru untuk dipilih namanya (bukan ketik ID angka).
+    var teachers = <Map<String, dynamic>>[];
+    try {
+      teachers = (await ApiClient.instance.getAdminList('/admin/teachers'))
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((e) => e['id'] != null)
+          .toList();
+    } catch (_) {}
+    if (!mounted) return;
     final name = TextEditingController(text: existing?['name']?.toString());
     final university =
         TextEditingController(text: existing?['university']?.toString());
@@ -1818,7 +2147,7 @@ class _PplScreenState extends State<PplScreen> {
     final ok = await _formSheet(
       icon: Icons.person_add_alt_1_rounded,
       title: existing == null ? 'Tambah Peserta PPL' : 'Edit Peserta PPL',
-      subtitle: 'Tunjuk guru pembimbing lewat ID guru dari data guru.',
+      subtitle: 'Pilih guru pembimbing dari daftar nama guru.',
       fields: [
         TextField(
             controller: name,
@@ -1836,13 +2165,38 @@ class _PplScreenState extends State<PplScreen> {
             decoration: premiumFieldDecoration(
                 label: 'Jurusan / prodi', icon: Icons.school_rounded)),
         const SizedBox(height: 10),
-        TextField(
-            controller: mentorId,
-            keyboardType: TextInputType.number,
-            decoration: premiumFieldDecoration(
-                label: 'ID guru pembimbing *',
-                icon: Icons.support_agent_rounded,
-                hint: 'lihat ID di menu Data Guru')),
+        if (teachers.isNotEmpty)
+          StatefulBuilder(
+            builder: (ctx, setLocal) => DropdownButtonFormField<String>(
+              value: teachers
+                      .any((e) => e['id'].toString() == mentorId.text.trim())
+                  ? mentorId.text.trim()
+                  : null,
+              isExpanded: true,
+              decoration: premiumFieldDecoration(
+                  label: 'Guru pembimbing / pamong *',
+                  icon: Icons.support_agent_rounded),
+              items: [
+                for (final g in teachers)
+                  DropdownMenuItem(
+                    value: g['id'].toString(),
+                    child: Text(
+                        _s(g, ['name', 'nama', 'nama_guru'], 'Guru ${g['id']}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) => setLocal(() => mentorId.text = v ?? ''),
+            ),
+          )
+        else
+          TextField(
+              controller: mentorId,
+              keyboardType: TextInputType.number,
+              decoration: premiumFieldDecoration(
+                  label: 'ID guru pembimbing *',
+                  icon: Icons.support_agent_rounded,
+                  hint: 'daftar guru belum termuat, isi ID dari Data Guru')),
         const SizedBox(height: 10),
         TextField(
             controller: subject,
@@ -1861,19 +2215,12 @@ class _PplScreenState extends State<PplScreen> {
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
-            child: TextField(
-                controller: start,
-                decoration: premiumFieldDecoration(
-                    label: 'Mulai (YYYY-MM-DD)',
-                    icon: Icons.date_range_rounded)),
+            child: pplDateField(start, 'Mulai PPL', Icons.date_range_rounded),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: TextField(
-                controller: end,
-                decoration: premiumFieldDecoration(
-                    label: 'Selesai (YYYY-MM-DD)',
-                    icon: Icons.event_available_rounded)),
+            child:
+                pplDateField(end, 'Selesai PPL', Icons.event_available_rounded),
           ),
         ]),
         const SizedBox(height: 10),
@@ -1896,22 +2243,41 @@ class _PplScreenState extends State<PplScreen> {
         if (name.text.trim().isEmpty) return 'Nama wajib diisi.';
         if (university.text.trim().isEmpty) return 'Kampus wajib diisi.';
         if (int.tryParse(mentorId.text.trim()) == null) {
-          return 'ID guru pembimbing wajib angka.';
+          return 'Guru pembimbing wajib dipilih.';
         }
         return null;
       },
-      submit: () => ApiClient.instance.saveAdminPplParticipant({
-        'name': name.text.trim(),
-        'university': university.text.trim(),
-        'major': major.text.trim(),
-        'mentor_teacher_id': int.parse(mentorId.text.trim()),
-        'subject_name': subject.text.trim(),
-        'class_name': className.text.trim(),
-        'schedule_text': schedule.text.trim(),
-        'start_date': start.text.trim(),
-        'end_date': end.text.trim(),
-        'status': status,
-      }, id: existing?['id']),
+      submit: () async {
+        final newMentorId = int.parse(mentorId.text.trim());
+        final saved = await ApiClient.instance.saveAdminPplParticipant({
+          'name': name.text.trim(),
+          'university': university.text.trim(),
+          'major': major.text.trim(),
+          'mentor_teacher_id': newMentorId,
+          'subject_name': subject.text.trim(),
+          'class_name': className.text.trim(),
+          'schedule_text': schedule.text.trim(),
+          'start_date': start.text.trim(),
+          'end_date': end.text.trim(),
+          'status': status,
+        }, id: existing?['id']);
+        // Penunjukan pamong disambungkan sungguhan sesudah simpan
+        // bila peserta baru / pamong berubah (notifikasi penunjukan
+        // + menu Guru Pamong otomatis dari server).
+        final participantId =
+            saved['id'] ?? saved['participant_id'] ?? existing?['id'];
+        final mentorChanged = existing == null ||
+            '${existing['mentor_teacher_id'] ?? ''}' != '$newMentorId';
+        if (mentorChanged && participantId != null) {
+          try {
+            await ApiClient.instance
+                .assignPplMentor(participantId, mentorTeacherId: newMentorId);
+          } catch (e) {
+            throw 'Peserta tersimpan, tetapi penunjukan guru pamong '
+                'gagal: $e. Simpan ulang untuk mencoba lagi.';
+          }
+        }
+      },
     );
     if (ok) {
       _snack('Peserta PPL tersimpan.');
@@ -2037,11 +2403,13 @@ class _PplModuleScreen extends StatefulWidget {
   final Map<String, dynamic>? participant;
   final bool isParticipant;
   final bool canGuide;
+  final bool canAssess;
   const _PplModuleScreen({
     required this.module,
     required this.participant,
     required this.isParticipant,
     required this.canGuide,
+    this.canAssess = false,
   });
 
   @override
@@ -2053,6 +2421,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
   String? _error;
   List<Map<String, dynamic>> _items = [];
   String _query = '';
+  bool _checkingIn = false;
 
   @override
   void initState() {
@@ -2092,7 +2461,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
       'status',
       'date'
     ]) {
-      final v = (it[k] ?? '').toString().trim();
+      final v = stripHtmlInline(it[k]);
       if (v.isNotEmpty) return v;
     }
     return widget.module.label;
@@ -2111,7 +2480,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
       'score',
       'status'
     ]) {
-      final v = (it[k] ?? '').toString().trim();
+      final v = stripHtmlInline(it[k]);
       if (v.isNotEmpty) parts.add(k == 'score' ? 'Skor $v' : v);
     }
     return parts.join(' • ');
@@ -2127,15 +2496,10 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 '${_title(it)} ${_subtitle(it)}'.toLowerCase().contains(q))
             .toList();
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-            widget.participant == null
-                ? widget.module.label
-                : '${widget.module.label} — ${widget.participant!['name'] ?? ''}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-      ),
+      appBar: premiumAppBar(
+          title: widget.participant == null
+              ? widget.module.label
+              : '${widget.module.label} — ${widget.participant!['name'] ?? ''}'),
       floatingActionButton: _fab(),
       body: ResponsiveContent(
         child: RefreshIndicator(
@@ -2371,18 +2735,31 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
         return FloatingActionButton.extended(
           backgroundColor: AppColors.emeraldDeep,
           foregroundColor: Colors.white,
-          onPressed: () async {
-            try {
-              await ApiClient.instance.pplCheckIn();
-              _snack('Absensi tercatat.');
-              _load();
-            } catch (e) {
-              _snack(e.toString());
-            }
-          },
-          icon: const Icon(Icons.fact_check_rounded, size: 19),
-          label: const Text('Check-in Absensi',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+          // Kunci ketuk ganda check-in.
+          onPressed: _checkingIn
+              ? null
+              : () async {
+                  setState(() => _checkingIn = true);
+                  try {
+                    await ApiClient.instance.pplCheckIn();
+                    _snack('Absensi tercatat.');
+                    _load();
+                  } catch (e) {
+                    _snack(e.toString());
+                  } finally {
+                    if (mounted) setState(() => _checkingIn = false);
+                  }
+                },
+          icon: _checkingIn
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2.4, color: Colors.white))
+              : const Icon(Icons.fact_check_rounded, size: 19),
+          label: Text(_checkingIn ? 'Memproses…' : 'Check-in Absensi',
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
         );
       case 'journals':
         return FloatingActionButton.extended(
@@ -2408,13 +2785,116 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
     }
   }
 
+  static const _fieldLabels = {
+    'id': 'ID',
+    'title': 'Judul',
+    'name': 'Nama',
+    'week_label': 'Minggu',
+    'date': 'Tanggal',
+    'day': 'Hari',
+    'start_time': 'Jam mulai',
+    'end_time': 'Jam selesai',
+    'subject_name': 'Mata pelajaran',
+    'class_name': 'Kelas',
+    'teacher_name': 'Guru',
+    'mentor_teacher_name': 'Guru pamong',
+    'activities': 'Kegiatan',
+    'reflection': 'Refleksi',
+    'obstacles': 'Kendala',
+    'description': 'Keterangan',
+    'note': 'Catatan',
+    'topic': 'Topik',
+    'type': 'Jenis',
+    'status': 'Status',
+    'score': 'Nilai',
+    'final_score': 'Nilai akhir',
+    'deadline': 'Tenggat',
+    'submitted_at': 'Dikumpulkan',
+    'graded_at': 'Dinilai',
+    'created_at': 'Dibuat',
+    'updated_at': 'Diperbarui',
+    'file_name': 'Nama berkas',
+    'certificate_number': 'Nomor sertifikat',
+    'verification_code': 'Kode validasi',
+    'certificate_status': 'Status sertifikat',
+    'mentor_approved_at': 'Disetujui pamong',
+    'principal_approved_at': 'Disahkan kepsek',
+  };
+
+  String _fieldLabel(String key) =>
+      _fieldLabels[key] ??
+      key
+          .replaceAll('_', ' ')
+          .replaceFirstMapped(RegExp(r'^.'), (m) => m.group(0)!.toUpperCase());
+
+  String _fieldValue(String key, dynamic v) {
+    if (v is List) {
+      return v.map((e) => _fieldValue(key, e)).join(', ');
+    }
+    if (v is Map) {
+      return v.entries
+          .map((e) =>
+              '${_fieldLabel('${e.key}')}: ${_fieldValue('${e.key}', e.value)}')
+          .join('\n');
+    }
+    if (v is bool) return v ? 'Ya' : 'Tidak';
+    final text = stripHtml(v);
+    if (key.contains('date') || key.endsWith('_at')) {
+      final formatted = fmtDateId(text);
+      return formatted == '-' ? text : formatted;
+    }
+    if (key == 'status' || key == 'certificate_status') {
+      return switch (text.toLowerCase()) {
+        'completed' || 'selesai' => 'Selesai',
+        'active' || 'aktif' => 'Aktif',
+        'pending' => 'Menunggu',
+        'submitted' => 'Sudah dikumpulkan',
+        'graded' => 'Sudah dinilai',
+        'locked' => 'Terkunci',
+        _ => text,
+      };
+    }
+    return text;
+  }
+
   void _openItem(Map<String, dynamic> it) {
     final certLocked = widget.module.key == 'certificate' &&
         !PplCertificateGate.from(widget.participant, it).unlocked;
-    final url = certLocked
-        ? ''
-        : ApiClient.resolveMediaUrl(
-            (it['file_url'] ?? it['certificate_url'] ?? '').toString());
+    // Rantai URL berkas semua bentuk server; sertifikat terkunci
+    // tidak membuka berkas/kode/tanda tangan apa pun.
+    var fileUrl = '';
+    for (final k in [
+      'file_url',
+      'submission_file_url',
+      'document_url',
+      'attachment_url',
+      'certificate_url',
+    ]) {
+      final v = (it[k] ?? '').toString().trim();
+      if (v.isNotEmpty && v != 'null') {
+        fileUrl = v;
+        break;
+      }
+    }
+    final url = certLocked ? '' : ApiClient.resolveMediaUrl(fileUrl);
+    const hiddenWhenLocked = {
+      'certificate_url',
+      'verification_code',
+      'verification_url',
+      'qr_payload',
+      'signature_url',
+      'principal_signature_url',
+      'certificate_number',
+    };
+    final taskStatus = (it['status'] ?? '').toString().toLowerCase();
+    final taskSubmitted =
+        const {'submitted', 'terkumpul', 'dikumpulkan'}.contains(taskStatus) ||
+            (it['submitted_at'] ?? '').toString().isNotEmpty ||
+            (it['submission_file_url'] ?? '').toString().isNotEmpty;
+    final taskGraded = const {'graded', 'dinilai', 'completed', 'selesai'}
+            .contains(taskStatus) ||
+        it['score'] != null ||
+        it['graded_at'] != null;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -2430,11 +2910,23 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
               children: [
                 PremiumSheetHeader(icon: widget.module.icon, title: _title(it)),
                 const SizedBox(height: 12),
+                if (certLocked)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: Text(
+                        'Sertifikat masih terkunci: nomor, kode validasi, QR, dan tanda tangan belum ditampilkan sampai pamong menyetujui + kepsek mengesahkan.',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.45,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.goldDark)),
+                  ),
                 for (final e in it.entries)
                   if (e.value != null &&
                       e.value.toString().trim().isNotEmpty &&
                       !e.key.contains('token') &&
-                      !e.key.contains('password'))
+                      !e.key.contains('password') &&
+                      !(certLocked && hiddenWhenLocked.contains(e.key)))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 7),
                       child: Row(
@@ -2442,7 +2934,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                           children: [
                             Expanded(
                               flex: 2,
-                              child: Text(e.key,
+                              child: Text(_fieldLabel(e.key),
                                   style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
@@ -2451,7 +2943,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               flex: 3,
-                              child: Text(e.value.toString(),
+                              child: Text(_fieldValue(e.key, e.value),
                                   style: const TextStyle(
                                       fontSize: 11.5,
                                       color: AppColors.textPrimary,
@@ -2459,7 +2951,12 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                             ),
                           ]),
                     ),
-                if (widget.module.key == 'tasks' && widget.isParticipant) ...[
+                // Tombol tugas sesuai status: kumpul hanya sebelum
+                // terkumpul, nilai hanya sesudah terkumpul & belum dinilai.
+                if (widget.module.key == 'tasks' &&
+                    widget.isParticipant &&
+                    !taskSubmitted &&
+                    !taskGraded) ...[
                   const SizedBox(height: 10),
                   PremiumPrimaryButton(
                     label: 'Kumpulkan Tugas',
@@ -2471,8 +2968,23 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                   ),
                 ],
                 if (widget.module.key == 'tasks' &&
+                    widget.isParticipant &&
+                    taskSubmitted &&
+                    !taskGraded)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text(
+                        'Tugas sudah dikumpulkan, menunggu nilai guru pamong.',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.emeraldDeep)),
+                  ),
+                if (widget.module.key == 'tasks' &&
                     widget.canGuide &&
-                    widget.participant != null) ...[
+                    widget.participant != null &&
+                    taskSubmitted &&
+                    !taskGraded) ...[
                   const SizedBox(height: 10),
                   PremiumPrimaryButton(
                     label: 'Nilai Pengumpulan',
@@ -2483,6 +2995,15 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                     },
                   ),
                 ],
+                if (widget.module.key == 'tasks' && taskGraded)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text('Tugas sudah dinilai.',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.emeraldDeep)),
+                  ),
                 if (url.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   PremiumPrimaryButton(
@@ -2519,10 +3040,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
             decoration: premiumFieldDecoration(
                 label: 'Keterangan tugas', icon: Icons.notes_rounded)),
         const SizedBox(height: 10),
-        TextField(
-            controller: deadline,
-            decoration: premiumFieldDecoration(
-                label: 'Tenggat (YYYY-MM-DD)', icon: Icons.event_rounded)),
+        pplDateField(deadline, 'Tenggat tugas', Icons.event_rounded),
       ],
       primaryLabel: 'Kirim Tugas',
       validate: () =>
@@ -2558,7 +3076,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
             const SizedBox(height: 10),
             Row(children: [
               Expanded(
-                child: Text(fileName ?? 'Belum ada foto lampiran',
+                child: Text(fileName ?? 'Berkas wajib dipilih *',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -2573,14 +3091,15 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                   setLocal(() => fileName = picked.name);
                 },
                 icon: const Icon(Icons.photo_library_rounded, size: 18),
-                label: const Text('Pilih Foto'),
+                label: const Text('Pilih Berkas'),
               ),
             ]),
           ]),
         ),
       ],
       primaryLabel: 'Kumpulkan',
-      validate: () => null,
+      validate: () =>
+          bytes == null ? 'Berkas pengumpulan wajib dipilih.' : null,
       submit: () => ApiClient.instance.submitPplTask(task['id'],
           note: note.text.trim(), fileBytes: bytes, fileName: fileName),
     );
@@ -2724,7 +3243,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
             const SizedBox(height: 10),
             Row(children: [
               Expanded(
-                child: Text(fileName ?? 'Belum ada foto lampiran',
+                child: Text(fileName ?? 'Berkas wajib dipilih *',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -2739,14 +3258,18 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                   setLocal(() => fileName = picked.name);
                 },
                 icon: const Icon(Icons.photo_library_rounded, size: 18),
-                label: const Text('Pilih Foto'),
+                label: const Text('Pilih Berkas'),
               ),
             ]),
           ]),
         ),
       ],
       primaryLabel: 'Unggah',
-      validate: () => title.text.trim().isEmpty ? 'Judul wajib diisi.' : null,
+      validate: () => title.text.trim().isEmpty
+          ? 'Judul wajib diisi.'
+          : bytes == null
+              ? 'Berkas wajib dipilih sebelum unggah.'
+              : null,
       submit: () => ApiClient.instance.uploadPplDocument(
         type: type,
         title: title.text.trim(),

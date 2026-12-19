@@ -36,8 +36,24 @@ String _s(Map<String, dynamic> x, List<String> keys) {
 
 bool _missing(Map<String, dynamic> x, List<String> keys) => _s(x, keys).isEmpty;
 
-String _name(Map<String, dynamic> x) =>
-    _s(x, ['name', 'student_name', 'teacher_name', 'full_name', 'username']);
+String _name(Map<String, dynamic> x) {
+  final v = _s(x, ['name', 'student_name', 'teacher_name', 'full_name']);
+  if (v.isNotEmpty) return v;
+  final nested = x['student'] ?? x['user'] ?? x['teacher'];
+  if (nested is Map) {
+    final n = _s(_m(nested), ['name', 'student_name', 'teacher_name']);
+    if (n.isNotEmpty) return n;
+  }
+  return _s(x, ['username']);
+}
+
+String _parentPhone(Map<String, dynamic> x) {
+  final v = _s(x, ['parent_phone', 'guardian_phone', 'phone_parent']);
+  if (v.isNotEmpty) return v;
+  final p = x['parent'] ?? x['guardian'];
+  if (p is Map) return _s(_m(p), ['phone', 'phone_number', 'wa']);
+  return '';
+}
 
 String _classOf(Map<String, dynamic> x) {
   final c = x['class'] ?? x['school_class'] ?? x['kelas'];
@@ -68,12 +84,7 @@ Widget _card(Widget child) => Container(
       child: child,
     );
 
-AppBar _bar(String title) => AppBar(
-      title: Text(title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-    );
+PreferredSizeWidget _bar(String title) => premiumAppBar(title: title);
 
 InputDecoration _dec(String label,
         {String? hint, IconData icon = Icons.edit_note_rounded}) =>
@@ -176,15 +187,14 @@ class _IncompleteState extends _Load<AdminDataIncompleteScreen> {
       (
         'Siswa tanpa HP orang tua/wali',
         Icons.phone_disabled_rounded,
-        students
-            .where((x) =>
-                _missing(x, ['parent_phone', 'guardian_phone', 'phone_parent']))
-            .toList()
+        students.where((x) => _parentPhone(x).isEmpty).toList()
       ),
       (
         'Siswa tanpa foto',
         Icons.image_not_supported_rounded,
-        students.where((x) => _missing(x, ['photo_url', 'photo'])).toList()
+        students
+            .where((x) => PersonAvatar.photoOf(x).trim().isEmpty)
+            .toList()
       ),
       (
         'Siswa tanpa NIS',
@@ -231,9 +241,11 @@ class _IncompleteState extends _Load<AdminDataIncompleteScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                     child: Text(
-                        total == 0
-                            ? 'Semua data utama sudah lengkap.'
-                            : '$total data belum lengkap dari ${students.length} siswa + ${teachers.length} guru. Ketuk kelompok untuk melihat namanya.',
+                        students.isEmpty && teachers.isEmpty
+                            ? 'Data siswa & guru belum ada dari server, kelengkapan belum bisa dipastikan.'
+                            : total == 0
+                                ? 'Semua data utama sudah lengkap.'
+                                : '$total data belum lengkap dari ${students.length} siswa + ${teachers.length} guru. Ketuk kelompok untuk melihat namanya.',
                         style: const TextStyle(
                             fontSize: 11.8, fontWeight: FontWeight.w800))),
               ])),
@@ -386,7 +398,7 @@ class _ReportState extends _Load<AdminReportScreen> {
               _s(x, ['nis']),
               _classOf(x),
               _s(x, ['parent_name', 'father_name', 'guardian_name']),
-              _s(x, ['parent_phone', 'guardian_phone'])
+              _parentPhone(x)
             ]
         ]);
     }
@@ -435,11 +447,17 @@ class _ReportState extends _Load<AdminReportScreen> {
               onPressed: count == 0
                   ? null
                   : () async {
-                      final bytes = utf8.encode('﻿${_csv()}');
-                      await Share.shareXFiles([
-                        XFile.fromData(Uint8List.fromList(bytes),
-                            name: 'laporan-$type.csv', mimeType: 'text/csv')
-                      ], text: 'Laporan $type Syafiiyah Mobile');
+                      try {
+                        final bytes = utf8.encode('﻿${_csv()}');
+                        await Share.shareXFiles([
+                          XFile.fromData(Uint8List.fromList(bytes),
+                              name: 'laporan-$type.csv', mimeType: 'text/csv')
+                        ], text: 'Laporan $type Syafiiyah Mobile');
+                      } catch (e) {
+                        if (context.mounted) {
+                          _snack(context, 'Gagal membagikan CSV: $e');
+                        }
+                      }
                     },
               icon: const Icon(Icons.download_rounded),
               label: const Text('Unduh / Bagikan CSV',
@@ -450,8 +468,14 @@ class _ReportState extends _Load<AdminReportScreen> {
               onPressed: count == 0
                   ? null
                   : () async {
-                      await Clipboard.setData(ClipboardData(text: _csv()));
-                      if (context.mounted) _snack(context, 'CSV disalin.');
+                      try {
+                        await Clipboard.setData(ClipboardData(text: _csv()));
+                        if (context.mounted) _snack(context, 'CSV disalin.');
+                      } catch (e) {
+                        if (context.mounted) {
+                          _snack(context, 'Gagal menyalin CSV: $e');
+                        }
+                      }
                     },
               icon: const Icon(Icons.copy_rounded),
               label: const Text('Salin Isi CSV'),
@@ -774,12 +798,20 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
             OutlinedButton.icon(
               onPressed: list.isEmpty || _exporting
                   ? null
-                  : () => Share.share(
+                  : () async {
+                      try {
+                        await Share.share(
                       'Kartu Pelajar ${_s(cls ?? {}, ['name', 'class_name'])}\n'
                       '${list.map((x) => '${_name(x)} • NIS ${_s(x, [
                                 'nis'
                               ])}').join('\n')}',
-                      subject: 'Kartu Pelajar Massal'),
+                            subject: 'Kartu Pelajar Massal');
+                      } catch (e) {
+                        if (context.mounted) {
+                          _snack(context, 'Gagal membagikan daftar: $e');
+                        }
+                      }
+                    },
               icon: const Icon(Icons.share_rounded),
               label: const Text('Bagikan Daftar Cetak',
                   maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -893,20 +925,22 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
         ]);
         students = r[0].map(_m).toList();
         classes = r[1].map(_m).toList();
-        if (classes.length >= 2) {
-          from = classes.first;
-          to = classes[1];
-        } else if (classes.isNotEmpty) {
-          from = classes.first;
+        // Pilihan awal KOSONG: admin wajib memilih sendiri agar
+        // tidak salah kelas karena bawaan.
+        from = null;
+        to = null;
+        if (_year.text.trim().isEmpty) {
+          final now = DateTime.now();
+          _year.text = '${now.year}/${now.year + 1}';
         }
-        final now = DateTime.now();
-        _year.text = '${now.year}/${now.year + 1}';
       });
 
   @override
   Widget build(BuildContext context) {
-    final count =
-        from == null ? 0 : students.where((x) => _inClass(x, from!)).length;
+    final affected = from == null
+        ? <Map<String, dynamic>>[]
+        : students.where((x) => _inClass(x, from!)).toList();
+    final count = affected.length;
     Widget drop(String label, Map<String, dynamic>? value,
             ValueChanged<Map<String, dynamic>?> onChanged) =>
         DropdownButtonFormField<Map<String, dynamic>>(
@@ -934,24 +968,41 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
                 'Proses akhir dijalankan server sekolah.',
                 style: TextStyle(fontSize: 11.5, height: 1.35))),
             const SizedBox(height: 12),
-            drop('Dari Kelas', from, (v) => setState(() => from = v)),
+            drop('Dari Kelas (wajib pilih)', from,
+                (v) => setState(() => from = v)),
             const SizedBox(height: 10),
-            drop('Naik Ke Kelas', to, (v) => setState(() => to = v)),
+            drop('Naik Ke Kelas (wajib pilih)', to,
+                (v) => setState(() => to = v)),
             const SizedBox(height: 10),
             TextFormField(
               controller: _year,
               decoration: _dec('Tahun Ajaran Baru', hint: '2027/2028'),
             ),
             const SizedBox(height: 12),
-            _card(Row(children: [
-              const Icon(Icons.groups_rounded,
-                  color: AppColors.emeraldMain, size: 26),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: Text('$count siswa akan dinaikkan.',
+            _card(Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    const Icon(Icons.groups_rounded,
+                        color: AppColors.emeraldMain, size: 26),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: Text(
+                            from == null
+                                ? 'Pilih kelas asal dulu untuk melihat siswa yang terdampak.'
+                                : '$count siswa akan dinaikkan.',
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w900))),
+                  ]),
+                  if (affected.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      affected.map(_name).where((n) => n.isNotEmpty).join(', '),
                       style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w900))),
-            ])),
+                          fontSize: 11, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ])),
             const SizedBox(height: 14),
             ElevatedButton.icon(
               onPressed: _sending || from == null || to == null || count == 0
@@ -976,6 +1027,7 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
                                 'name',
                                 'class_name'
                               ])}, tahun ajaran ${_year.text.trim()}. '
+                              'Siswa terdampak: ${affected.map(_name).where((n) => n.isNotEmpty).join(', ')}. '
                               'Tindakan ini mengubah data kelas siswa di server.',
                           ok: 'Ya, Naikkan');
                       if (!ok || !context.mounted) return;
@@ -1037,12 +1089,62 @@ class _ImportState extends State<AdminImportScreen> {
     super.dispose();
   }
 
+  /// Parser CSV sederhana yang menghormati sel berkuotasi
+  /// ("nama; dengan titik koma", kutip dobel "" = satu kutip).
+  List<List<String>> _parseCsv(String text, String sep) {
+    final out = <List<String>>[];
+    var row = <String>[];
+    final cell = StringBuffer();
+    var quoted = false;
+    for (var i = 0; i < text.length; i++) {
+      final ch = text[i];
+      if (quoted) {
+        if (ch == '"') {
+          if (i + 1 < text.length && text[i + 1] == '"') {
+            cell.write('"');
+            i++;
+          } else {
+            quoted = false;
+          }
+        } else {
+          cell.write(ch);
+        }
+      } else if (ch == '"' && cell.toString().trim().isEmpty) {
+        quoted = true;
+        cell.clear();
+      } else if (ch == sep) {
+        row.add(cell.toString().trim());
+        cell.clear();
+      } else if (ch == '\n' || ch == '\r') {
+        if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+        row.add(cell.toString().trim());
+        cell.clear();
+        if (row.any((c) => c.isNotEmpty)) out.add(row);
+        row = <String>[];
+      } else {
+        cell.write(ch);
+      }
+    }
+    row.add(cell.toString().trim());
+    if (row.any((c) => c.isNotEmpty)) out.add(row);
+    return out;
+  }
+
+  void _resetParsed() {
+    if (rows.isEmpty && errors.isEmpty) return;
+    setState(() {
+      rows = [];
+      errors = [];
+    });
+  }
+
   void _parse() {
-    final lines = _text.text
-        .split('\n')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
+    // Buang BOM (sering ikut dari Excel) agar kolom pertama terbaca.
+    final text = _text.text.replaceAll('\uFEFF', '');
+    final firstLine = text.split('\n').firstWhere((e) => e.trim().isNotEmpty,
+        orElse: () => '');
+    final sep = firstLine.contains(';') ? ';' : ',';
+    final lines = _parseCsv(text, sep);
     rows = [];
     errors = [];
     if (lines.length < 2) {
@@ -1050,12 +1152,10 @@ class _ImportState extends State<AdminImportScreen> {
       setState(() {});
       return;
     }
-    final sep = lines.first.contains(';') ? ';' : ',';
-    final head =
-        lines.first.split(sep).map((e) => e.trim().toLowerCase()).toList();
+    final head = lines.first.map((e) => e.trim().toLowerCase()).toList();
     final seen = <String>{};
     for (var i = 1; i < lines.length; i++) {
-      final cells = lines[i].split(sep).map((e) => e.trim()).toList();
+      final cells = lines[i];
       final row = <String, String>{
         for (var j = 0; j < head.length && j < cells.length; j++)
           head[j]: cells[j]
@@ -1096,17 +1196,30 @@ class _ImportState extends State<AdminImportScreen> {
               ChoiceChip(
                   label: const Text('Siswa'),
                   selected: role == 'siswa',
-                  onSelected: (_) => setState(() => role = 'siswa')),
+                  onSelected: (_) {
+                    setState(() => role = 'siswa');
+                    _resetParsed();
+                  }),
               ChoiceChip(
                   label: const Text('Guru'),
                   selected: role == 'guru',
-                  onSelected: (_) => setState(() => role = 'guru')),
+                  onSelected: (_) {
+                    setState(() => role = 'guru');
+                    _resetParsed();
+                  }),
               OutlinedButton.icon(
                 onPressed: () async {
-                  await Clipboard.setData(ClipboardData(
-                      text: role == 'siswa' ? templateSiswa : templateGuru));
-                  if (context.mounted)
-                    _snack(context, 'Contoh format disalin.');
+                  try {
+                    await Clipboard.setData(ClipboardData(
+                        text: role == 'siswa' ? templateSiswa : templateGuru));
+                    if (context.mounted) {
+                      _snack(context, 'Contoh format disalin.');
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      _snack(context, 'Gagal menyalin contoh: $e');
+                    }
+                  }
                 },
                 icon: const Icon(Icons.copy_rounded, size: 16),
                 label: const Text('Salin Contoh Format'),
@@ -1116,6 +1229,7 @@ class _ImportState extends State<AdminImportScreen> {
             TextField(
               controller: _text,
               maxLines: 8,
+              onChanged: (_) => _resetParsed(),
               decoration: _dec('Tempel data CSV di sini',
                   hint: role == 'siswa' ? templateSiswa : templateGuru),
             ),

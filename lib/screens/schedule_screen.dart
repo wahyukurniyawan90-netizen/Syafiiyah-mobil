@@ -85,23 +85,48 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       } else if (rawWeek is Map && rawWeek['days'] is List) {
         for (final day in rawWeek['days'] as List) {
           if (day is Map && day['items'] is List) {
+            final dayId = day['day_id'] ?? day['id'] ?? day['id_hari'] ?? day['day'];
             for (final item in day['items'] as List) {
               if (item is Map) {
                 items.add({
                   ...Map<String, dynamic>.from(item),
-                  'day_id': day['day_id']
+                  'day_id': item['day_id'] ?? item['id_hari'] ?? dayId
                 });
               }
             }
           }
         }
       } else if (rawWeek is Map) {
-        rawWeek.forEach((_, v) {
-          if (v is List) items.addAll(v);
+        rawWeek.forEach((k, v) {
+          if (v is List) {
+            for (final item in v) {
+              if (item is Map) {
+                items.add({
+                  ...Map<String, dynamic>.from(item),
+                  'day_id': item['day_id'] ??
+                      item['id_hari'] ??
+                      item['day'] ??
+                      int.tryParse(k.toString()),
+                });
+              }
+            }
+          }
         });
       }
       if (items.isEmpty && data['items'] is List) {
-        items.addAll(data['items'] as List);
+        // items = jadwal hari ini dari server; beri day_id hari ini
+        // agar tidak terbuang filter hari.
+        for (final item in data['items'] as List) {
+          if (item is Map) {
+            items.add({
+              ...Map<String, dynamic>.from(item),
+              'day_id': item['day_id'] ??
+                  item['id_hari'] ??
+                  item['day'] ??
+                  DateTime.now().weekday,
+            });
+          }
+        }
       }
       setState(() {
         _weekItems = items;
@@ -143,7 +168,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .where((raw) =>
-            int.tryParse((raw['id_hari'] ?? raw['day_id'] ?? '').toString()) ==
+            int.tryParse((raw['id_hari'] ?? raw['day_id'] ?? raw['day'] ?? '').toString()) ==
             _selectedDayId)
         .toList();
     List<Map<String, dynamic>> result = dayItems;

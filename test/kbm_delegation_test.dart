@@ -46,7 +46,7 @@ void main() {
     expect(kbmStatusLabel('approved'), 'Disetujui');
     expect(kbmStatusLabel('rejected'), 'Ditolak');
     expect(kbmStatusLabel('completed'), 'Selesai');
-    expect(kbmStatusLabel(null), 'Menunggu');
+    expect(kbmStatusLabel(null), '-');
   });
 
   for (final width in [320.0, 360.0, 412.0]) {

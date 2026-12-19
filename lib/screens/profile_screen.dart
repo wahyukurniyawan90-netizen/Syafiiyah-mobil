@@ -9,6 +9,7 @@ import '../core/app_theme.dart';
 import '../core/biometric_service.dart';
 import '../core/fcm_service.dart';
 import '../core/reminder_service.dart';
+import '../core/role_markers.dart';
 import '../core/theme_controller.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
@@ -218,11 +219,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _pickAndUploadPhoto(ImageSource source) async {
     final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: source,
-      maxWidth: 1200,
-      imageQuality: 85,
-    );
+    XFile? picked;
+    try {
+      picked = await picker.pickImage(
+        source: source,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+    } catch (_) {
+      _snack(source == ImageSource.camera
+          ? 'Kamera tidak bisa dibuka. Periksa izin kamera aplikasi.'
+          : 'Galeri tidak bisa dibuka. Periksa izin foto aplikasi.');
+      return;
+    }
     if (picked == null || !mounted) return;
     setState(() => _uploadingPhoto = true);
     try {
@@ -368,6 +377,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Future<void> _confirmLogout() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => PremiumDialog(
+        icon: Icons.logout_rounded,
+        title: 'Keluar Akun?',
+        subtitle: 'Sesi di HP ini akan ditutup.',
+        cancelLabel: 'Batal',
+        primaryLabel: 'Keluar',
+        primaryIcon: Icons.logout_rounded,
+        danger: true,
+        onPrimary: () => Navigator.pop(ctx, true),
+        child: const Text(
+          'Kamu harus masuk lagi dengan username dan kata sandi. '
+          'Data sekolah di server tidak terhapus.',
+          style: TextStyle(fontSize: 12.5, height: 1.45),
+        ),
+      ),
+    );
+    if (ok == true) await _logout();
+  }
+
   Future<void> _logout() async {
     await ApiClient.instance.logout();
     if (!mounted) return;
@@ -420,29 +451,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isTeacher = role == 'guru';
     final name = (user['name'] ?? 'Pengguna').toString();
     final username = (user['username'] ?? '-').toString();
-    final photoUrl = (user['photo_url'] ?? '').toString();
     final teacher = user['teacher'] is Map
         ? Map<String, dynamic>.from(user['teacher'] as Map)
         : const <String, dynamic>{};
     final student = user['student'] is Map
         ? Map<String, dynamic>.from(user['student'] as Map)
         : const <String, dynamic>{};
-    final schoolRole = (teacher['school_role'] ?? '').toString();
-    final roleLabel = schoolRole == 'kepala_sekolah'
+    // Foto multi-kunci (photo_url/photo/avatar/foto + bersarang).
+    var photoUrl = PersonAvatar.photoOf(user);
+    if (photoUrl.isEmpty) photoUrl = PersonAvatar.photoOf(teacher);
+    if (photoUrl.isEmpty) photoUrl = PersonAvatar.photoOf(student);
+    // school_role bisa di user langsung atau bersarang teacher.
+    final schoolRole =
+        (user['school_role'] ?? teacher['school_role'] ?? '').toString();
+    final isPrincipal = RoleMarkers.isPrincipal(user);
+    final isHomeroom = RoleMarkers.isHomeroom(user);
+    final roleLabel = isPrincipal
         ? 'Kepala Sekolah'
         : isTeacher
-            ? 'Guru'
+            ? (isHomeroom ? 'Guru • Wali Kelas' : 'Guru')
             : role == 'siswa'
                 ? 'Siswa'
                 : role == 'orang_tua'
                     ? 'Orang Tua / Wali Murid'
-                    : role.toUpperCase();
+                    : role == 'admin'
+                        ? 'Admin'
+                        : role == 'ppl'
+                            ? 'Peserta PPL'
+                            : role.replaceAll('_', ' ').toUpperCase();
 
     // Data diri asli dari /auth/me (yang kosong tidak ditampilkan).
     final dataDiri = <(String, String)>[
       ('Nama', name),
       ('Username', username),
       ('Peran', roleLabel),
+      if (schoolRole.isNotEmpty && !isPrincipal)
+        (
+          'Jabatan Sekolah',
+          schoolRole
+              .replaceAll('_', ' ')
+              .split(' ')
+              .map((w) => w.isEmpty
+                  ? w
+                  : '${w[0].toUpperCase()}${w.substring(1)}')
+              .join(' ')
+        ),
       if ((teacher['code'] ?? '').toString().isNotEmpty)
         ('Kode Guru', teacher['code'].toString()),
       if ((teacher['nip'] ?? '').toString().isNotEmpty)
@@ -451,8 +504,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('Status Kepegawaian', teacher['employment_status'].toString()),
       if ((teacher['active_status'] ?? '').toString().isNotEmpty)
         ('Status Aktif', teacher['active_status'].toString()),
-      if ((teacher['homeroom_class_name'] ?? '').toString().isNotEmpty)
-        ('Wali Kelas', teacher['homeroom_class_name'].toString()),
+      if ((teacher['homeroom_class_name'] ??
+                  user['homeroom_class_name'] ??
+                  '')
+              .toString()
+              .isNotEmpty)
+        (
+          'Wali Kelas',
+          (teacher['homeroom_class_name'] ?? user['homeroom_class_name'])
+              .toString()
+        )
+      else if (isHomeroom)
+        ('Wali Kelas', 'Ya'),
       if ((student['class_name'] ?? '').toString().isNotEmpty)
         ('Kelas', student['class_name'].toString()),
       if ((student['nis'] ?? '').toString().isNotEmpty)
@@ -478,10 +541,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profil & Akun',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-      ),
+      appBar: premiumAppBar(title: 'Profil & Akun'),
       body: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _refreshMe,
@@ -794,7 +854,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           'info terbaru dari sekolah',
                           () => _open(const NotificationsScreen())),
                     ])),
-              if (schoolRole == 'kepala_sekolah')
+              if (isPrincipal)
                 _accordion(
                     'Menu Kepala Sekolah',
                     _group([
@@ -810,8 +870,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           () => _open(
                               const CreateAnnouncementScreen(admin: false))),
                     ])),
-              if (teacher['is_homeroom'] == true ||
-                  (teacher['homeroom_class_name'] ?? '').toString().isNotEmpty)
+              if (isHomeroom)
                 _accordion(
                     'Menu Wali Kelas',
                     _group([
@@ -904,15 +963,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               : '${ApiClient.instance.osisRoleLabel} • program kerja, agenda & dokumentasi',
                           () => _open(const OsisScreen())),
                     ])),
-              _accordion(
-                  'Informasi Sekolah',
-                  _group([
-                    _tile(
-                        Icons.school_rounded,
-                        'Peserta PPL',
-                        'jadwal, jurnal, RPP, bimbingan & penilaian PPL',
-                        () => _open(const PplScreen())),
-                  ])),
+              if (role == 'ppl' ||
+                  role == 'admin' ||
+                  isPrincipal ||
+                  ApiClient.instance.isPplMentor)
+                _accordion(
+                    'Informasi Sekolah',
+                    _group([
+                      _tile(
+                          Icons.school_rounded,
+                          'Peserta PPL',
+                          'jadwal, jurnal, RPP, bimbingan & penilaian PPL',
+                          () => _open(const PplScreen())),
+                    ])),
 
               _accordion(
                   'Notifikasi',
@@ -923,7 +986,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         'Pengingat di HP',
                         isTeacher
                             ? '15 mnt sebelum, tepat mulai, istirahat, masuk lagi & selesai'
-                            : 'sebelum, tepat mulai & selesai pelajaran',
+                            : '$_minutesBefore mnt sebelum, tepat mulai & selesai pelajaran',
                         _reminderOn,
                         (v) async {
                           await ReminderService.setEnabled(v);
@@ -1059,7 +1122,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
                 ),
-                onPressed: _logout,
+                onPressed: _confirmLogout,
                 icon: const Icon(Icons.logout_rounded, size: 19),
                 label: const Text('Keluar Akun',
                     style: TextStyle(fontWeight: FontWeight.w800)),
@@ -1267,10 +1330,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Data Diri',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-      ),
+      appBar: premiumAppBar(title: 'Edit Data Diri'),
       body: ResponsiveContent(
         child: Form(
           key: _formKey,
@@ -1321,11 +1381,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               TextFormField(
                 controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  hintText: 'nama@email.com',
-                  prefixIcon: Icon(Icons.mail_outline_rounded),
-                  border: OutlineInputBorder(),
+                decoration: premiumFieldDecoration(
+                  label: 'Email',
+                  hint: 'nama@email.com',
+                  icon: Icons.mail_outline_rounded,
                 ),
                 validator: (v) {
                   final s = (v ?? '').trim();
@@ -1338,11 +1397,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               TextFormField(
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'No. HP / WhatsApp',
-                  hintText: '08xxxxxxxxxx',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                  border: OutlineInputBorder(),
+                decoration: premiumFieldDecoration(
+                  label: 'No. HP / WhatsApp',
+                  hint: '08xxxxxxxxxx',
+                  icon: Icons.phone_outlined,
                 ),
                 validator: (v) {
                   final digits = (v ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
@@ -1353,24 +1411,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 },
               ),
               const SizedBox(height: 14),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.emeraldMain,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
+              PremiumPrimaryButton(
+                label: _saving ? 'Menyimpan...' : 'Simpan Perubahan',
+                icon: Icons.save_rounded,
+                loading: _saving,
                 onPressed: _saving ? null : _save,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.2, color: Colors.white))
-                    : const Icon(Icons.save_rounded, size: 19),
-                label: Text(_saving ? 'Menyimpan...' : 'Simpan Perubahan',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
               const SizedBox(height: 16),
               const Text('Data Resmi Sekolah (Terkunci)',

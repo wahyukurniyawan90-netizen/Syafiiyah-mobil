@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../core/app_theme.dart';
+import '../widgets/premium_form.dart';
 import '../core/reminder_service.dart';
 
 /// Satu kejadian di kalender gabungan (jadwal/ujian/tugas/agenda).
@@ -58,19 +59,7 @@ class SearchEntry {
   final VoidCallback onTap;
 }
 
-AppBar _toolsAppBar(String title) => AppBar(
-      title: Text(title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-      flexibleSpace: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [AppColors.emeraldDark, AppColors.emeraldMain],
-          ),
-        ),
-      ),
-    );
+PreferredSizeWidget _toolsAppBar(String title) => premiumAppBar(title: title);
 
 Widget _toolsCard(Widget child) => Container(
       padding: const EdgeInsets.all(AppCompact.cardPadding),
@@ -375,9 +364,10 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
             TextField(
               autofocus: true,
               onChanged: (v) => setState(() => _query = v),
-              decoration: const InputDecoration(
-                hintText: 'Cari mapel, guru, materi, menu...',
-                prefixIcon: Icon(Icons.search_rounded),
+              decoration: premiumFieldDecoration(
+                label: 'Cari',
+                hint: 'Mapel, guru, materi, menu...',
+                icon: Icons.search_rounded,
               ),
             ),
             const SizedBox(height: AppCompact.sectionGap),

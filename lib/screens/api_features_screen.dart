@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/text_clean.dart';
 import '../widgets/premium_form.dart';
 
 /// Layar fitur API baru Sandi (terverifikasi hidup 2026-12-18):
@@ -32,17 +33,6 @@ String fmtDateId(dynamic raw) {
   return '${d.day} ${_months[d.month - 1]} ${d.year}';
 }
 
-String fmtRupiah(dynamic raw) {
-  final n = raw is num ? raw.round() : int.tryParse('$raw') ?? 0;
-  final s = n.abs().toString();
-  final buf = StringBuffer(n < 0 ? '-Rp' : 'Rp');
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-    buf.write(s[i]);
-  }
-  return buf.toString();
-}
-
 Map<String, dynamic> _m(dynamic v) =>
     v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
@@ -68,31 +58,119 @@ Widget _statusChip(String label, Color fg, Color bg) => Container(
         border: Border.all(color: fg.withValues(alpha: 0.35)),
       ),
       child: Text(label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style:
               TextStyle(fontSize: 9.8, fontWeight: FontWeight.w900, color: fg)),
     );
 
+/// Status izin: terima alias Inggris + Indonesia; status tak
+/// dikenal ditampilkan apa adanya (bukan ditebak Menunggu).
 (String, Color, Color) _permStatus(dynamic s) {
-  switch ((s ?? '').toString()) {
+  final raw = (s ?? '').toString().trim();
+  switch (raw.toLowerCase().replaceAll(' ', '_')) {
     case 'approved':
+    case 'approve':
+    case 'disetujui':
+    case 'diterima':
+    case 'setuju':
       return ('Disetujui', AppColors.emeraldMain, AppColors.emeraldSoft);
     case 'rejected':
+    case 'reject':
+    case 'ditolak':
+    case 'tolak':
       return ('Ditolak', const Color(0xFFDC2626), const Color(0xFFFEF2F2));
-    default:
+    case 'pending':
+    case 'menunggu':
+    case 'menunggu_persetujuan':
+    case 'diajukan':
+    case 'proses':
       return ('Menunggu', AppColors.goldDark, AppColors.goldSoft);
+    case '':
+      return ('Status belum ada', AppColors.textSecondary,
+          const Color(0xFFF3F4F6));
+    default:
+      return (raw, AppColors.textSecondary, const Color(0xFFF3F4F6));
   }
 }
 
+bool _isPendingPerm(dynamic s) => const {
+      'pending',
+      'menunggu',
+      'menunggu_persetujuan',
+      'diajukan',
+      'proses'
+    }.contains((s ?? '').toString().trim().toLowerCase().replaceAll(' ', '_'));
+
+/// Jenis izin: alias Inggris + Indonesia; tak dikenal apa adanya.
 String _permType(dynamic t) {
-  switch ((t ?? '').toString()) {
+  final raw = (t ?? '').toString().trim();
+  switch (raw.toLowerCase().replaceAll(' ', '_')) {
     case 'sick':
+    case 'sakit':
       return 'Sakit';
     case 'permit':
+    case 'izin':
+    case 'keperluan':
+    case 'izin_keperluan':
       return 'Izin keperluan';
-    default:
+    case 'other':
+    case 'lainnya':
+    case 'lain':
       return 'Lainnya';
+    case '':
+      return 'Izin';
+    default:
+      return raw;
   }
 }
+
+/// Nama orang dari field datar maupun bersarang student/user.
+String _personName(Map<String, dynamic> x, [String fallback = '-']) {
+  final v = cleanField(x, ['student_name', 'name', 'full_name']);
+  if (v.isNotEmpty) return v;
+  final nested = x['student'] ?? x['user'];
+  if (nested is Map) {
+    final n = cleanField(
+        Map<String, dynamic>.from(nested), ['name', 'student_name']);
+    if (n.isNotEmpty) return n;
+  }
+  return fallback;
+}
+
+String _classNameOf(Map<String, dynamic> x) {
+  final c = x['class'] ?? x['school_class'] ?? x['kelas'];
+  if (c is Map) {
+    final n = cleanField(Map<String, dynamic>.from(c), ['name', 'class_name']);
+    if (n.isNotEmpty) return n;
+  }
+  return cleanField(x, ['class_name', 'kelas']);
+}
+
+/// Buka lampiran; hasil launch dicek, gagal diberi pesan jujur.
+Future<void> _openAttachment(
+    BuildContext context, Map<String, dynamic> it) async {
+  final raw = cleanField(
+      it, ['attachment_url', 'file_url', 'url', 'lampiran', 'attachment']);
+  final url = ApiClient.resolveMediaUrl(raw);
+  var ok = false;
+  if (url.isNotEmpty) {
+    try {
+      ok = await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
+    }
+  }
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Lampiran tidak bisa dibuka di HP ini.')));
+  }
+}
+
+bool _hasAttachment(Map<String, dynamic> it) => cleanField(
+        it, ['attachment_url', 'file_url', 'url', 'lampiran', 'attachment'])
+    .isNotEmpty;
 
 Widget _emptyState(IconData icon, String text) => ListView(
       padding: const EdgeInsets.all(24),
@@ -122,12 +200,7 @@ Widget _errorState(String error, VoidCallback retry) => ListView(
       ],
     );
 
-AppBar _appBar(String title) => AppBar(
-      title: Text(title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-    );
+PreferredSizeWidget _appBar(String title) => premiumAppBar(title: title);
 
 // ---------------------------------------------------------------------------
 // Perizinan siswa
@@ -151,15 +224,19 @@ class _StudentPermissionsState extends State<StudentPermissionsScreen> {
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    // Refresh: data lama tetap tampil, tidak diganti layar kosong.
+    if (_items.isEmpty) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final res = await ApiClient.instance.getStudentPermissions();
       if (!mounted) return;
       setState(() {
         _items = res;
+        _error = null;
         _loading = false;
       });
     } catch (e) {
@@ -168,6 +245,11 @@ class _StudentPermissionsState extends State<StudentPermissionsScreen> {
         _error = e.toString();
         _loading = false;
       });
+      if (_items.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Pembaruan gagal, data terakhir tetap ditampilkan.')));
+      }
     }
   }
 
@@ -198,7 +280,7 @@ class _StudentPermissionsState extends State<StudentPermissionsScreen> {
               ? const Center(
                   child:
                       CircularProgressIndicator(color: AppColors.emeraldDeep))
-              : _error != null
+              : _error != null && _items.isEmpty
                   ? _errorState(_error!, _load)
                   : _items.isEmpty
                       ? _emptyState(Icons.event_busy_rounded,
@@ -226,35 +308,32 @@ class _StudentPermissionsState extends State<StudentPermissionsScreen> {
                                             color: AppColors.textPrimary),
                                       ),
                                     ),
-                                    _statusChip(label, fg, bg),
+                                    const SizedBox(width: 6),
+                                    Flexible(child: _statusChip(label, fg, bg)),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
-                                Text((it['reason'] ?? '-').toString(),
+                                Text(
+                                    stripHtml(it['reason']).isEmpty
+                                        ? '-'
+                                        : stripHtml(it['reason']),
                                     style: const TextStyle(
                                         fontSize: 11.5,
                                         color: AppColors.textSecondary)),
-                                if ((it['review_note'] ?? '')
-                                    .toString()
-                                    .isNotEmpty) ...[
+                                if (stripHtml(it['review_note']).isNotEmpty) ...[
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Catatan guru: ${it['review_note']}'
-                                    '${(it['reviewer_name'] ?? '').toString().isNotEmpty ? ' (${it['reviewer_name']})' : ''}',
+                                    'Catatan guru: ${stripHtml(it['review_note'])}'
+                                    '${cleanField(it, ['reviewer_name']).isNotEmpty ? ' (${cleanField(it, ['reviewer_name'])})' : ''}',
                                     style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.emeraldMain),
                                   ),
                                 ],
-                                if ((it['attachment_url'] ?? '')
-                                    .toString()
-                                    .isNotEmpty)
+                                if (_hasAttachment(it))
                                   InkWell(
-                                    onTap: () => launchUrl(
-                                        Uri.parse(ApiClient.resolveMediaUrl(
-                                            it['attachment_url'].toString())),
-                                        mode: LaunchMode.externalApplication),
+                                    onTap: () => _openAttachment(context, it),
                                     child: Container(
                                       constraints:
                                           const BoxConstraints(minHeight: 48),
@@ -429,10 +508,10 @@ class _PermissionFormState extends State<_PermissionFormScreen> {
               controller: _reason,
               maxLines: 4,
               maxLength: 500,
-              decoration: const InputDecoration(
-                labelText: 'Alasan',
-                hintText: 'Contoh: Demam, istirahat di rumah',
-                border: OutlineInputBorder(),
+              decoration: premiumFieldDecoration(
+                label: 'Alasan',
+                hint: 'Contoh: Demam, istirahat di rumah',
+                icon: Icons.edit_note_rounded,
               ),
             ),
             const SizedBox(height: 6),
@@ -489,6 +568,7 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
   String? _error;
   String? _filter; // null=semua
   List<dynamic> _items = [];
+  final Set<String> _reviewing = {}; // kunci ketuk ganda per izin
 
   @override
   void initState() {
@@ -497,16 +577,19 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (_items.isEmpty) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final res =
           await ApiClient.instance.getTeacherPermissions(status: _filter);
       if (!mounted) return;
       setState(() {
         _items = res;
+        _error = null;
         _loading = false;
       });
     } catch (e) {
@@ -515,10 +598,26 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
         _error = e.toString();
         _loading = false;
       });
+      if (_items.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Pembaruan gagal, data terakhir tetap ditampilkan.')));
+      }
     }
   }
 
   Future<void> _review(Map<String, dynamic> it, bool approve) async {
+    final key = '${it['id']}';
+    if (_reviewing.contains(key)) return; // ketuk ganda diabaikan
+    setState(() => _reviewing.add(key));
+    try {
+      await _reviewInner(it, approve);
+    } finally {
+      if (mounted) setState(() => _reviewing.remove(key));
+    }
+  }
+
+  Future<void> _reviewInner(Map<String, dynamic> it, bool approve) async {
     final noteCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
@@ -526,7 +625,7 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
         icon: approve ? Icons.check_circle_rounded : Icons.cancel_rounded,
         title: approve ? 'Setujui izin?' : 'Tolak izin?',
         subtitle:
-            '${it['student_name'] ?? 'Siswa'} • ${_permType(it['type'])} • ${fmtDateId(it['start_date'])} – ${fmtDateId(it['end_date'])}',
+            '${_personName(it, 'Siswa')} • ${_permType(it['type'])} • ${fmtDateId(it['start_date'])} – ${fmtDateId(it['end_date'])}',
         primaryLabel: approve ? 'Setujui Izin' : 'Tolak Izin',
         primaryIcon: approve ? Icons.check_rounded : Icons.close_rounded,
         danger: !approve,
@@ -542,8 +641,8 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if ((it['reason'] ?? '').toString().isNotEmpty)
-              Text('Alasan siswa: ${it['reason']}',
+            if (stripHtml(it['reason']).isNotEmpty)
+              Text('Alasan siswa: ${stripHtml(it['reason'])}',
                   style: const TextStyle(fontSize: 12.5, height: 1.4)),
             const SizedBox(height: 12),
             TextField(
@@ -597,7 +696,12 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
                       label: Text(label),
                       selected: _filter == value,
                       onSelected: (_) {
-                        setState(() => _filter = value);
+                        // Ganti saringan: data saringan lama tidak
+                        // boleh tampil seolah hasil saringan baru.
+                        setState(() {
+                          _filter = value;
+                          _items = [];
+                        });
                         _load();
                       },
                       selectedColor: AppColors.emeraldSoft,
@@ -620,7 +724,7 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
                     ? const Center(
                         child: CircularProgressIndicator(
                             color: AppColors.emeraldDeep))
-                    : _error != null
+                    : _error != null && _items.isEmpty
                         ? _errorState(_error!, _load)
                         : _items.isEmpty
                             ? _emptyState(Icons.event_available_rounded,
@@ -635,44 +739,50 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
                                   final it = _m(_items[i]);
                                   final (label, fg, bg) =
                                       _permStatus(it['status']);
-                                  final pending = it['status'] == 'pending';
+                                  final pending = _isPendingPerm(it['status']);
+                                  final reviewing =
+                                      _reviewing.contains('${it['id']}');
                                   return _card(Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
+                                          PersonAvatar(
+                                              name: _personName(it, 'Siswa'),
+                                              photo: PersonAvatar.photoOf(it),
+                                              size: 38),
+                                          const SizedBox(width: 9),
                                           Expanded(
                                             child: Text(
-                                              '${it['student_name'] ?? 'Siswa'}'
-                                              '${(it['class_name'] ?? '').toString().isNotEmpty ? ' • ${it['class_name']}' : ''}',
+                                              _personName(it, 'Siswa') +
+                                                  (_classNameOf(it).isEmpty
+                                                      ? ''
+                                                      : ' • ${_classNameOf(it)}'),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                   fontSize: 12.5,
                                                   fontWeight: FontWeight.w900),
                                             ),
                                           ),
-                                          _statusChip(label, fg, bg),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                              child: _statusChip(label, fg, bg)),
                                         ],
                                       ),
                                       const SizedBox(height: 3),
                                       Text(
-                                        '${_permType(it['type'])} • ${fmtDateId(it['start_date'])} – ${fmtDateId(it['end_date'])}\n${it['reason'] ?? '-'}',
+                                        '${_permType(it['type'])} • ${fmtDateId(it['start_date'])} – ${fmtDateId(it['end_date'])}\n${stripHtml(it['reason']).isEmpty ? '-' : stripHtml(it['reason'])}',
                                         style: const TextStyle(
                                             fontSize: 11.5,
                                             height: 1.45,
                                             color: AppColors.textSecondary),
                                       ),
-                                      if ((it['attachment_url'] ?? '')
-                                          .toString()
-                                          .isNotEmpty)
+                                      if (_hasAttachment(it))
                                         InkWell(
-                                          onTap: () => launchUrl(
-                                              Uri.parse(
-                                                  ApiClient.resolveMediaUrl(
-                                                      it['attachment_url']
-                                                          .toString())),
-                                              mode: LaunchMode
-                                                  .externalApplication),
+                                          onTap: () =>
+                                              _openAttachment(context, it),
                                           child: Container(
                                             constraints: const BoxConstraints(
                                                 minHeight: 48),
@@ -692,8 +802,9 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
                                           children: [
                                             Expanded(
                                               child: OutlinedButton.icon(
-                                                onPressed: () =>
-                                                    _review(it, false),
+                                                onPressed: reviewing
+                                                    ? null
+                                                    : () => _review(it, false),
                                                 icon: const Icon(
                                                     Icons.close_rounded,
                                                     size: 17),
@@ -709,8 +820,9 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: ElevatedButton.icon(
-                                                onPressed: () =>
-                                                    _review(it, true),
+                                                onPressed: reviewing
+                                                    ? null
+                                                    : () => _review(it, true),
                                                 icon: const Icon(
                                                     Icons.check_rounded,
                                                     size: 17),
@@ -762,15 +874,18 @@ class _TeacherClassReportState extends State<TeacherClassReportScreen> {
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (_classes.isEmpty) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final res = await ApiClient.instance.getTeacherClasses();
       if (!mounted) return;
       setState(() {
         _classes = res;
+        _error = null;
         _loading = false;
       });
     } catch (e) {
@@ -779,6 +894,11 @@ class _TeacherClassReportState extends State<TeacherClassReportScreen> {
         _error = e.toString();
         _loading = false;
       });
+      if (_classes.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Pembaruan gagal, data terakhir tetap ditampilkan.')));
+      }
     }
   }
 
@@ -794,7 +914,7 @@ class _TeacherClassReportState extends State<TeacherClassReportScreen> {
               ? const Center(
                   child:
                       CircularProgressIndicator(color: AppColors.emeraldDeep))
-              : _error != null
+              : _error != null && _classes.isEmpty
                   ? _errorState(_error!, _load)
                   : _classes.isEmpty
                       ? _emptyState(Icons.groups_rounded,
@@ -802,11 +922,29 @@ class _TeacherClassReportState extends State<TeacherClassReportScreen> {
                       : ListView.separated(
                           padding:
                               AppResponsive.pagePadding(context, bottom: 24),
-                          itemCount: _classes.length,
+                          itemCount: _classes.length + 1,
                           separatorBuilder: (_, __) =>
                               const SizedBox(height: 8),
                           itemBuilder: (_, i) {
-                            final c = _m(_classes[i]);
+                            if (i == 0) {
+                              // Jujur: endpoint ini hanya kelas yang
+                              // terhubung/diajar akun ini, bukan
+                              // semua kelas sekolah.
+                              return _card(const Row(children: [
+                                Icon(Icons.info_outline_rounded,
+                                    size: 18, color: AppColors.emeraldMain),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Daftar ini hanya kelas yang terhubung / Anda ajar, bukan semua kelas sekolah.',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary),
+                                  ),
+                                ),
+                              ]));
+                            }
+                            final c = _m(_classes[i - 1]);
                             return InkWell(
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
@@ -836,15 +974,17 @@ class _TeacherClassReportState extends State<TeacherClassReportScreen> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          '${c['class_name'] ?? 'Kelas'}'
-                                          '${c['is_homeroom'] == true ? ' • Wali kelas' : ''}',
+                                          '${_classNameOf(c).isEmpty ? 'Kelas' : _classNameOf(c)}'
+                                          '${c['is_homeroom'] == true || c['is_homeroom'] == 1 || c['is_homeroom'] == '1' ? ' • Wali kelas' : ''}',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w900),
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '${c['subject_name'] ?? '-'} • ${c['student_count'] ?? 0} siswa',
+                                          '${cleanField(c, ['subject_name']).isEmpty ? '-' : cleanField(c, ['subject_name'])} • ${c['student_count'] ?? c['students_count'] ?? '-'} siswa',
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
@@ -877,7 +1017,8 @@ class _ClassReportDetailScreen extends StatefulWidget {
 class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
   int _tab = 0; // 0 nilai, 1 kehadiran
   bool _loading = true;
-  String? _error;
+  String? _gradesError;
+  String? _attendanceError;
   Map<String, dynamic> _grades = {};
   Map<String, dynamic> _attendance = {};
   DateTime _date = DateTime.now();
@@ -891,31 +1032,44 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
     _load();
   }
 
+  /// Nilai dan kehadiran dimuat TERPISAH: satu gagal tidak
+  /// menjatuhkan yang lain, dan refresh mempertahankan data lama.
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final results = await Future.wait([
-        ApiClient.instance
-            .getTeacherClassGrades(widget.cls['id'], widget.cls['subject_id']),
-        ApiClient.instance
-            .getTeacherClassAttendance(widget.cls['id'], _isoDate),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _grades = results[0];
-        _attendance = results[1];
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
+    if (_grades.isEmpty && _attendance.isEmpty) {
+      setState(() => _loading = true);
     }
+    Future<void> grades() async {
+      try {
+        final r = await ApiClient.instance
+            .getTeacherClassGrades(widget.cls['id'], widget.cls['subject_id']);
+        if (mounted) {
+          setState(() {
+            _grades = r;
+            _gradesError = null;
+          });
+        }
+      } catch (e) {
+        if (mounted) setState(() => _gradesError = e.toString());
+      }
+    }
+
+    Future<void> attendance() async {
+      try {
+        final r = await ApiClient.instance
+            .getTeacherClassAttendance(widget.cls['id'], _isoDate);
+        if (mounted) {
+          setState(() {
+            _attendance = r;
+            _attendanceError = null;
+          });
+        }
+      } catch (e) {
+        if (mounted) setState(() => _attendanceError = e.toString());
+      }
+    }
+
+    await Future.wait([grades(), attendance()]);
+    if (mounted) setState(() => _loading = false);
   }
 
   String _score(dynamic v) {
@@ -926,21 +1080,38 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
   }
 
   (String, Color, Color) _attStatus(dynamic s) {
-    switch ((s ?? '').toString()) {
+    final raw = (s ?? '').toString().trim();
+    switch (raw.toLowerCase()) {
       case 'present':
+      case 'hadir':
         return ('Hadir', AppColors.emeraldMain, AppColors.emeraldSoft);
       case 'sick':
+      case 'sakit':
         return ('Sakit', const Color(0xFF7C3AED), const Color(0xFFF5F3FF));
       case 'permit':
+      case 'izin':
         return ('Izin', AppColors.goldDark, AppColors.goldSoft);
       case 'late':
+      case 'terlambat':
         return ('Terlambat', const Color(0xFFB45309), const Color(0xFFFFFBEB));
       case 'absent':
+      case 'alpa':
+      case 'alpha':
         return ('Alpa', const Color(0xFFDC2626), const Color(0xFFFEF2F2));
-      default:
+      case '':
         return ('Belum ada', AppColors.textSecondary, const Color(0xFFF3F4F6));
+      default:
+        return (raw, AppColors.textSecondary, const Color(0xFFF3F4F6));
     }
   }
+
+  /// Skor dari field bersarang scores{} maupun datar, angka string
+  /// ikut terbaca.
+  Map<String, dynamic> _scoresOf(Map<String, dynamic> s) =>
+      {...s, ..._m(s['scores'])};
+
+  num? _numOf(dynamic v) =>
+      v is num ? v : num.tryParse('${v ?? ''}'.replaceAll(',', '.'));
 
   @override
   Widget build(BuildContext context) {
@@ -950,16 +1121,43 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
         ? _attendance['students'] as List
         : const [];
     final summary = _m(_attendance['summary']);
-    // Rata-rata nilai akhir yang sudah terisi (jujur: hanya yang ada).
+    // Ringkasan kehadiran alias Indonesia/Inggris; bila summary
+    // kosong, hitung dari daftar siswa apa adanya.
+    int attCount(List<String> keys, List<String> statuses) {
+      for (final k in keys) {
+        final v = _numOf(summary[k]);
+        if (v != null) return v.round();
+      }
+      return attStudents
+          .map(_m)
+          .where((s) =>
+              statuses.contains('${s['status'] ?? ''}'.trim().toLowerCase()))
+          .length;
+    }
+
+    final attSummary = <(String, String, int)>[
+      ('Hadir', 'present',
+          attCount(['present', 'hadir'], ['present', 'hadir'])),
+      ('Sakit', 'sick', attCount(['sick', 'sakit'], ['sick', 'sakit'])),
+      ('Izin', 'permit', attCount(['permit', 'izin'], ['permit', 'izin'])),
+      ('Terlambat', 'late',
+          attCount(['late', 'terlambat'], ['late', 'terlambat'])),
+      ('Alpa', 'absent',
+          attCount(['absent', 'alpa', 'alpha'], ['absent', 'alpa', 'alpha'])),
+    ];
+    // Rata-rata nilai akhir yang sudah terisi (jujur: hanya yang ada,
+    // termasuk angka yang dikirim server sebagai string).
     final finals = gradeStudents
-        .map((s) => _m(_m(s)['scores'])['final_grade'])
+        .map((s) => gradeValueOf(_scoresOf(_m(s))))
         .whereType<num>()
         .toList();
     final avg =
         finals.isEmpty ? null : finals.reduce((a, b) => a + b) / finals.length;
 
     return Scaffold(
-      appBar: _appBar('${widget.cls['class_name'] ?? 'Kelas'}'),
+      appBar: _appBar(_classNameOf(widget.cls).isEmpty
+          ? 'Kelas'
+          : _classNameOf(widget.cls)),
       body: ResponsiveContent(
         child: Column(
           children: [
@@ -968,7 +1166,10 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text((widget.cls['subject_name'] ?? '-').toString(),
+                  Text(
+                      cleanField(widget.cls, ['subject_name']).isEmpty
+                          ? '-'
+                          : cleanField(widget.cls, ['subject_name']),
                       style: const TextStyle(
                           fontSize: 12.5, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 8),
@@ -1033,9 +1234,13 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
                     ? const Center(
                         child: CircularProgressIndicator(
                             color: AppColors.emeraldDeep))
-                    : _error != null
-                        ? _errorState(_error!, _load)
-                        : _tab == 0
+                    : _tab == 0 && _gradesError != null && _grades.isEmpty
+                        ? _errorState(_gradesError!, _load)
+                        : _tab == 1 &&
+                                _attendanceError != null &&
+                                _attendance.isEmpty
+                            ? _errorState(_attendanceError!, _load)
+                            : _tab == 0
                             ? ListView(
                                 padding: AppResponsive.pagePadding(context,
                                     bottom: 24),
@@ -1062,17 +1267,20 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
                                   for (final raw in gradeStudents) ...[
                                     Builder(builder: (_) {
                                       final s = _m(raw);
-                                      final sc = _m(s['scores']);
+                                      final sc = _scoresOf(s);
                                       return _card(Row(
                                         children: [
+                                          PersonAvatar(
+                                              name: _personName(s),
+                                              photo: PersonAvatar.photoOf(s),
+                                              size: 36),
+                                          const SizedBox(width: 9),
                                           Expanded(
                                             child: Column(
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                Text(
-                                                    (s['student_name'] ?? '-')
-                                                        .toString(),
+                                                Text(_personName(s),
                                                     maxLines: 2,
                                                     overflow:
                                                         TextOverflow.ellipsis,
@@ -1082,7 +1290,10 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
                                                             FontWeight.w900)),
                                                 const SizedBox(height: 2),
                                                 Text(
-                                                  'Tugas ${_score(sc['assignment_avg'])} • UTS ${_score(sc['midterm'])} • UAS ${_score(sc['final'])}',
+                                                  'Tugas ${_score(sc['assignment_avg'] ?? sc['tugas'])} • UTS ${_score(sc['midterm'] ?? sc['uts'])} • UAS ${_score(sc['final'] ?? sc['uas'])}',
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                   style: const TextStyle(
                                                       fontSize: 10.8,
                                                       color: AppColors
@@ -1093,7 +1304,7 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
                                           ),
                                           Column(
                                             children: [
-                                              Text(_score(sc['final_grade']),
+                                              Text(_score(gradeValueOf(sc)),
                                                   style: const TextStyle(
                                                       fontSize: 16,
                                                       fontWeight:
@@ -1122,15 +1333,10 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
                                     spacing: 8,
                                     runSpacing: 8,
                                     children: [
-                                      for (final (label, key) in [
-                                        ('Hadir', 'present'),
-                                        ('Sakit', 'sick'),
-                                        ('Izin', 'permit'),
-                                        ('Terlambat', 'late'),
-                                        ('Alpa', 'absent'),
-                                      ])
+                                      for (final (label, key, count)
+                                          in attSummary)
                                         _statusChip(
-                                          '$label ${summary[key] ?? 0}',
+                                          '$label $count',
                                           _attStatus(key).$2,
                                           _attStatus(key).$3,
                                         ),
@@ -1151,10 +1357,14 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
                                             _attStatus(s['status']);
                                         return _card(Row(
                                           children: [
+                                            PersonAvatar(
+                                                name: _personName(s),
+                                                photo:
+                                                    PersonAvatar.photoOf(s),
+                                                size: 34),
+                                            const SizedBox(width: 9),
                                             Expanded(
-                                              child: Text(
-                                                  (s['student_name'] ?? '-')
-                                                      .toString(),
+                                              child: Text(_personName(s),
                                                   maxLines: 2,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -1163,7 +1373,10 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
                                                       fontWeight:
                                                           FontWeight.w800)),
                                             ),
-                                            _statusChip(label, fg, bg),
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                                child:
+                                                    _statusChip(label, fg, bg)),
                                           ],
                                         ));
                                       }),

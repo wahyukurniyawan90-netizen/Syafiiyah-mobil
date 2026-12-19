@@ -8,11 +8,14 @@ import 'package:share_plus/share_plus.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
+import '../core/parent_contact_policy.dart';
 import '../core/reminder_service.dart';
 import '../core/semangat_motivasi.dart';
 import '../core/text_clean.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
+import '../widgets/genz_premium.dart';
+import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
 import '../widgets/role_menu_cards.dart';
 import 'academic_module_screen.dart';
@@ -65,6 +68,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   List<dynamic> _liveTodayItems = [];
   List<dynamic> _liveTomorrowItems = [];
   bool _liveLoaded = false;
+  bool _liveFailed = false;
+  bool _delegationsFailed = false;
   bool _tomorrowLoaded = false;
   int _weekJournalFilled = 0;
   int _weekJournalTotal = 0;
@@ -89,12 +94,41 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Map<String, dynamic> _homeroomClass = {};
   List<dynamic> _homeroomStudents = [];
   bool _homeroomLoaded = false;
+  bool _homeroomFailed = false;
+  bool _homeroomClassFailed = false;
+  bool _homeroomStudentsFailed = false;
   // Mode offline: true bila data yang tampil dari cache terakhir.
   bool _offline = false;
   DateTime? _cachedAt;
 
   String get _role => ApiClient.instance.currentRole;
   Map<String, dynamic> get _user => ApiClient.instance.currentUser ?? {};
+
+  /// Guru termasuk alias server teacher/wali_kelas (normalisasi
+  /// utama di ApiClient.currentRole oleh induk; ini jaring aman).
+  bool get _isGuru => _role == 'guru' || _role == 'teacher' || _role == 'wali_kelas';
+
+  /// Jurnal sesi terisi dari semua bentuk server: journal_filled,
+  /// journal berupa map berisi / teks, atau journal_note terisi.
+  bool _journalFilled(Map<dynamic, dynamic> m) {
+    final flag =
+        m['journal_filled'] ?? m['has_journal'] ?? m['is_journal_filled'];
+    if (flag == true ||
+        (flag is num && flag != 0) ||
+        const {'1', 'true', 'ya'}.contains('${flag ?? ''}'.toLowerCase())) {
+      return true;
+    }
+    final j = m['journal'];
+    if (j is Map &&
+        j.values.any((v) => stripHtmlInline(v).isNotEmpty && v != false)) {
+      return true;
+    }
+    if (j is String && stripHtmlInline(j).isNotEmpty) return true;
+    for (final k in ['journal_note', 'journal_content', 'catatan_jurnal']) {
+      if (stripHtmlInline(m[k]).isNotEmpty) return true;
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -224,32 +258,32 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           section('Agenda', ApiClient.instance.getAgenda(), _agenda),
         if (isStudent)
           section('Nilai', ApiClient.instance.getGrades(), _grades),
-        if (_role == 'guru')
+        if (_isGuru)
           section('Sesi Mengajar', () async {
             final d = await ApiClient.instance.getTeacherSessions();
-            return d is List ? d : <dynamic>[];
+            // Respons bisa List langsung atau Map terbungkus
+            // {sessions/items/data:[...]} — baca lewat academicItems.
+            return academicItems(d);
           }(), _teacherSessions),
-        if (_role == 'guru')
+        if (_isGuru)
           section('Pengumuman', ApiClient.instance.getAnnouncements(),
               _announcements),
-        if (_role == 'guru')
-          section('Agenda', ApiClient.instance.getAgenda(), _agenda),
-        if (_role == 'guru')
+        if (_isGuru) section('Agenda', ApiClient.instance.getAgenda(), _agenda),
+        if (_isGuru)
           section('Materi', ApiClient.instance.getMaterials(), _materials),
-        if (_role == 'guru')
-          section('Tugas', ApiClient.instance.getTasks(), _tasks),
-        if (_role == 'guru')
+        if (_isGuru) section('Tugas', ApiClient.instance.getTasks(), _tasks),
+        if (_isGuru)
           section('Bank Soal', ApiClient.instance.getExams(), _exams),
-        if (_role == 'guru')
+        if (_isGuru)
           sectionDyn('Live Jadwal', ApiClient.instance.getSchoolSchedule(),
-              <String, dynamic>{}),
-        if (_role == 'guru')
+              <String, dynamic>{'items': _liveTodayItems}),
+        if (_isGuru)
           sectionDyn(
               'Live Jadwal Besok',
               ApiClient.instance.getSchoolSchedule(
                   date:
                       '${DateTime.now().add(const Duration(days: 1)).year}-${DateTime.now().add(const Duration(days: 1)).month.toString().padLeft(2, '0')}-${DateTime.now().add(const Duration(days: 1)).day.toString().padLeft(2, '0')}'),
-              <String, dynamic>{}),
+              <String, dynamic>{'items': _liveTomorrowItems}),
         if (isStudent)
           sectionDyn(
             'Kehadiran',
@@ -273,7 +307,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           _grades = results[7] as List<dynamic>;
           _attendance = results[8];
         }
-        if (_role == 'guru' && results.length == 9) {
+        if (_isGuru && results.length == 9) {
           _teacherSessions = results[1] as List<dynamic>;
           _announcements = results[2] as List<dynamic>;
           _agenda = results[3] as List<dynamic>;
@@ -285,6 +319,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           _liveTodayItems = itemsOf(results[7]);
           _liveTomorrowItems = itemsOf(results[8]);
           _liveLoaded = true;
+          _liveFailed = failed.any((f) => f.startsWith('Live Jadwal'));
         }
         _loading = false;
         _offline = false;
@@ -292,7 +327,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       // Simpan data terakhir untuk mode offline + pasang pengingat lokal.
       unawaited(_saveOfflineCache());
       unawaited(_scheduleReminders());
-      if (_role == 'guru') {
+      if (_isGuru) {
         try {
           final d = await ApiClient.instance.getTeacherDuty();
           if (mounted && d is Map) {
@@ -303,27 +338,49 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         }
         try {
           final d = await ApiClient.instance.getKbmDelegations();
-          if (mounted && d is Map) {
-            setState(() => _delegations = Map<String, dynamic>.from(d));
+          if (mounted) {
+            setState(() {
+              _delegationsFailed = false;
+              if (d is Map) {
+                _delegations = Map<String, dynamic>.from(d);
+              } else if (d is List) {
+                _delegations = {'items': d};
+              }
+            });
           }
-        } catch (_) {}
+        } catch (_) {
+          if (mounted) setState(() => _delegationsFailed = true);
+          _noteFailed('titip KBM');
+        }
         if (_isWaliKelas) {
+          // Request kelas & siswa DIPISAH: satu gagal tidak
+          // membuang yang berhasil, dan flag gagal membuat kartu
+          // wali tidak mengklaim aman/lengkap dari data kosong.
+          var classFailed = false;
+          var studentsFailed = false;
+          Map<String, dynamic>? cls;
+          List<dynamic>? studs;
           try {
-            final r = await Future.wait<dynamic>([
-              ApiClient.instance.getHomeroomClass(),
-              ApiClient.instance.getHomeroomStudents(),
-            ]);
-            if (mounted) {
-              setState(() {
-                _homeroomClass = r[0] as Map<String, dynamic>;
-                _homeroomStudents = r[1] as List<dynamic>;
-                _homeroomLoaded = true;
-              });
-            }
+            cls = await ApiClient.instance.getHomeroomClass();
           } catch (_) {
-            if (mounted) setState(() => _homeroomLoaded = true);
-            _noteFailed('wali kelas');
+            classFailed = true;
           }
+          try {
+            studs = await ApiClient.instance.getHomeroomStudents();
+          } catch (_) {
+            studentsFailed = true;
+          }
+          if (mounted) {
+            setState(() {
+              if (cls != null) _homeroomClass = cls;
+              if (studs != null) _homeroomStudents = studs;
+              _homeroomClassFailed = classFailed;
+              _homeroomStudentsFailed = studentsFailed;
+              _homeroomFailed = classFailed || studentsFailed;
+              _homeroomLoaded = true;
+            });
+          }
+          if (classFailed || studentsFailed) _noteFailed('wali kelas');
         }
         if (_isPrincipal) {
           // Pantau sekolah dari /principal/*: ringkasan, kehadiran
@@ -418,15 +475,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             var filled = 0;
             var total = 0;
             for (final r in results.skip(1)) {
-              if (r is List) {
-                total += r.length;
-                filled +=
-                    r.where((e) => e is Map && e['journal'] != null).length;
-              }
+              final rows = academicItems(r);
+              total += rows.length;
+              filled += rows.where((e) => e is Map && _journalFilled(e)).length;
             }
             setState(() {
-              _teacherTomorrowSessions =
-                  results.first is List ? results.first as List : [];
+              _teacherTomorrowSessions = academicItems(results.first);
               _tomorrowLoaded = true;
               _weekJournalFilled = filled;
               _weekJournalTotal = total;
@@ -594,7 +648,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               .where((e) => e is Map && e['is_break'] != true)
               .toList(),
           1);
-    } else if (_role == 'guru') {
+    } else if (_isGuru) {
       addSchedule(_teacherSessions, 0);
       addSchedule(_teacherTomorrowSessions, 1);
     } else {
@@ -611,8 +665,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             _textOf(m, ['title', 'name', 'subject_name', 'nama'], 'Ujian CBT'),
         subtitle: _textOf(m, ['class_name', 'kelas', 'description']),
         kind: 'Ujian',
-        onTap: () => _openModule(AcademicModuleType.exams,
-            _role == 'guru' ? 'Bank Soal CBT' : 'Ujian CBT'),
+        onTap: () => _openModule(
+            AcademicModuleType.exams, _isGuru ? 'Bank Soal CBT' : 'Ujian CBT'),
       ));
     }
     for (final raw in _tasks) {
@@ -664,7 +718,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         () => _openModule(AcademicModuleType.materials, 'Materi Ajar'));
     menu('Tugas & PR', 'tugas dan tenggatnya', Icons.assignment_rounded,
         () => _openModule(AcademicModuleType.tasks, 'Tugas & PR'));
-    if (_role == 'guru') {
+    if (_isGuru) {
       menu(
           'Ruang Mengajar',
           'sesi dan jurnal mengajar',
@@ -707,7 +761,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final seenTeachers = <String>{};
     final scheduleItems = _isPrincipal
         ? _liveTodayItems
-        : _role == 'guru'
+        : _isGuru
             ? [..._teacherSessions, ..._liveTodayItems]
             : _todaySchedule;
     for (final raw in scheduleItems) {
@@ -756,8 +810,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         subtitle: _textOf(m, ['class_name', 'description']),
         category: 'Ujian',
         icon: Icons.computer_rounded,
-        onTap: () => _openModule(AcademicModuleType.exams,
-            _role == 'guru' ? 'Bank Soal CBT' : 'Ujian CBT'),
+        onTap: () => _openModule(
+            AcademicModuleType.exams, _isGuru ? 'Bank Soal CBT' : 'Ujian CBT'),
       ));
     }
     for (final raw in _tasks) {
@@ -812,7 +866,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       }
     }
 
-    if (_role == 'guru') {
+    if (_isGuru) {
       addBreaks(_liveTodayItems, 0);
       addBreaks(_liveTomorrowItems, 1);
       for (final entry in [
@@ -821,19 +875,20 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       ]) {
         for (final raw in entry.$1) {
           final m = _mapOf(raw);
-          final subject = _textOf(m, ['subject_name'], 'Mengajar');
+          final subject =
+              _textOf(m, ['subject_name', 'nama_mapel'], 'Mengajar');
           items.addAll(ReminderService.lessonItems(
             idStart: id,
             start: _todayAt(_textOf(m, ['start_time', 'jam_mulai']), entry.$2),
             end: _todayAt(_textOf(m, ['end_time', 'jam_selesai']), entry.$2),
             minutesBefore: 15, // guru selalu 15 menit sebelum (Sandi)
             subject: subject,
-            className: _textOf(m, ['class_name', 'kelas']),
+            className: _textOf(m, ['class_name', 'nama_kelas', 'kelas']),
             isTeacher: true,
-            journalFilled: m['journal'] != null,
+            journalFilled: _journalFilled(m),
           ));
           id += 3;
-          if (entry.$2 == 0 && m['journal'] == null) {
+          if (entry.$2 == 0 && !_journalFilled(m)) {
             // Pengingat jurnal susulan: 10 menit setelah sesi selesai,
             // bila notifikasi tepat selesai tadi belum ditindaklanjuti.
             final end = _todayAt(_textOf(m, ['end_time', 'jam_selesai']));
@@ -865,7 +920,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           end: _todayAt(_textOf(m, ['end_time', 'jam_selesai'])),
           minutesBefore: minutes,
           subject: subject,
-          className: _textOf(m, ['class_name', 'kelas']),
+          className: _textOf(m, ['class_name', 'nama_kelas', 'kelas']),
           teacherName: _textOf(m, ['teacher_name', 'guru']),
           isTeacher: false,
         ));
@@ -935,6 +990,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   /// (homeroom_class_name / wali_kelas). Bila belum ada datanya, guru
   /// tampil sebagai guru biasa. Field resminya diminta di API_REQUEST.md.
   bool get _isWaliKelas {
+    if (ParentContactPolicy.isHomeroomTeacher(_user)) return true;
     bool truthy(dynamic v) =>
         v == true || v == 1 || v.toString() == '1' || v.toString() == 'true';
     bool named(dynamic v) {
@@ -962,7 +1018,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     if (_isPrincipal) return SemangatMotivasi.kepalaSekolah;
     if (_role == 'admin') return SemangatMotivasi.admin;
     if (_role == 'orang_tua') return SemangatMotivasi.orangTua;
-    if (_role == 'guru') {
+    if (_isGuru) {
       return _isWaliKelas ? SemangatMotivasi.waliKelas : SemangatMotivasi.guru;
     }
     return SemangatMotivasi.siswa;
@@ -1167,10 +1223,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ..writeln('Tugas tercatat: ${_tasks.length}')
         ..writeln('Ujian tercatat: ${_exams.length}')
         ..writeln('Materi terbaru: ${_materials.length}');
-    } else if (_role == 'guru') {
-      final unfilled = _teacherSessions
-          .where((e) => e is Map && e['journal'] == null)
-          .length;
+    } else if (_isGuru) {
+      final unfilled =
+          _teacherSessions.where((e) => e is Map && !_journalFilled(e)).length;
       b
         ..writeln('Sesi mengajar hari ini: ${_teacherSessions.length}')
         ..writeln('Jurnal belum diisi: $unfilled')
@@ -1202,7 +1257,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           ? const ParentDashboardScreen()
           : _isPrincipal
               ? _buildPrincipalDashboard()
-              : _role == 'guru'
+              : _isGuru
                   ? _buildTeacherDashboard()
                   : _role == 'admin'
                       ? _buildAdminDashboard()

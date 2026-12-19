@@ -10,10 +10,21 @@ import '../widgets/offline_banner.dart';
 import '../widgets/premium_form.dart';
 
 class _Contact {
-  const _Contact(this.name, this.role, this.phone);
+  const _Contact(this.name, this.role, this.phone,
+      {this.whatsapp = '', this.photo = '', this.sortOrder = 0});
   final String name;
   final String role;
+
+  /// Nomor telepon (tombol Telepon). Terpisah dari WhatsApp.
   final String phone;
+
+  /// Nomor WhatsApp (tombol WhatsApp; kosong = pakai [phone]).
+  final String whatsapp;
+  final String photo;
+  final int sortOrder;
+
+  String get waNumber => whatsapp.isNotEmpty ? whatsapp : phone;
+  bool get hasAnyNumber => phone.isNotEmpty || whatsapp.isNotEmpty;
 }
 
 /// Kontak Penting: dari data yang sudah ada (kontak sekolah API
@@ -49,7 +60,8 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
   void initState() {
     super.initState();
     if (widget.seedContacts != null) {
-      _contacts = widget.seedContacts!.map(_fromMap).whereType<_Contact>().toList();
+      _contacts = _sorted(
+          widget.seedContacts!.map(_fromMap).whereType<_Contact>().toList());
       _serverReady = true;
       _loading = false;
     } else {
@@ -65,13 +77,41 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
     return '';
   }
 
+  bool _truthy(dynamic v) {
+    if (v == true) return true;
+    if (v is num) return v != 0;
+    final s = (v ?? '').toString().trim().toLowerCase();
+    return s == 'true' || s == '1' || s == 'ya' || s == 'aktif';
+  }
+
+  List<_Contact> _sorted(List<_Contact> list) => list
+    ..sort((a, b) {
+      final byOrder = a.sortOrder.compareTo(b.sortOrder);
+      if (byOrder != 0) return byOrder;
+      final byNumber =
+          (b.hasAnyNumber ? 1 : 0).compareTo(a.hasAnyNumber ? 1 : 0);
+      if (byNumber != 0) return byNumber;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+
   _Contact? _fromMap(Map m) {
+    // Kontak nonaktif tidak ditampilkan.
+    if (m.containsKey('is_active') && !_truthy(m['is_active'])) return null;
+    if (m.containsKey('active') && !_truthy(m['active'])) return null;
     final name = _s(m, ['name', 'nama', 'title', 'teacher_name', 'nama_guru']);
     if (name.isEmpty) return null;
     return _Contact(
       name,
       _s(m, ['role_label', 'school_role', 'role', 'jabatan', 'subject_name']),
-      _s(m, ['whatsapp', 'phone', 'no_hp', 'parent_phone']),
+      // Telepon dan WA terpisah. parent_phone TIDAK dipakai:
+      // itu nomor orang tua siswa, bukan kontak sekolah.
+      _s(m, ['phone', 'telephone', 'telp', 'no_telp', 'no_hp', 'hp']),
+      whatsapp: _s(m, ['whatsapp', 'wa', 'wa_number', 'whatsapp_number']),
+      photo: PersonAvatar.photoOf(
+          m is Map<String, dynamic> ? m : Map<String, dynamic>.from(m)),
+      sortOrder: m['sort_order'] is num
+          ? (m['sort_order'] as num).toInt()
+          : int.tryParse('${m['sort_order'] ?? ''}') ?? 0,
     );
   }
 
@@ -101,7 +141,7 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
           final role = _s(u, ['school_role', 'role']);
           if (role == 'siswa' || role == 'orang_tua') continue;
           final c = _fromMap(u);
-          if (c != null && c.phone.isNotEmpty) found.add(c);
+          if (c != null && c.hasAnyNumber) found.add(c);
         }
       } catch (_) {
         anyFail = true;
@@ -117,7 +157,8 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
             final c = _fromMap(Map<String, dynamic>.from(cls[key] as Map));
             if (c != null) {
               found.add(_Contact(c.name,
-                  c.role.isEmpty ? 'Wali Kelas' : c.role, c.phone));
+                  c.role.isEmpty ? 'Wali Kelas' : c.role, c.phone,
+                  whatsapp: c.whatsapp, photo: c.photo));
             }
           }
         }
@@ -131,13 +172,13 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
       }
     }
 
-    // Dedupe by name+phone, yang bernomor didahulukan.
+    // Dedupe nama+nomor; urutan server (sort_order) dihormati.
     final seen = <String>{};
     final deduped = <_Contact>[];
-    found.sort((a, b) => (b.phone.isNotEmpty ? 1 : 0)
-        .compareTo(a.phone.isNotEmpty ? 1 : 0));
-    for (final c in found) {
-      if (seen.add('${c.name.toLowerCase()}|${c.phone}')) deduped.add(c);
+    for (final c in _sorted(found)) {
+      if (seen.add('${c.name.toLowerCase()}|${c.phone}|${c.whatsapp}')) {
+        deduped.add(c);
+      }
     }
     // Penanda jujur untuk peran penting yang belum ada datanya.
     for (final p in _placeholders) {
@@ -153,18 +194,39 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
     if (!mounted) return;
     setState(() {
       _contacts = deduped;
-      _offline = anyFail && deduped.any((c) => c.phone.isNotEmpty);
+      _offline = anyFail && deduped.any((c) => c.hasAnyNumber);
       _savedAt = saved;
       _loading = false;
     });
   }
 
   Future<void> _open(Uri uri, String fail) async {
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
+    }
     if (!ok && mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(fail)));
     }
+  }
+
+  /// URI telepon: seluler + telepon rumah/kantor (0334-...) sama
+  /// bisa ditelepon; WA tetap hanya nomor seluler valid.
+  Uri? _telUri(String raw) {
+    final trimmed = raw.trim();
+    var digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 9 || digits.length > 15) return null;
+    if (trimmed.startsWith('+')) {
+      // sudah internasional
+    } else if (digits.startsWith('0')) {
+      digits = '62${digits.substring(1)}';
+    } else if (digits.startsWith('8')) {
+      digits = '62$digits';
+    }
+    return Uri.parse('tel:+$digits');
   }
 
   Widget _action(IconData icon, String label, VoidCallback? onTap) {
@@ -189,25 +251,21 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
   }
 
   Widget _card(_Contact c) {
-    final wa = PhoneNumber.waLink(c.phone);
-    final tel = PhoneNumber.normalize(c.phone);
-    final hasPhone = c.phone.trim().isNotEmpty;
+    final wa = PhoneNumber.waLink(c.waNumber);
+    final tel = _telUri(c.phone);
+    final hasPhone = c.hasAnyNumber;
+    final waInvalid = c.waNumber.isNotEmpty && wa == null;
+    final telInvalid = c.phone.isNotEmpty && tel == null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(11),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.goldLight),
-              ),
-              child: const Icon(Icons.contact_phone_rounded,
-                  color: Colors.white, size: 20),
+            PersonAvatar(
+              name: c.name,
+              photo: c.photo,
+              size: 38,
+              fallbackIcon: Icons.contact_phone_rounded,
             ),
             const SizedBox(width: 9),
             Expanded(
@@ -223,7 +281,8 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
                       [
                         if (c.role.isNotEmpty) c.role,
                         hasPhone
-                            ? PhoneNumber.format(c.phone)
+                            ? PhoneNumber.format(
+                                c.phone.isNotEmpty ? c.phone : c.whatsapp)
                             : 'Nomor belum diisi server',
                       ].join(' • '),
                       maxLines: 1,
@@ -234,21 +293,35 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
                   ]),
             ),
           ]),
+          if (waInvalid || telInvalid) ...[
+            const SizedBox(height: 6),
+            Text(
+              [
+                if (waInvalid)
+                  'Nomor WhatsApp tidak valid, tombol WhatsApp mati.',
+                if (telInvalid)
+                  'Nomor telepon tidak valid, tombol Telepon mati.',
+              ].join(' '),
+              style: const TextStyle(
+                  fontSize: 10.5, color: AppColors.goldDark),
+            ),
+          ],
           const SizedBox(height: 8),
           Row(children: [
             _action(Icons.chat_rounded, 'WhatsApp',
                 wa == null ? null : () => _open(Uri.parse(wa), 'WhatsApp tidak bisa dibuka.')),
             const SizedBox(width: 6),
             _action(Icons.call_rounded, 'Telepon',
-                tel == null ? null : () => _open(Uri.parse('tel:+$tel'), 'Telepon tidak bisa dibuka.')),
+                tel == null ? null : () => _open(tel, 'Telepon tidak bisa dibuka.')),
             const SizedBox(width: 6),
             _action(
                 Icons.copy_rounded,
                 'Salin',
                 hasPhone
                     ? () async {
-                        await Clipboard.setData(
-                            ClipboardData(text: PhoneNumber.format(c.phone)));
+                        await Clipboard.setData(ClipboardData(
+                            text: PhoneNumber.format(
+                                c.phone.isNotEmpty ? c.phone : c.whatsapp)));
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -272,9 +345,8 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
             c.role.toLowerCase().contains(q))
         .toList();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kontak Penting',
-            style: TextStyle(fontWeight: FontWeight.w800)),
+      appBar: premiumAppBar(
+        title: 'Kontak Penting',
         actions: [
           IconButton(
             onPressed: widget.seedContacts == null ? _load : null,

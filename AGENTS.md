@@ -796,3 +796,60 @@ Aturan wajib setiap mengubah tampilan:
   `GenZEntrance`. BK tetap hijau-emas resmi, OSIS tetap ungu
   Gen Z (keputusan Sandi). Dilarang header gradasi diam kaku
   di halaman baru; hormati kurangi-animasi HP.
+- Tab Pengurus OSIS DILARANG hanya membaca officers/members
+  dari `GET /osis` (respons live tidak memuat kunci itu,
+  akibatnya Pengurus (0) padahal data ada — Sandi 2026-12-19
+  23.08 WIB). Wajib gabung `GET /osis/members` login OSIS +
+  koordinator `divisions[].coordinator_name` + akun login
+  berpenanda jabatan, dedupe per nama, urut jabatan inti
+  (`mergeOsisOfficers` di `lib/core/osis_officers.dart` +
+  tes di `test/osis_bk_test.dart`). Modul OSIS lain
+  (programs/agenda/announcements) juga dimuat endpoint-nya,
+  satu modul gagal tidak menjatuhkan yang lain.
+- Tab Pengurus OSIS wajib BAGAN STRUKTUR organisasi, bukan
+  daftar kartu biasa (Sandi 2026-12-19 23.12 WIB: "buat
+  keren modern bentuk struktur"): Ketua besar di atas ->
+  Wakil -> Sekretaris & Bendahara sejajar (garis bus) ->
+  pengurus bidang -> koordinator seksi, garis penghubung
+  ungu beranimasi titik emas mengalir (`_FlowConnector`/
+  `_BusConnector`/`_orgNode` di osis_screen.dart, tingkat
+  `osisOfficerRank`), ungu Gen Z, ketuk kartu = detail.
+  Jabatan inti belum diisi server = slot kosong jujur
+  "belum diisi server", jangan nama karangan.
+- Foto pengurus OSIS wajib tampil di bagan struktur (Sandi
+  2026-12-19 23.15 WIB: foto kok tidak tampil): simpul bagan
+  menggambar `photo_url` lingkaran (`_officerAvatar` di
+  osis_screen.dart, relatif dirapikan resolveMediaUrl),
+  kosong/gagal dimuat = inisial nama gradasi, ikon seksi
+  hanya lencana kecil koordinator. Foto digabung semua
+  sumber di `mergeOsisOfficers`/`osisOfficerPhoto`
+  (members photo_url/avatar/foto + bersarang student/user,
+  koordinator `coordinator_photo_url`/coordinator bersarang,
+  photo_url akun login /auth/me) + dedupe melengkapi foto
+  kosong. Cek live 2026-12-19: divisions GET /osis belum
+  memuat foto koordinator — kebutuhan server API_REQUEST.md
+  butir 11 + tugas T-11C, jangan mengarang URL foto.
+- Audit ulang semua menu 2026-12-19 23.18 WIB (Sandi: cek
+  semua menu lagi, pastikan keren modern bagus rapi). Aturan
+  pencegahannya: (1) semua AppBar sub-menu WAJIB
+  `premiumAppBar` header hidup hijau-emas (OSIS ungu), dilarang
+  AppBar polos datar; (2) foto orang di layar mana pun WAJIB
+  `PersonAvatar`/`PersonAvatar.photoOf` multi-kunci
+  (photo_url/photo/avatar/foto + bersarang), kosong = inisial,
+  jangan ikon generik padahal server kirim foto, jangan gambar
+  seksi/organisasi sebagai foto orang; (3) daftar dari server
+  WAJIB dibuka semua bungkusnya (`_listOf` api_client /
+  academicItems), map ringkasan/kosong jangan jadi kartu
+  palsu, persen/nilai hilang = null/'-' BUKAN 0, gagal muat
+  jangan diklaim aman/lengkap/hebat dan jangan membuang data
+  lama saat refresh; (4) deteksi kepsek/wali satu helper
+  `RoleMarkers.isPrincipal/isHomeroom`, menu hanya tampil
+  untuk peran berhak (PPL bukan untuk semua); (5) cache
+  offline per-akun dan dibersihkan saat logout, kartu/draf
+  akun lama tidak boleh terbaca akun berikutnya; (6) nilai
+  akhir satu helper `gradeValueOf`; (7) aksi PPL hanya
+  pamong peserta itu, sertifikat terkunci tanpa
+  QR/kode/tanda tangan/stempel valid; (8) reset kata sandi
+  admin wajib konfirmasi + tampilkan kata sandi baru dari
+  server; (9) teks server semua lewat stripHtml/cleanField,
+  termasuk nama/judul/status, bukan hanya isi.

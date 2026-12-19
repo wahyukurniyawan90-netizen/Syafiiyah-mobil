@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/biometric_service.dart';
+import '../widgets/premium_form.dart';
 import 'login_screen.dart';
 import 'main_shell.dart';
 
@@ -47,6 +48,9 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
+      // Lepas kunci sesi tersimpan agar tidak terkunci lagi.
+      await ApiClient.instance.unlockBiometric();
+      if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const MainShell()),
       );
@@ -87,15 +91,28 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 84,
-                    height: 84,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.12),
-                      border: Border.all(color: AppColors.goldMain, width: 2),
-                    ),
-                    child: Icon(_icon, size: 46, color: AppColors.goldLight),
+                  Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      PersonAvatar(
+                        name: name,
+                        photo: PersonAvatar.photoOf(
+                            ApiClient.instance.currentUser),
+                        size: 84,
+                        fallbackIcon: _icon,
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.emeraldDark,
+                          border:
+                              Border.all(color: AppColors.goldMain, width: 1.5),
+                        ),
+                        child: Icon(_icon,
+                            size: 18, color: AppColors.goldLight),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   Text(

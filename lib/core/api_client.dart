@@ -67,6 +67,11 @@ class ApiClient {
     if (r == 'peserta_ppl' || r == 'magang' || r == 'intern') {
       return 'ppl';
     }
+    if (r == 'wali_kelas' || r == 'teacher' || r == 'guru_kelas') {
+      return 'guru';
+    }
+    if (r == 'student' || r == 'murid') return 'siswa';
+    if (r == 'principal' || r == 'kepsek') return 'kepala_sekolah';
     return r;
   }
 
@@ -75,9 +80,7 @@ class ApiClient {
   /// Admin atau kepala sekolah (school_role kepala_sekolah pada
   /// akun guru, atau role kepala_sekolah langsung dari server).
   bool get isAdminOrPrincipal =>
-      currentRole == 'admin' ||
-      currentRole == 'kepala_sekolah' ||
-      (_cachedUser?['school_role'] ?? '').toString() == 'kepala_sekolah';
+      currentRole == 'admin' || RoleMarkers.isPrincipal(_cachedUser);
 
   /// Data orang tua: siswa tidak boleh edit/hapus; orang tua hanya
   /// usul; wali kelas kelasnya + admin yang isi/edit langsung.
@@ -178,6 +181,12 @@ class ApiClient {
     final prefs = await SharedPreferences.getInstance();
     _biometricLocked = false;
     await prefs.remove(_kBiometricLocked);
+    // Cache offline per-akun tidak boleh terbaca akun berikutnya
+    // di HP yang sama (kartu pelajar/draf saran/kontak lama).
+    for (final k in prefs.getKeys().where(
+        (k) => k.startsWith('offline_cache_')).toList()) {
+      await prefs.remove(k);
+    }
 
     if (user != null) {
       _cachedUser = user;
@@ -431,12 +440,12 @@ class ApiClient {
 
   Future<List<dynamic>> getAnnouncements() async {
     final data = await _request('GET', '/announcements');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<List<dynamic>> getAgenda() async {
     final data = await _request('GET', '/agenda');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<Map<String, dynamic>> getSchoolSchedule({String? date}) async {
@@ -450,22 +459,22 @@ class ApiClient {
 
   Future<List<dynamic>> getSchedule() async {
     final data = await _request('GET', '/schedule');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<List<dynamic>> getGrades() async {
     final data = await _request('GET', '/grades');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<List<dynamic>> getMaterials() async {
     final data = await _request('GET', '/materials');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<List<dynamic>> getTasks() async {
     final data = await _request('GET', '/tasks');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<dynamic> getAttendance() async {
@@ -474,7 +483,7 @@ class ApiClient {
 
   Future<List<dynamic>> getExams() async {
     final data = await _request('GET', '/exams');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   /// Kotak Saran (API_REQUEST butir 20, menunggu server):
@@ -494,20 +503,14 @@ class ApiClient {
   /// Daftar saran untuk admin/kepala sekolah saja (butir 20).
   Future<List<dynamic>> getSuggestions() async {
     final data = await _request('GET', '/suggestions');
-    if (data is List) return data;
-    if (data is Map && data['data'] is List) return data['data'] as List;
-    if (data is Map && data['items'] is List) return data['items'] as List;
-    return [];
+    return _listOf(data);
   }
 
   /// Kontak penting sekolah (API_REQUEST butir 21, menunggu server):
   /// GET /school-contacts -> [{name, role_label, phone, whatsapp}].
   Future<List<dynamic>> getSchoolContacts() async {
     final data = await _request('GET', '/school-contacts');
-    if (data is List) return data;
-    if (data is Map && data['data'] is List) return data['data'] as List;
-    if (data is Map && data['items'] is List) return data['items'] as List;
-    return [];
+    return _listOf(data);
   }
 
   Future<Map<String, dynamic>> getStudentDigitalCard() async {
@@ -592,7 +595,7 @@ class ApiClient {
 
   Future<List<dynamic>> getDevices() async {
     final data = await _request('GET', '/devices');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   /// Daftarkan token push FCM HP ini ke server (POST /devices).
@@ -726,18 +729,18 @@ class ApiClient {
 
   Future<List<dynamic>> getStudentDocuments() async {
     final data = await _request('GET', '/student/documents');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<List<dynamic>> getStudentPermissions() async {
     final data = await _request('GET', '/student/permissions');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<List<dynamic>> getTeacherPermissions({String? status}) async {
     final data = await _request('GET', '/teacher/permissions',
         query: status != null ? {'status': status} : null);
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<void> reviewTeacherPermission(
@@ -751,7 +754,7 @@ class ApiClient {
 
   Future<List<dynamic>> getTeacherClasses() async {
     final data = await _request('GET', '/teacher/classes');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<Map<String, dynamic>> getTeacherClassGrades(
@@ -894,7 +897,7 @@ class ApiClient {
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
     });
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<dynamic> getPrincipalAttendance(
@@ -927,7 +930,7 @@ class ApiClient {
 
   Future<List<dynamic>> getHomeroomStudents() async {
     final data = await _request('GET', '/homeroom/students');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   // --- Data orang tua/wali kelasnya (perintah Sandi 2026-12-19).
@@ -946,7 +949,7 @@ class ApiClient {
           statusCode: 403);
     }
     final data = await _request('GET', '/homeroom/parent-contacts');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   /// Simpan biodata + WA orang tua satu siswa kelas wali.
@@ -986,7 +989,7 @@ class ApiClient {
     }
     final data =
         await _request('GET', '/homeroom/parent-contact-proposals');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   /// Setujui/tolak usulan orang tua. decision: approved|rejected.
@@ -1020,7 +1023,7 @@ class ApiClient {
 
   Future<List<dynamic>> getHomeroomStudentNotes(dynamic studentId) async {
     final data = await _request('GET', '/homeroom/students/$studentId/notes');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<void> createHomeroomStudentNote(
@@ -1035,7 +1038,7 @@ class ApiClient {
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
     });
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<Map<String, dynamic>> getAdminSummary() async {
@@ -1051,7 +1054,7 @@ class ApiClient {
       'page': '$page',
       'per_page': '$perPage',
     });
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<void> createAdminAnnouncement({
@@ -1118,7 +1121,7 @@ class ApiClient {
 
   Future<List<dynamic>> getAdminDocuments() async {
     final data = await _request('GET', '/admin/documents');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<void> uploadAdminDocument({
@@ -1162,7 +1165,7 @@ class ApiClient {
       {int page = 1, int perPage = 50}) async {
     final data = await _request('GET', '/admin/crash-reports',
         query: {'page': '$page', 'per_page': '$perPage'});
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<Map<String, dynamic>> getHomeroomGrades() async {
@@ -1172,7 +1175,7 @@ class ApiClient {
 
   Future<List<dynamic>> getHomeroomAllNotes() async {
     final data = await _request('GET', '/homeroom/notes');
-    return data is List ? data : [];
+    return _listOf(data);
   }
 
   Future<void> createHomeroomAnnouncement({
@@ -1204,24 +1207,7 @@ class ApiClient {
     // per_page besar: bawaan server 20, total siswa 58 (2026-12-18)
     // sehingga daftar terpotong tanpa ini.
     final data = await _request('GET', path, query: {'per_page': '500'});
-    if (data is List) return data;
-    if (data is Map) {
-      for (final k in [
-        'items',
-        'data',
-        'students',
-        'teachers',
-        'classes',
-        'subjects',
-        'schedules',
-        'announcements',
-        'agenda',
-        'logs'
-      ]) {
-        if (data[k] is List) return data[k] as List<dynamic>;
-      }
-    }
-    return [];
+    return _listOf(data);
   }
 
   Future<Map<String, dynamic>> getAdminSystem() async {
@@ -1255,9 +1241,13 @@ class ApiClient {
     return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
-  Future<void> adminUserAction(dynamic userId, String action) async {
-    // action: activate | deactivate | reset-password
-    await _request('POST', '/admin/users/$userId/$action');
+  Future<Map<String, dynamic>> adminUserAction(
+      dynamic userId, String action) async {
+    // action: activate | deactivate | reset-password.
+    // Respons dikembalikan: reset-password bisa memuat kata
+    // sandi baru sementara yang wajib ditampilkan ke admin.
+    final data = await _request('POST', '/admin/users/$userId/$action');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
   Future<void> resolveAdminCrashReport(dynamic id) async {
@@ -1272,7 +1262,7 @@ class ApiClient {
   List<dynamic> _listOf(dynamic data) {
     if (data is List) return data;
     if (data is Map) {
-      for (final k in ['data', 'children', 'items', 'results']) {
+      for (final k in ['data','children','items','results','announcements','agenda','grades','materials','tasks','exams','documents','sessions','records','users','students','teachers','classes','subjects','schedules','attendance','journals','audit_logs','audit','suggestions','contacts','participants','permissions','notes','proposals','devices','crash_reports','logs']) {
         if (data[k] is List) return data[k] as List;
       }
     }
@@ -1388,6 +1378,11 @@ class ApiClient {
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
     if (list.isNotEmpty) return list;
+    // Ada kunci daftar walau kosong = memang kosong, bukan 1 item
+    // palsu. Map tunggal hanya untuk modul sertifikat/detail.
+    final hasListKey = data is Map &&
+        data.values.any((v) => v is List);
+    if (hasListKey) return [];
     return data is Map && data.isNotEmpty
         ? [Map<String, dynamic>.from(data)]
         : [];
@@ -1590,12 +1585,14 @@ class ApiClient {
   }
 
   // ---- OSIS (menu otomatis siswa pengurus OSIS) ----
-  // Cek live 2026-12-19: GET /osis SUDAH ada (JSON publik:
-  // portal_url, divisions 9 seksi bidang + koordinator,
-  // announcements, events) dari portal OSIS sekolah.
-  // Endpoint modul /osis/members|programs|agenda|
-  // announcements|documentation BELUM ada (HTML portal);
-  // kebutuhan lengkapnya API_REQUEST.md butir 11.
+  // Cek live 2026-12-19 23.08 WIB: GET /osis 200 (portal_url,
+  // divisions 12 seksi + koordinator, announcements, events)
+  // TETAPI tanpa officers/members; /osis/members|programs|
+  // agenda|announcements|documentation 401 JSON tanpa token
+  // (rute ada, positif login OSIS belum dibuktikan Icol).
+  // Tab Pengurus menggabung members + koordinator seksi +
+  // akun login (mergeOsisOfficers); kebutuhan server lengkap
+  // API_REQUEST.md butir 11.
 
   /// Data OSIS asli: {portal_url, divisions, announcements,
   /// events} (+ officers/programs bila server menambahkannya).
@@ -1608,20 +1605,24 @@ class ApiClient {
   /// documentation.
   Future<List<Map<String, dynamic>>> getOsisModule(String module) async {
     final data = await _request('GET', '/osis/$module');
-    if (data is Map && data[module] is List) {
-      return (data[module] as List)
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+    // Bentuk respons fleksibel: list langsung, atau map berisi
+    // <modul>/items/data/results/officers/members. Map tanpa
+    // daftar = kosong jujur, jangan dibungkus jadi 1 item palsu.
+    if (data is Map) {
+      for (final k in [module, 'items', 'data', 'results', 'officers', 'members']) {
+        if (data[k] is List) {
+          return (data[k] as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      }
+      return [];
     }
-    final list = _listOf(data)
+    return _listOf(data)
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
-    if (list.isNotEmpty) return list;
-    return data is Map && data.isNotEmpty
-        ? [Map<String, dynamic>.from(data)]
-        : [];
   }
 
   /// Pengurus OSIS membuat program/agenda/pengumuman OSIS.
@@ -1669,6 +1670,7 @@ class ApiClient {
     final data = await _request('GET', '/bk/records', query: {
       if (query.isNotEmpty) 'q': query,
       if (status.isNotEmpty) 'status': status,
+      'per_page': '500',
     });
     final raw = data is Map ? (data['data'] ?? data['records']) : data;
     return raw is List
@@ -1704,7 +1706,7 @@ class ApiClient {
       {String query = ''}) async {
     _guardBk();
     final data = await _request('GET', '/bk/students',
-        query: {if (query.isNotEmpty) 'q': query});
+        query: {if (query.isNotEmpty) 'q': query, 'per_page': '500'});
     final raw = data is Map ? (data['data'] ?? data['students']) : data;
     return raw is List
         ? raw

@@ -1,6 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import 'genz_premium.dart';
 import 'premium_motion.dart';
 
 /// Gaya form premium bersama (perintah Sandi 2026-12-18: form polos
@@ -107,6 +110,14 @@ InputDecoration premiumFieldDecoration({
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: const BorderSide(color: AppColors.emeraldDeep, width: 1.5),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFFDC2626)),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
     ),
   );
 }
@@ -326,6 +337,134 @@ class PremiumSheetHeader extends StatelessWidget {
         const SizedBox(height: 14),
         PremiumFormHeader(icon: icon, title: title, subtitle: subtitle),
       ]),
+    );
+  }
+}
+
+
+/// AppBar premium hidup bersama (perintah Sandi 2026-12-19: header
+/// kaku gradasi diam dilarang). Semua halaman sub-menu memakai ini:
+/// gradasi hijau-emas bergerak + blob/ring/shimmer + tepi bawah
+/// melengkung garis emas. OSIS boleh warna ungu khasnya.
+PreferredSizeWidget premiumAppBar({
+  required String title,
+  List<Widget>? actions,
+  Widget? leading,
+  bool automaticallyImplyLeading = true,
+  List<Color>? colors,
+}) {
+  return AppBar(
+    title: Text(title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+    actions: actions,
+    leading: leading,
+    automaticallyImplyLeading: automaticallyImplyLeading,
+    backgroundColor: Colors.transparent,
+    foregroundColor: Colors.white,
+    elevation: 0,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+    ),
+    flexibleSpace: LivingGradient(
+      colors: colors ??
+          const [
+            AppColors.emeraldDark,
+            AppColors.emeraldDeep,
+            AppColors.emeraldMain,
+          ],
+      borderRadius:
+          const BorderRadius.vertical(bottom: Radius.circular(22)),
+      shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.35),
+      goldBottomLine: true,
+      builder: (context, wave) => const SizedBox.expand(),
+    ),
+  );
+}
+
+
+/// Avatar foto orang bersama: foto asli dari server (semua kunci
+/// umum photo/photo_url/avatar/foto, URL relatif dirapikan),
+/// kosong/gagal = inisial nama gradasi emas. Dipakai semua peran
+/// agar foto tidak hilang di satu layar saja.
+class PersonAvatar extends StatelessWidget {
+  final String name;
+  final dynamic photo;
+  final double size;
+  final IconData fallbackIcon;
+  const PersonAvatar({
+    super.key,
+    required this.name,
+    this.photo,
+    this.size = 44,
+    this.fallbackIcon = Icons.person_rounded,
+  });
+
+  static String photoOf(Map? m) {
+    if (m == null) return '';
+    final nested = m['student'] ?? m['user'];
+    return (m['photo_url'] ??
+            m['photo'] ??
+            m['avatar'] ??
+            m['foto'] ??
+            (nested is Map
+                ? (nested['photo_url'] ?? nested['photo'] ?? nested['avatar'])
+                : null) ??
+            '')
+        .toString();
+  }
+
+  String get _initials {
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (parts.isEmpty) return '';
+    return parts.take(2).map((e) => e[0].toUpperCase()).join();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = ApiClient.resolveMediaUrl((photo ?? '').toString());
+    final initials = _initials;
+    Widget fallback() => Container(
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+                colors: [AppColors.goldLight, AppColors.goldMain]),
+          ),
+          alignment: Alignment.center,
+          child: initials.isEmpty
+              ? Icon(fallbackIcon,
+                  color: AppColors.emeraldDark, size: size * 0.52)
+              : Text(initials,
+                  style: TextStyle(
+                      color: AppColors.emeraldDark,
+                      fontSize: size * 0.36,
+                      fontWeight: FontWeight.w900)),
+        );
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.emeraldDeep.withValues(alpha: 0.25),
+              blurRadius: 8,
+              offset: const Offset(0, 3)),
+        ],
+      ),
+      child: ClipOval(
+        child: url.isEmpty
+            ? fallback()
+            : CachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => fallback(),
+                errorWidget: (_, __, ___) => fallback(),
+              ),
+      ),
     );
   }
 }
