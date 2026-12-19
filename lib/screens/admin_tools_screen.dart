@@ -75,12 +75,9 @@ AppBar _bar(String title) => AppBar(
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
     );
 
-InputDecoration _dec(String label, {String? hint}) => InputDecoration(
-      labelText: label,
-      hintText: hint,
-      isDense: true,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-    );
+InputDecoration _dec(String label,
+        {String? hint, IconData icon = Icons.edit_note_rounded}) =>
+    premiumFieldDecoration(label: label, hint: hint, icon: icon);
 
 abstract class _Load<T extends StatefulWidget> extends State<T> {
   bool loading = true;

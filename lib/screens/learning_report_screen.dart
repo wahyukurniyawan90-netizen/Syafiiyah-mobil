@@ -16,6 +16,7 @@ class LearningReportScreen extends StatefulWidget {
 class _LearningReportScreenState extends State<LearningReportScreen> {
   bool _loading = true;
   String? _error;
+  List<String> _failedParts = [];
   dynamic _attendance;
   List<dynamic> _grades = [];
   List<dynamic> _tasks = [];
@@ -33,13 +34,23 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
       _loading = true;
       _error = null;
     });
+    final failed = <String>[];
+    Future<T> safe<T>(String name, Future<T> f, T fb) async {
+      try {
+        return await f;
+      } catch (_) {
+        failed.add(name);
+        return fb;
+      }
+    }
+
     try {
       final results = await Future.wait<dynamic>([
-        ApiClient.instance.getAttendance().catchError((_) => null),
-        ApiClient.instance.getGrades().catchError((_) => <dynamic>[]),
-        ApiClient.instance.getTasks().catchError((_) => <dynamic>[]),
-        ApiClient.instance.getMaterials().catchError((_) => <dynamic>[]),
-        ApiClient.instance.getExams().catchError((_) => <dynamic>[]),
+        safe('kehadiran', ApiClient.instance.getAttendance(), null),
+        safe('nilai', ApiClient.instance.getGrades(), <dynamic>[]),
+        safe('tugas', ApiClient.instance.getTasks(), <dynamic>[]),
+        safe('materi', ApiClient.instance.getMaterials(), <dynamic>[]),
+        safe('ujian', ApiClient.instance.getExams(), <dynamic>[]),
       ]);
       if (!mounted) return;
       setState(() {
@@ -48,6 +59,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
         _tasks = results[2] as List<dynamic>;
         _materials = results[3] as List<dynamic>;
         _exams = results[4] as List<dynamic>;
+        _failedParts = failed;
         _loading = false;
       });
     } catch (e) {
@@ -235,6 +247,16 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
                   ),
                 )
               else ...[
+                if (_failedParts.isNotEmpty) ...[
+                  _card(
+                    child: Text(
+                      'Bagian ${_failedParts.join(', ')} gagal dimuat, kosong di bagian itu belum tentu data asli. Tarik ke bawah untuk coba lagi.',
+                      style: const TextStyle(
+                          fontSize: 11, color: Color(0xFF9A3412)),
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                ],
                 // Ringkasan cepat
                 Row(
                   children: [

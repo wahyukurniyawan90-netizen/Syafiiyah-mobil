@@ -240,6 +240,9 @@ class PremiumDialog extends StatelessWidget {
   final VoidCallback? onPrimary;
   final bool loading;
   final bool danger;
+  final String cancelLabel;
+  final bool showCancel;
+  final VoidCallback? onCancel;
 
   const PremiumDialog({
     super.key,
@@ -252,6 +255,9 @@ class PremiumDialog extends StatelessWidget {
     required this.onPrimary,
     this.loading = false,
     this.danger = false,
+    this.cancelLabel = 'Batal',
+    this.showCancel = true,
+    this.onCancel,
   });
 
   @override
@@ -267,9 +273,12 @@ class PremiumDialog extends StatelessWidget {
         content: SingleChildScrollView(child: child),
         actions: [
           Row(children: [
-            PremiumCancelButton(
-                onPressed: loading ? null : () => Navigator.pop(context)),
-            const SizedBox(width: 8),
+            if (showCancel) ...[
+              PremiumCancelButton(
+                  label: cancelLabel,
+                  onPressed: loading ? null : (onCancel ?? () => Navigator.pop(context))),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               child: PremiumPrimaryButton(
                 label: primaryLabel,

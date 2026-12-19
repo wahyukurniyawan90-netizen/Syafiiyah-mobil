@@ -272,8 +272,22 @@ extension _TeacherView on _HomeDashboardScreenState {
               ),
             ]),
           ),
+          // Menu otomatis Guru Pamong: hanya guru yang ditunjuk
+          // pamong PPL yang melihat kartu ini.
+          if (ApiClient.instance.isPplMentor) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: GuruPamongCard(
+                user: _user,
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const PplScreen())),
+              ),
+            ),
+          ],
           // Layanan guru
-          _tSection(_isWaliKelas ? 'Layanan Guru & Wali Kelas' : 'Layanan Guru', Icons.apps_rounded),
+          _tSection(_isWaliKelas ? 'Layanan Guru & Wali Kelas' : 'Layanan Guru',
+              Icons.apps_rounded),
           _tCard(
               _menuGrid([
                 if (_isWaliKelas)
@@ -615,7 +629,6 @@ extension _TeacherView on _HomeDashboardScreenState {
     );
   }
 
-
   /// Dashboard khusus wali kelas: ringkasan kelas wali dari
   /// /homeroom/* data asli (jumlah siswa, rata-rata kehadiran,
   /// siswa perlu perhatian <90%, izin menunggu, kontak orang tua).
@@ -628,14 +641,17 @@ extension _TeacherView on _HomeDashboardScreenState {
     final avg = withPct.isEmpty
         ? 0.0
         : withPct.map(pctOf).reduce((a, b) => a + b) / withPct.length;
-    final attention = [...withPct]..sort((a, b) => pctOf(a).compareTo(pctOf(b)));
-    final low = attention.where((s) => pctOf(s) < 90).toList();
-    final contacts =
-        students.where((s) => (s['parent_phone'] ?? '').toString().isNotEmpty).length;
+    final low = students.where((s) => pctOf(s) < 90).toList()
+      ..sort((a, b) => pctOf(a).compareTo(pctOf(b)));
+    final contacts = students
+        .where((s) =>
+            (s['parent_phone'] ?? '').toString().isNotEmpty ||
+            (s['guardian_phone'] ?? '').toString().isNotEmpty)
+        .length;
     final className =
         '${cls['class_name'] ?? _tMap(_user['teacher'])['homeroom_class_name'] ?? 'Kelas Saya'}';
-    void openHomeroom() => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const HomeroomScreen()));
+    void openHomeroom() => Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const HomeroomScreen()));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -643,8 +659,8 @@ extension _TeacherView on _HomeDashboardScreenState {
             trailing: TextButton(
               onPressed: openHomeroom,
               child: const Text('Buka Kelas Saya',
-                  style: TextStyle(
-                      fontSize: 10.8, fontWeight: FontWeight.w900)),
+                  style:
+                      TextStyle(fontSize: 10.8, fontWeight: FontWeight.w900)),
             )),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -687,8 +703,8 @@ extension _TeacherView on _HomeDashboardScreenState {
         _tCard(
           !_homeroomLoaded
               ? const Text('Memuat data kelas wali…',
-                  style: TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary))
+                  style:
+                      TextStyle(fontSize: 11.5, color: AppColors.textSecondary))
               : Column(children: [
                   _attentionRow(
                     Icons.warning_amber_rounded,
@@ -717,7 +733,10 @@ extension _TeacherView on _HomeDashboardScreenState {
                         child: _waliActionButton(
                             Icons.people_rounded,
                             'Siswa & Catatan',
-                            const [AppColors.emeraldMain, AppColors.emeraldDeep],
+                            const [
+                              AppColors.emeraldMain,
+                              AppColors.emeraldDeep
+                            ],
                             openHomeroom)),
                     const SizedBox(width: 7),
                     Expanded(
@@ -725,10 +744,9 @@ extension _TeacherView on _HomeDashboardScreenState {
                             Icons.bar_chart_rounded,
                             'Nilai & Hadir',
                             const [Color(0xFF2563EB), Color(0xFF1E40AF)],
-                            () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        const TeacherClassReportScreen())))),
+                            () => Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) =>
+                                    const TeacherClassReportScreen())))),
                   ]),
                 ]),
         ),
@@ -1142,11 +1160,12 @@ extension _TeacherView on _HomeDashboardScreenState {
       final st = _parseTimeToday(r.item['start_time']);
       final en = _parseTimeToday(r.item['end_time']);
       double? progress;
-      if (r.status == 'Berlangsung' && st != null && en != null &&
+      if (r.status == 'Berlangsung' &&
+          st != null &&
+          en != null &&
           en.isAfter(st)) {
-        progress =
-            (now.difference(st).inSeconds / en.difference(st).inSeconds)
-                .clamp(0.0, 1.0);
+        progress = (now.difference(st).inSeconds / en.difference(st).inSeconds)
+            .clamp(0.0, 1.0);
       }
       return TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
@@ -1170,9 +1189,8 @@ extension _TeacherView on _HomeDashboardScreenState {
             ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-                color: mine
-                    ? AppColors.goldMain
-                    : accent.withValues(alpha: 0.55),
+                color:
+                    mine ? AppColors.goldMain : accent.withValues(alpha: 0.55),
                 width: mine ? 1.6 : 1),
           ),
           child: Column(
@@ -1292,10 +1310,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 1.5),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [
-                          AppColors.goldLight,
-                          AppColors.goldMain
-                        ]),
+                        gradient: const LinearGradient(
+                            colors: [AppColors.goldLight, AppColors.goldMain]),
                         borderRadius: BorderRadius.circular(18),
                       ),
                       child: const Text('Anda',
@@ -1450,8 +1466,8 @@ extension _TeacherView on _HomeDashboardScreenState {
 
   /// Tombol aksi wali kelas: gradasi hidup, label SELALU utuh
   /// (FittedBox mengecilkan huruf, tidak memotong teks).
-  Widget _waliActionButton(IconData icon, String label,
-      List<Color> colors, VoidCallback onTap) {
+  Widget _waliActionButton(
+      IconData icon, String label, List<Color> colors, VoidCallback onTap) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
