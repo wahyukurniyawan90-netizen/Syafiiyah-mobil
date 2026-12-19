@@ -177,3 +177,67 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
   - Login username lama: `HTTP 401` (gagal); login username baru: `HTTP 200` (berhasil); audit `credentials_updated` tercatat.
 - Akun uji peran: berlaku semua peran (`admin`, `guru`, `siswa`, `orang_tua`, `ppl`).
 - Catatan/kekurangan yang diketahui: Siap diverifikasi live oleh Icol (juga dikirim via `/icol-bridge/reports`).
+
+
+### Laporan T-06B · Tes Push SEKARANG Khusus Wali Kelas Reni (`reni551`)
+- Tanggal: 2026-12-19 18:36 WIB
+- Yang dibuat/diubah: Eksekusi langsung `POST /api/mobile/v1/admin/notifications/test` khusus target `username: reni551`, channel `syafiiyah_default_v11`, judul `"Syafiiyah Mobile!"`, isi `"Tes bunyi notifikasi v11"` (tanpa pengumuman, tidak dikirim ke semua orang).
+- Contoh respons JSON (tanpa kredensial): `{"success":true,"message":"Tes notifikasi diproses","data":{"sent":1,"failed":0,"devices":1,"firebase_configured":true}}`
+- Bukti tes: `HTTP 200`, `sent: 1, failed: 0, devices: 1`.
+- Catatan/kekurangan yang diketahui: Mohon konfirmasi bunyi notifikasi di HP Sandi.
+
+### Laporan T-13 · Butir 13 — Guru Ingatkan Siswa Belum Kumpul (Push)
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `application/controllers/Api_mobile_insights_v1.php`, `routes.php`, tabel `task_reminder_logs`. Endpoint: `GET /teacher/tasks/{task_id}/unsubmitted` & `POST /teacher/tasks/{task_id}/remind-unsubmitted` (`{student_ids?, message?, dry_run?}`, channel `syafiiyah_default_v11`, anti-spam 6 jam/siswa/tugas, cek ulang pengumpulan saat kirim, audit log).
+- Contoh respons JSON (tanpa kredensial): `{"task_id":5,"dry_run":true,"reminded":12,"skipped_already_submitted":0,"skipped_cooldown":0,"notification_sent":false}`
+- Bukti tes: `no_token=401`; `siswa=403`; `orang_tua=403`; guru bukan pemilik/wali sasaran=`403`; wali sasaran `GET=200` (12 siswa); `student_ids` luar kelas=`422`; `POST dry_run:true=200` (tanpa push siswa nyata).
+- Akun uji peran: `lia570` (wali TKJ X), `reni551` (uji 403), `Fahri` (uji 403), `ortu_uji` (uji 403).
+
+### Laporan T-14 · Butir 14 — Target Belajar Siswa Tersimpan Server
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `Api_mobile_insights_v1.php`, tabel `student_learning_targets`. Endpoint: `GET/POST /student/learning-targets`, `PUT/DELETE /student/learning-targets/{id}`, `POST /student/learning-targets/{id}/progress`, read-only `GET /parent/children/{id}/learning-targets` & `GET /homeroom/students/{id}/learning-targets`. Maks 20 target aktif (`422`).
+- Contoh respons JSON (tanpa kredensial): `{"id":1,"title":"Target Uji Updated","target_value":100,"current_value":80,"progress_percent":80,"status":"active"}`
+- Bukti tes: `no_token=401`; `orang_tua POST=403`; data invalid=`422`; siswa `POST=201`, `progress=200 (50%)`, `PUT=200 (80%)`, `DELETE=200`; orang tua anak sendiri=`200`, anak lain=`403`; wali kelasnya=`200`, wali kelas lain=`403`.
+
+### Laporan T-15 · Butir 15 — Lencana Siswa dari Data Asli
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `Api_mobile_insights_v1.php`, tabel `student_badges` (`UNIQUE(student_id, badge_code, period_key)`). Endpoint: `GET /student/badges`, `GET /parent/children/{id}/badges`, `GET /homeroom/students/{id}/badges`. Push `syafiiyah_default_v11` hanya saat baru diraih.
+- Aturan & ambang persis: `ATTENDANCE_95` (kehadiran >=95%, min 5 sesi, gold), `ATTENDANCE_85` (>=85%, min 5 sesi, silver), `TASK_PUNCTUAL_5` (>=5 tugas terkumpul, silver), `GRADE_EXCELLENCE` (rata-rata nilai >=85, gold), `TARGET_ACHIEVER_1` (>=1 target belajar tercapai, bronze), `TARGET_ACHIEVER_5` (>=5 target tercapai, gold).
+- Bukti tes: `no_token=401`; siswa `POST /student/badges` (beri sendiri)=`403`; siswa `GET=200` (2/6 diraih dari data asli); parent anak sendiri=`200`, anak lain=`403`; homeroom kelasnya=`200`, kelas lain=`403`.
+
+### Laporan T-16 · Butir 16 — Rekap WA Wali Kelas ke Orang Tua
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `Api_mobile_insights_v1.php`, tabel `homeroom_wa_recap_logs`. Endpoint: `GET /homeroom/wa-recap?period=mingguan|bulanan&from&to`, `GET /homeroom/students/{id}/wa-recap`, `POST /homeroom/students/{id}/wa-recap/mark-sent`. Tanpa SPP, server tidak kirim WA otomatis, nomor kosong → `wa_url: null` & `missing_phone: true` (jujur 0/58).
+- Bukti tes: `no_token=401`; `siswa=403`; `guru` biasa=`403`; tanggal invalid=`422`; wali TKJ XI=`200` (16 siswa, `missing_phone: true`, `wa_url: null`); admin semua kelas=`200` (38 siswa); wali kelas lain=`403`; `mark-sent=200`.
+
+### Laporan T-17 · Butir 17 — Ringkasan Mingguan Orang Tua
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `Api_mobile_insights_v1.php`, tabel `parent_weekly_summary_reads` & `parent_weekly_summary_prefs`. Endpoint: `GET /parent/children/{id}/weekly-summary?week_start`, `POST .../weekly-summary/read`, `GET/PUT /parent/weekly-summary-preference`.
+- Bukti tes: `no_token=401`; `guru=403`; anak lain=`403`; `week_start` invalid=`422`; `ortu_uji` anak sendiri=`200`; `read=200`; `GET/PUT preference=200` (`enabled: true`).
+
+### Laporan T-18 · Butir 18 — Wawasan Kepsek (Jurnal Guru + Kelas Rajin)
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `Api_mobile_insights_v1.php`. Endpoint: `GET /principal/insights?from&to`, `GET /principal/teachers/{id}/journal-summary`, `GET /principal/classes/{id}/insights` (khusus Kepala Sekolah + read-only GET untuk Admin).
+- Rumus (`meta.formula`): `diligence_score = 0.50 * attendance_percent + 0.30 * task_submission_percent + 0.20 * journal_completion_percent`; `expected_journals_teacher = max(submitted, round(3 * active_weeks_in_range))` (Senin–Sabtu); `expected_journals_class = max(submitted_class_journals, round(school_days_in_range * 2))`.
+- Bukti tes: `no_token=401`; guru biasa=`403`; siswa=`403`; tanggal invalid=`422`; `nur676` (Kepsek) `GET /principal/insights=200` (13 guru, 3 kelas, `meta.formula` tampil); admin=`200`; `journal-summary=200`; `class insights=200` (`diligence_score: 49.1`).
+
+### Laporan T-19 · Butir 19 — Wawasan Admin Data Belum Lengkap
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `Api_mobile_insights_v1.php`. Endpoint: `GET /admin/data-completeness` & `GET /admin/data-completeness/items?entity&field&class_id&q&page&per_page` (maks 100, tanpa kata sandi/token).
+- Daftar field persis yang dicek: `students` (`nis, nisn, photo, parent_phone, parent_name, address`), `teachers` (`nip, phone, email, photo`), `parents` (`phone, linked_children`), `classes` (`homeroom_teacher, students`), `users` (`email, name`).
+- Bukti tes: `no_token=401`; `kepsek=403`; `admin GET /admin/data-completeness=200` (5 entitas, `students.total: 58`); entity tak dikenal=`422`; `items?entity=students&field=parent_phone&per_page=5`=`200` (`total: 58`, tampil 5).
+
+### Laporan T-20 · Butir 20 — Kotak Saran
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `application/controllers/Api_mobile_community_v1.php`, tabel `school_suggestions`. Endpoint: `POST /suggestions` (semua peran login, anti-spam maks 5/jam), `GET /suggestions` & `PUT /suggestions/{id}/status` (khusus admin + kepsek; `is_anonymous: true` menyembunyikan nama/peran pengirim sepenuhnya; non-anonim menerima push `syafiiyah_default_v11`).
+- Bukti tes: `no_token=401`; `GET siswa=403`; `GET guru=403`; body `<5` karakter=`422`; `POST anonim=201` (`sender_name: null`); `GET kepsek=200` (`sender_name: null, sender_role: null`); `PUT status admin=200`. Data uji dibersihkan kembali.
+
+### Laporan T-21 · Butir 21 — Kontak Penting Sekolah
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `Api_mobile_community_v1.php`, tabel `school_contacts`. Endpoint: `GET /school-contacts` (semua peran login; gabungan data sah TU/Admin dari `setting`, Kepsek & Wali Kelas per kelas dari `master_guru`/`jabatan_guru`, serta kontak tambahan admin; nomor kosong=`null`, nomor orang tua TIDAK masuk) + CRUD `GET/POST/PUT/DELETE /admin/school-contacts[/{id}]` khusus admin dengan audit log.
+- Bukti tes: `no_token=401`; `siswa GET=200` (5 kontak resmi); `siswa POST admin=403`; `admin POST=201` & `DELETE=200`.
+
+### Laporan T-22 · Butir 22 — Kalender Rentang Tanggal (`?from&to`) + Field Tanggal Konsisten
+- Tanggal: 2026-12-19 18:43 WIB
+- Yang dibuat/diubah: `application/controllers/Api_mobile_v1.php` (`announcements`, `agenda`, `exams`). Mendukung `?from=YYYY-MM-DD&to=YYYY-MM-DD` (format salah atau `from > to` → `422`, tanpa query = perilaku lama). Field tanggal konsisten: `agenda` (`start_at`, `end_at`), `announcements` (`published_at`, `created_at`), `exams` (`start_at`, `end_at`, `exam_date`, `start_time`, `end_time`, `subject_name`, `class_name`, `room_name`) dengan filter sasaran per peran/kelas.
+- Bukti tes: `/agenda?from=bad-date=422`, rentang valid=`200` (8 item); `/announcements?from>to=422`, rentang valid=`200` (16 item); `/exams?from=bad=422`, rentang valid=`200` (1 item).
