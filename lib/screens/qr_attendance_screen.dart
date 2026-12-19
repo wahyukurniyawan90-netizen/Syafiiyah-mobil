@@ -3,6 +3,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../widgets/premium_form.dart';
 
 class QrAttendanceScreen extends StatefulWidget {
   const QrAttendanceScreen({super.key});
@@ -25,9 +26,37 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
   }
 
   Future<void> _onDetect(BarcodeCapture capture) async {
-    if (_processing) return;
     final raw = capture.barcodes.firstOrNull?.rawValue;
     if (raw == null || raw.trim().isEmpty) return;
+    await _submit(raw);
+  }
+
+  Future<void> _manualCode() async {
+    final c = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => PremiumDialog(
+        icon: Icons.keyboard_rounded,
+        title: 'Masukkan Kode QR',
+        subtitle: 'Pakai bila kamera tidak bisa membaca QR.',
+        primaryLabel: 'Kirim Presensi',
+        primaryIcon: Icons.send_rounded,
+        onPrimary: () => Navigator.pop(ctx, c.text.trim()),
+        child: TextField(
+          controller: c,
+          autofocus: true,
+          decoration: premiumFieldDecoration(
+              label: 'Kode presensi',
+              hint: 'Tempel / ketik kode dari guru',
+              icon: Icons.qr_code_2_rounded),
+        ),
+      ),
+    );
+    if (code != null && code.isNotEmpty) await _submit(code);
+  }
+
+  Future<void> _submit(String raw) async {
+    if (_processing) return;
 
     setState(() => _processing = true);
     await _scanner.stop();
@@ -42,58 +71,38 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
       await showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: const Row(
-            children: [
-              Icon(Icons.check_circle_rounded,
-                  color: AppColors.emeraldLight, size: 28),
-              SizedBox(width: 8),
-              Expanded(child: Text('Presensi Berhasil')),
-            ],
-          ),
-          content: Text(msg),
-          actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.emeraldDeep,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.pop(context, true);
-              },
-              child: const Text('Selesai'),
-            ),
-          ],
+        builder: (ctx) => PremiumDialog(
+          icon: Icons.check_circle_rounded,
+          title: 'Presensi Berhasil',
+          subtitle: 'Kehadiran KBM tercatat di server sekolah.',
+          primaryLabel: 'Selesai',
+          primaryIcon: Icons.check_rounded,
+          showCancel: false,
+          onPrimary: () {
+            Navigator.pop(ctx);
+            Navigator.pop(context, true);
+          },
+          child: Text(msg, style: const TextStyle(fontSize: 12.5, height: 1.45)),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       await showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: const Row(
-            children: [
-              Icon(Icons.error_outline_rounded,
-                  color: Color(0xFFDC2626), size: 26),
-              SizedBox(width: 8),
-              Expanded(child: Text('Presensi Gagal')),
-            ],
-          ),
-          content: Text(e.toString()),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                _scanner.start();
-              },
-              child: const Text('Scan Ulang'),
-            ),
-          ],
+        builder: (ctx) => PremiumDialog(
+          icon: Icons.error_outline_rounded,
+          title: 'Presensi Gagal',
+          subtitle: 'Periksa QR dan koneksi, lalu coba lagi.',
+          primaryLabel: 'Scan Ulang',
+          primaryIcon: Icons.qr_code_scanner_rounded,
+          showCancel: false,
+          danger: true,
+          onPrimary: () {
+            Navigator.pop(ctx);
+            _scanner.start();
+          },
+          child: Text(e.toString(),
+              style: const TextStyle(fontSize: 12.5, height: 1.45)),
         ),
       );
       if (mounted) setState(() => _processing = false);
@@ -111,7 +120,7 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
           IconButton(
             tooltip: 'Lampu Kilat',
             onPressed: () async {
-              await _scanner.toggleTorch();
+              try { await _scanner.toggleTorch(); } catch (_) {}
               if (mounted) setState(() => _torchOn = !_torchOn);
             },
             icon: Icon(
@@ -119,7 +128,7 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
           ),
           IconButton(
             tooltip: 'Ganti Kamera',
-            onPressed: () => _scanner.switchCamera(),
+            onPressed: () async { try { await _scanner.switchCamera(); } catch (_) {} },
             icon: const Icon(Icons.cameraswitch_rounded),
           ),
         ],
@@ -130,6 +139,28 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
           MobileScanner(
             controller: _scanner,
             onDetect: _onDetect,
+            errorBuilder: (ctx, error, child) => Container(
+              color: AppColors.emeraldDark,
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.no_photography_rounded,
+                      size: 54, color: AppColors.goldLight),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Kamera tidak bisa dibuka. Izinkan kamera di pengaturan HP, atau masukkan kode presensi manual.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, height: 1.45),
+                  ),
+                  const SizedBox(height: 16),
+                  PremiumPrimaryButton(
+                      label: 'Masukkan Kode Manual',
+                      icon: Icons.keyboard_rounded,
+                      onPressed: _manualCode),
+                ],
+              ),
+            ),
           ),
           Center(
             child: Container(
@@ -162,8 +193,15 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.qr_code_scanner_rounded,
-                          color: AppColors.goldLight),
+                      _processing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2.4,
+                                  color: AppColors.goldLight))
+                          : const Icon(Icons.qr_code_scanner_rounded,
+                              color: AppColors.goldLight),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -175,6 +213,12 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
                               fontSize: 11.1,
                               height: 1.35),
                         ),
+                      ),
+                      IconButton(
+                        tooltip: 'Kode manual',
+                        onPressed: _processing ? null : _manualCode,
+                        icon: const Icon(Icons.keyboard_rounded,
+                            color: AppColors.goldLight),
                       ),
                     ],
                   ),

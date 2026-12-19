@@ -39,6 +39,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   bool _loading = true;
   String? _error;
   List<dynamic> _items = [];
+  String _query = '';
+  String _filter = 'Semua';
 
   @override
   void initState() {
@@ -227,6 +229,73 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     );
   }
 
+  List<String> get _filterOptions {
+    switch (widget.type) {
+      case AcademicModuleType.tasks:
+        return ['Semua', 'Belum', 'Sudah dikumpulkan', 'Terlambat', 'Sudah dinilai'];
+      case AcademicModuleType.exams:
+      case AcademicModuleType.agenda:
+        return ['Semua', 'Mendatang', 'Lampau'];
+      case AcademicModuleType.attendance:
+        return ['Semua', 'Hadir', 'Izin', 'Sakit', 'Alpa'];
+      case AcademicModuleType.grades:
+        return ['Semua', 'Nilai terendah', 'Nilai tertinggi'];
+      default:
+        return ['Semua'];
+    }
+  }
+
+  List<dynamic> get _shown {
+    var list = _items.where((raw) {
+      if (_query.isEmpty) return true;
+      return raw.toString().toLowerCase().contains(_query.toLowerCase());
+    }).toList();
+    Map<String, dynamic> m(dynamic r) =>
+        r is Map ? Map<String, dynamic>.from(r) : {};
+    if (_filter != 'Semua') {
+      list = list.where((raw) {
+        final it = m(raw);
+        final st = (it['status'] ?? it['status_ujian'] ?? '').toString().toLowerCase();
+        switch (_filter) {
+          case 'Belum':
+            return st.isEmpty || st.contains('not') || st.contains('belum');
+          case 'Sudah dikumpulkan':
+            return st == 'submitted';
+          case 'Terlambat':
+            return st == 'late' || st.contains('terlambat');
+          case 'Sudah dinilai':
+            return st == 'graded';
+          case 'Hadir':
+          case 'Izin':
+          case 'Sakit':
+          case 'Alpa':
+            return st.contains(_filter.toLowerCase()) ||
+                (it['keterangan'] ?? '').toString().toLowerCase().contains(_filter.toLowerCase());
+          case 'Mendatang':
+          case 'Lampau':
+            final d = DateTime.tryParse((it['start_at'] ?? it['tanggal'] ?? it['tgl_mulai'] ?? it['exam_date'] ?? '')
+                .toString()
+                .replaceFirst(' ', 'T'));
+            if (d == null) return _filter == 'Mendatang';
+            final now = DateTime.now();
+            final past = DateTime(d.year, d.month, d.day)
+                .isBefore(DateTime(now.year, now.month, now.day));
+            return _filter == 'Lampau' ? past : !past;
+          default:
+            return true;
+        }
+      }).toList();
+    }
+    if (_filter == 'Nilai terendah' || _filter == 'Nilai tertinggi') {
+      double v(dynamic r) =>
+          double.tryParse('${m(r)['akhir'] ?? m(r)['nilai'] ?? m(r)['score'] ?? ''}') ?? 0;
+      list.sort((a, b) => _filter == 'Nilai terendah'
+          ? v(a).compareTo(v(b))
+          : v(b).compareTo(v(a)));
+    }
+    return list;
+  }
+
   @override
   Widget build(BuildContext context) {
     // Titip KBM punya alur sendiri: tombol + form + status.
@@ -300,13 +369,65 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                             ],
                           ],
                         )
-                      : ListView.separated(
+                      : ListView(
                           padding:
                               AppResponsive.pagePadding(context, bottom: 32),
-                          itemCount: _items.length,
-                          separatorBuilder: (_, __) =>
+                          children: [
+                            TextField(
+                              onChanged: (v) =>
+                                  setState(() => _query = v.trim()),
+                              decoration: premiumFieldDecoration(
+                                label: 'Cari ${widget.title.toLowerCase()}',
+                                hint: 'Ketik judul, mapel, kelas, nama…',
+                                icon: Icons.search_rounded,
+                              ),
+                            ),
+                            if (_filterOptions.length > 1) ...[
                               const SizedBox(height: 8),
-                          itemBuilder: (_, i) => _buildItemCard(_items[i]),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(children: [
+                                  for (final o in _filterOptions) ...[
+                                    ChoiceChip(
+                                      label: Text(o,
+                                          style: const TextStyle(fontSize: 11)),
+                                      selected: _filter == o,
+                                      onSelected: (_) =>
+                                          setState(() => _filter = o),
+                                      selectedColor: AppColors.emeraldDeep,
+                                      labelStyle: TextStyle(
+                                          color: _filter == o
+                                              ? Colors.white
+                                              : AppColors.textSecondary,
+                                          fontWeight: FontWeight.w800),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                ]),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Text('${_shown.length} data',
+                                style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textMuted)),
+                            const SizedBox(height: 6),
+                            if (_shown.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 40),
+                                child: Text('Tidak ada data yang cocok.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                        color: AppColors.textSecondary)),
+                              )
+                            else
+                              for (final it in _shown) ...[
+                                _buildItemCard(it),
+                                const SizedBox(height: 8),
+                              ],
+                          ],
                         ),
         ),
       ),
@@ -357,8 +478,11 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             (item['nilai'] != null ? 'Nilai: ${item['nilai']}' : null))
         ?.toString();
 
-    final link =
+    final rawLink =
         (item['link_file'] ?? item['youtube'] ?? item['file_url'])?.toString();
+    final link = rawLink == null || rawLink.isEmpty
+        ? null
+        : ApiClient.resolveMediaUrl(rawLink);
 
     return Container(
       padding: const EdgeInsets.all(9),
@@ -467,7 +591,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     ),
                   ],
                 ],
-                if (link != null && link.startsWith('http')) ...[
+                if (link != null && link.isNotEmpty) ...[
                   const SizedBox(height: 7),
                   InkWell(
                     onTap: () => launchUrl(Uri.parse(link),

@@ -173,6 +173,18 @@ extension _StudentView on _HomeDashboardScreenState {
                       _attentionCard(),
                       const SizedBox(height: 9),
                       _layananAkademik(counts),
+                      // Menu otomatis OSIS: hanya siswa pengurus
+                      // OSIS yang melihat kartu ini.
+                      if (ApiClient.instance.isOsisStudent) ...[
+                        const SizedBox(height: 9),
+                        OsisCard(
+                          user: _user,
+                          role: ApiClient.instance.currentRole,
+                          onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => const OsisScreen())),
+                        ),
+                      ],
                       const SizedBox(height: 9),
                       _announcementCard(),
                       const SizedBox(height: 9),
@@ -911,7 +923,26 @@ extension _StudentView on _HomeDashboardScreenState {
       'jadwal',
       'exam_date',
     ];
-    final task = _nearest(_tasks, taskDateKeys);
+    final openTasks = _tasks.where((raw) {
+      final t = _asMap(raw);
+      final st = (t['status'] ?? t['submission_status'] ?? '')
+          .toString()
+          .toLowerCase();
+      if (st.contains('kumpul') ||
+          st.contains('submit') ||
+          st.contains('dinilai') ||
+          st.contains('graded') ||
+          st.contains('selesai') ||
+          st.contains('done')) return false;
+      final d = _itemDate(t, taskDateKeys);
+      if (d != null) {
+        final now = DateTime.now();
+        if (DateTime(d.year, d.month, d.day)
+            .isBefore(DateTime(now.year, now.month, now.day))) return false;
+      }
+      return true;
+    }).toList();
+    final task = _nearest(openTasks, taskDateKeys);
     var exam = _nearest(_exams, examDateKeys);
     // Ujian yang tanggalnya sudah lampau bukan "perlu perhatian".
     final examDate = exam == null ? null : _itemDate(exam, examDateKeys);
@@ -1315,7 +1346,9 @@ extension _StudentView on _HomeDashboardScreenState {
           LayoutBuilder(
             builder: (context, constraints) {
               // HP kecil 3 kolom, umum/besar 5 kolom (9 menu, tanpa SPP).
-              final cols = constraints.maxWidth < 300 ? 3 : 5;
+              final cols = constraints.maxWidth < 300
+                  ? 3
+                  : (constraints.maxWidth < 380 ? 4 : 5);
               final w = (constraints.maxWidth - 8 * (cols - 1)) / cols;
               return Wrap(
                 spacing: 8,

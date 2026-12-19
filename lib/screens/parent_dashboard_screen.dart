@@ -37,6 +37,9 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
   List<dynamic> _tasks = [];
   List<dynamic> _permissions = [];
   List<dynamic> _announcements = [];
+  List<dynamic> _attendance = [];
+  List<String> _failedParts = [];
+  final Set<String> _expanded = {};
 
   Map<String, dynamic> get _child => _children.isEmpty
       ? {}
@@ -85,21 +88,24 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
     final id = _child['id'] ?? _child['student_id'];
     if (id == null) return;
     setState(() => _loading = true);
-    Future<T> safe<T>(Future<T> f, T fallback) async {
+    final failed = <String>[];
+    Future<T> safe<T>(String name, Future<T> f, T fallback) async {
       try {
         return await f;
       } catch (_) {
+        failed.add(name);
         return fallback;
       }
     }
 
     final r = await Future.wait<dynamic>([
-      safe(ApiClient.instance.getParentChildSummary(id), <String, dynamic>{}),
-      safe(ApiClient.instance.getParentChildSchedule(id), <dynamic>[]),
-      safe(ApiClient.instance.getParentChildGrades(id), <dynamic>[]),
-      safe(ApiClient.instance.getParentChildTasks(id), <dynamic>[]),
-      safe(ApiClient.instance.getParentChildPermissions(id), <dynamic>[]),
-      safe(ApiClient.instance.getParentAnnouncements(), <dynamic>[]),
+      safe('ringkasan', ApiClient.instance.getParentChildSummary(id), <String, dynamic>{}),
+      safe('jadwal', ApiClient.instance.getParentChildSchedule(id), <dynamic>[]),
+      safe('nilai', ApiClient.instance.getParentChildGrades(id), <dynamic>[]),
+      safe('tugas', ApiClient.instance.getParentChildTasks(id), <dynamic>[]),
+      safe('izin', ApiClient.instance.getParentChildPermissions(id), <dynamic>[]),
+      safe('pengumuman', ApiClient.instance.getParentAnnouncements(), <dynamic>[]),
+      safe('kehadiran', ApiClient.instance.getParentChildAttendance(id), <dynamic>[]),
     ]);
     if (!mounted) return;
     setState(() {
@@ -109,6 +115,8 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
       _tasks = r[3] as List<dynamic>;
       _permissions = r[4] as List<dynamic>;
       _announcements = r[5] as List<dynamic>;
+      _attendance = r[6] as List<dynamic>;
+      _failedParts = failed;
       _loading = false;
     });
   }
@@ -185,6 +193,12 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
       _permissions = [
         {'type': 'sakit', 'date': 'Hari ini', 'status': 'menunggu'},
       ];
+      _attendance = [
+        {'date': '2026-12-18', 'status': 'hadir'},
+        {'date': '2026-12-17', 'status': 'hadir'},
+        {'date': '2026-12-16', 'status': 'izin'},
+      ];
+      _failedParts = [];
       _announcements = [
         {
           'title': 'Pengambilan raport semester',
@@ -344,6 +358,14 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                         label: const Text('Coba Lagi'),
                       ),
                     ] else ...[
+                      if (_failedParts.isNotEmpty) ...[
+                        _banner(
+                            Icons.cloud_off_rounded,
+                            'Bagian ${_failedParts.join(', ')} gagal dimuat, angka kosong di bagian itu belum tentu data asli. Tarik ke bawah untuk coba lagi.',
+                            const Color(0xFFFFF7E6),
+                            const Color(0xFF9A3412)),
+                        const SizedBox(height: 9),
+                      ],
                       _childPicker(),
                       const SizedBox(height: 9),
                       _kpiRow(),
@@ -366,6 +388,13 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                           _tasks,
                           (m) => _row(_s(m['title'] ?? m['judul']),
                               '${_s(m['subject_name'], '')} • Tenggat ${_s(m['deadline'] ?? m['due_date'])} • ${_s(m['status'], 'belum')}')),
+                      _section(
+                          'Riwayat Kehadiran Anak',
+                          Icons.fact_check_rounded,
+                          _attendance,
+                          (m) => _row(
+                              _s(m['date'] ?? m['tanggal']),
+                              'Status: ${_s(m['status'] ?? m['keterangan'], '-')}')),
                       _permissionsCard(),
                       _section(
                           'Pengumuman Sekolah',
@@ -644,11 +673,31 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
           ]),
           const SizedBox(height: 4),
           if (items.isEmpty)
-            const Text('Belum ada data dari server.',
-                style: TextStyle(fontSize: 11, color: AppColors.textSecondary))
-          else
-            for (final raw in items.take(5))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                Icon(icon, size: 16, color: AppColors.goldDark),
+                const SizedBox(width: 7),
+                Expanded(
+                    child: Text('Belum ada ${title.toLowerCase()} dari server.',
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary))),
+              ]),
+            )
+          else ...[
+            for (final raw
+                in (_expanded.contains(title) ? items : items.take(5)))
               if (raw is Map) rowOf(Map<String, dynamic>.from(raw)),
+            if (items.length > 5)
+              TextButton(
+                onPressed: () => setState(() => _expanded.contains(title)
+                    ? _expanded.remove(title)
+                    : _expanded.add(title)),
+                child: Text(_expanded.contains(title)
+                    ? 'Tutup'
+                    : 'Lihat semua (${items.length})'),
+              ),
+          ],
         ]));
   }
 
@@ -677,11 +726,22 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
             const Text('Belum ada riwayat izin.',
                 style: TextStyle(fontSize: 11, color: AppColors.textSecondary))
           else
-            for (final raw in _permissions.take(5))
+            for (final raw in (_expanded.contains('izin')
+                ? _permissions
+                : _permissions.take(5)))
               if (raw is Map)
                 _row(
                     '${_s(raw['type'], 'izin')} • ${_s(raw['date'] ?? raw['start_date'])}',
                     'Status: ${_s(raw['status'], 'menunggu')}'),
+          if (_permissions.length > 5)
+            TextButton(
+              onPressed: () => setState(() => _expanded.contains('izin')
+                  ? _expanded.remove('izin')
+                  : _expanded.add('izin')),
+              child: Text(_expanded.contains('izin')
+                  ? 'Tutup'
+                  : 'Lihat semua (${_permissions.length})'),
+            ),
         ]));
   }
 

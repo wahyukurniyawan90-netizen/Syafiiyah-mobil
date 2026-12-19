@@ -547,3 +547,139 @@ Aturan wajib setiap mengubah tampilan:
 - Kompak + no overflow tetap wajib; login hanya gerak+tampilan premium ala iOS atas perintah Sandi 2026-12-18 (masuk membesar lembut, kartu kaca, isian terisi membulat, tombol ditekan mengecil spring), susunan/teks login tetap.
   Form/tombol/kartu baru wajib memakai gerak bersama ini,
   jangan animasi kasar/patah per halaman.
+
+## Audit semua menu/peran (2026-12-19)
+
+- Error per-bagian wajib jujur: bagian yang gagal dimuat diberi
+  banner (dashboard, laporan belajar, orang tua, notifikasi),
+  jangan tampil kosong/0 seolah data asli. Refresh tidak boleh
+  membuang data lama (`_LoadState` mempertahankan isi).
+- Daftar panjang wajib cari/filter dari data yang sudah termuat
+  (modul akademik, notifikasi, daftar admin generik + detail
+  berlabel Indonesia). Jadwal mencakup Minggu (id 7).
+- Orang tua: riwayat kehadiran anak dari
+  `/parent/children/{id}/attendance`, daftar >5 ada Lihat Semua.
+- Profil memuat ulang `/auth/me` + tarik refresh; menu Perangkat
+  Terdaftar dari `GET /devices`. QR presensi: error kamera tampil
+  jelas + kode manual. Dialog tersisa wajib PremiumDialog
+  (AlertDialog polos dilarang di luar premium_form).
+
+- Audit lanjutan 2026-12-19: 3 layar SPP mati + 3 metode API pembayaran DIHAPUS total (grep spp/pembayaran/tagihan di lib/ harus kosong selain komentar tanpa SPP). Tile Pengumuman orang tua ke NotificationsScreen. CBT: tombol kembali pop bila tak ada riwayat + layar error portal + muat ulang. Dokumen tanpa berkas: ikon abu + keterangan + snackbar. Semua isian `_dec` role/admin mendelegasikan premiumFieldDecoration. Grid menu 4 kolom di lebar 300-379dp (5 kolom >=380). Layar kunci biometrik bisa digulir. Login memakai dekorasi premium _loginField.
+
+## Peserta PPL (2026-12-19)
+
+- Dashboard PPL website sekolah sudah ada (jadwal, absensi,
+  jurnal mingguan, RPP, tugas, materi, laporan, dokumentasi,
+  bimbingan, penilaian, sertifikat); mobile API-nya BELUM ada
+  (cek 2026-12-19 semua /ppl* HTML portal). Menu Profil >
+  Informasi Sekolah > Peserta PPL (`lib/screens/ppl_screen.dart`)
+  hub per peran: peserta (modulnya sendiri), guru pembimbing
+  (peserta bimbingannya + bimbingan/penilaian), kepala sekolah
+  (pantau semua), admin (kelola + tunjuk pembimbing), siswa/
+  orang tua info peserta aktif. Selama API belum ada: jujur
+  menunggu server + pratinjau contoh BERLABEL, jangan data
+  palsu seolah asli, jangan tombol mati (aksi admin/pembimbing
+  hanya tampil bila terhubung). Kebutuhan API lengkap
+  API_REQUEST.md butir 10; data PPL aplikasi wajib data website
+  yang sama, bukan data terpisah.
+
+## Gen Z premium + menu otomatis pamong/OSIS (2026-12-19)
+
+- Perintah Sandi: tampilan PPL/OSIS premium anak kekinian
+  Gen Z, full animasi keren modern, tetap hijau-emas.
+  Komponen bersama `lib/widgets/genz_premium.dart`:
+  `GenZHero` (gradasi bergeser, blob melayang, ring
+  berputar, shimmer, sparkle), `GenZEntrance` (masuk
+  bertahap spring), `GenZModuleTile` (ikon gradasi
+  warna-warni), `GenZCard` kaca, `GenZProgress` animasi,
+  `GenZPulseDot`. Ringan: transform/opacity/gradasi saja,
+  hormati kurangi-animasi, kompak, no overflow
+  320/360/412 skala 1.3. Login/menu bawah C/dashboard fix
+  tidak dirombak untuk ini.
+- Menu otomatis (`lib/core/role_markers.dart` +
+  `lib/widgets/role_menu_cards.dart`): kartu Guru Pamong
+  PPL hanya untuk guru berpenanda pamong (is_ppl_mentor/
+  ppl_mentee_count/school_role guru_pamong) di dashboard
+  guru + Profil; kartu Menu OSIS hanya siswa berpenanda
+  OSIS (is_osis/osis_role/organization OSIS) di dashboard
+  siswa + Profil. Bukan pemilik penanda: tidak tampil
+  sama sekali. Tes: `test/genz_roles_test.dart`.
+- Cek live 2026-12-19: `GET /ppl/dashboard`,
+  `GET /ppl/attendance`, `POST /ppl/attendance/check-in`
+  rute ada (401 JSON, positif belum terbukti), rute PPL
+  lain belum ada. `GET /osis` SUDAH data asli (portal_url,
+  9 divisions, announcements, events) dan dipakai halaman
+  OSIS; modul OSIS + penanda is_osis/is_ppl_mentor di
+  /auth/me + notifikasi penunjukan pamong/OSIS masih
+  API_REQUEST.md butir 10-11. Jangan pura-pura notifikasi
+  penunjukan terkirim dari aplikasi.
+
+## Sertifikat PPL terkunci + papan komunikasi (2026-12-19)
+
+- Sertifikat PPL TIDAK boleh keluar begitu saja (perintah
+  Sandi): masa PPL selesai + jurnal lengkap + laporan
+  lengkap -> guru pamong menilai + menyetujui kelulusan
+  (`POST /ppl/participants/{id}/certificate/mentor-approval`)
+  -> kepala sekolah mengesahkan
+  (`POST .../certificate/principal-approval`) -> baru peserta
+  bisa melihat/mencetak/mengunduh. Gerbang bersama
+  `lib/core/ppl_certificate.dart`: modul Sertifikat menampilkan
+  checklist syarat, tombol cetak nonaktif sampai semua
+  terpenuhi, URL sertifikat tidak ditampilkan sebelum gerbang
+  terbuka walau server sudah mengirimnya. Aksi Setujui
+  Sertifikat/Kelulusan hanya guru pamong, Sahkan Sertifikat
+  hanya kepala sekolah sesudah pamong setuju.
+- `API_REQUEST.md` = papan komunikasi Icol <-> Antigravity:
+  tabel status di atas (Selesai terbukti / Rute ada BELUM
+  TERBUKTI / Belum ada), Antigravity mengerjakan butir BELUM
+  lalu menulis LAPORAN ANTIGRAVITY di file yang sama, Icol
+  cek live, yang terbukti dihapus dari daftar, yang belum
+  terbukti tetap tinggal. Salinan prompt Sandi:
+  `PROMPT_ANTIGRAVITY_LANJUTAN.md`. Kata sandi akun uji jangan
+  pernah ditulis di MD/laporan.
+- Guru pamong (2026-12-19): banner "Anda Guru Pamong PPL"
+  selalu tampil di halaman PPL untuk akun pamong + daftar
+  "Peserta Bimbingan Saya"; pamong bisa Beri Tugas PPL
+  (judul/keterangan/tenggat) ke peserta bimbingannya, lihat
+  pengumpulan, nilai tugas, bimbingan, nilai akhir, setujui
+  sertifikat. Modul Tugas PPL (`tasks`) di grid modul.
+  API tugas PPL + sinergi Icol<->Antigravity target nihil MD
+  ditulis di API_REQUEST.md butir 10 + aturan sinergi;
+  satu sumber data server/website, aplikasi tidak dobel data.
+
+## Delegasi/bypass pengesahan + sertifikat QR (2026-12-19)
+
+- Pengesahan kepsek tetap perlu agar sertifikat sah; bila
+  kepsek sibuk ada bypass RESMI, bukan diam-diam: kepsek
+  mendelegasikan ke pamong/admin, atau pamong mengajukan
+  bypass beralasan -> kepsek setujui (=delegasi) / tolak ->
+  penerima delegasi mengesahkan atas nama kepsek. Semua
+  audit log + notifikasi; pengajuan bypass saja tidak
+  membuka gerbang. Gerbang `lib/core/ppl_certificate.dart`
+  mendukung delegasi; sertifikat menulis "Disahkan atas
+  delegasi Kepala Sekolah oleh ...". Aksi di detail peserta:
+  Ajukan Bypass (pamong), Delegasikan + Setujui/Tolak
+  Bypass (kepsek), Sahkan atas Delegasi (penerima delegasi).
+- Sertifikat DUA-DUANYA: tanda tangan basah kepsek (gambar
+  resmi unggahan server, JANGAN dipalsukan; belum ada =
+  area resmi menunggu unggahan) + QR validasi ke halaman
+  website publik. Pratinjau desain aplikasi
+  `lib/widgets/ppl_certificate_preview.dart` (A4 landscape,
+  background gradasi/geometri Islami/gelombang emas/
+  watermark/bingkai ganda, kop dua logo, data contoh
+  berlabel PRATINJAU). PDF server + halaman validasi
+  Antigravity wajib background sama: API_REQUEST.md butir 10.
+
+- Logo kop sertifikat PPL wajib BESAR jelas seimbang kiri-kanan (80dp pada kanvas 842, perintah Sandi 2026-12-19: sertifikat bagus hanya logo kurang besar); PDF server Antigravity logo sama besarnya.
+
+## Kesatuan web ⇄ Android (2026-12-19)
+
+- Perintah Sandi: sertifikat PPL dan kartu pelajar di website
+  dan Android SAMA PERSIS, satu kesatuan terpadu mengikuti
+  desain aplikasi. Satu sumber data server; template web
+  (tampil + cetak PDF/PNG) mengikuti aplikasi: background,
+  hijau-emas, kop, ukuran logo besar, susunan, QR, tanda
+  tangan, nomor/kode. Kartu web depan-belakang = v12
+  aplikasi + ekspor PDF/PNG KTP. Antigravity wajib lapor
+  screenshot web vs aplikasi berdampingan; Icol cek kesamaan
+  sebelum butir 12 API_REQUEST.md dihapus.

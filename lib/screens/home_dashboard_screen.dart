@@ -13,11 +13,14 @@ import '../core/semangat_motivasi.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import '../widgets/premium_motion.dart';
+import '../widgets/role_menu_cards.dart';
 import 'academic_module_screen.dart';
 import 'admin_tools_screen.dart';
 import 'api_features_screen.dart';
 import 'documents_screen.dart';
 import 'learning_report_screen.dart';
+import 'osis_screen.dart';
+import 'ppl_screen.dart';
 import 'parent_dashboard_screen.dart';
 import 'role_api_screen.dart';
 import 'smart_tools_screen.dart';
@@ -109,6 +112,17 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   void dispose() {
     _liveTimer?.cancel();
     super.dispose();
+  }
+
+  void _noteFailed(String part) {
+    if (!mounted) return;
+    setState(() {
+      final msg =
+          'Bagian $part gagal dimuat, kosong di bagian itu belum tentu data asli. Tarik untuk mencoba lagi.';
+      _error = (_error == null || _error!.contains(part))
+          ? (_error ?? msg)
+          : '$_error $msg';
+    });
   }
 
   Future<void> _loadAll() async {
@@ -272,7 +286,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           _liveLoaded = true;
         }
         _loading = false;
-        _offline = failed.isNotEmpty;
+        _offline = false;
       });
       // Simpan data terakhir untuk mode offline + pasang pengingat lokal.
       unawaited(_saveOfflineCache());
@@ -283,7 +297,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           if (mounted && d is Map) {
             setState(() => _teacherDuty = Map<String, dynamic>.from(d));
           }
-        } catch (_) {}
+        } catch (_) {
+          _noteFailed('piket');
+        }
         try {
           final d = await ApiClient.instance.getKbmDelegations();
           if (mounted && d is Map) {
@@ -305,6 +321,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             }
           } catch (_) {
             if (mounted) setState(() => _homeroomLoaded = true);
+            _noteFailed('wali kelas');
           }
         }
         if (_isPrincipal) {
@@ -377,6 +394,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             if (mounted) {
               setState(() => _principalAttendanceLoaded = true);
             }
+            _noteFailed('pantau sekolah');
           }
         }
         // Sesi besok + ringkasan jurnal minggu ini (Senin s.d. hari ini)
@@ -415,7 +433,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             });
             unawaited(_scheduleReminders());
           }
-        } catch (_) {}
+        } catch (_) {
+          _noteFailed('sesi besok/jurnal mingguan');
+        }
       }
       if (_role == 'admin') {
         try {
@@ -440,7 +460,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   .length;
             });
           }
-        } catch (_) {}
+        } catch (_) {
+          _noteFailed('ringkasan admin');
+        }
       }
     } catch (e) {
       // Internet/server gagal: tampilkan data terakhir dari cache offline.
@@ -1411,30 +1433,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _kbmActionBtn(
-    String label,
-    IconData icon,
-    Color color,
-    VoidCallback onTap,
-  ) {
-    return ElevatedButton.icon(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      onPressed: onTap,
-      icon: Icon(icon, size: 15),
-      label: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 9.8, fontWeight: FontWeight.w800),
-      ),
-    );
-  }
-
   /// Grid menu kompak: tinggi ubin mengikuti isi (bukan rasio tetap
   /// yang menyisakan ruang kosong besar di bawah grid, foto HP Sandi
   /// 2026-12-18). Label tetap diberi ruang aman 2 baris sesuai skala
@@ -1442,7 +1440,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Widget _menuGrid(List<Widget> children) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = constraints.maxWidth < 300 ? 3 : 5;
+        final cols = constraints.maxWidth < 300
+            ? 3
+            : (constraints.maxWidth < 380 ? 4 : 5);
         final w = (constraints.maxWidth - 8 * (cols - 1)) / cols;
         return Wrap(
           spacing: 8,

@@ -54,49 +54,41 @@ class _MainShellState extends State<MainShell> {
         context: context,
         builder: (ctx) => PopScope(
           canPop: !requiredUpdate,
-          child: AlertDialog(
-            title: PremiumFormHeader(
-                icon: Icons.system_update_rounded,
-                title: 'Update Syafiiyah Mobile v$latestVer',
-                subtitle: 'Versi terbaru dari server sekolah.'),
-            content: const Text(
-              'Versi terbaru aplikasi sekolah tersedia. Unduh sekarang untuk mendapatkan fitur terbaru.',
-            ),
-            actions: [
-              if (info['force_update'] != true)
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Nanti'),
-                ),
-              ElevatedButton(
-                onPressed: () async {
-                  try {
-                    if (!await launchUrl(
-                      Uri.parse(apkUrl),
-                      mode: LaunchMode.externalApplication,
-                    )) throw Exception();
-                    if (!requiredUpdate && ctx.mounted) Navigator.pop(ctx);
-                  } catch (_) {
-                    if (ctx.mounted)
-                      await showDialog<void>(
-                        context: ctx,
-                        builder: (c) => AlertDialog(
-                          content: const Text(
-                            'Unduhan gagal dibuka. Periksa koneksi dan coba lagi.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(c),
-                              child: const Text('OK'),
-                            ),
-                          ],
-                        ),
-                      );
-                  }
-                },
-                child: const Text('Unduh Update'),
-              ),
-            ],
+          child: PremiumDialog(
+            icon: Icons.system_update_rounded,
+            title: 'Update Syafiiyah Mobile v$latestVer',
+            subtitle: 'Versi terbaru dari server sekolah.',
+            cancelLabel: 'Nanti',
+            showCancel: !requiredUpdate,
+            primaryLabel: 'Unduh Update',
+            primaryIcon: Icons.download_rounded,
+            onPrimary: () async {
+              try {
+                if (!await launchUrl(Uri.parse(apkUrl),
+                    mode: LaunchMode.externalApplication)) {
+                  throw Exception();
+                }
+                if (!requiredUpdate && ctx.mounted) Navigator.pop(ctx);
+              } catch (_) {
+                if (ctx.mounted) {
+                  await showDialog<void>(
+                    context: ctx,
+                    builder: (c) => PremiumDialog(
+                      icon: Icons.cloud_off_rounded,
+                      title: 'Unduhan Gagal Dibuka',
+                      subtitle: 'Periksa koneksi dan coba lagi.',
+                      primaryLabel: 'OK',
+                      showCancel: false,
+                      onPrimary: () => Navigator.pop(c),
+                      child: const Text(
+                          'Tautan unduhan tidak bisa dibuka dari HP ini.'),
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text(
+                'Versi terbaru aplikasi sekolah tersedia. Unduh sekarang untuk mendapatkan fitur terbaru.'),
           ),
         ),
       );

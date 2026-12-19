@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fcm_service.dart';
+import 'role_markers.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -58,10 +59,23 @@ class ApiClient {
     if (r == 'wali_murid' || r == 'parent' || r == 'orangtua') {
       return 'orang_tua';
     }
+    if (r == 'peserta_ppl' || r == 'magang' || r == 'intern') {
+      return 'ppl';
+    }
     return r;
   }
 
   bool get isParent => currentRole == 'orang_tua';
+
+  /// Guru yang ditunjuk guru pamong/pendamping PPL: menu Guru
+  /// Pamong muncul otomatis hanya untuk akun ini.
+  bool get isPplMentor => RoleMarkers.isPplMentor(_cachedUser);
+  int get pplMenteeCount => RoleMarkers.pplMenteeCount(_cachedUser);
+  int get pplPendingCount => RoleMarkers.pplPendingCount(_cachedUser);
+
+  /// Siswa pengurus OSIS: menu OSIS hanya untuk akun ini.
+  bool get isOsisStudent => RoleMarkers.isOsisStudent(_cachedUser, currentRole);
+  String get osisRoleLabel => RoleMarkers.osisRoleLabel(_cachedUser);
   bool get isLoggedIn => _accessToken != null && _accessToken!.isNotEmpty;
 
   Future<void> init() async {
@@ -634,11 +648,6 @@ class ApiClient {
     return data is List ? data : [];
   }
 
-  Future<Map<String, dynamic>> getStudentPayments() async {
-    final data = await _request('GET', '/student/payments');
-    return data is Map ? Map<String, dynamic>.from(data) : {};
-  }
-
   Future<List<dynamic>> getTeacherPermissions({String? status}) async {
     final data = await _request('GET', '/teacher/permissions',
         query: status != null ? {'status': status} : null);
@@ -780,7 +789,7 @@ class ApiClient {
   // 422. Jalur positif wali kelas terverifikasi 2026-12-18 termasuk
   // API baru Antigravity: data orang tua/wali, attendance_today
   // cocok (16 hadir), grades (rata-rata kelas 77,1), notes semua,
-  // payments, pengumuman kelas (POST kosong 422), edit/hapus
+  // pengumuman kelas (POST kosong 422), edit/hapus
   // catatan (id tidak ada 404). Endpoint admin kontrol baru ada
   // (wali kelas 403, tanpa token 401; rute tidak dikenal membalas
   // HTML portal) tetapi jalur positif admin belum teruji: akun
@@ -921,8 +930,10 @@ class ApiClient {
     required String startAt,
     required String endAt,
     String description = '',
+    String audience = 'semua',
   }) async {
     await _request('POST', '/admin/agenda', body: {
+      'audience': audience,
       'title': title.trim(),
       'location': location.trim(),
       'start_at': startAt,
@@ -952,15 +963,6 @@ class ApiClient {
         fileField: 'file',
         fileBytes: fileBytes,
         fileName: fileName);
-  }
-
-  Future<Map<String, dynamic>> getAdminPayments(
-      {dynamic classId, String? status}) async {
-    final data = await _request('GET', '/admin/payments', query: {
-      if (classId != null) 'class_id': '$classId',
-      if (status != null && status.isNotEmpty) 'status': status,
-    });
-    return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
   Future<Map<String, dynamic>> getAdminAppVersion() async {
@@ -997,11 +999,6 @@ class ApiClient {
   Future<List<dynamic>> getHomeroomAllNotes() async {
     final data = await _request('GET', '/homeroom/notes');
     return data is List ? data : [];
-  }
-
-  Future<Map<String, dynamic>> getHomeroomPayments() async {
-    final data = await _request('GET', '/homeroom/payments');
-    return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
   Future<void> createHomeroomAnnouncement({
@@ -1167,6 +1164,317 @@ class ApiClient {
   Future<List<dynamic>> getParentAnnouncements() async {
     final data = await _request('GET', '/parent/announcements');
     return _listOf(data);
+  }
+
+  // ---- Peserta PPL (dashboard website sudah ada; mobile API
+  // BELUM ada per cek 2026-12-19: semua rute /ppl* membalas HTML
+  // portal, bukan 401 JSON. Spesifikasi lengkap API_REQUEST.md
+  // butir 10. Metode ini siap pakai begitu server menyambungkan
+  // dashboard PPL website ke mobile API; layar menampilkan
+  // keadaan jujur menunggu server selama belum ada.) ----
+
+  /// Dashboard PPL sesuai peran pemanggil: peserta = datanya
+  /// sendiri, guru pembimbing = peserta bimbingannya, kepala
+  /// sekolah/admin = semua peserta, siswa/orang tua = daftar
+  /// peserta aktif (info sekolah, tanpa data pribadi).
+  Future<Map<String, dynamic>> getPplDashboard() async {
+    final data = await _request('GET', '/ppl/dashboard');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<List<Map<String, dynamic>>> getPplParticipants(
+      {String? status, String? query}) async {
+    final data = await _request('GET', '/ppl/participants', query: {
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (query != null && query.isNotEmpty) 'q': query,
+    });
+    return _listOf(data)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  /// Modul PPL peserta: schedule|attendance|journals|documents|
+  /// guidance|assessment|certificate. [participantId] hanya untuk
+  /// pembimbing/kepala sekolah/admin melihat peserta tertentu.
+  Future<List<Map<String, dynamic>>> getPplModule(String module,
+      {dynamic participantId}) async {
+    final path = participantId == null
+        ? '/ppl/$module'
+        : '/ppl/participants/$participantId/$module';
+    final data = await _request('GET', path);
+    if (data is Map && data[module] is List) {
+      return (data[module] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    final list = _listOf(data)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    if (list.isNotEmpty) return list;
+    return data is Map && data.isNotEmpty
+        ? [Map<String, dynamic>.from(data)]
+        : [];
+  }
+
+  Future<void> pplCheckIn({String note = ''}) async {
+    await _request('POST', '/ppl/attendance/check-in', body: {'note': note});
+  }
+
+  Future<void> createPplJournal({
+    required String weekLabel,
+    required String activities,
+    String reflection = '',
+    String obstacles = '',
+  }) async {
+    await _request('POST', '/ppl/journals', body: {
+      'week_label': weekLabel,
+      'activities': activities,
+      'reflection': reflection,
+      'obstacles': obstacles,
+    });
+  }
+
+  /// Unggah RPP/tugas/materi/laporan/dokumentasi peserta PPL.
+  Future<void> uploadPplDocument({
+    required String type,
+    required String title,
+    String description = '',
+    List<int>? fileBytes,
+    String? fileName,
+  }) async {
+    await _multipart('/ppl/documents',
+        fields: {
+          'type': type,
+          'title': title,
+          'description': description,
+        },
+        fileField: fileBytes != null ? 'file' : null,
+        fileBytes: fileBytes,
+        fileName: fileName);
+  }
+
+  /// Guru pamong memberi/mengatur tugas PPL untuk peserta
+  /// bimbingannya (judul, keterangan, tenggat). Hanya pamong
+  /// peserta itu; peserta lain wajib 403 dari server.
+  Future<void> createPplTask(dynamic participantId,
+      {required String title,
+      String description = '',
+      String deadline = ''}) async {
+    await _request('POST', '/ppl/participants/$participantId/tasks', body: {
+      'title': title,
+      'description': description,
+      'deadline': deadline,
+    });
+  }
+
+  Future<void> updatePplTask(dynamic taskId,
+      {required String title,
+      String description = '',
+      String deadline = ''}) async {
+    await _request('PUT', '/ppl/tasks/$taskId', body: {
+      'title': title,
+      'description': description,
+      'deadline': deadline,
+    });
+  }
+
+  Future<void> deletePplTask(dynamic taskId) async {
+    await _request('DELETE', '/ppl/tasks/$taskId');
+  }
+
+  /// Peserta mengumpulkan tugas PPL dari guru pamongnya.
+  Future<void> submitPplTask(dynamic taskId,
+      {String note = '', List<int>? fileBytes, String? fileName}) async {
+    await _multipart('/ppl/tasks/$taskId/submit',
+        fields: {'note': note},
+        fileField: fileBytes != null ? 'file' : null,
+        fileBytes: fileBytes,
+        fileName: fileName);
+  }
+
+  /// Guru pamong menilai pengumpulan tugas peserta bimbingannya.
+  Future<void> gradePplTask(dynamic participantId, dynamic taskId,
+      {required num score, String note = ''}) async {
+    await _request(
+        'POST', '/ppl/participants/$participantId/tasks/$taskId/grade',
+        body: {'score': score, 'note': note});
+  }
+
+  /// Guru pembimbing memberi bimbingan/catatan ke peserta.
+  Future<void> createPplGuidance(dynamic participantId,
+      {required String note, String topic = ''}) async {
+    await _request('POST', '/ppl/participants/$participantId/guidance',
+        body: {'note': note, 'topic': topic});
+  }
+
+  /// Guru pembimbing/kepala sekolah memberi penilaian peserta.
+  Future<void> createPplAssessment(dynamic participantId,
+      {required num score, String note = '', String aspect = 'akhir'}) async {
+    await _request('POST', '/ppl/participants/$participantId/assessment',
+        body: {'score': score, 'note': note, 'aspect': aspect});
+  }
+
+  /// Admin kelola peserta + tunjuk guru pembimbing.
+  Future<Map<String, dynamic>> saveAdminPplParticipant(
+      Map<String, dynamic> body,
+      {dynamic id}) async {
+    final data = id == null
+        ? await _request('POST', '/admin/ppl/participants', body: body)
+        : await _request('PUT', '/admin/ppl/participants/$id', body: body);
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<void> assignPplMentor(dynamic participantId,
+      {required dynamic mentorTeacherId}) async {
+    await _request('POST', '/admin/ppl/participants/$participantId/mentor',
+        body: {'mentor_teacher_id': mentorTeacherId});
+  }
+
+  Future<void> deleteAdminPplParticipant(dynamic id) async {
+    await _request('DELETE', '/admin/ppl/participants/$id');
+  }
+
+  /// Guru pamong menyetujui kelulusan peserta bimbingannya.
+  /// Syarat sertifikat: masa selesai + jurnal/laporan lengkap +
+  /// penilaian sudah ada; server wajib menolak (422) bila belum.
+  /// Sesudah ini sertifikat menunggu pengesahan kepala sekolah.
+  Future<void> approvePplCertificateAsMentor(dynamic participantId,
+      {String note = ''}) async {
+    await _request(
+        'POST', '/ppl/participants/$participantId/certificate/mentor-approval',
+        body: {'note': note});
+  }
+
+  /// Kepala sekolah mengesahkan sertifikat peserta. Hanya boleh
+  /// sesudah persetujuan guru pamong; server wajib menolak (422)
+  /// bila pamong belum menyetujui. Sesudah ini peserta bisa
+  /// melihat/mencetak/mengunduh sertifikat.
+  Future<void> approvePplCertificateAsPrincipal(dynamic participantId,
+      {String note = ''}) async {
+    await _request('POST',
+        '/ppl/participants/$participantId/certificate/principal-approval',
+        body: {'note': note});
+  }
+
+  /// Bypass resmi bila kepala sekolah sibuk — BUKAN bypass
+  /// diam-diam. Guru pamong mengajukan bypass dengan alasan
+  /// wajib; server mencatat audit log + push notifikasi ke
+  /// kepala sekolah. Pengajuan saja TIDAK membuka sertifikat.
+  Future<void> requestPplCertificateBypass(dynamic participantId,
+      {required String reason}) async {
+    await _request(
+        'POST', '/ppl/participants/$participantId/certificate/bypass-request',
+        body: {'reason': reason});
+  }
+
+  /// Kepala sekolah memutuskan pengajuan bypass: setujui
+  /// (= memberi delegasi pengesahan ke pemohon/pamong) atau
+  /// tolak. Tercatat audit log + push ke pamong + peserta.
+  Future<void> decidePplCertificateBypass(dynamic participantId,
+      {required bool approve, String note = ''}) async {
+    await _request(
+        'POST', '/ppl/participants/$participantId/certificate/bypass-approval',
+        body: {'decision': approve ? 'approve' : 'reject', 'note': note});
+  }
+
+  /// Kepala sekolah mendelegasikan pengesahan sertifikat ke
+  /// guru pamong/admin tertentu (per peserta, atau global bila
+  /// [participantId] kosong lewat endpoint delegasi umum).
+  /// Penerima delegasi mengesahkan ATAS NAMA kepala sekolah dan
+  /// itu tertulis di sertifikat. Tercatat + notifikasi.
+  Future<void> delegatePplCertificateApproval(
+      {dynamic participantId,
+      required dynamic delegateUserId,
+      String note = ''}) async {
+    final path = participantId == null
+        ? '/ppl/certificate/delegation'
+        : '/ppl/participants/$participantId/certificate/delegate';
+    await _request('POST', path,
+        body: {'delegate_user_id': delegateUserId, 'note': note});
+  }
+
+  /// Cabut delegasi pengesahan (hanya kepala sekolah).
+  Future<void> revokePplCertificateDelegation({dynamic participantId}) async {
+    final path = participantId == null
+        ? '/ppl/certificate/delegation'
+        : '/ppl/participants/$participantId/certificate/delegate';
+    await _request('DELETE', path);
+  }
+
+  /// Penerima delegasi (pamong/admin) mengesahkan sertifikat
+  /// atas nama kepala sekolah. Server wajib 403 bila tidak ada
+  /// delegasi aktif untuk pemanggil + audit log + push ke
+  /// peserta dan kepala sekolah.
+  Future<void> approvePplCertificateAsDelegate(dynamic participantId,
+      {String note = ''}) async {
+    await _request('POST',
+        '/ppl/participants/$participantId/certificate/delegated-approval',
+        body: {'note': note});
+  }
+
+  // ---- OSIS (menu otomatis siswa pengurus OSIS) ----
+  // Cek live 2026-12-19: GET /osis SUDAH ada (JSON publik:
+  // portal_url, divisions 9 seksi bidang + koordinator,
+  // announcements, events) dari portal OSIS sekolah.
+  // Endpoint modul /osis/members|programs|agenda|
+  // announcements|documentation BELUM ada (HTML portal);
+  // kebutuhan lengkapnya API_REQUEST.md butir 11.
+
+  /// Data OSIS asli: {portal_url, divisions, announcements,
+  /// events} (+ officers/programs bila server menambahkannya).
+  Future<Map<String, dynamic>> getOsisDashboard() async {
+    final data = await _request('GET', '/osis');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// Modul OSIS: members|programs|agenda|announcements|
+  /// documentation.
+  Future<List<Map<String, dynamic>>> getOsisModule(String module) async {
+    final data = await _request('GET', '/osis/$module');
+    if (data is Map && data[module] is List) {
+      return (data[module] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    final list = _listOf(data)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    if (list.isNotEmpty) return list;
+    return data is Map && data.isNotEmpty
+        ? [Map<String, dynamic>.from(data)]
+        : [];
+  }
+
+  /// Pengurus OSIS membuat program/agenda/pengumuman OSIS.
+  /// Server wajib menolak (403) siswa bukan pengurus OSIS.
+  Future<void> createOsisItem(String module,
+      {required String title,
+      String description = '',
+      String date = ''}) async {
+    await _request('POST', '/osis/$module', body: {
+      'title': title,
+      'description': description,
+      if (date.isNotEmpty) 'date': date,
+    });
+  }
+
+  /// Unggah dokumentasi kegiatan OSIS (foto/berkas).
+  Future<void> uploadOsisDocumentation({
+    required String title,
+    String description = '',
+    List<int>? fileBytes,
+    String? fileName,
+  }) async {
+    await _multipart('/osis/documentation',
+        fields: {'title': title, 'description': description},
+        fileField: fileBytes != null ? 'file' : null,
+        fileBytes: fileBytes,
+        fileName: fileName);
   }
 
   Future<void> reportCrash({
