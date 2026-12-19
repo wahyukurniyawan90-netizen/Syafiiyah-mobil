@@ -21,9 +21,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     {'id': 4, 'label': 'Kamis'},
     {'id': 5, 'label': 'Jumat'},
     {'id': 6, 'label': 'Sabtu'},
+    {'id': 7, 'label': 'Minggu'},
   ];
 
-  int _selectedDayId = DateTime.now().weekday.clamp(1, 6);
+  int _selectedDayId = DateTime.now().weekday;
   bool _loading = true;
   String? _error;
   List<dynamic> _weekItems = [];

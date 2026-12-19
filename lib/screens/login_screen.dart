@@ -317,11 +317,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                       TextFormField(
                                         controller: _usernameCtrl,
                                         textInputAction: TextInputAction.next,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Username / NIS / NIP',
-                                          prefixIcon: Icon(
-                                              Icons.person_outline_rounded),
-                                        ),
+                                        decoration: _loginField(
+                                            'Username / NIS / NIP',
+                                            Icons.person_outline_rounded),
                                         validator: (v) =>
                                             (v == null || v.trim().isEmpty)
                                                 ? 'Username wajib diisi'
@@ -333,10 +331,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                         obscureText: _obscure,
                                         textInputAction: TextInputAction.done,
                                         onFieldSubmitted: (_) => _submit(),
-                                        decoration: InputDecoration(
-                                          labelText: 'Kata Sandi',
-                                          prefixIcon: const Icon(
-                                              Icons.lock_outline_rounded),
+                                        decoration: _loginField(
+                                          'Kata Sandi',
+                                          Icons.lock_outline_rounded,
                                           suffixIcon: IconButton(
                                             onPressed: () => setState(
                                                 () => _obscure = !_obscure),

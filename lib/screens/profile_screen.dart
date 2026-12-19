@@ -20,7 +20,9 @@ import 'documents_screen.dart';
 import 'learning_report_screen.dart';
 import 'login_screen.dart';
 import 'notifications_screen.dart';
+import 'osis_screen.dart';
 import 'parent_dashboard_screen.dart';
+import 'ppl_screen.dart';
 import 'qr_attendance_screen.dart';
 import 'role_api_screen.dart';
 import 'schedule_screen.dart';
@@ -57,6 +59,94 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) setState(() => _versionLabel = 'v$v');
     });
     _loadSettings();
+    _refreshMe();
+  }
+
+  Future<void> _refreshMe() async {
+    try {
+      await ApiClient.instance.fetchMe();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Profil cache tetap tampil; tarik ke bawah untuk coba lagi.
+    }
+  }
+
+  Future<void> _showDevices() async {
+    List<dynamic> devices = [];
+    String? err;
+    try {
+      devices = await ApiClient.instance.getDevices();
+    } catch (e) {
+      err = '$e';
+    }
+    if (!mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: AppColors.goldLight)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const PremiumSheetHeader(
+              icon: Icons.devices_rounded,
+              title: 'Perangkat Terdaftar',
+              subtitle: 'HP yang terhubung ke akun ini untuk push.'),
+          const SizedBox(height: 10),
+          if (err != null)
+            Text('Gagal memuat perangkat: $err',
+                style: const TextStyle(fontSize: 12))
+          else if (devices.isEmpty)
+            const Text(
+                'Belum ada perangkat terdaftar di server. Buka aplikasi di HP dan izinkan notifikasi agar terdaftar.',
+                style: TextStyle(fontSize: 12, height: 1.45))
+          else
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(children: [
+                  for (final raw in devices)
+                    Builder(builder: (_) {
+                      final d = raw is Map
+                          ? Map<String, dynamic>.from(raw)
+                          : <String, dynamic>{};
+                      final name =
+                          (d['device_name'] ?? d['name'] ?? 'Perangkat')
+                              .toString();
+                      final plat = (d['platform'] ?? '').toString();
+                      final last = (d['last_seen_at'] ?? d['updated_at'] ?? '')
+                          .toString();
+                      return ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.phone_android_rounded,
+                            color: AppColors.emeraldMain),
+                        title: Text(name,
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w800)),
+                        subtitle: Text(
+                            [
+                              if (plat.isNotEmpty) plat,
+                              if (last.isNotEmpty) 'terakhir $last'
+                            ].join(' \u2022 '),
+                            style: const TextStyle(fontSize: 11)),
+                      );
+                    }),
+                ]),
+              ),
+            ),
+          const SizedBox(height: 12),
+          SizedBox(
+              width: double.infinity,
+              child: PremiumPrimaryButton(
+                  label: 'Tutup',
+                  icon: Icons.check_rounded,
+                  onPressed: () => Navigator.pop(ctx))),
+        ]),
+      ),
+    );
   }
 
   Future<void> _loadSettings() async {
@@ -219,26 +309,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (latestBuild > currentBuild && apkUrl.isNotEmpty) {
       showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: PremiumFormHeader(
-              icon: Icons.system_update_rounded,
-              title: 'Pembaruan Tersedia (v$latestVer)',
-              subtitle: 'Unduh versi terbaru dari server sekolah.'),
-          content: const Text(
+        builder: (ctx) => PremiumDialog(
+          icon: Icons.system_update_rounded,
+          title: 'Pembaruan Tersedia (v$latestVer)',
+          subtitle: 'Unduh versi terbaru dari server sekolah.',
+          cancelLabel: 'Nanti',
+          primaryLabel: 'Unduh Sekarang',
+          primaryIcon: Icons.download_rounded,
+          onPrimary: () {
+            Navigator.pop(ctx);
+            launchUrl(Uri.parse(apkUrl), mode: LaunchMode.externalApplication);
+          },
+          child: const Text(
               'Versi terbaru Syafiiyah Mobile sudah tersedia di server sekolah.'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Nanti')),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                launchUrl(Uri.parse(apkUrl),
-                    mode: LaunchMode.externalApplication);
-              },
-              child: const Text('Unduh Sekarang'),
-            ),
-          ],
         ),
       );
     } else {
@@ -249,12 +332,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showAbout() {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const PremiumFormHeader(
-            icon: Icons.school_rounded,
-            title: 'Tentang Syafiiyah Mobile',
-            subtitle: 'Aplikasi akademik sekolah & pondok pesantren.'),
-        content: Text(
+      builder: (ctx) => PremiumDialog(
+        icon: Icons.school_rounded,
+        title: 'Tentang Syafiiyah Mobile',
+        subtitle: 'Aplikasi akademik sekolah & pondok pesantren.',
+        cancelLabel: 'Tutup',
+        primaryLabel: 'WhatsApp Admin',
+        primaryIcon: Icons.chat_rounded,
+        onPrimary: () => launchUrl(
+          Uri.parse('https://wa.me/6281703372221'),
+          mode: LaunchMode.externalApplication,
+        ),
+        child: Text(
           'Aplikasi akademik SMK Salafiyah Syafi\'iyah & Pondok Pesantren '
           'Salafiyah Syafi\'iyah Al-Fadly, Rubaru, Sumenep.\n\n'
           'Versi terpasang: $_versionLabel (Golden Edition)\n'
@@ -262,17 +351,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           'Butuh bantuan? Hubungi admin sekolah lewat WhatsApp '
           '081703372221 atau email info@smksalafiyahsyafiiyah.sch.id.',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => launchUrl(
-              Uri.parse('https://wa.me/6281703372221'),
-              mode: LaunchMode.externalApplication,
-            ),
-            child: const Text('WhatsApp Admin'),
-          ),
-          ElevatedButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
-        ],
       ),
     );
   }
@@ -366,6 +444,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('Kelas', student['class_name'].toString()),
       if ((student['nis'] ?? '').toString().isNotEmpty)
         ('NIS', student['nis'].toString()),
+      if (ApiClient.instance.isPplMentor)
+        (
+          'Guru Pamong PPL',
+          ApiClient.instance.pplMenteeCount > 0
+              ? '${ApiClient.instance.pplMenteeCount} peserta bimbingan'
+              : 'Ya'
+        ),
+      if (ApiClient.instance.isOsisStudent)
+        (
+          'OSIS',
+          ApiClient.instance.osisRoleLabel.isEmpty
+              ? 'Pengurus OSIS'
+              : ApiClient.instance.osisRoleLabel
+        ),
       if ((teacher['email'] ?? user['email'] ?? '').toString().isNotEmpty)
         ('Email', (teacher['email'] ?? user['email']).toString()),
       if ((teacher['phone'] ?? user['phone'] ?? '').toString().isNotEmpty)
@@ -378,483 +470,545 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
       ),
       body: ResponsiveContent(
-        child: ListView(
-          padding: AppResponsive.pagePadding(context),
-          children: [
-            // Kepala profil kompak
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.emeraldDark, AppColors.emeraldMain],
+        child: RefreshIndicator(
+          onRefresh: _refreshMe,
+          color: AppColors.emeraldDeep,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: AppResponsive.pagePadding(context),
+            children: [
+              // Kepala profil kompak
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.emeraldDark, AppColors.emeraldMain],
+                  ),
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: _uploadingPhoto ? null : _showPhotoSourceSheet,
-                    child: Stack(
-                      children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          padding: const EdgeInsets.all(2.5),
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              colors: [AppColors.goldLight, AppColors.goldMain],
+                child: Row(
+                  children: [
+                    GestureDetector(
+                      onTap: _uploadingPhoto ? null : _showPhotoSourceSheet,
+                      child: Stack(
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [
+                                  AppColors.goldLight,
+                                  AppColors.goldMain
+                                ],
+                              ),
                             ),
-                          ),
-                          child: ClipOval(
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                if (ApiClient.resolveMediaUrl(photoUrl).isEmpty)
-                                  _profileInitials(name)
-                                else
-                                  CachedNetworkImage(
-                                    imageUrl:
-                                        ApiClient.resolveMediaUrl(photoUrl),
-                                    fit: BoxFit.cover,
-                                    placeholder: (_, __) =>
-                                        _profileInitials(name),
-                                    errorWidget: (_, __, ___) =>
-                                        _profileInitials(name),
-                                  ),
-                                if (_uploadingPhoto)
-                                  const ColoredBox(
-                                    color: Color(0x66053D2E),
-                                    child: Center(
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                        color: AppColors.goldLight,
+                            child: ClipOval(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (ApiClient.resolveMediaUrl(photoUrl)
+                                      .isEmpty)
+                                    _profileInitials(name)
+                                  else
+                                    CachedNetworkImage(
+                                      imageUrl:
+                                          ApiClient.resolveMediaUrl(photoUrl),
+                                      fit: BoxFit.cover,
+                                      placeholder: (_, __) =>
+                                          _profileInitials(name),
+                                      errorWidget: (_, __, ___) =>
+                                          _profileInitials(name),
+                                    ),
+                                  if (_uploadingPhoto)
+                                    const ColoredBox(
+                                      color: Color(0x66053D2E),
+                                      child: Center(
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: AppColors.goldLight,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: AppColors.goldLight,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                  color: AppColors.emeraldDark, width: 1.5),
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: AppColors.goldLight,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: AppColors.emeraldDark, width: 1.5),
+                              ),
+                              child: const Icon(Icons.camera_alt_rounded,
+                                  size: 13, color: AppColors.emeraldDark),
                             ),
-                            child: const Icon(Icons.camera_alt_rounded,
-                                size: 13, color: AppColors.emeraldDark),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 2),
-                        Text('@$username • $roleLabel',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: AppColors.goldLight, fontSize: 10.6)),
-                        const Text('Ketuk foto untuk ganti foto profil',
-                            style: TextStyle(
-                                color: Colors.white70, fontSize: 9.4)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            _section('Data Diri'),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: _cardDeco(),
-              child: Column(
-                children: [
-                  for (var i = 0; i < dataDiri.length; i++) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: Text(dataDiri[i].$1,
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.textSecondary)),
-                          ),
-                          Expanded(
-                            flex: 3,
-                            child: Text(dataDiri[i].$2,
-                                style: const TextStyle(
-                                    fontSize: 11.6,
-                                    fontWeight: FontWeight.w700)),
                           ),
                         ],
                       ),
                     ),
-                    if (i < dataDiri.length - 1)
-                      const Divider(height: 1, color: AppColors.borderLight),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 2),
+                          Text('@$username • $roleLabel',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: AppColors.goldLight, fontSize: 10.6)),
+                          const Text('Ketuk foto untuk ganti foto profil',
+                              style: TextStyle(
+                                  color: Colors.white70, fontSize: 9.4)),
+                        ],
+                      ),
+                    ),
                   ],
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: 10),
 
-            const SizedBox(height: 8),
-            _group([
-              _tile(
-                  Icons.edit_note_rounded,
-                  'Edit Data Diri',
-                  'email & no. HP bisa diubah; data resmi sekolah terkunci',
-                  () => _open(EditProfileScreen(
-                        name: name,
-                        roleLabel: roleLabel,
-                        email: (teacher['email'] ?? user['email'] ?? '')
-                            .toString(),
-                        phone: (teacher['phone'] ?? user['phone'] ?? '')
-                            .toString(),
-                        locked: dataDiri
-                            .where((e) => e.$1 != 'Email' && e.$1 != 'No. HP')
-                            .toList(),
-                      ))),
-            ]),
+              _section('Data Diri'),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: _cardDeco(),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < dataDiri.length; i++) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: Text(dataDiri[i].$1,
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary)),
+                            ),
+                            Expanded(
+                              flex: 3,
+                              child: Text(dataDiri[i].$2,
+                                  style: const TextStyle(
+                                      fontSize: 11.6,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (i < dataDiri.length - 1)
+                        const Divider(height: 1, color: AppColors.borderLight),
+                    ],
+                  ],
+                ),
+              ),
 
-            if (isTeacher) ...[
+              const SizedBox(height: 8),
+              _group([
+                _tile(
+                    Icons.edit_note_rounded,
+                    'Edit Data Diri',
+                    'email & no. HP bisa diubah; data resmi sekolah terkunci',
+                    () => _open(EditProfileScreen(
+                          name: name,
+                          roleLabel: roleLabel,
+                          email: (teacher['email'] ?? user['email'] ?? '')
+                              .toString(),
+                          phone: (teacher['phone'] ?? user['phone'] ?? '')
+                              .toString(),
+                          locked: dataDiri
+                              .where((e) => e.$1 != 'Email' && e.$1 != 'No. HP')
+                              .toList(),
+                        ))),
+              ]),
+
+              if (isTeacher) ...[
+                _accordion(
+                    'Menu Guru',
+                    _group([
+                      _tile(
+                          Icons.schedule_rounded,
+                          'Jadwal Mengajar',
+                          'jadwal pribadi 1 minggu',
+                          () => _open(const ScheduleScreen())),
+                      _tile(
+                          Icons.cast_for_education_rounded,
+                          'Ruang Mengajar & Jurnal',
+                          'sesi hari ini, isi jurnal',
+                          () => _openModule(AcademicModuleType.teacherSessions,
+                              'Ruang Mengajar')),
+                      _tile(
+                          Icons.shield_rounded,
+                          'Piket Guru',
+                          'jadwal & tim piket',
+                          () => _openModule(
+                              AcademicModuleType.teacherDuty, 'Piket Guru')),
+                      _tile(
+                          Icons.forward_to_inbox_rounded,
+                          'Titip KBM',
+                          'delegasi mengajar',
+                          () => _openModule(
+                              AcademicModuleType.kbmDelegations, 'Titip KBM')),
+                      _tile(
+                          Icons.menu_book_rounded,
+                          'Materi Ajar',
+                          'materi untuk siswa',
+                          () => _openModule(
+                              AcademicModuleType.materials, 'Materi Ajar')),
+                      _tile(
+                          Icons.quiz_rounded,
+                          'Bank Soal CBT',
+                          'bank soal ujian',
+                          () => _openModule(
+                              AcademicModuleType.exams, 'Bank Soal CBT')),
+                      _tile(
+                          Icons.assignment_rounded,
+                          'Tugas & PR',
+                          'tugas siswa',
+                          () => _openModule(
+                              AcademicModuleType.tasks, 'Tugas & PR')),
+                      _tile(
+                          Icons.bar_chart_rounded,
+                          'Laporan Kelas',
+                          'nilai & kehadiran per kelas',
+                          () => _open(const TeacherClassReportScreen())),
+                      _tile(
+                          Icons.fact_check_rounded,
+                          'Izin Siswa',
+                          'setujui/tolak izin siswa',
+                          () => _open(const TeacherPermissionsScreen())),
+                      _tile(
+                          Icons.event_rounded,
+                          'Agenda Sekolah',
+                          'agenda & kegiatan',
+                          () => _openModule(
+                              AcademicModuleType.agenda, 'Agenda Sekolah')),
+                    ])),
+              ] else if (role == 'siswa') ...[
+                _accordion(
+                    'Menu Siswa',
+                    _group([
+                      _tile(
+                          Icons.badge_rounded,
+                          'Kartu Pelajar',
+                          'tampilkan & unduh PNG HD',
+                          () => DigitalCardModal.show(context)),
+                      _tile(
+                          Icons.qr_code_scanner_rounded,
+                          'Scan QR Presensi',
+                          'catat kehadiran dengan kamera',
+                          () => _open(const QrAttendanceScreen())),
+                      _tile(
+                          Icons.schedule_rounded,
+                          'Jadwal Pelajaran',
+                          'jadwal KBM seminggu',
+                          () => _open(const ScheduleScreen())),
+                      _tile(Icons.folder_open_rounded, 'Dokumen',
+                          'berkas siswa', () => _open(const DocumentsScreen())),
+                      _tile(
+                          Icons.fact_check_rounded,
+                          'Perizinan',
+                          'izin & sakit',
+                          () => _open(const StudentPermissionsScreen())),
+                      _tile(
+                          Icons.bar_chart_rounded,
+                          'Laporan Pembelajaran',
+                          'grafik kehadiran & nilai',
+                          () => _open(const LearningReportScreen())),
+                      _tile(
+                          Icons.event_rounded,
+                          'Agenda Sekolah',
+                          'agenda & kegiatan',
+                          () => _openModule(
+                              AcademicModuleType.agenda, 'Agenda Sekolah')),
+                    ])),
+              ],
+
+              if (role == 'orang_tua')
+                _accordion(
+                    'Menu Orang Tua',
+                    _group([
+                      _tile(
+                          Icons.family_restroom_rounded,
+                          'Anak Saya',
+                          'kehadiran, jadwal, nilai, tugas & izin anak',
+                          () => _open(const ParentDashboardScreen())),
+                      _tile(
+                          Icons.campaign_rounded,
+                          'Pengumuman Sekolah',
+                          'info terbaru dari sekolah',
+                          () => _open(const NotificationsScreen())),
+                    ])),
+              if (schoolRole == 'kepala_sekolah')
+                _accordion(
+                    'Menu Kepala Sekolah',
+                    _group([
+                      _tile(
+                          Icons.monitor_heart_rounded,
+                          'Pantau Sekolah',
+                          'jurnal semua guru & kehadiran semua kelas',
+                          () => _open(const PrincipalMonitorScreen())),
+                      _tile(
+                          Icons.campaign_rounded,
+                          'Buat Pengumuman',
+                          'umumkan ke guru/siswa',
+                          () => _open(
+                              const CreateAnnouncementScreen(admin: false))),
+                    ])),
+              if (teacher['is_homeroom'] == true ||
+                  (teacher['homeroom_class_name'] ?? '').toString().isNotEmpty)
+                _accordion(
+                    'Menu Wali Kelas',
+                    _group([
+                      _tile(
+                          Icons.groups_rounded,
+                          'Kelas Saya',
+                          'siswa, orang tua, catatan & kehadiran kelas wali',
+                          () => _open(const HomeroomScreen())),
+                    ])),
+              if (role == 'admin')
+                _accordion(
+                    'Menu Admin',
+                    _group([
+                      _tile(
+                          Icons.people_rounded,
+                          'Pengguna',
+                          'daftar & cari pengguna',
+                          () => _open(const AdminUsersScreen())),
+                      _tile(
+                          Icons.campaign_rounded,
+                          'Buat Pengumuman',
+                          'umumkan ke guru/siswa',
+                          () => _open(
+                              const CreateAnnouncementScreen(admin: true))),
+                      _tile(
+                          Icons.event_rounded,
+                          'Buat Agenda',
+                          'agenda sekolah',
+                          () => _open(const AdminAgendaScreen())),
+                      _tile(
+                          Icons.folder_rounded,
+                          'Dokumen Siswa',
+                          'unggah & lihat dokumen',
+                          () => _open(const AdminDocumentsScreen())),
+                      _tile(
+                          Icons.system_update_rounded,
+                          'Versi Aplikasi',
+                          'atur versi minimum/terbaru',
+                          () => _open(const AdminAppVersionScreen())),
+                      _tile(
+                          Icons.bug_report_rounded,
+                          'Log Error',
+                          'error aplikasi dari HP pengguna',
+                          () => _open(const AdminCrashReportsScreen())),
+                    ])),
+
+              if (ApiClient.instance.isPplMentor)
+                _accordion(
+                    'Menu Guru Pamong',
+                    _group([
+                      _tile(
+                          Icons.support_agent_rounded,
+                          'Guru Pamong PPL',
+                          ApiClient.instance.pplMenteeCount > 0
+                              ? '${ApiClient.instance.pplMenteeCount} peserta bimbingan • jurnal, RPP, bimbingan & penilaian'
+                              : 'peserta bimbingan • jurnal, RPP, bimbingan & penilaian',
+                          () => _open(const PplScreen())),
+                    ])),
+              if (ApiClient.instance.isOsisStudent)
+                _accordion(
+                    'Menu OSIS',
+                    _group([
+                      _tile(
+                          Icons.flag_rounded,
+                          'OSIS',
+                          ApiClient.instance.osisRoleLabel.isEmpty
+                              ? 'program kerja, agenda, pengumuman & dokumentasi'
+                              : '${ApiClient.instance.osisRoleLabel} • program kerja, agenda & dokumentasi',
+                          () => _open(const OsisScreen())),
+                    ])),
               _accordion(
-                  'Menu Guru',
+                  'Informasi Sekolah',
                   _group([
                     _tile(
-                        Icons.schedule_rounded,
-                        'Jadwal Mengajar',
-                        'jadwal pribadi 1 minggu',
-                        () => _open(const ScheduleScreen())),
-                    _tile(
-                        Icons.cast_for_education_rounded,
-                        'Ruang Mengajar & Jurnal',
-                        'sesi hari ini, isi jurnal',
-                        () => _openModule(AcademicModuleType.teacherSessions,
-                            'Ruang Mengajar')),
-                    _tile(
-                        Icons.shield_rounded,
-                        'Piket Guru',
-                        'jadwal & tim piket',
-                        () => _openModule(
-                            AcademicModuleType.teacherDuty, 'Piket Guru')),
-                    _tile(
-                        Icons.forward_to_inbox_rounded,
-                        'Titip KBM',
-                        'delegasi mengajar',
-                        () => _openModule(
-                            AcademicModuleType.kbmDelegations, 'Titip KBM')),
-                    _tile(
-                        Icons.menu_book_rounded,
-                        'Materi Ajar',
-                        'materi untuk siswa',
-                        () => _openModule(
-                            AcademicModuleType.materials, 'Materi Ajar')),
-                    _tile(
-                        Icons.quiz_rounded,
-                        'Bank Soal CBT',
-                        'bank soal ujian',
-                        () => _openModule(
-                            AcademicModuleType.exams, 'Bank Soal CBT')),
-                    _tile(
-                        Icons.assignment_rounded,
-                        'Tugas & PR',
-                        'tugas siswa',
-                        () => _openModule(
-                            AcademicModuleType.tasks, 'Tugas & PR')),
-                    _tile(
-                        Icons.bar_chart_rounded,
-                        'Laporan Kelas',
-                        'nilai & kehadiran per kelas',
-                        () => _open(const TeacherClassReportScreen())),
-                    _tile(
-                        Icons.fact_check_rounded,
-                        'Izin Siswa',
-                        'setujui/tolak izin siswa',
-                        () => _open(const TeacherPermissionsScreen())),
-                    _tile(
-                        Icons.event_rounded,
-                        'Agenda Sekolah',
-                        'agenda & kegiatan',
-                        () => _openModule(
-                            AcademicModuleType.agenda, 'Agenda Sekolah')),
+                        Icons.school_rounded,
+                        'Peserta PPL',
+                        'jadwal, jurnal, RPP, bimbingan & penilaian PPL',
+                        () => _open(const PplScreen())),
                   ])),
-            ] else if (role == 'siswa') ...[
+
               _accordion(
-                  'Menu Siswa',
-                  _group([
-                    _tile(
-                        Icons.badge_rounded,
-                        'Kartu Pelajar',
-                        'tampilkan & unduh PNG HD',
-                        () => DigitalCardModal.show(context)),
-                    _tile(
-                        Icons.qr_code_scanner_rounded,
-                        'Scan QR Presensi',
-                        'catat kehadiran dengan kamera',
-                        () => _open(const QrAttendanceScreen())),
-                    _tile(
-                        Icons.schedule_rounded,
-                        'Jadwal Pelajaran',
-                        'jadwal KBM seminggu',
-                        () => _open(const ScheduleScreen())),
-                    _tile(Icons.folder_open_rounded, 'Dokumen', 'berkas siswa',
-                        () => _open(const DocumentsScreen())),
-                    _tile(Icons.fact_check_rounded, 'Perizinan', 'izin & sakit',
-                        () => _open(const StudentPermissionsScreen())),
-                    _tile(
-                        Icons.bar_chart_rounded,
-                        'Laporan Pembelajaran',
-                        'grafik kehadiran & nilai',
-                        () => _open(const LearningReportScreen())),
-                    _tile(
-                        Icons.event_rounded,
-                        'Agenda Sekolah',
-                        'agenda & kegiatan',
-                        () => _openModule(
-                            AcademicModuleType.agenda, 'Agenda Sekolah')),
+                  'Notifikasi',
+                  Column(children: [
+                    _group([
+                      _switchTile(
+                        Icons.alarm_rounded,
+                        'Pengingat di HP',
+                        isTeacher
+                            ? '15 mnt sebelum, tepat mulai, istirahat, masuk lagi & selesai'
+                            : 'sebelum, tepat mulai & selesai pelajaran',
+                        _reminderOn,
+                        (v) async {
+                          await ReminderService.setEnabled(v);
+                          if (mounted) setState(() => _reminderOn = v);
+                          _snack(v
+                              ? 'Pengingat aktif, dipasang ulang saat Beranda dibuka'
+                              : 'Pengingat dimatikan');
+                        },
+                      ),
+                      _switchTile(
+                        Icons.music_note_rounded,
+                        'Bunyi Kustom Notifikasi',
+                        'bunyi beda tiap jenis & tahap mengajar',
+                        _soundOn,
+                        (v) async {
+                          await ReminderService.setSoundEnabled(v);
+                          if (mounted) setState(() => _soundOn = v);
+                          _snack(v
+                              ? 'Bunyi kustom aktif untuk pengingat berikutnya'
+                              : 'Bunyi kustom mati, pakai bunyi bawaan HP');
+                        },
+                      ),
+                      _tile(Icons.volume_up_rounded, 'Tes Bunyi Notifikasi',
+                          'dengarkan bunyi pengingat sekarang', _testSound),
+                      _tile(
+                          Icons.notifications_rounded,
+                          'Pengumuman & Notifikasi',
+                          'info terbaru dari sekolah',
+                          () => _open(const NotificationsScreen())),
+                      _tile(Icons.devices_rounded, 'Perangkat Terdaftar',
+                          'HP terhubung untuk notifikasi dorong', _showDevices),
+                      _tile(
+                          Icons.cloud_done_rounded,
+                          'Notifikasi Dorong (Push)',
+                          FcmService.status, () async {
+                        await FcmService.start();
+                        if (mounted) setState(() {});
+                        _snack('Push: ${FcmService.status}');
+                      }),
+                    ]),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      // Wrap, bukan Row kaku: di HP Sandi baris ini
+                      // overflow kanan 53px (foto 2026-12-18).
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text('Ingatkan sebelum:',
+                              style: TextStyle(fontSize: 11.4)),
+                          for (final m in [5, 10, 15, 30])
+                            ChoiceChip(
+                              label: Text('$m mnt',
+                                  style: const TextStyle(fontSize: 11)),
+                              labelPadding:
+                                  const EdgeInsets.symmetric(horizontal: 2),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                              selected: _minutesBefore == m,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (_) async {
+                                await ReminderService.setMinutesBefore(m);
+                                if (mounted) setState(() => _minutesBefore = m);
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Catatan: pengingat di atas dibuat HP sendiri dari jadwal '
+                        'asli (tetap bunyi walau internet mati). Notifikasi dorong '
+                        'dari server sekolah masuk lewat Firebase (push); ketuk '
+                        'Notifikasi Dorong di atas untuk memeriksa status HP ini.',
+                        style: TextStyle(
+                            fontSize: 10.4, color: AppColors.textSecondary),
+                      ),
+                    ),
                   ])),
+
+              _accordion(
+                  'Akun & Keamanan',
+                  _group([
+                    _switchTile(
+                      Icons.fingerprint_rounded,
+                      'Login Sidik Jari / Face ID',
+                      'kunci aplikasi, buka pakai sidik jari/wajah',
+                      _biometricOn,
+                      _toggleBiometric,
+                    ),
+                    _tile(Icons.camera_alt_outlined, 'Ubah Foto Profil',
+                        'dari kamera atau galeri', _showPhotoSourceSheet),
+                    _tile(Icons.lock_reset_rounded, 'Ganti Kata Sandi',
+                        'perbarui keamanan akun', _showChangePasswordDialog),
+                    _tile(
+                        Icons.alternate_email_rounded,
+                        'Ganti Username',
+                        'username masuk: @$_username',
+                        _showChangeUsernameDialog),
+                    _tile(
+                        Icons.language_rounded,
+                        'Portal Web SyafiiyahCBT',
+                        'ujian CBT di dalam aplikasi',
+                        () => _open(const CbtWebViewScreen())),
+                    _tile(
+                        Icons.auto_awesome,
+                        'AI Asisten Sekolah',
+                        'tanya AI sekolah',
+                        () => AiAssistantSheet.show(context)),
+                  ])),
+
+              _accordion(
+                  'Aplikasi',
+                  _group([
+                    _tile(Icons.system_update_rounded, 'Cek Pembaruan',
+                        'versi terpasang $_versionLabel', _checkUpdate),
+                    _tile(Icons.info_outline_rounded, 'Tentang & Bantuan',
+                        'info aplikasi, WhatsApp admin', _showAbout),
+                  ])),
+
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _logout,
+                icon: const Icon(Icons.logout_rounded, size: 19),
+                label: const Text('Keluar Akun',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 6),
+              Center(
+                child: Text('Syafiiyah Mobile $_versionLabel • Golden Edition',
+                    style: const TextStyle(
+                        fontSize: 10, color: AppColors.textMuted)),
+              ),
+              const SizedBox(height: 84),
             ],
-
-            if (role == 'orang_tua')
-              _accordion(
-                  'Menu Orang Tua',
-                  _group([
-                    _tile(
-                        Icons.family_restroom_rounded,
-                        'Anak Saya',
-                        'kehadiran, jadwal, nilai, tugas & izin anak',
-                        () => _open(const ParentDashboardScreen())),
-                    _tile(
-                        Icons.campaign_rounded,
-                        'Pengumuman Sekolah',
-                        'info terbaru dari sekolah',
-                        () => _open(const ParentDashboardScreen())),
-                  ])),
-            if (schoolRole == 'kepala_sekolah')
-              _accordion(
-                  'Menu Kepala Sekolah',
-                  _group([
-                    _tile(
-                        Icons.monitor_heart_rounded,
-                        'Pantau Sekolah',
-                        'jurnal semua guru & kehadiran semua kelas',
-                        () => _open(const PrincipalMonitorScreen())),
-                    _tile(
-                        Icons.campaign_rounded,
-                        'Buat Pengumuman',
-                        'umumkan ke guru/siswa',
-                        () => _open(
-                            const CreateAnnouncementScreen(admin: false))),
-                  ])),
-            if (teacher['is_homeroom'] == true ||
-                (teacher['homeroom_class_name'] ?? '').toString().isNotEmpty)
-              _accordion(
-                  'Menu Wali Kelas',
-                  _group([
-                    _tile(
-                        Icons.groups_rounded,
-                        'Kelas Saya',
-                        'siswa, orang tua, catatan & kehadiran kelas wali',
-                        () => _open(const HomeroomScreen())),
-                  ])),
-            if (role == 'admin')
-              _accordion(
-                  'Menu Admin',
-                  _group([
-                    _tile(
-                        Icons.people_rounded,
-                        'Pengguna',
-                        'daftar & cari pengguna',
-                        () => _open(const AdminUsersScreen())),
-                    _tile(
-                        Icons.campaign_rounded,
-                        'Buat Pengumuman',
-                        'umumkan ke guru/siswa',
-                        () =>
-                            _open(const CreateAnnouncementScreen(admin: true))),
-                    _tile(Icons.event_rounded, 'Buat Agenda', 'agenda sekolah',
-                        () => _open(const AdminAgendaScreen())),
-                    _tile(
-                        Icons.folder_rounded,
-                        'Dokumen Siswa',
-                        'unggah & lihat dokumen',
-                        () => _open(const AdminDocumentsScreen())),
-                    _tile(
-                        Icons.system_update_rounded,
-                        'Versi Aplikasi',
-                        'atur versi minimum/terbaru',
-                        () => _open(const AdminAppVersionScreen())),
-                    _tile(
-                        Icons.bug_report_rounded,
-                        'Log Error',
-                        'error aplikasi dari HP pengguna',
-                        () => _open(const AdminCrashReportsScreen())),
-                  ])),
-
-            _accordion(
-                'Notifikasi',
-                Column(children: [
-                  _group([
-                    _switchTile(
-                      Icons.alarm_rounded,
-                      'Pengingat di HP',
-                      isTeacher
-                          ? '15 mnt sebelum, tepat mulai, istirahat, masuk lagi & selesai'
-                          : 'sebelum, tepat mulai & selesai pelajaran',
-                      _reminderOn,
-                      (v) async {
-                        await ReminderService.setEnabled(v);
-                        if (mounted) setState(() => _reminderOn = v);
-                        _snack(v
-                            ? 'Pengingat aktif, dipasang ulang saat Beranda dibuka'
-                            : 'Pengingat dimatikan');
-                      },
-                    ),
-                    _switchTile(
-                      Icons.music_note_rounded,
-                      'Bunyi Kustom Notifikasi',
-                      'bunyi beda tiap jenis & tahap mengajar',
-                      _soundOn,
-                      (v) async {
-                        await ReminderService.setSoundEnabled(v);
-                        if (mounted) setState(() => _soundOn = v);
-                        _snack(v
-                            ? 'Bunyi kustom aktif untuk pengingat berikutnya'
-                            : 'Bunyi kustom mati, pakai bunyi bawaan HP');
-                      },
-                    ),
-                    _tile(Icons.volume_up_rounded, 'Tes Bunyi Notifikasi',
-                        'dengarkan bunyi pengingat sekarang', _testSound),
-                    _tile(
-                        Icons.notifications_rounded,
-                        'Pengumuman & Notifikasi',
-                        'info terbaru dari sekolah',
-                        () => _open(const NotificationsScreen())),
-                    _tile(Icons.cloud_done_rounded, 'Notifikasi Dorong (Push)',
-                        FcmService.status, () async {
-                      await FcmService.start();
-                      if (mounted) setState(() {});
-                      _snack('Push: ${FcmService.status}');
-                    }),
-                  ]),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 7),
-                    // Wrap, bukan Row kaku: di HP Sandi baris ini
-                    // overflow kanan 53px (foto 2026-12-18).
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        const Text('Ingatkan sebelum:',
-                            style: TextStyle(fontSize: 11.4)),
-                        for (final m in [5, 10, 15, 30])
-                          ChoiceChip(
-                            label: Text('$m mnt',
-                                style: const TextStyle(fontSize: 11)),
-                            labelPadding:
-                                const EdgeInsets.symmetric(horizontal: 2),
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            selected: _minutesBefore == m,
-                            visualDensity: VisualDensity.compact,
-                            onSelected: (_) async {
-                              await ReminderService.setMinutesBefore(m);
-                              if (mounted) setState(() => _minutesBefore = m);
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Catatan: pengingat di atas dibuat HP sendiri dari jadwal '
-                      'asli (tetap bunyi walau internet mati). Notifikasi dorong '
-                      'dari server sekolah masuk lewat Firebase (push); ketuk '
-                      'Notifikasi Dorong di atas untuk memeriksa status HP ini.',
-                      style: TextStyle(
-                          fontSize: 10.4, color: AppColors.textSecondary),
-                    ),
-                  ),
-                ])),
-
-            _accordion(
-                'Akun & Keamanan',
-                _group([
-                  _switchTile(
-                    Icons.fingerprint_rounded,
-                    'Login Sidik Jari / Face ID',
-                    'kunci aplikasi, buka pakai sidik jari/wajah',
-                    _biometricOn,
-                    _toggleBiometric,
-                  ),
-                  _tile(Icons.camera_alt_outlined, 'Ubah Foto Profil',
-                      'dari kamera atau galeri', _showPhotoSourceSheet),
-                  _tile(Icons.lock_reset_rounded, 'Ganti Kata Sandi',
-                      'perbarui keamanan akun', _showChangePasswordDialog),
-                  _tile(Icons.alternate_email_rounded, 'Ganti Username',
-                      'username masuk: @$_username', _showChangeUsernameDialog),
-                  _tile(
-                      Icons.language_rounded,
-                      'Portal Web SyafiiyahCBT',
-                      'ujian CBT di dalam aplikasi',
-                      () => _open(const CbtWebViewScreen())),
-                  _tile(Icons.auto_awesome, 'AI Asisten Sekolah',
-                      'tanya AI sekolah', () => AiAssistantSheet.show(context)),
-                ])),
-
-            _accordion(
-                'Aplikasi',
-                _group([
-                  _tile(Icons.system_update_rounded, 'Cek Pembaruan',
-                      'versi terpasang $_versionLabel', _checkUpdate),
-                  _tile(Icons.info_outline_rounded, 'Tentang & Bantuan',
-                      'info aplikasi, WhatsApp admin', _showAbout),
-                ])),
-
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: _logout,
-              icon: const Icon(Icons.logout_rounded, size: 19),
-              label: const Text('Keluar Akun',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-            ),
-            const SizedBox(height: 6),
-            Center(
-              child: Text('Syafiiyah Mobile $_versionLabel • Golden Edition',
-                  style: const TextStyle(
-                      fontSize: 10, color: AppColors.textMuted)),
-            ),
-          ],
+          ),
         ),
       ),
     );

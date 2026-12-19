@@ -207,7 +207,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     final size = _sizeLabel(doc['file_size_bytes']);
                     return InkWell(
                       onTap: url.isEmpty
-                          ? null
+                          ? () => ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Berkas dokumen belum tersedia dari server.')),
+                              )
                           : () => launchUrl(Uri.parse(url),
                               mode: LaunchMode.externalApplication),
                       borderRadius: BorderRadius.circular(16),
@@ -248,7 +252,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                   Text(
                                     '${_typeLabel(doc['type'])}'
                                     '${doc['issued_at'] != null ? ' • ${fmtDateId(doc['issued_at'])}' : ''}'
-                                    '${size.isNotEmpty ? ' • $size' : ''}',
+                                    '${size.isNotEmpty ? ' • $size' : ''}'
+                                    '${url.isEmpty ? ' • berkas belum tersedia' : ''}',
                                     style: const TextStyle(
                                         fontSize: 11,
                                         color: AppColors.textSecondary),
@@ -256,8 +261,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                 ],
                               ),
                             ),
-                            const Icon(Icons.open_in_new_rounded,
-                                size: 18, color: AppColors.emeraldMain),
+                            Icon(
+                                url.isEmpty
+                                    ? Icons.file_present_outlined
+                                    : Icons.open_in_new_rounded,
+                                size: 18,
+                                color: url.isEmpty
+                                    ? AppColors.textSecondary
+                                    : AppColors.emeraldMain),
                           ],
                         ),
                       ),
