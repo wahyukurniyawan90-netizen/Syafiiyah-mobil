@@ -1,0 +1,1199 @@
+import 'package:flutter/material.dart';
+
+import '../core/api_client.dart';
+import '../core/app_theme.dart';
+import '../core/offline_queue.dart';
+import '../core/text_clean.dart';
+import '../widgets/premium_form.dart';
+
+/// Ruang kerja guru: isi jurnal langsung, presensi kelas, dan
+/// antrean offline — premium hijau-emas, kompak, responsif.
+///
+/// Kejujuran status (aturan Sandi): kiriman masuk [OfflineQueue]
+/// per akun lalu langsung dicoba kirim. Online + endpoint ada =
+/// terkirim. Offline = antre "Menunggu terkirim". Endpoint simpan
+/// belum ada di server (404/405/501) = antre "Menunggu server",
+/// TIDAK diklaim terkirim, tidak hilang, bisa dikirim lagi manual
+/// dari tab Antrean Offline sesudah server siap.
+///
+/// Konstruktor pratinjau ([previewSessions] dkk) hanya untuk
+/// screenshot/golden: berlabel "PRATINJAU DATA CONTOH", tidak
+/// memanggil API, tidak mengirim apa pun. Bawaan = API asli.
+class TeacherWorkScreen extends StatefulWidget {
+  final List<Map<String, dynamic>>? previewSessions;
+  final List<Map<String, dynamic>>? previewClasses;
+  final List<Map<String, dynamic>>? previewStudents;
+  final List<OfflineQueueItem>? previewQueueItems;
+  final int initialTab;
+
+  /// Antrean suntikan untuk tes; bawaan antrean akun login.
+  final OfflineQueue? queueOverride;
+
+  const TeacherWorkScreen({
+    super.key,
+    this.previewSessions,
+    this.previewClasses,
+    this.previewStudents,
+    this.previewQueueItems,
+    this.initialTab = 0,
+    this.queueOverride,
+  });
+
+  bool get isPreview =>
+      previewSessions != null ||
+      previewClasses != null ||
+      previewStudents != null ||
+      previewQueueItems != null;
+
+  @override
+  State<TeacherWorkScreen> createState() => _TeacherWorkScreenState();
+}
+
+// ---------- Helper fleksibel field server (dipakai juga tes) ----------
+
+Map<String, dynamic> _mapOf(dynamic v) =>
+    v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+
+String _nestedName(dynamic v) =>
+    v is Map ? cleanField(_mapOf(v), ['name', 'nama', 'title']) : '';
+
+/// Daftar dari respons apa pun: list langsung atau map terbungkus
+/// sessions/items/data/students/records/classes/... Map ringkasan
+/// tanpa daftar = kosong jujur, bukan 1 kartu palsu.
+List<Map<String, dynamic>> teacherWorkItems(dynamic res) {
+  if (res is List) {
+    return res.whereType<Map>().map(_mapOf).toList();
+  }
+  if (res is Map) {
+    for (final k in [
+      'sessions',
+      'items',
+      'data',
+      'students',
+      'records',
+      'classes',
+      'results',
+      'attendance',
+      'journals',
+    ]) {
+      if (res[k] is List) {
+        return (res[k] as List).whereType<Map>().map(_mapOf).toList();
+      }
+    }
+  }
+  return [];
+}
+
+String teacherSessionSubject(Map<String, dynamic> s) {
+  final v = cleanField(s, ['subject_name', 'nama_mapel', 'mapel']);
+  return v.isNotEmpty
+      ? v
+      : (_nestedName(s['subject']).isNotEmpty
+          ? _nestedName(s['subject'])
+          : 'Pelajaran');
+}
+
+String teacherSessionClass(Map<String, dynamic> s) {
+  final v = cleanField(s, ['class_name', 'nama_kelas', 'kelas']);
+  if (v.isNotEmpty) return v;
+  final nested = _nestedName(s['class']);
+  return nested.isNotEmpty ? nested : _nestedName(s['school_class']);
+}
+
+String teacherSessionTime(Map<String, dynamic> s) {
+  String hm(dynamic v) {
+    final t = (v ?? '').toString().trim();
+    return t.length >= 5 ? t.substring(0, 5) : t;
+  }
+
+  final start = hm(s['start_time'] ?? s['jam_mulai'] ?? s['start']);
+  final end = hm(s['end_time'] ?? s['jam_selesai'] ?? s['end']);
+  if (start.isEmpty) return end;
+  return end.isEmpty ? start : '$start–$end';
+}
+
+bool teacherJournalFilled(Map<String, dynamic> s) {
+  final flag =
+      s['journal_filled'] ?? s['has_journal'] ?? s['is_journal_filled'];
+  if (flag == true ||
+      (flag is num && flag != 0) ||
+      const {'1', 'true', 'ya'}.contains('${flag ?? ''}'.toLowerCase())) {
+    return true;
+  }
+  final j = s['journal'];
+  if (j is Map &&
+      j.values.any((v) => stripHtmlInline(v).isNotEmpty && v != false)) {
+    return true;
+  }
+  if (j is String && stripHtmlInline(j).isNotEmpty) return true;
+  for (final k in ['journal_note', 'journal_content', 'catatan_jurnal']) {
+    if (stripHtmlInline(s[k]).isNotEmpty) return true;
+  }
+  return false;
+}
+
+String teacherSessionLabel(Map<String, dynamic> s) {
+  final cls = teacherSessionClass(s);
+  final time = teacherSessionTime(s);
+  return [
+    if (time.isNotEmpty) time,
+    cls.isEmpty
+        ? teacherSessionSubject(s)
+        : '${teacherSessionSubject(s)} • $cls',
+    teacherJournalFilled(s) ? 'jurnal terisi' : 'jurnal belum diisi',
+  ].join(' • ');
+}
+
+dynamic teacherClassId(Map<String, dynamic> c) =>
+    c['id'] ?? c['class_id'] ?? _mapOf(c['class'])['id'];
+
+String teacherClassLabel(Map<String, dynamic> c) {
+  final name = cleanField(c, ['class_name', 'name', 'nama_kelas', 'kelas']);
+  final subject = cleanField(c, ['subject_name', 'nama_mapel']);
+  final base = name.isNotEmpty
+      ? name
+      : (_nestedName(c['class']).isNotEmpty
+          ? _nestedName(c['class'])
+          : 'Kelas');
+  return subject.isEmpty ? base : '$base • $subject';
+}
+
+dynamic teacherStudentId(Map<String, dynamic> s) =>
+    s['student_id'] ?? s['id'] ?? _mapOf(s['student'])['id'];
+
+String teacherStudentName(Map<String, dynamic> s) {
+  final v = cleanField(s, ['name', 'nama', 'student_name', 'full_name']);
+  if (v.isNotEmpty) return v;
+  final nested = _nestedName(s['student']);
+  return nested.isNotEmpty ? nested : 'Siswa';
+}
+
+/// Status presensi baku yang dikirim ke server.
+const teacherAttendanceStatuses = <(String, String)>[
+  ('present', 'Hadir'),
+  ('permit', 'Izin'),
+  ('sick', 'Sakit'),
+  ('absent', 'Alfa'),
+  ('late', 'Terlambat'),
+];
+
+/// Status server apa pun (Inggris/Indonesia) -> nilai baku.
+/// Kosong/tidak dikenal = hadir (bawaan tandai kelas).
+String teacherAttendanceValue(dynamic raw) {
+  switch ((raw ?? '').toString().trim().toLowerCase()) {
+    case 'permit':
+    case 'izin':
+    case 'permission':
+      return 'permit';
+    case 'sick':
+    case 'sakit':
+      return 'sick';
+    case 'absent':
+    case 'alpa':
+    case 'alfa':
+    case 'alpha':
+      return 'absent';
+    case 'late':
+    case 'terlambat':
+      return 'late';
+    default:
+      return 'present';
+  }
+}
+
+String _isoDate(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+String teacherWorkDateLabel(DateTime d) =>
+    '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
+
+class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
+  late int _tab;
+  late final OfflineQueue _queue;
+  final _journalFormKey = GlobalKey<FormState>();
+  final _materialCtrl = TextEditingController();
+  final _activitiesCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
+
+  bool _loading = true;
+  String? _sessionsError;
+  String? _classesError;
+  List<Map<String, dynamic>> _sessions = [];
+  List<Map<String, dynamic>> _classes = [];
+  int? _sessionIndex;
+  String _journalStatus = 'completed';
+  bool _journalSending = false;
+
+  int? _classIndex;
+  DateTime _attendanceDate = DateTime.now();
+  bool _studentsLoading = false;
+  String? _studentsError;
+  List<Map<String, dynamic>> _students = [];
+  final Map<String, String> _marks = {};
+  bool _attendanceSending = false;
+  bool _queueSending = false;
+
+  bool get _preview => widget.isPreview;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialTab.clamp(0, 2);
+    _queue = widget.queueOverride ?? ApiClient.instance.offlineQueue();
+    _queue.addListener(_onQueueChanged);
+    if (_preview) {
+      _sessions = widget.previewSessions ?? const [];
+      _classes = widget.previewClasses ?? const [];
+      _students = widget.previewStudents ?? const [];
+      _sessionIndex = _sessions.isEmpty ? null : 0;
+      _classIndex = _classes.isEmpty ? null : 0;
+      _resetMarks();
+      _loading = false;
+    } else {
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _queue.removeListener(_onQueueChanged);
+    _materialCtrl.dispose();
+    _activitiesCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onQueueChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    await _queue.load();
+    // Sesi + kelas dimuat terpisah: satu gagal tidak menjatuhkan
+    // yang lain, errornya tampil jujur per bagian.
+    Future<void> sessions() async {
+      try {
+        final res = await ApiClient.instance
+            .getTeacherSessions(date: _isoDate(DateTime.now()));
+        if (!mounted) return;
+        setState(() {
+          _sessions = teacherWorkItems(res)
+              .where((s) => s['is_break'] != true && s['type'] != 'break')
+              .toList();
+          _sessionsError = null;
+          _sessionIndex ??= _sessions.isEmpty ? null : 0;
+        });
+      } catch (e) {
+        if (mounted) setState(() => _sessionsError = e.toString());
+      }
+    }
+
+    Future<void> classes() async {
+      try {
+        final res = await ApiClient.instance.getTeacherClasses();
+        if (!mounted) return;
+        setState(() {
+          _classes = teacherWorkItems(res);
+          _classesError = null;
+          _classIndex ??= _classes.isEmpty ? null : 0;
+        });
+      } catch (e) {
+        if (mounted) setState(() => _classesError = e.toString());
+      }
+    }
+
+    await Future.wait([sessions(), classes()]);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (_classIndex != null && _students.isEmpty) _loadStudents();
+    // Kesempatan kirim antrean lama saat layar dibuka (online lagi).
+    _queue.flush();
+  }
+
+  void _resetMarks() {
+    _marks.clear();
+    for (final s in _students) {
+      final id = teacherStudentId(s);
+      if (id == null) continue;
+      _marks['$id'] = teacherAttendanceValue(
+          s['status'] ?? s['attendance_status'] ?? s['kehadiran']);
+    }
+  }
+
+  Future<void> _loadStudents() async {
+    if (_preview || _classIndex == null) return;
+    final cls = _classes[_classIndex!];
+    final classId = teacherClassId(cls);
+    if (classId == null) {
+      setState(() => _studentsError =
+          'Kelas ini tidak punya id dari server, presensi belum bisa dimuat.');
+      return;
+    }
+    setState(() {
+      _studentsLoading = true;
+      _studentsError = null;
+    });
+    try {
+      // Utama: GET attendance (terbukti hidup, siswa + status hari itu).
+      final res = await ApiClient.instance
+          .getTeacherClassAttendance(classId, _isoDate(_attendanceDate));
+      var students = teacherWorkItems(res);
+      if (students.isEmpty) {
+        // Cadangan fleksibel: daftar siswa kelas.
+        try {
+          students = teacherWorkItems(
+              await ApiClient.instance.getTeacherClassStudents(classId));
+        } catch (_) {
+          // Tetap kosong jujur dari attendance.
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _students = students;
+        _resetMarks();
+        _studentsLoading = false;
+      });
+    } catch (e) {
+      // Attendance gagal: coba daftar siswa sebelum menyerah.
+      try {
+        final students = teacherWorkItems(
+            await ApiClient.instance.getTeacherClassStudents(classId));
+        if (!mounted) return;
+        setState(() {
+          _students = students;
+          _resetMarks();
+          _studentsLoading = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _studentsError = e.toString();
+          _studentsLoading = false;
+        });
+      }
+    }
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Pesan jujur sesudah enqueue + coba kirim langsung.
+  void _reportResult(OfflineQueueEnqueueResult result, String what) {
+    if (result.sent) {
+      _snack('$what terkirim ke server.');
+    } else if (result.waitingServer) {
+      _snack('$what tersimpan di antrean: server belum menyediakan '
+          'endpoint simpan. Belum terkirim — kirim lagi dari tab '
+          'Antrean Offline sesudah server siap.');
+    } else if (result.failed) {
+      _snack('$what ditolak server: ${result.item.lastError}. '
+          'Kiriman tetap ada di tab Antrean Offline.');
+    } else {
+      _snack('$what tersimpan di antrean offline dan akan dikirim '
+          'saat jaringan kembali. Lihat tab Antrean Offline.');
+    }
+  }
+
+  Future<void> _submitJournal() async {
+    if (_preview) {
+      _snack('Pratinjau data contoh: jurnal tidak dikirim.');
+      return;
+    }
+    if (!_journalFormKey.currentState!.validate()) return;
+    if (_sessionIndex == null) {
+      _snack('Pilih sesi mengajar hari ini dulu.');
+      return;
+    }
+    final s = _sessions[_sessionIndex!];
+    final date = (s['date'] ?? s['tanggal'] ?? _isoDate(DateTime.now()))
+        .toString()
+        .split(' ')
+        .first;
+    final body = <String, dynamic>{
+      'session_id': s['session_id'] ?? s['id'],
+      'schedule_id': s['schedule_id'] ?? s['id'],
+      'date': date,
+      'class_id': s['class_id'] ?? _mapOf(s['class'])['id'],
+      'class_name': teacherSessionClass(s),
+      'subject_id': s['subject_id'] ?? _mapOf(s['subject'])['id'],
+      'subject_name': teacherSessionSubject(s),
+      'material': _materialCtrl.text.trim(),
+      'activities': _activitiesCtrl.text.trim(),
+      'note': _noteCtrl.text.trim(),
+      'status': _journalStatus,
+    }..removeWhere((_, v) => v == null || (v is String && v.isEmpty));
+    final key = OfflineQueue.stableKey(OfflineQueueKind.jurnal, [
+      ApiClient.instance.offlineAccountKey,
+      date,
+      body['session_id'],
+      body['schedule_id'],
+      body['material'],
+      body['activities'],
+      body['note'],
+      body['status'],
+    ]);
+    setState(() => _journalSending = true);
+    try {
+      final result = await _queue.enqueue(
+        kind: OfflineQueueKind.jurnal,
+        title: 'Jurnal ${teacherSessionSubject(s)}'
+            '${teacherSessionClass(s).isEmpty ? '' : ' • ${teacherSessionClass(s)}'}',
+        endpoint: '/teacher/journals',
+        body: body,
+        idempotencyKey: key,
+      );
+      if (!mounted) return;
+      _reportResult(result, 'Jurnal');
+      if (result.sent) {
+        _materialCtrl.clear();
+        _activitiesCtrl.clear();
+        _noteCtrl.clear();
+        _load();
+      }
+    } on OfflineQueueRejected catch (e) {
+      _snack(e.message);
+    } finally {
+      if (mounted) setState(() => _journalSending = false);
+    }
+  }
+
+  Future<void> _submitAttendance() async {
+    if (_preview) {
+      _snack('Pratinjau data contoh: presensi tidak dikirim.');
+      return;
+    }
+    if (_classIndex == null || _students.isEmpty) {
+      _snack('Pilih kelas dan muat daftar siswa dulu.');
+      return;
+    }
+    final cls = _classes[_classIndex!];
+    final classId = teacherClassId(cls);
+    final records = <Map<String, dynamic>>[
+      for (final s in _students)
+        if (teacherStudentId(s) != null)
+          {
+            'student_id': teacherStudentId(s),
+            'status': _marks['${teacherStudentId(s)}'] ?? 'present',
+          },
+    ];
+    if (classId == null || records.isEmpty) {
+      _snack('Data kelas/siswa dari server belum lengkap.');
+      return;
+    }
+    final date = _isoDate(_attendanceDate);
+    final key = OfflineQueue.stableKey(OfflineQueueKind.presensi, [
+      ApiClient.instance.offlineAccountKey,
+      classId,
+      date,
+      records.map((r) => '${r['student_id']}:${r['status']}').join(','),
+    ]);
+    setState(() => _attendanceSending = true);
+    try {
+      final result = await _queue.enqueue(
+        kind: OfflineQueueKind.presensi,
+        title: 'Presensi ${teacherClassLabel(cls)} • '
+            '${teacherWorkDateLabel(_attendanceDate)}',
+        endpoint: '/teacher/classes/$classId/attendance',
+        body: {'date': date, 'records': records},
+        idempotencyKey: key,
+      );
+      if (!mounted) return;
+      _reportResult(result, 'Presensi');
+    } on OfflineQueueRejected catch (e) {
+      _snack(e.message);
+    } finally {
+      if (mounted) setState(() => _attendanceSending = false);
+    }
+  }
+
+  Future<void> _flushQueue() async {
+    if (_preview) {
+      _snack('Pratinjau data contoh: tidak ada kiriman asli.');
+      return;
+    }
+    setState(() => _queueSending = true);
+    final sent = await _queue.flush(forceWaitingServer: true);
+    if (!mounted) return;
+    setState(() => _queueSending = false);
+    if (_queue.isEmpty) {
+      _snack(
+          sent > 0 ? 'Semua antrean terkirim ke server.' : 'Antrean kosong.');
+    } else if (_queue.waitingServerCount == _queue.length) {
+      _snack('Server belum menyediakan endpoint simpan. '
+          '${_queue.length} kiriman tetap aman di antrean, '
+          'belum terkirim.');
+    } else {
+      _snack('$sent kiriman terkirim, ${_queue.length} masih antre. '
+          'Periksa jaringan lalu coba lagi.');
+    }
+  }
+
+  Future<void> _confirmRemove(OfflineQueueItem item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => PremiumDialog(
+        icon: Icons.delete_outline_rounded,
+        title: 'Hapus Antrean?',
+        subtitle: item.title,
+        primaryLabel: 'Hapus',
+        primaryIcon: Icons.delete_rounded,
+        danger: true,
+        onPrimary: () => Navigator.pop(context, true),
+        child: const Text(
+          'Kiriman ini belum terkirim ke server. Dihapus berarti '
+          'isinya hilang dari HP.',
+          style: TextStyle(fontSize: 12.5, height: 1.45),
+        ),
+      ),
+    );
+    if (ok == true) await _queue.remove(item.idempotencyKey);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final queueCount =
+        _preview ? (widget.previewQueueItems?.length ?? 0) : _queue.length;
+    return Scaffold(
+      appBar: premiumAppBar(title: 'Jurnal & Presensi Guru'),
+      body: ResponsiveContent(
+        child: Column(
+          children: [
+            Padding(
+              padding: AppResponsive.pagePadding(context, top: 10, bottom: 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_preview) ...[
+                    _banner(
+                      Icons.visibility_rounded,
+                      'PRATINJAU DATA CONTOH — bukan data asli, '
+                      'tidak ada yang dikirim.',
+                      gold: true,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  _tabBar(queueCount),
+                ],
+              ),
+            ),
+            Expanded(
+              child: _loading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                          color: AppColors.emeraldDeep))
+                  : RefreshIndicator(
+                      onRefresh: _preview ? () async {} : _load,
+                      color: AppColors.emeraldDeep,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: AppResponsive.pagePadding(context,
+                            top: 10, bottom: 32),
+                        children: [
+                          if (_tab == 0) ..._journalTab(),
+                          if (_tab == 1) ..._attendanceTab(),
+                          if (_tab == 2) ..._queueTab(),
+                        ],
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tabBar(int queueCount) {
+    final tabs = <(IconData, String)>[
+      (Icons.menu_book_rounded, 'Jurnal'),
+      (Icons.fact_check_rounded, 'Presensi'),
+      (
+        Icons.cloud_upload_rounded,
+        queueCount > 0 ? 'Antrean ($queueCount)' : 'Antrean Offline'
+      ),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.goldLight),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < tabs.length; i++)
+            Expanded(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _tab = i),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                    decoration: BoxDecoration(
+                      gradient: _tab == i
+                          ? const LinearGradient(colors: [
+                              AppColors.emeraldDeep,
+                              AppColors.emeraldLight
+                            ])
+                          : null,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(tabs[i].$1,
+                            size: 18,
+                            color: _tab == i
+                                ? Colors.white
+                                : AppColors.emeraldMain),
+                        const SizedBox(height: 2),
+                        Text(tabs[i].$2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                color: _tab == i
+                                    ? Colors.white
+                                    : AppColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(Widget child) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppCompact.cardPadding),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.borderLight),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x0D053D2E), blurRadius: 10, offset: Offset(0, 3))
+          ],
+        ),
+        child: child,
+      );
+
+  Widget _banner(IconData icon, String text, {bool gold = false}) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: gold ? AppColors.goldSoft : AppColors.emeraldSoft,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+              color: gold ? AppColors.goldLight : AppColors.emeraldLight),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon,
+              size: 19,
+              color: gold ? AppColors.goldDark : AppColors.emeraldMain),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text,
+                style: const TextStyle(fontSize: 11.5, height: 1.45)),
+          ),
+        ]),
+      );
+
+  Widget _emptyState(IconData icon, String text) => _card(Column(
+        children: [
+          const SizedBox(height: 10),
+          Icon(icon, size: 46, color: AppColors.textMuted),
+          const SizedBox(height: 8),
+          Text(text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 12, height: 1.5, color: AppColors.textSecondary)),
+          const SizedBox(height: 10),
+        ],
+      ));
+
+  // ---------------- Tab Jurnal ----------------
+
+  List<Widget> _journalTab() {
+    return [
+      _card(Form(
+        key: _journalFormKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const PremiumFormHeader(
+              icon: Icons.menu_book_rounded,
+              title: 'Isi Jurnal Mengajar',
+              subtitle:
+                  'Pilih sesi hari ini, isi materi dan kegiatan, lalu simpan. Offline pun tersimpan di antrean HP.',
+            ),
+            const SizedBox(height: 12),
+            if (_sessionsError != null) ...[
+              _banner(Icons.cloud_off_rounded,
+                  'Sesi hari ini gagal dimuat: $_sessionsError'),
+              const SizedBox(height: 10),
+            ],
+            if (_sessions.isEmpty)
+              _banner(
+                  Icons.schedule_rounded,
+                  'Tidak ada sesi mengajar hari ini dari server. '
+                  'Jurnal diisi per sesi, jadi belum ada yang bisa dipilih.')
+            else
+              DropdownButtonFormField<int>(
+                value: _sessionIndex,
+                isExpanded: true,
+                decoration: premiumFieldDecoration(
+                    label: 'Sesi mengajar hari ini',
+                    icon: Icons.schedule_rounded),
+                items: [
+                  for (var i = 0; i < _sessions.length; i++)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(teacherSessionLabel(_sessions[i]),
+                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                validator: (v) => v == null ? 'Pilih sesi mengajar' : null,
+                onChanged: (v) => setState(() => _sessionIndex = v),
+              ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _materialCtrl,
+              maxLines: 2,
+              maxLength: 500,
+              decoration: premiumFieldDecoration(
+                label: 'Materi yang diajarkan',
+                icon: Icons.book_rounded,
+                hint: 'Contoh: Bab 3 — Jaringan dasar',
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? 'Isi materi dulu' : null,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _activitiesCtrl,
+              maxLines: 3,
+              maxLength: 1000,
+              decoration: premiumFieldDecoration(
+                label: 'Kegiatan pembelajaran',
+                icon: Icons.groups_rounded,
+                hint: 'Contoh: penjelasan, diskusi kelompok, latihan soal',
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? 'Isi kegiatan dulu' : null,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _noteCtrl,
+              maxLines: 2,
+              maxLength: 500,
+              decoration: premiumFieldDecoration(
+                label: 'Catatan (boleh kosong)',
+                icon: Icons.sticky_note_2_rounded,
+                hint: 'Contoh: 2 siswa izin, lanjutkan bab berikutnya',
+              ),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: _journalStatus,
+              isExpanded: true,
+              decoration: premiumFieldDecoration(
+                  label: 'Status pembelajaran', icon: Icons.flag_rounded),
+              items: const [
+                DropdownMenuItem(
+                    value: 'completed', child: Text('Selesai sesuai rencana')),
+                DropdownMenuItem(
+                    value: 'ongoing', child: Text('Masih berlangsung')),
+                DropdownMenuItem(
+                    value: 'not_completed',
+                    child: Text('Belum selesai / dilanjutkan')),
+              ],
+              onChanged: (v) =>
+                  setState(() => _journalStatus = v ?? 'completed'),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: PremiumPrimaryButton(
+                label: 'Simpan Jurnal',
+                icon: Icons.send_rounded,
+                loading: _journalSending,
+                onPressed: _journalSending || _sessions.isEmpty
+                    ? null
+                    : _submitJournal,
+              ),
+            ),
+          ],
+        ),
+      )),
+    ];
+  }
+
+  // ---------------- Tab Presensi ----------------
+
+  List<Widget> _attendanceTab() {
+    final counts = <String, int>{
+      for (final (value, _) in teacherAttendanceStatuses)
+        value: _marks.values.where((v) => v == value).length,
+    };
+    return [
+      _card(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const PremiumFormHeader(
+            icon: Icons.fact_check_rounded,
+            title: 'Presensi Kelas',
+            subtitle:
+                'Pilih kelas, tandai tiap siswa, lalu simpan. Offline pun tersimpan di antrean HP.',
+          ),
+          const SizedBox(height: 12),
+          if (_classesError != null) ...[
+            _banner(Icons.cloud_off_rounded,
+                'Daftar kelas gagal dimuat: $_classesError'),
+            const SizedBox(height: 10),
+          ],
+          if (_classes.isEmpty)
+            _banner(Icons.groups_rounded,
+                'Belum ada kelas guru dari server, presensi belum bisa diisi.')
+          else
+            DropdownButtonFormField<int>(
+              value: _classIndex,
+              isExpanded: true,
+              decoration: premiumFieldDecoration(
+                  label: 'Kelas', icon: Icons.groups_rounded),
+              items: [
+                for (var i = 0; i < _classes.length; i++)
+                  DropdownMenuItem(
+                    value: i,
+                    child: Text(teacherClassLabel(_classes[i]),
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) {
+                setState(() {
+                  _classIndex = v;
+                  _students = [];
+                  _marks.clear();
+                });
+                _loadStudents();
+              },
+            ),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            ActionChip(
+              avatar: const Icon(Icons.calendar_month_rounded,
+                  size: 16, color: AppColors.emeraldMain),
+              label: Text(teacherWorkDateLabel(_attendanceDate)),
+              onPressed: _preview
+                  ? null
+                  : () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _attendanceDate,
+                        firstDate:
+                            DateTime.now().subtract(const Duration(days: 365)),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _attendanceDate = picked);
+                        _loadStudents();
+                      }
+                    },
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.done_all_rounded,
+                  size: 16, color: AppColors.emeraldMain),
+              label: const Text('Semua Hadir'),
+              onPressed: _students.isEmpty
+                  ? null
+                  : () => setState(() {
+                        for (final k in _marks.keys.toList()) {
+                          _marks[k] = 'present';
+                        }
+                      }),
+            ),
+          ]),
+          if (_students.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final (value, label) in teacherAttendanceStatuses)
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text('$label ${counts[value] ?? 0}',
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w800)),
+                ),
+            ]),
+          ],
+        ],
+      )),
+      const SizedBox(height: AppCompact.sectionGap),
+      if (_studentsLoading)
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(
+              child: CircularProgressIndicator(color: AppColors.emeraldDeep)),
+        )
+      else if (_studentsError != null)
+        _card(Column(children: [
+          _banner(Icons.cloud_off_rounded,
+              'Daftar siswa gagal dimuat: $_studentsError'),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: PremiumPrimaryButton(
+              label: 'Muat Ulang Siswa',
+              icon: Icons.refresh_rounded,
+              onPressed: _loadStudents,
+            ),
+          ),
+        ]))
+      else if (_students.isEmpty)
+        _emptyState(Icons.groups_rounded,
+            'Daftar siswa kelas ini belum ada dari server untuk tanggal terpilih.')
+      else ...[
+        for (final student in _students) ...[
+          _studentCard(student),
+          const SizedBox(height: 8),
+        ],
+        SizedBox(
+          width: double.infinity,
+          child: PremiumPrimaryButton(
+            label: 'Simpan Presensi (${_students.length} siswa)',
+            icon: Icons.send_rounded,
+            loading: _attendanceSending,
+            onPressed: _attendanceSending ? null : _submitAttendance,
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _studentCard(Map<String, dynamic> student) {
+    final id = teacherStudentId(student);
+    final name = teacherStudentName(student);
+    final nis = cleanField(student, ['nis', 'nisn', 'nomor_induk']);
+    final selected = _marks['$id'] ?? 'present';
+    return _card(Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          PersonAvatar(
+              name: name, photo: PersonAvatar.photoOf(student), size: 38),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w900)),
+                if (nis.isNotEmpty)
+                  Text('NIS $nis',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10.8, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final (value, label) in teacherAttendanceStatuses)
+            ChoiceChip(
+              label: Text(label),
+              selected: selected == value,
+              onSelected: id == null
+                  ? null
+                  : (_) => setState(() => _marks['$id'] = value),
+              selectedColor: AppColors.emeraldDeep,
+              labelStyle: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: selected == value
+                      ? Colors.white
+                      : AppColors.textSecondary),
+            ),
+        ]),
+      ],
+    ));
+  }
+
+  // ---------------- Tab Antrean Offline ----------------
+
+  List<Widget> _queueTab() {
+    final items = _preview
+        ? (widget.previewQueueItems ?? const <OfflineQueueItem>[])
+        : _queue.items;
+    return [
+      _card(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const PremiumFormHeader(
+            icon: Icons.cloud_upload_rounded,
+            title: 'Antrean Offline',
+            subtitle:
+                'Kiriman yang belum sampai ke server tersimpan aman di HP per akun. Terkirim = hilang dari daftar ini.',
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: PremiumPrimaryButton(
+              label: 'Kirim Sekarang',
+              icon: Icons.cloud_upload_rounded,
+              loading: _queueSending,
+              onPressed: _queueSending || items.isEmpty ? null : _flushQueue,
+            ),
+          ),
+        ],
+      )),
+      const SizedBox(height: AppCompact.sectionGap),
+      if (items.isEmpty)
+        _emptyState(Icons.cloud_done_rounded,
+            'Antrean kosong. Semua jurnal dan presensi sudah terkirim ke server.')
+      else
+        for (final item in items) ...[
+          _queueCard(item),
+          const SizedBox(height: 8),
+        ],
+    ];
+  }
+
+  Widget _queueCard(OfflineQueueItem item) {
+    final status = item.status;
+    final (Color chipBg, Color chipFg) = switch (status) {
+      OfflineQueueStatus.menungguServer => (
+          AppColors.goldSoft,
+          AppColors.goldDark
+        ),
+      OfflineQueueStatus.gagal => (
+          const Color(0xFFFEF2F2),
+          const Color(0xFFB91C1C)
+        ),
+      OfflineQueueStatus.mengirim => (
+          AppColors.emeraldSoft,
+          AppColors.emeraldMain
+        ),
+      _ => (AppColors.emeraldSoft, AppColors.emeraldDeep),
+    };
+    final kindLabel = switch (item.kind) {
+      OfflineQueueKind.jurnal => 'Jurnal',
+      OfflineQueueKind.presensi => 'Presensi',
+      _ => 'Catatan',
+    };
+    return _card(Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+                colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(
+              item.kind == OfflineQueueKind.presensi
+                  ? Icons.fact_check_rounded
+                  : Icons.menu_book_rounded,
+              color: Colors.white,
+              size: 22),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(
+                '$kindLabel • ${teacherWorkDateLabel(item.createdAt)}'
+                '${item.attempts > 0 ? ' • dicoba ${item.attempts}x' : ''}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 11, color: AppColors.textSecondary),
+              ),
+              if (status == OfflineQueueStatus.menungguServer) ...[
+                const SizedBox(height: 4),
+                const Text(
+                  'Server belum menyediakan endpoint simpan. '
+                  'Kiriman aman di HP, belum terkirim.',
+                  style: TextStyle(
+                      fontSize: 11,
+                      height: 1.4,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.goldDark),
+                ),
+              ] else if (item.lastError.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(item.lastError,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.4,
+                        color: AppColors.textSecondary)),
+              ],
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: chipBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.goldLight),
+                ),
+                child: Text(OfflineQueueStatus.label(status),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        color: chipFg)),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Hapus antrean',
+          onPressed: _preview ? null : () => _confirmRemove(item),
+          icon: const Icon(Icons.delete_outline_rounded,
+              color: AppColors.textMuted),
+        ),
+      ],
+    ));
+  }
+}

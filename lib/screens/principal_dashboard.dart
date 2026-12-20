@@ -473,6 +473,11 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     const Color(0xFF0B5D47),
                     () => open(const PrincipalMonitorScreen())),
                 _quickMenuTile(
+                    'Rekap Hari Ini',
+                    Icons.summarize_rounded,
+                    const Color(0xFF0F766E),
+                    () => open(const PrincipalRecapScreen())),
+                _quickMenuTile(
                     'Buat Pengumuman',
                     Icons.campaign_rounded,
                     const Color(0xFFD97706),

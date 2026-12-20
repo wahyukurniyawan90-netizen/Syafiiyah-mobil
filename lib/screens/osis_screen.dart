@@ -12,6 +12,7 @@ import '../core/osis_officers.dart';
 import '../core/osis_policy.dart';
 import '../core/text_clean.dart';
 import 'api_features_screen.dart' show fmtDateId;
+import 'osis_expansion_screen.dart';
 
 /// Menu OSIS — pintu per jabatan (audit 2026-12-20,
 /// OsisPolicy): siswa berpenanda OSIS, guru pembina
@@ -870,6 +871,83 @@ class _OsisScreenState extends State<OsisScreen> {
         const SizedBox(width: 8),
         Expanded(child: _aksiCepat(_osisModules[4], 'Foto kegiatan')),
       ]),
+      const SizedBox(height: 8),
+      // Pintu OSIS diperluas (bagian C): aspirasi, pengajuan
+      // kegiatan, absensi pengurus, surat izin QR.
+      PressableScale(
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OsisExpansionScreen(
+                  previewSample: _preview,
+                  previewOsisRole: widget.previewOsisRole,
+                  previewAppRole: widget.previewAppRole,
+                  onCreate: _preview
+                      ? null
+                      : (m, b) =>
+                          ApiClient.instance.createOsisExpansionItem(m, b),
+                  onAction: _preview
+                      ? null
+                      : (m, id, b) =>
+                          ApiClient.instance.actOsisExpansionItem(m, id, b),
+                ),
+              ),
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF4C1D95), Color(0xFF7C3AED), Color(0xFFBE185D)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                    color: AppColors.goldLight.withValues(alpha: 0.7)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF7C3AED).withValues(alpha: 0.38),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Row(children: [
+                const Icon(Icons.auto_awesome_rounded,
+                    color: AppColors.goldLight, size: 26),
+                const SizedBox(width: 11),
+                const Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('OSIS Lanjutan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900)),
+                        Text(
+                            'Aspirasi • Pengajuan Kegiatan • Absensi • Surat QR',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                TextStyle(color: Colors.white70, fontSize: 10.5)),
+                      ]),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward_rounded,
+                    color: Colors.white, size: 20),
+              ]),
+            ),
+          ),
+        ),
+      ),
       const SizedBox(height: 16),
       _judulBagian(Icons.event_rounded, 'Agenda Terdekat',
           onAll: () => setState(() => _tab = 1)),

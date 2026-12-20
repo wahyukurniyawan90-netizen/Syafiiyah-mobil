@@ -7,8 +7,13 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/phone_number.dart';
 import '../core/role_markers.dart';
+import '../core/smart_warnings.dart';
 import '../core/text_clean.dart';
 import '../widgets/premium_form.dart';
+import 'academic_module_screen.dart';
+import 'homeroom_parent_contacts_screen.dart';
+import 'principal_recap_screen.dart';
+import 'role_api_screen.dart' show HomeroomScreen;
 
 /// Pusat Wawasan per peran (ide Sandi 2026-12-19), dihitung dari
 /// data/API yang sudah ada — bukan data palsu:
@@ -19,7 +24,11 @@ import '../widgets/premium_form.dart';
 /// kepsek: guru belum jurnal + kelas paling rajin.
 /// admin: data belum lengkap, akun belum aktif, foto/WA kosong.
 class InsightsScreen extends StatefulWidget {
-  const InsightsScreen({super.key});
+  const InsightsScreen({super.key, this.previewWarnings});
+
+  /// Pratinjau/golden: tampilkan kartu Peringatan Pintar dari
+  /// hasil ini tanpa memanggil API.
+  final SmartWarningsResult? previewWarnings;
   @override
   State<InsightsScreen> createState() => _InsightsScreenState();
 }
@@ -30,6 +39,29 @@ class _InsightsScreenState extends State<InsightsScreen> {
   final List<_Section> _sections = [];
   int _targetMinutes = 30;
   int _doneMinutes = 0;
+  SmartWarningsResult? _warnings;
+
+  String get _todayKey {
+    final n = DateTime.now();
+    return '${n.year}-${n.month.toString().padLeft(2, '0')}-'
+        '${n.day.toString().padLeft(2, '0')}';
+  }
+
+  /// Gabung hasil peringatan dari beberapa bagian peran
+  /// (mis. guru + wali kelas + kepala sekolah) lalu urutkan lagi.
+  void _addWarnings(SmartWarningsResult r) {
+    final all = [...?_warnings?.warnings, ...r.warnings]..sort((a, b) {
+        final p = b.priority.compareTo(a.priority);
+        return p != 0 ? p : b.count.compareTo(a.count);
+      });
+    _warnings = SmartWarningsResult(
+      warnings: all,
+      unavailableSources: <String>{
+        ...?_warnings?.unavailableSources,
+        ...r.unavailableSources,
+      }.toList(),
+    );
+  }
 
   String get _role => ApiClient.instance.currentRole;
   bool get _isHomeroom =>
@@ -104,7 +136,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
         'logs',
         'data',
         'students',
-        'users'
+        'users',
+        'sessions',
+        'requests',
+        'delegations',
+        'journals',
+        'tasks'
       ]) {
         if (v[k] is List) return v[k] as List;
       }
@@ -134,7 +171,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _loading = true;
       _failed.clear();
       _sections.clear();
+      _warnings = null;
     });
+    if (widget.previewWarnings != null) {
+      setState(() {
+        _warnings = widget.previewWarnings;
+        _loading = false;
+      });
+      return;
+    }
     final api = ApiClient.instance;
     try {
       if (_role == 'siswa') {
@@ -194,6 +239,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
         return da.compareTo(db);
       });
     final submitted = tasks.length - pending.length;
+    _addWarnings(SmartWarnings.fromData(
+      tasks: _failedHas(['tugas']) ? null : tasks,
+      unavailableSources: _failedHas(['tugas']) ? ['tugas'] : const [],
+    ));
     final items = _l(att).map(_m).toList();
     final present = items.where(_isPresent).length;
     final attPct = items.isEmpty ? 0 : (present * 100 ~/ items.length);
@@ -262,7 +311,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   // ---------- GURU ----------
   Future<void> _teacher(ApiClient api) async {
-    final classes = await _safe('kelas', api.getTeacherClasses(), <dynamic>[]);
+    final head = await Future.wait<dynamic>([
+      _safe('kelas', api.getTeacherClasses(), <dynamic>[]),
+      _safe('sesi hari ini', api.getTeacherSessions(date: _todayKey), null),
+      _safe('tugas guru', api.getTasks(), <dynamic>[]),
+    ]);
+    final classes = head[0] as List<dynamic>;
+    _addWarnings(SmartWarnings.fromData(
+      teacherSessions: _failedHas(['sesi hari ini']) ? null : _l(head[1]),
+      tasks: _failedHas(['tugas guru']) ? null : head[2] as List<dynamic>,
+      // Tugas guru hanya dinilai dari field hitungan belum-kumpul
+      // server; status tugasnya bukan status kumpul siswa.
+      tasksAreOwnSubmissions: false,
+      unavailableSources: [
+        if (_failedHas(['sesi hari ini'])) 'sesi mengajar hari ini',
+        if (_failedHas(['tugas guru'])) 'tugas',
+      ],
+    ));
     final rows = <_Row>[];
     var missing = 0;
     // Nilai 6 kelas dimuat bersama, bukan satu-satu berurutan.
@@ -328,14 +393,34 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   // ---------- WALI KELAS ----------
   Future<void> _homeroom(ApiClient api) async {
+    final now = DateTime.now();
+    String fmt(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
     final r = await Future.wait<List<dynamic>>([
       _safe('kehadiran kelas', api.getHomeroomAttendance(), <dynamic>[]),
       _safe('kontak orang tua', api.getHomeroomParentContacts(), <dynamic>[]),
       _safe('siswa kelas', api.getHomeroomStudents(), <dynamic>[]),
+      // Rentang semester berjalan agar "sering alfa" bermakna,
+      // sama seperti layar Wali Kelas.
+      _safe(
+          'riwayat kehadiran',
+          api.getHomeroomAttendance(
+              startDate: fmt(DateTime(now.year, now.month - 5, 1)),
+              endDate: fmt(now)),
+          <dynamic>[]),
     ]);
     final att = r[0];
     final contacts = r[1];
     final students = r[2];
+    _addWarnings(SmartWarnings.fromData(
+      homeroomAttendance: _failedHas(['riwayat kehadiran']) ? null : r[3],
+      parentContacts: _failedHas(['kontak orang tua']) ? null : contacts,
+      homeroomStudents: _failedHas(['siswa kelas']) ? null : students,
+      unavailableSources: [
+        if (_failedHas(['riwayat kehadiran'])) 'riwayat kehadiran kelas',
+        if (_failedHas(['kontak orang tua', 'siswa kelas'])) 'kontak orang tua',
+      ],
+    ));
     final late = <_Row>[];
     for (final raw in _l(att)) {
       final a = _m(raw);
@@ -427,6 +512,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   // ---------- ORANG TUA ----------
   Future<void> _parent(ApiClient api) async {
+    final allChildTasks = <dynamic>[];
     final kids =
         await _safe('anak', api.getParentChildren(), <Map<String, dynamic>>[]);
     for (final kid in kids) {
@@ -438,6 +524,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       ]);
       final att = r[0];
       final tasks = r[1];
+      allChildTasks.addAll(tasks);
       final grades = r[2];
       final since = DateTime.now().subtract(const Duration(days: 7));
       bool recent(Map<String, dynamic> m) {
@@ -471,6 +558,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ],
       ));
     }
+    _addWarnings(SmartWarnings.fromData(
+      tasks: _failedHas(['tugas anak']) ? null : allChildTasks,
+      unavailableSources:
+          _failedHas(['tugas anak']) ? ['tugas anak'] : const [],
+    ));
     if (kids.isEmpty) {
       _sections.add(_Section(
         icon: Icons.family_restroom_rounded,
@@ -486,17 +578,22 @@ class _InsightsScreenState extends State<InsightsScreen> {
   // ---------- KEPALA SEKOLAH ----------
   Future<void> _principal(ApiClient api) async {
     final r = await Future.wait<dynamic>([
-      _safe('jurnal', api.getPrincipalJournals(), <dynamic>[]),
-      _safe('kehadiran', api.getPrincipalAttendance(), null),
+      _safe('jurnal', api.getPrincipalJournals(date: _todayKey), <dynamic>[]),
+      _safe('kehadiran', api.getPrincipalAttendance(date: _todayKey), null),
     ]);
     final journals = r[0] as List<dynamic>;
+    _addWarnings(SmartWarnings.fromData(
+      principalJournals: _failedHas(['jurnal']) ? null : journals,
+      unavailableSources: _failedHas(['jurnal']) ? ['jurnal guru'] : const [],
+    ));
     final att = r[1];
     final noJournal = <_Row>[];
     for (final raw in _l(journals)) {
       final j = _m(raw);
-      final filled = j['filled'] == true ||
-          _s(j, ['journal', 'judul', 'title']).isNotEmpty;
-      if (!filled) {
+      // Sama persis dengan Peringatan Pintar/Rekap: status yang
+      // tidak dikirim server tidak dituduh belum diisi.
+      final filled = SmartWarnings.journalFilledOf(j);
+      if (filled == false) {
         noJournal.add(_Row(
             _s(j, ['teacher_name', 'teacher', 'name']),
             '${_s(j, ['class_name'])} • ${_s(j, [
@@ -562,6 +659,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
     ]);
     final users = r[0];
     final students = r[1];
+    _addWarnings(SmartWarnings.fromData(
+      homeroomStudents: _failedHas(['siswa']) ? null : students,
+      unavailableSources: _failedHas(['siswa']) ? ['data siswa'] : const [],
+    ));
     bool empty(Map<String, dynamic> m, List<String> keys) =>
         _s(m, keys).isEmpty;
     final inactive = users.map(_m).where((u) {
@@ -647,6 +748,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           style: const TextStyle(
                               fontSize: 11, color: AppColors.goldDark)),
                     ],
+                    if (_warnings != null) ...[
+                      const SizedBox(height: 10),
+                      _warningsCard(dark),
+                    ],
                     if (_role == 'siswa') ...[
                       const SizedBox(height: 10),
                       _targetCard(dark),
@@ -658,6 +763,166 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   ],
                 ),
         ),
+      ),
+    );
+  }
+
+  IconData _warningIcon(SmartWarningKind kind) => switch (kind) {
+        SmartWarningKind.journalMissing => Icons.menu_book_rounded,
+        SmartWarningKind.frequentAbsent => Icons.person_off_rounded,
+        SmartWarningKind.parentWaMissing => Icons.chat_rounded,
+        SmartWarningKind.taskPending => Icons.assignment_late_rounded,
+      };
+
+  /// Ketuk peringatan membuka layar terkait yang sudah ada.
+  void _openWarning(SmartWarning w) {
+    final Widget? target = switch (w.routeKey) {
+      'jurnal' => _isPrincipal
+          ? const PrincipalRecapScreen()
+          : const AcademicModuleScreen(
+              type: AcademicModuleType.teacherSessions, title: 'Sesi Mengajar'),
+      'kehadiran' => const HomeroomScreen(),
+      'wa-ortu' => HomeroomParentContactsScreen(adminMode: _role == 'admin'),
+      'tugas' => const AcademicModuleScreen(
+          type: AcademicModuleType.tasks, title: 'Tugas & PR'),
+      _ => null,
+    };
+    if (target == null) return;
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => target))
+        .then((_) {
+      if (mounted && widget.previewWarnings == null) _load();
+    });
+  }
+
+  Widget _warningsCard(bool dark) {
+    final result = _warnings!;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [
+                  AppColors.goldDark,
+                  AppColors.goldMain,
+                ]),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: const Icon(Icons.notifications_active_rounded,
+                  color: Colors.white, size: 19),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Peringatan Pintar',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 13.5)),
+                    Text(
+                      result.isEmpty
+                          ? 'Tidak ada peringatan dari data yang terbaca.'
+                          : '${result.warnings.length} jenis peringatan, '
+                              '${result.totalCount} perlu ditindaklanjuti. '
+                              'Ketuk untuk membuka layarnya.',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color:
+                              dark ? Colors.white70 : AppColors.textSecondary),
+                    ),
+                  ]),
+            ),
+            if (!result.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.goldSoft,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: AppColors.goldLight, width: 0.7),
+                ),
+                child: Text('${result.totalCount}',
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.goldDark)),
+              ),
+          ]),
+          for (final w in result.warnings) ...[
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: () => _openWarning(w),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : AppColors.goldSoft.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.goldLight, width: 0.7),
+                ),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(_warningIcon(w.kind),
+                          size: 20, color: AppColors.goldDark),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${w.title} (${w.count})',
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w900)),
+                              Text(w.detail,
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: dark
+                                          ? Colors.white70
+                                          : AppColors.textSecondary)),
+                              for (final name in w.names.take(3))
+                                Text('• $name',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700)),
+                              if (w.names.length > 3)
+                                Text('+${w.names.length - 3} lainnya',
+                                    style: const TextStyle(
+                                        fontSize: 10.5,
+                                        color: AppColors.goldDark,
+                                        fontWeight: FontWeight.w800)),
+                            ]),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, size: 18),
+                    ]),
+              ),
+            ),
+          ],
+          if (result.unavailableSources.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              const Icon(Icons.cloud_off_rounded,
+                  size: 15, color: AppColors.goldDark),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Data belum tersedia: '
+                  '${result.unavailableSources.join(', ')}. '
+                  'Bagian itu belum dinilai, bukan berarti aman.',
+                  style: const TextStyle(
+                      fontSize: 10.8, color: AppColors.goldDark),
+                ),
+              ),
+            ]),
+          ],
+        ]),
       ),
     );
   }

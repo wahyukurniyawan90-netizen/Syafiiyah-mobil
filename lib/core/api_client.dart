@@ -12,6 +12,7 @@ import 'fcm_service.dart';
 import 'bk_policy.dart';
 import 'osis_policy.dart';
 import 'parent_contact_policy.dart';
+import 'offline_queue.dart';
 import 'role_markers.dart';
 
 class ApiException implements Exception {
@@ -263,10 +264,12 @@ class ApiClient {
     await prefs.remove(_kBiometricLocked);
   }
 
-  Map<String, String> _headers({bool auth = true}) {
+  Map<String, String> _headers(
+      {bool auth = true, Map<String, String>? extraHeaders}) {
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      if (extraHeaders != null) ...extraHeaders,
     };
     if (auth && _accessToken != null && _accessToken!.isNotEmpty) {
       headers['Authorization'] = 'Bearer $_accessToken';
@@ -282,6 +285,7 @@ class ApiClient {
     bool auth = true,
     bool allowRetry = true,
     int timeoutSeconds = 35,
+    Map<String, String>? extraHeaders,
   }) async {
     if (method != 'GET' || !shouldCacheGetPath(path)) {
       final data = await _requestNetwork(method, path,
@@ -289,7 +293,8 @@ class ApiClient {
           query: query,
           auth: auth,
           allowRetry: allowRetry,
-          timeoutSeconds: timeoutSeconds);
+          timeoutSeconds: timeoutSeconds,
+          extraHeaders: extraHeaders);
       if (method != 'GET') _getCache.clear();
       return data;
     }
@@ -308,7 +313,8 @@ class ApiClient {
         query: query,
         auth: auth,
         allowRetry: allowRetry,
-        timeoutSeconds: timeoutSeconds);
+        timeoutSeconds: timeoutSeconds,
+        extraHeaders: extraHeaders);
     _inFlightGets[key] = future;
     try {
       final data = await future;
@@ -328,6 +334,7 @@ class ApiClient {
     bool auth = true,
     bool allowRetry = true,
     int timeoutSeconds = 35,
+    Map<String, String>? extraHeaders,
   }) async {
     final sentToken = _accessToken;
     final session = _session;
@@ -340,25 +347,26 @@ class ApiClient {
     try {
       if (method == 'GET') {
         res = await http
-            .get(uri, headers: _headers(auth: auth))
+            .get(uri, headers: _headers(auth: auth, extraHeaders: extraHeaders))
             .timeout(const Duration(seconds: 25));
       } else if (method == 'POST') {
         res = await http
             .post(
               uri,
-              headers: _headers(auth: auth),
+              headers: _headers(auth: auth, extraHeaders: extraHeaders),
               body: jsonEncode(body ?? <String, dynamic>{}),
             )
             .timeout(Duration(seconds: timeoutSeconds));
       } else if (method == 'PUT') {
         res = await http
             .put(uri,
-                headers: _headers(auth: auth),
+                headers: _headers(auth: auth, extraHeaders: extraHeaders),
                 body: jsonEncode(body ?? <String, dynamic>{}))
             .timeout(Duration(seconds: timeoutSeconds));
       } else if (method == 'DELETE') {
         res = await http
-            .delete(uri, headers: _headers(auth: auth))
+            .delete(uri,
+                headers: _headers(auth: auth, extraHeaders: extraHeaders))
             .timeout(const Duration(seconds: 25));
       } else {
         throw ApiException('Metode HTTP tidak didukung: $method');
@@ -381,6 +389,7 @@ class ApiClient {
           auth: auth,
           allowRetry: false,
           timeoutSeconds: timeoutSeconds,
+          extraHeaders: extraHeaders,
         );
       }
     }
@@ -625,6 +634,112 @@ class ApiClient {
   /// reason, task_for_students.
   Future<dynamic> createKbmDelegation(Map<String, dynamic> body) async {
     return _request('POST', '/teacher/kbm-delegations', body: body);
+  }
+
+  /// Keputusan titip KBM MASUK (saya guru penggantinya):
+  /// POST /teacher/kbm-delegations/{id}/decision
+  /// {decision: accepted|rejected, note}. Endpoint ini BELUM
+  /// terbukti ada di server (API_REQUEST.md butir 8); pemanggil
+  /// wajib menampilkan balasan server apa adanya (404/405/501 =
+  /// jujur menunggu server, status tidak berubah), jangan
+  /// pura-pura berhasil.
+  Future<dynamic> decideKbmDelegation(
+    dynamic id, {
+    required bool accept,
+    String note = '',
+  }) async {
+    return _request('POST', '/teacher/kbm-delegations/$id/decision', body: {
+      'decision': accept ? 'accepted' : 'rejected',
+      if (note.trim().isNotEmpty) 'note': note.trim(),
+    });
+  }
+
+  /// Isi jurnal guru langsung dari aplikasi:
+  /// POST /teacher/journals {session_id, schedule_id, date,
+  /// class_id, class_name, subject_id, subject_name, material,
+  /// activities, note, status, idempotency_key} + header
+  /// Idempotency-Key. Endpoint simpan ini BELUM terbukti ada
+  /// (yang terbukti: GET /teacher/sessions + status jurnal di
+  /// dashboard, GET /principal/journals untuk kepsek). Layar
+  /// mengantre lewat OfflineQueue: 404/405/501 = status
+  /// menunggu_server, bukan sukses palsu.
+  Future<dynamic> createTeacherJournal(
+    Map<String, dynamic> body, {
+    required String idempotencyKey,
+  }) async {
+    return _request(
+      'POST',
+      '/teacher/journals',
+      body: {...body, 'idempotency_key': idempotencyKey},
+      extraHeaders: {'Idempotency-Key': idempotencyKey},
+    );
+  }
+
+  /// Simpan presensi kelas oleh guru:
+  /// POST /teacher/classes/{id}/attendance {date,
+  /// records: [{student_id, status}], idempotency_key} + header
+  /// Idempotency-Key. Status: present|permit|sick|absent|late.
+  /// GET endpoint yang sama SUDAH hidup (daftar siswa + status);
+  /// POST simpan BELUM terbukti — antre offline + jujur
+  /// menunggu server bila 404/405/501.
+  Future<dynamic> saveTeacherClassAttendance(
+    dynamic classId, {
+    required String date,
+    required List<Map<String, dynamic>> records,
+    required String idempotencyKey,
+  }) async {
+    return _request(
+      'POST',
+      '/teacher/classes/$classId/attendance',
+      body: {
+        'date': date,
+        'records': records,
+        'idempotency_key': idempotencyKey,
+      },
+      extraHeaders: {'Idempotency-Key': idempotencyKey},
+    );
+  }
+
+  /// Daftar siswa satu kelas guru (cadangan bila GET attendance
+  /// belum memuat siswa): GET /teacher/classes/{id}/students.
+  /// Belum terbukti; pemanggil mencoba attendance dulu.
+  Future<List<dynamic>> getTeacherClassStudents(dynamic classId) async {
+    final data = await _request('GET', '/teacher/classes/$classId/students');
+    return _listOf(data);
+  }
+
+  /// Penanda akun untuk antrean offline per akun.
+  String get offlineAccountKey => OfflineQueue.accountKeyForUser(_cachedUser);
+
+  /// Antrean offline akun yang sedang login, pengirimnya API ini.
+  /// Antrean TIDAK dibersihkan saat logout (per akun, agar jurnal/
+  /// presensi yang belum terkirim tidak hilang); akun lain di HP
+  /// yang sama tidak bisa melihat/mengirim antrean akun ini.
+  OfflineQueue offlineQueue() => OfflineQueue(
+        accountKey: offlineAccountKey,
+        sender: sendQueuedOfflineItem,
+      );
+
+  /// Pengirim generik antrean offline: POST endpoint item dengan
+  /// header Idempotency-Key + field idempotency_key di body.
+  /// BK ditolak di OfflineQueue sebelum sampai sini; penjaga
+  /// kedua di sini agar tidak ada jalur pintas.
+  Future<void> sendQueuedOfflineItem(OfflineQueueItem item) async {
+    if (OfflineQueue.isBk(kind: item.kind, endpoint: item.endpoint)) {
+      throw const OfflineQueueSendException(
+          'Catatan BK tidak boleh dikirim lewat antrean offline.',
+          statusCode: 403);
+    }
+    try {
+      await _request(
+        'POST',
+        item.endpoint,
+        body: {...item.body, 'idempotency_key': item.idempotencyKey},
+        extraHeaders: {'Idempotency-Key': item.idempotencyKey},
+      );
+    } on ApiException catch (e) {
+      throw OfflineQueueSendException(e.message, statusCode: e.statusCode);
+    }
   }
 
   /// Ingatkan siswa yang belum lengkap (Pusat Wawasan guru).
@@ -1775,6 +1890,33 @@ class ApiClient {
       'description': description,
       if (date.isNotEmpty) 'date': date,
     });
+  }
+
+  /// OSIS diperluas: aspirasi/pengajuan/absensi/surat.
+  /// Server wajib 403 sesuai matriks jabatan OsisPolicy;
+  /// siswa biasa hanya boleh POST aspirasi + GET miliknya.
+  Future<dynamic> createOsisExpansionItem(
+      String module, Map<String, dynamic> body) async {
+    return _request('POST', '/osis/$module', body: body);
+  }
+
+  Future<dynamic> actOsisExpansionItem(
+      String module, dynamic id, Map<String, dynamic> body) async {
+    if (module == 'activity-proposals') {
+      final ok = body['status'] == 'disetujui';
+      return _request(
+          'POST', '/osis/activity-proposals/$id/${ok ? 'approve' : 'reject'}',
+          body: body);
+    }
+    return _request('PATCH', '/osis/$module/$id', body: body);
+  }
+
+  /// Titip KBM semua guru untuk kepala sekolah (API_REQUEST
+  /// butir 27; layar rekap jujur menunggu server bila 403/404).
+  Future<List<dynamic>> getPrincipalKbmDelegations({String? date}) async {
+    final data = await _request('GET', '/principal/kbm-delegations',
+        query: date != null ? {'date': date} : null);
+    return _listOf(data);
   }
 
   /// Unggah dokumentasi kegiatan OSIS (foto/berkas).

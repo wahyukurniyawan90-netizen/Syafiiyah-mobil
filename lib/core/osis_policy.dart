@@ -24,6 +24,24 @@ import 'role_markers.dart';
 /// OSIS / `osis_role=admin_sistem`. Bukan OSIS tidak melihat
 /// menu sama sekali. Server tetap wajib menegakkan aturan
 /// yang sama (403) — ini lapisan pertama di aplikasi.
+///
+/// Perluasan OSIS (2026-12-20, bagian C): modul `aspirations`,
+/// `activity_proposals`, `attendance`, `letters`.
+/// - Ketua/Wakil, Sekretaris, Admin Sistem: luas (kirim
+///   aspirasi + kelola statusnya, ajukan + setujui/tolak
+///   pengajuan kegiatan, kelola absensi, buat surat izin QR).
+/// - Koordinator seksi: kirim aspirasi, ajukan kegiatan,
+///   kelola absensi seksinya; TIDAK menyetujui pengajuan,
+///   TIDAK mengelola status aspirasi, TIDAK membuat surat.
+/// - Bendahara: kirim aspirasi + lihat semua (termasuk
+///   pengajuan & anggarannya); tidak mengajukan/menyetujui.
+/// - Anggota: kirim aspirasi + lihat saja sisanya.
+/// - Pembina: lihat saja semuanya.
+/// - Bukan OSIS: tidak bisa apa-apa di modul ini, KECUALI
+///   siswa biasa boleh MENGIRIM aspirasi
+///   ([OsisPolicy.canSubmitAspiration]) — itu satu-satunya
+///   pintu siswa non-OSIS, tanpa melihat aspirasi orang lain
+///   (server wajib menyaring daftar per pengirim).
 enum OsisJabatan {
   adminSistem,
   pembina,
@@ -126,7 +144,10 @@ class OsisAccess {
   }
 
   bool canCreate(String module) {
-    if (!createModules.contains(module)) return false;
+    if (!createModules.contains(module) &&
+        !expansionCreateModules.contains(module)) {
+      return false;
+    }
     // Server mengirim permissions tambah yang dikenali:
     // hormati sebagai pembatas tambahan, jangan melonggarkan
     // hak jabatan.
@@ -134,6 +155,85 @@ class OsisAccess {
       return false;
     }
     return true;
+  }
+
+  // ---- Perluasan OSIS: aspirasi, pengajuan kegiatan,
+  // absensi pengurus, surat izin QR (bagian C 2026-12-20) ----
+
+  /// Nama modul perluasan (kebijakan; endpoint API memakai
+  /// `activity-proposals` dengan tanda hubung).
+  static const expansionModules = {
+    'aspirations',
+    'activity_proposals',
+    'attendance',
+    'letters',
+  };
+
+  bool get _inti =>
+      jabatan == OsisJabatan.adminSistem ||
+      jabatan == OsisJabatan.ketua ||
+      jabatan == OsisJabatan.wakilKetua ||
+      jabatan == OsisJabatan.sekretaris;
+
+  /// Semua jabatan OSIS (termasuk pembina & anggota) boleh
+  /// MELIHAT keempat modul; server menyaring isi per orang
+  /// (mis. anggota hanya aspirasinya sendiri). Bukan OSIS
+  /// tidak bisa melihat apa pun.
+  Set<String> get expansionViewModules => canView ? expansionModules : const {};
+
+  bool canViewExpansion(String module) => expansionViewModules.contains(module);
+
+  /// Kirim aspirasi sebagai pengurus: semua jabatan kecuali
+  /// pembina (lihat saja). Siswa biasa non-OSIS lewat
+  /// [OsisPolicy.canSubmitAspiration].
+  bool get canSubmitAspiration => canView && jabatan != OsisJabatan.pembina;
+
+  /// Kelola status aspirasi (baru/dibaca/diproses/selesai/
+  /// ditolak): pengurus inti saja.
+  bool get canManageAspirations => _inti;
+
+  /// Ajukan kegiatan: inti + koordinator seksi. Bendahara
+  /// hanya melihat pengajuan (anggaran), anggota lihat saja.
+  bool get canSubmitProposal => _inti || jabatan == OsisJabatan.koordinator;
+
+  /// Setujui/tolak pengajuan kegiatan: Ketua, Wakil,
+  /// Sekretaris, Admin Sistem saja.
+  bool get canApproveProposals => _inti;
+
+  /// Tandai/simpan absensi pengurus: inti + koordinator
+  /// (absensi seksinya; server membatasi ke divisinya).
+  bool get canManageAttendance => _inti || jabatan == OsisJabatan.koordinator;
+
+  /// Buat surat izin kegiatan ber-QR resmi: inti saja.
+  bool get canCreateLetters => _inti;
+
+  /// Modul perluasan yang boleh dibuat/dikirim jabatan ini.
+  Set<String> get expansionCreateModules => {
+        if (canSubmitAspiration) 'aspirations',
+        if (canSubmitProposal) 'activity_proposals',
+        if (canManageAttendance) 'attendance',
+        if (canCreateLetters) 'letters',
+      };
+
+  /// Ringkasan hak perluasan satu baris untuk hero/badge.
+  String get expansionRightsSummary {
+    switch (jabatan) {
+      case OsisJabatan.adminSistem:
+      case OsisJabatan.ketua:
+      case OsisJabatan.wakilKetua:
+      case OsisJabatan.sekretaris:
+        return 'Kelola aspirasi, setujui pengajuan, absensi & surat QR';
+      case OsisJabatan.koordinator:
+        return 'Ajukan kegiatan & kelola absensi seksi';
+      case OsisJabatan.bendahara:
+        return 'Kirim aspirasi & lihat pengajuan/anggaran';
+      case OsisJabatan.anggota:
+        return 'Kirim aspirasi & lihat saja sisanya';
+      case OsisJabatan.pembina:
+        return 'Lihat saja aspirasi, pengajuan, absensi & surat';
+      case OsisJabatan.tidakAda:
+        return '';
+    }
   }
 
   /// Ringkasan hak satu baris untuk badge/kartu menu.
@@ -347,6 +447,19 @@ class OsisPolicy {
       'pengumuman': 'announcements',
       'documentation': 'documentation',
       'dokumentasi': 'documentation',
+      // Perluasan OSIS (bagian C): nama kebijakan memakai
+      // garis bawah, endpoint API tanda hubung.
+      'aspirations': 'aspirations',
+      'aspiration': 'aspirations',
+      'aspirasi': 'aspirations',
+      'activity_proposals': 'activity_proposals',
+      'activity-proposals': 'activity_proposals',
+      'pengajuan': 'activity_proposals',
+      'attendance': 'attendance',
+      'absensi': 'attendance',
+      'letters': 'letters',
+      'letter': 'letters',
+      'surat': 'letters',
     };
     final out = <String>{};
     void consider(String raw) {
@@ -355,7 +468,10 @@ class OsisPolicy {
           t.contains('tambah') ||
           t.contains('store') ||
           t.contains('upload') ||
-          t.contains('unggah');
+          t.contains('unggah') ||
+          t.contains('submit') ||
+          t.contains('kirim') ||
+          t.contains('buat');
       if (!isCreate) return;
       for (final e in aliases.entries) {
         if (t.contains(e.key)) out.add(e.value);
@@ -428,4 +544,17 @@ class OsisPolicy {
 
   static bool canAccess(Map<String, dynamic>? user, String role) =>
       access(user, role).canView;
+
+  /// Pintu aspirasi siswa biasa: SEMUA siswa (pengurus OSIS
+  /// maupun bukan) boleh mengirim aspirasi ke OSIS. Ini
+  /// satu-satunya hak modul perluasan untuk bukan OSIS —
+  /// melihat daftar aspirasi orang lain tetap tidak boleh
+  /// (server wajib menyaring per pengirim, 403 untuk modul
+  /// lain). Guru/pembina/orang tua/PPL/admin tidak lewat
+  /// pintu ini; pembina lihat saja lewat jabatannya.
+  static bool canSubmitAspiration(Map<String, dynamic>? user, String role) {
+    if (user == null) return false;
+    if (role != 'siswa') return false;
+    return true;
+  }
 }

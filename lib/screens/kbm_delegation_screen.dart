@@ -24,6 +24,7 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
   List<dynamic> _items = [];
   List<Map<String, dynamic>> _teachers = [];
   bool _sessionsLoading = false;
+  dynamic _decidingId;
 
   @override
   void initState() {
@@ -139,6 +140,7 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
     if (raw is! Map) return false;
     final m = Map<String, dynamic>.from(raw);
     final dir = (m['direction'] ?? m['type'] ?? '').toString().toLowerCase();
+    if (dir.contains('outgoing') || dir.contains('keluar')) return false;
     if (dir.contains('incoming') || dir.contains('masuk')) return true;
     if (m['is_incoming'] == true || m['can_respond'] == true) return true;
     final user = ApiClient.instance.currentUser ?? {};
@@ -149,11 +151,88 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
       '${user['id'] ?? ''}',
       '${teacher['id'] ?? ''}',
       '${user['teacher_id'] ?? ''}',
+      '${user['username'] ?? ''}',
     }..remove('');
-    final subId = '${m['substitute_teacher_id'] ?? m['substitute_id'] ?? ''}';
-    final fromId =
-        '${m['teacher_id'] ?? m['from_teacher_id'] ?? m['requester_id'] ?? ''}';
-    return subId.isNotEmpty && myIds.contains(subId) && !myIds.contains(fromId);
+    String nestedId(dynamic v) =>
+        v is Map ? '${v['id'] ?? v['teacher_id'] ?? v['username'] ?? ''}' : '';
+    final subIds = {
+      '${m['substitute_teacher_id'] ?? ''}',
+      '${m['substitute_id'] ?? ''}',
+      '${m['substitute_username'] ?? ''}',
+      nestedId(m['substitute_teacher']),
+      nestedId(m['substitute']),
+    }..remove('');
+    final fromIds = {
+      '${m['teacher_id'] ?? ''}',
+      '${m['from_teacher_id'] ?? ''}',
+      '${m['requester_id'] ?? ''}',
+      nestedId(m['from_teacher']),
+      nestedId(m['teacher']),
+    }..remove('');
+    return subIds.any(myIds.contains) && !fromIds.any(myIds.contains);
+  }
+
+  /// Terima/Tolak titip masuk: dialog catatan premium, lalu
+  /// POST /teacher/kbm-delegations/{id}/decision. Endpoint belum
+  /// terbukti ada: 404/405/501 ditampilkan jujur menunggu server,
+  /// status daftar tidak diubah pura-pura.
+  Future<void> _decide(dynamic raw, bool accept) async {
+    if (raw is! Map || _decidingId != null) return;
+    final item = Map<String, dynamic>.from(raw);
+    final id = item['id'] ?? item['delegation_id'];
+    if (id == null) return;
+    final noteCtrl = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => PremiumDialog(
+        icon: accept ? Icons.check_circle_rounded : Icons.cancel_rounded,
+        title: accept ? 'Terima Titip KBM?' : 'Tolak Titip KBM?',
+        subtitle: kbmSessionLabel(item),
+        primaryLabel: accept ? 'Ya, Terima' : 'Ya, Tolak',
+        primaryIcon: accept ? Icons.check_rounded : Icons.close_rounded,
+        danger: !accept,
+        onPrimary: () => Navigator.pop(context, true),
+        child: TextField(
+          controller: noteCtrl,
+          maxLines: 2,
+          maxLength: 300,
+          decoration: premiumFieldDecoration(
+            label: 'Catatan (boleh kosong)',
+            icon: Icons.sticky_note_2_rounded,
+            hint: accept
+                ? 'Contoh: siap, tugas siswa saya kerjakan'
+                : 'Contoh: bentrok dengan jam mengajar saya',
+          ),
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _decidingId = id);
+    try {
+      await ApiClient.instance
+          .decideKbmDelegation(id, accept: accept, note: noteCtrl.text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(accept
+              ? 'Titip KBM diterima. Terima kasih sudah membantu.'
+              : 'Titip KBM ditolak. Guru penitip perlu mencari pengganti lain.')));
+      _load();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final waitingServer =
+          e.statusCode == 404 || e.statusCode == 405 || e.statusCode == 501;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(waitingServer
+              ? 'Keputusan belum terkirim: server belum menyediakan endpoint Terima/Tolak Titip KBM. Status belum berubah — konfirmasi manual ke guru penitip/admin dulu.'
+              : 'Keputusan gagal terkirim: ${e.message}')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Keputusan gagal terkirim: $e')));
+    } finally {
+      noteCtrl.dispose();
+      if (mounted) setState(() => _decidingId = null);
+    }
   }
 
   @override
@@ -216,8 +295,17 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
                           itemCount: _items.length,
                           separatorBuilder: (_, __) =>
                               const SizedBox(height: 8),
-                          itemBuilder: (_, i) => kbmDelegationCard(_items[i],
-                              incoming: _isIncoming(_items[i])),
+                          itemBuilder: (_, i) => kbmDelegationCard(
+                            _items[i],
+                            incoming: _isIncoming(_items[i]),
+                            deciding: _decidingId != null &&
+                                _decidingId ==
+                                    (_items[i] is Map
+                                        ? (_items[i]['id'] ??
+                                            _items[i]['delegation_id'])
+                                        : null),
+                            onDecision: (accept) => _decide(_items[i], accept),
+                          ),
                         ),
         ),
       ),
@@ -282,7 +370,17 @@ String _kbmNestedName(dynamic v) {
   return (v ?? '').toString().trim();
 }
 
-Widget kbmDelegationCard(dynamic raw, {bool incoming = false}) {
+Widget kbmDelegationCard(
+  dynamic raw, {
+  bool incoming = false,
+
+  /// Dipanggil saat Terima (true) / Tolak (false) ditekan.
+  /// Null = tombol tidak tampil (mis. pratinjau/tes lama).
+  void Function(bool accept)? onDecision,
+
+  /// Keputusan item ini sedang dikirim: tombol nonaktif.
+  bool deciding = false,
+}) {
   final item =
       raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
   // Field bersarang subject.name/class.name/substitute.name didukung.
@@ -345,95 +443,136 @@ Widget kbmDelegationCard(dynamic raw, {bool incoming = false}) {
       borderRadius: BorderRadius.circular(18),
       border: Border.all(color: AppColors.borderLight),
     ),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-              colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: const Icon(Icons.forward_to_inbox_rounded,
-            color: Colors.white, size: 22),
-      ),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(cls.isEmpty ? subject : '$subject • $cls',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 13,
-                  color: AppColors.textPrimary)),
-          const SizedBox(height: 3),
-          Text(
-            [
-              if (when != null) fmtDateId(when),
-              if (time.isNotEmpty) time,
-              if (incoming && fromTeacher.isNotEmpty) 'Dari: $fromTeacher',
-              if (!incoming && substitute.isNotEmpty) 'Pengganti: $substitute',
-            ].join(' • '),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style:
-                const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+                colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
+            borderRadius: BorderRadius.circular(13),
           ),
-          if (reason.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text('Alasan: $reason',
-                maxLines: 3,
+          child: const Icon(Icons.forward_to_inbox_rounded,
+              color: Colors.white, size: 22),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(cls.isEmpty ? subject : '$subject • $cls',
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    fontSize: 11, color: AppColors.textSecondary)),
-          ],
-          if (incoming && isPending) ...[
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.goldSoft,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.goldLight),
-              ),
-              child: const Text(
-                'Titip masuk ini menunggu keputusan Anda. Tombol Terima/Tolak belum bisa dipakai di aplikasi: server belum menyediakan endpoint keputusannya (diminta di API_REQUEST.md butir 8). Konfirmasi manual ke guru penitip/admin dulu.',
-                style: TextStyle(fontSize: 10.8, height: 1.4),
-              ),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    color: AppColors.textPrimary)),
+            const SizedBox(height: 3),
+            Text(
+              [
+                if (when != null) fmtDateId(when),
+                if (time.isNotEmpty) time,
+                if (incoming && fromTeacher.isNotEmpty) 'Dari: $fromTeacher',
+                if (!incoming && substitute.isNotEmpty)
+                  'Pengganti: $substitute',
+              ].join(' • '),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style:
+                  const TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
-          ],
-          if (task.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text('Tugas/pesan siswa: $task',
-                maxLines: 4,
+            if (reason.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Alasan: $reason',
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 11, color: AppColors.textSecondary)),
+            ],
+            if (task.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Tugas/pesan siswa: $task',
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.emeraldMain)),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.goldLight),
+            ),
+            child: Text(status,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.emeraldMain)),
-          ],
-        ]),
-      ),
-      const SizedBox(width: 8),
-      Flexible(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 9.8,
+                    fontWeight: FontWeight.w900,
+                    color: statusColor)),
+          ),
+        ),
+      ]),
+      if (incoming && isPending) ...[
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: AppColors.goldSoft,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.goldLight),
           ),
-          child: Text(status,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 9.8,
-                  fontWeight: FontWeight.w900,
-                  color: statusColor)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Titip masuk ini menunggu keputusan Anda.',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.goldDark),
+              ),
+              if (onDecision != null &&
+                  (item['id'] ?? item['delegation_id']) != null) ...[
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                    child: PremiumPrimaryButton(
+                      label: 'Terima',
+                      icon: Icons.check_rounded,
+                      loading: deciding,
+                      onPressed: deciding ? null : () => onDecision(true),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: PremiumPrimaryButton(
+                      label: 'Tolak',
+                      icon: Icons.close_rounded,
+                      danger: true,
+                      onPressed: deciding ? null : () => onDecision(false),
+                    ),
+                  ),
+                ]),
+              ] else ...[
+                const SizedBox(height: 4),
+                const Text(
+                  'Konfirmasi manual ke guru penitip/admin dulu.',
+                  style: TextStyle(fontSize: 10.8, height: 1.4),
+                ),
+              ],
+            ],
+          ),
         ),
-      ),
+      ],
     ]),
   );
 }

@@ -187,6 +187,62 @@ extension _StudentView on _HomeDashboardScreenState {
                         ),
                       ],
                       const SizedBox(height: 9),
+                      // Semua siswa boleh kirim aspirasi OSIS.
+                      PressableScale(
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(18),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                    builder: (_) => OsisExpansionScreen(
+                                          onCreate: (m, b) => ApiClient
+                                              .instance
+                                              .createOsisExpansionItem(m, b),
+                                          onAction: (m, id, b) => ApiClient
+                                              .instance
+                                              .actOsisExpansionItem(m, id, b),
+                                        ))),
+                            child: Container(
+                              padding: const EdgeInsets.all(13),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [
+                                  Color(0xFF4C1D95),
+                                  Color(0xFF7C3AED),
+                                  Color(0xFFBE185D)
+                                ]),
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: const Row(children: [
+                                Icon(Icons.campaign_rounded,
+                                    color: Colors.white, size: 26),
+                                SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Kirim Aspirasi OSIS',
+                                            style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w900)),
+                                        Text(
+                                            'Sampaikan usulanmu, boleh anonim. Pengurus OSIS yang menindaklanjuti.',
+                                            style: TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 11)),
+                                      ]),
+                                ),
+                                Icon(Icons.chevron_right_rounded,
+                                    color: Colors.white),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 9),
                       _announcementCard(),
                       const SizedBox(height: 9),
                       _attendanceGradeRow(),

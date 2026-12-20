@@ -16,6 +16,7 @@ import '../widgets/digital_card_modal.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
 import 'academic_module_screen.dart';
+import 'app_guide_screen.dart';
 import 'bk_records_screen.dart';
 import 'api_features_screen.dart';
 import 'cbt_webview_screen.dart';
@@ -44,7 +45,9 @@ import 'schedule_screen.dart';
 /// sidik jari/Face ID, notifikasi + bunyi kustom, portal CBT, AI,
 /// tentang/versi, keluar.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  /// Ulang tour singkat dari Profil > Panduan Aplikasi.
+  final VoidCallback? onReplayTour;
+  const ProfileScreen({super.key, this.onReplayTour});
 
   @override
   State<ProfileScreen> createState() => ProfileScreenState();
@@ -1137,6 +1140,12 @@ class ProfileScreenState extends State<ProfileScreen> {
                         'versi terpasang $_versionLabel', _checkUpdate),
                     _tile(Icons.info_outline_rounded, 'Tentang & Bantuan',
                         'info aplikasi, WhatsApp admin', _showAbout),
+                    _tile(
+                        Icons.explore_rounded,
+                        'Panduan Aplikasi',
+                        'cara kerja menu penting sesuai peranmu + ulang tour',
+                        () => _open(AppGuideScreen(
+                            onReplayTour: widget.onReplayTour))),
                   ])),
 
               const SizedBox(height: 12),

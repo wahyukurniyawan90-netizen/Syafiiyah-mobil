@@ -322,6 +322,12 @@ extension _TeacherView on _HomeDashboardScreenState {
                         AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
                     badge: sessions.isEmpty ? null : '${sessions.length}'),
                 _quickMenuTile(
+                    'Jurnal & Presensi',
+                    Icons.edit_note_rounded,
+                    const Color(0xFF0F766E),
+                    () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const TeacherWorkScreen()))),
+                _quickMenuTile(
                     'Piket Guru',
                     Icons.shield_rounded,
                     const Color(0xFF2563EB),

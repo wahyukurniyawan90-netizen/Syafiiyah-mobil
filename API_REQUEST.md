@@ -115,6 +115,11 @@ sudah DIHAPUS dari daftar kerja, supaya Sandi tidak bingung.
 | 21 | Kontak Penting sekolah `/school-contacts` | 🆕 BARU 2026-12-19 — aplikasi siap, server belum |
 | 22 | Kalender: rentang tanggal + field tanggal ujian/agenda/pengumuman | 🆕 BARU 2026-12-19 — aplikasi jalan dari endpoint lama, verifikasi server belum |
 | 23 | Rekam Siswa Bermasalah / BK (form A–H, rahasia) | 🆕 BARU 2026-12-19 — aplikasi siap, server belum |
+| 24 | Jurnal guru + presensi kelas dari aplikasi (+idempotency offline) | 🆕 BARU 2026-12-20 — aplikasi siap, server belum (rute jurnal HTML=belum ada) |
+| 25 | Terima/Tolak Titip KBM masuk | 🆕 BARU 2026-12-20 — aplikasi siap, endpoint keputusan belum ada |
+| 26 | Peringatan pintar: field hitungan tugas guru | 🆕 BARU 2026-12-20 — sebagian jalan data asli, field belum |
+| 27 | Rekap kepsek: Titip KBM semua guru | 🆕 BARU 2026-12-20 — aplikasi siap, endpoint kepsek belum ada |
+| 28 | OSIS diperluas: aspirasi/pengajuan/absensi/surat QR | 🆕 BARU 2026-12-20 — aplikasi siap, API mobile belum ada |
 
 Selesai terbukti dan sudah dihapus dari daftar kerja:
 `GET /osis` (data asli, aplikasi sudah memakainya) dan halaman
@@ -1015,6 +1020,124 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
     403 siswa/orang tua/guru biasa/wali kelas lain, 401 tanpa
     token, 422 invalid, data uji dibersihkan. Icol mengecek
     live sebelum butir dihapus; jangan hapus tugas sendiri.
+
+24. **🆕 BARU 2026-12-20 — Isi jurnal guru + presensi kelas
+    langsung dari aplikasi (ide Sandi, aplikasi SUDAH siap:
+    menu Jurnal & Presensi tab Jurnal|Presensi|Antrean
+    Offline; tanpa internet masuk antrean per akun dan
+    terkirim otomatis saat online).**
+    - `POST /teacher/journals` body `{session_id, schedule_id,
+      date, class_id, class_name, subject_id, subject_name,
+      material, activities, note, status, idempotency_key}`
+      + header `Idempotency-Key`. Guru hanya sesi mengajarnya
+      sendiri (guru lain 403, siswa/orang tua/PPL 403, tanpa
+      token 401, invalid 422 per field). Idempotency WAJIB:
+      key sama dikirim ulang = balas jurnal yang sama, TIDAK
+      membuat dobel (antrean offline bisa retry). Satu sumber
+      dengan jurnal web CBT; sesudah simpan, status jurnal di
+      `GET /teacher/sessions` + `/principal/journals` berubah
+      terisi. Balas item jurnal `{id,session_id,date,
+      class_name,subject_name,material,activities,note,
+      status,created_at}`.
+    - `POST /teacher/classes/{id}/attendance` body `{date,
+      records:[{student_id,status:present|permit|sick|absent|
+      late}], idempotency_key}` + header sama. Guru pengajar/
+      wali kelas itu saja (kelas lain 403). Simpan per
+      siswa+tanggal (upsert, bukan dobel), selaras presensi QR
+      siswa (sumber sama, tandai sumber manual guru). Balas
+      ringkasan hadir/izin/sakit/alfa/terlambat.
+      `GET /teacher/classes/{id}/students` (cadangan daftar
+      siswa kelas `{id,name,nis,photo_url}`) bila
+      `GET .../attendance` belum memuat semua siswa.
+    - Cek Icol 2026-12-20 tanpa token: `GET /teacher/journals`
+      membalas HTML portal (rute belum ada);
+      `GET /teacher/classes/1/attendance` 401 JSON (rute baca
+      ada). Selama POST belum ada aplikasi jujur antre
+      "menunggu server", tidak pura-pura tersimpan.
+    **Bukti selesai:** positif guru simpan jurnal+presensi lalu
+    status berubah di sesi/rekap kepsek, kirim ulang key sama
+    tidak dobel, 403 guru lain/siswa, 401, 422, data uji
+    dibersihkan.
+
+25. **🆕 BARU 2026-12-20 — Terima/Tolak Titip KBM masuk
+    (aplikasi SUDAH siap tombol Terima/Tolak + dialog catatan
+    pada titipan masuk pending).**
+    - `POST /teacher/kbm-delegations/{id}/decision` body
+      `{decision:accepted|rejected, note}`. Hanya guru
+      pengganti yang dituju (guru lain/pengirim/siswa 403,
+      tanpa token 401, id tidak ada 404, sudah diputuskan
+      409/422). Status berubah accepted/rejected + decided_at
+      + decision_note; push `syafiiyah_default_v12` ke guru
+      pengirim; daftar titipan memuat direction/is_incoming/
+      can_respond + substitute id/username agar aplikasi
+      pasti. Cek Icol: rute membalas HTML (belum ada).
+    **Bukti selesai:** tes Wahyu→Reni disetujui Sandi:
+    Reni terima/tolak dari aplikasi, status+push pengirim
+    terbukti, guru ketiga 403.
+
+26. **🆕 BARU 2026-12-20 — Peringatan Pintar (aplikasi SUDAH
+    jalan dari data asli: jurnal belum, siswa sering alfa,
+    WA ortu kosong, tugas siswa/orang tua).** Yang kurang
+    hanya field hitungan tugas untuk guru: respons
+    `GET /tasks` guru tambah `not_submitted_count` (atau
+    `total_students` + `submitted_count`) per tugas, hanya
+    tugas kelas/mapel guru itu. Tanpa field itu aplikasi
+    jujur "data belum tersedia", tidak mengarang.
+    **Bukti selesai:** guru melihat hitungan benar, guru lain
+    tidak melihat tugas bukan kelasnya.
+
+27. **🆕 BARU 2026-12-20 — Rekap Kepala Sekolah satu layar
+    (aplikasi SUDAH siap: ringkasan+jurnal+kehadiran dari
+    `/principal/*`).** Kurang Titip KBM semua guru:
+    `GET /principal/kbm-delegations?date=YYYY-MM-DD` daftar
+    `{id,date,start,end,subject_name,class_name,teacher_name,
+    substitute_name,status,reason}` hari itu; hanya kepala
+    sekolah/admin (guru biasa/siswa 403, tanpa token 401).
+    Cek Icol: rute HTML (belum ada); aplikasi sementara coba
+    endpoint ini lalu cadangan daftar guru, gagal = jujur
+    menunggu API kepsek.
+    **Bukti selesai:** kepsek melihat titip hari itu, guru
+    biasa 403.
+
+28. **🆕 BARU 2026-12-20 — OSIS diperluas seperti web Lisa
+    (aplikasi SUDAH siap 4 tab ungu: Aspirasi, Pengajuan
+    Kegiatan, Absensi OSIS, Surat Izin QR; kode portal Lisa
+    hanya dibaca Icol, data WAJIB satu sumber portal, jangan
+    edit checkout live OSIS).**
+    - Baca: `GET /osis/aspirations|activity-proposals|
+      attendance|letters` (list atau `{data|items:[...]}`).
+      Field: aspirasi `{id,title,category,body,sender_name,
+      is_anonymous,status:dibaca|diproses|selesai|ditolak,
+      response,created_at}`; pengajuan `{id,title,date,
+      location,budget,reason,proposer_name,status:menunggu|
+      disetujui|ditolak,approver_name}`; absensi `{id,date,
+      activity_title,present_count,izin_count,alfa_count,
+      records:[{member_id,name,status:hadir|izin|alfa}]}`;
+      surat `{id,title,activity_name,date,location,recipient,
+      letter_number,status,qr_payload,validation_url}`.
+    - Tulis: `POST /osis/aspirations {title,category,body,
+      is_anonymous}`; `POST /osis/activity-proposals {title,
+      date,location,budget,reason}`; `POST /osis/attendance
+      {date,activity_title,records:[...]}`; `POST /osis/letters
+      {title,activity_name,date,location,recipient,note}`
+      (server menerbitkan letter_number + qr_payload/
+      validation_url resmi; aplikasi tidak membuat QR palsu,
+      draf berlabel belum resmi). Aksi: `PATCH /osis/
+      aspirations/{id} {status}`, `POST /osis/activity-
+      proposals/{id}/approve|reject`.
+    - Hak WAJIB 403 sesuai jabatan (satu sumber portal Lisa):
+      Ketua/Wakil/Sekretaris/Admin luas + setujui pengajuan +
+      kelola aspirasi + surat; Koordinator aspirasi+ajukan+
+      absensi divisinya; Bendahara aspirasi+lihat pengajuan;
+      Anggota aspirasi+lihat; Pembina lihat saja; siswa biasa
+      HANYA POST aspirasi + GET aspirasi miliknya (anonim tanpa
+      nama ke pengurus), modul lain 403; guru/orang tua/PPL
+      403; tanpa token 401. Cek Icol: semua rute HTML (belum
+      ada).
+    **Bukti selesai:** positif per jabatan + siswa biasa
+    aspirasi, 403 jabatan/modul salah + pembina tulis 403,
+    QR surat resmi bisa divalidasi, data sama dengan portal.
+
 
 ## LAPORAN ANTIGRAVITY
 

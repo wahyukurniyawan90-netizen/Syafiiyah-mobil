@@ -960,3 +960,121 @@ Aturan wajib setiap mengubah tampilan:
   tanpa overflow 320/360/412 skala 1.0+1.3, screenshot golden
   `osis-jabatan-*`) + overflow. Jangan kembalikan `_canCreate`
   daftar modul tetap untuk semua pengurus.
+
+## Tour singkat + Mulai Cepat (2026-12-20)
+- Ide Sandi: akun baru login pertama diberi tour singkat semua peran
+  (siswa/guru/wali kelas/kepsek/admin/orang tua/PPL/pamong/OSIS/BK),
+  sorot menu bawah asli + tab ikut berpindah, isi beda per peran dan
+  penanda khusus ditambahkan (wali/pamong/BK/OSIS), bisa dilewati,
+  sekali per akun per `AppTour.tourVersion`, ulang dari
+  Profil > Panduan Aplikasi. Langkah akhir setup: izin notifikasi,
+  sidik jari/Face ID, ganti kata sandi (aksi asli, bukan pajangan).
+- Checklist Mulai Cepat di Beranda sampai semua selesai lalu hilang;
+  ketuk butir membuka menu aslinya. Menu baru berikutnya: naikkan
+  `AppTour.whatsNewVersion` + ubah `whatsNewStep`, akun lama hanya
+  tour mini 1 langkah. OSIS ungu, lain hijau-emas.
+  Kode: `lib/core/app_tour.dart` + `lib/widgets/app_tour_overlay.dart`,
+  tes `test/app_tour_test.dart`.
+- Maskot pemandu tour FINAL pilihan Sandi 2026-12-20: burung hantu
+  berpeci hitam bersabit emas + syal hijau-emas berkibar (pilihan B
+  dari A santri kecil / B hantu berpeci / C robot santri; A & C
+  dihapus dari kode, jangan dihidupkan lagi tanpa perintah Sandi).
+  Vektor CustomPainter `lib/widgets/mascot_guide.dart`
+  (`SyafiiyahMascot`), TANPA gambar/video berat. Satu controller
+  ringan (lambai/kedip/syal berkibar ±5 detik lalu diam),
+  RepaintBoundary, berhenti saat tak tampil (TickerMode), diam
+  bila kurangi-animasi. Dipakai kartu tour + checklist Mulai Cepat
+  + ulang tour Profil > Panduan Aplikasi (overlay sama); varian
+  ungu untuk OSIS. Boleh dipakai kosong-state/panduan lain yang
+  pas, jangan dipasang di semua halaman sampai berat/ramai.
+
+## Panduan Aplikasi menu penting (2026-12-20)
+- Pertanyaan Sandi: tour sudah mencakup fungsi + cara kerja menu
+  penting (isi jurnal, absensi/presensi, Titip KBM, dll) belum?
+  Jawaban audit: tour utama HANYA mengenalkan tab/menu bawah +
+  setup akun, belum mengajarkan cara kerja menu penting.
+  Perbaikan: tour utama tetap singkat, cara kerja menu penting
+  masuk **Profil > Panduan Aplikasi** (`lib/screens/
+  app_guide_screen.dart`, topik `AppTour.guideTopicsFor` di
+  `lib/core/app_tour.dart`): daftar topik bisa dicari sesuai
+  peran + penanda (guru jadwal/presensi/jurnal/Titip KBM/
+  tugas-materi/nilai/izin; wali kelas Kelas Saya/WA-biodata
+  ortu/catatan/nilai-kehadiran; siswa jadwal/QR/tugas/izin/
+  kartu pelajar/nilai; orang tua Anak Saya/kehadiran-nilai/
+  usul ubah data; kepsek pantau/jurnal guru/pengumuman; admin
+  pengguna/data belum lengkap; PPL + pamong jurnal/bimbingan/
+  sertifikat; OSIS hak jabatan tambah agenda/proker/
+  pengumuman/dokumentasi sesuai jabatan login, ungu; BK Rekam
+  Siswa A-H hijau-emas). Tiap topik: fungsi 1 kalimat +
+  langkah bernomor bahasa sederhana + tombol Coba Sekarang
+  membuka menu ASLI (`openGuideRoute`), tombol Ulang Tour
+  Singkat tetap ada, maskot B hantu berpeci.
+- Panduan DILARANG mengarang alur yang belum ada. Contoh
+  jujur yang wajib dipertahankan: form isi jurnal guru
+  langsung di aplikasi BELUM ada (Ruang Mengajar = sesi +
+  status jurnal + jalan pintas Portal Web CBT); presensi guru
+  memeriksa hasil QR siswa di Laporan Kelas, bukan tombol
+  presensi guru. Bila API/form baru dibuat, perbarui topiknya.
+- Pencegahan layout panduan: tombol bawah jangan `Container
+  alignment: center` (mengembang setinggi layar, body jadi
+  tinggi 0 — pakai ConstrainedBox minHeight + Padding seperti
+  PremiumPrimaryButton); kartu topik dekorasinya wajib warna
+  isi agar seluruh kartu bisa diketuk; ListView panduan jadi
+  body langsung + padding tengah max 720 (`_guidePadding`),
+  jangan dibungkus Align heightFactor/ResponsiveContent.
+  Tes wajib: `test/app_tour_test.dart` (topik per peran, hak
+  OSIS koordinator/pembina, screenshot golden panduan-guru-*,
+  overflow OSIS/BK 320/360/412 skala 1.3).
+
+## ATURAN TETAP tour perangkat baru + fitur baru (Sandi, 2026-12-20)
+- Status tour/checklist HANYA lokal per akun per perangkat
+  (SharedPreferences `app_tour_seen_*`/`app_tour_whatsnew_*`/
+  `quick_start_done_*` di `lib/core/app_tour.dart`), DILARANG
+  disimpan di server. Perangkat baru, hapus data, atau hapus
+  lalu install lagi = tour penuh + checklist muncul lagi.
+  Akun lain di perangkat sama dapat tour sendiri.
+  `android:allowBackup="false"` wajib dipertahankan agar
+  cadangan Android tidak memulihkan status tour/sesi.
+- SETIAP fitur/menu baru, tanpa kecuali, wajib satu paket:
+  1) naikkan `AppTour.whatsNewVersion` (+1),
+  2) tambah langkah tour mini sesuai peran/penanda yang terkena
+     di `AppTour.whatsNewStepsFor` (peran tidak terkena: daftar
+     kosong, jangan diganggu),
+  3) tambah/perbarui topik Panduan Aplikasi
+     (`AppTour.guideTopicsFor` + tombol Coba Sekarang ke menu
+     asli),
+  4) tes di `test/app_tour_test.dart` (mini muncul sekali untuk
+     akun lama, isi sesuai peran, sesudah dilihat hilang).
+  Fitur baru tanpa tour mini + panduan = BELUM selesai, jangan
+  lapor selesai ke Sandi.
+- Update perbaikan saja TANPA fitur baru: DILARANG menaikkan
+  `whatsNewVersion`/`tourVersion`; pengguna lama tidak boleh
+  diganggu tour lagi. `tourVersion` hanya naik bila tour penuh
+  berubah besar dan memang disengaja semua akun mengulang.
+- Checklist rilis sebelum push: fitur baru? -> whatsNew naik?
+  langkah mini per peran? topik panduan? tes lulus?
+
+## Lima ide 2026-12-20 (jurnal/presensi, peringatan, offline, rekap, OSIS luas)
+- Jurnal guru + presensi kelas kini form langsung di aplikasi
+  (`lib/screens/teacher_work_screen.dart`, menu Jurnal & Presensi);
+  panduan jurnal/presensi diperbarui, contoh jujur lama (form belum
+  ada) tidak berlaku lagi. Endpoint POST menunggu server butir
+  API_REQUEST 24: selama belum ada, kiriman antre jujur
+  "menunggu server", dilarang mengaku tersimpan.
+- Antrean offline (`lib/core/offline_queue.dart`): per akun,
+  idempotency key stabil, dedupe, flush saat aplikasi dibuka/
+  kembali ke depan + Kirim Sekarang. BK rahasia DILARANG antre/
+  cache di HP. Antrean tidak dibersihkan saat logout.
+- Terima/Tolak Titip KBM masuk di layar Titip KBM (butir 25).
+- Peringatan Pintar di Pusat Wawasan dari data asli saja
+  (`lib/core/smart_warnings.dart`); data tidak dikirim server =
+  "belum tersedia", dilarang mengarang (butir 26).
+- Rekap Kepala Sekolah satu layar (`principal_recap_screen.dart`);
+  Titip KBM kepsek menunggu butir 27.
+- OSIS diperluas 4 tab ungu (`osis_expansion_screen.dart`):
+  aspirasi (semua siswa boleh kirim, lihat miliknya), pengajuan
+  kegiatan, absensi pengurus, surat izin QR resmi hanya dari
+  server (draf berlabel, dilarang QR palsu). Hak per jabatan di
+  `osis_policy.dart`, API butir 28, satu sumber portal Lisa.
+- whatsNewVersion=2 tour mini per peran + topik panduan baru;
+  tes `test/five_ideas_golden_test.dart` + tes bagian A/B/C.
