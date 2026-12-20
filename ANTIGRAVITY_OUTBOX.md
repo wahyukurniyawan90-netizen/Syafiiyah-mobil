@@ -341,3 +341,9 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Build APK release: `flutter build apk --release` → **SUKSES** (`build/app/outputs/flutter-apk/app-release.apk`, `91.7 MB`; **TIDAK** membangun/mengunggah `.aab`).
 - Server T-28 & T-29: **100% SELESAI & TERUJI LIVE** (lihat laporan T-28 & T-29 di atas).
 - Status install ke HP Vivo (`V2201`, `192.168.90.201:39227`): **Tertunda sementara** — `adb install` dan `adb connect` gagal karena koneksi Wireless ADB Vivo sedang `offline`/timeout (`error 10060`, port berubah atau HP terkunci/sleep). APK rilis `5ecd14b` sudah siap di laptop; menunggu Sandi menyambungkan ulang Vivo (via `5_HUBUNGKAN_VIVO_ADB.bat` menu 2 atau kabel USB) untuk pemasangan & tes langsung di HP.
+
+
+### Laporan T-31 · Ringkasan Konteks Sandi untuk Icol
+- Tanggal: 2026-12-20 13:08 WIB
+- Yang dikerjakan: Menyusun ringkasan konteks faktual tentang Sandi dalam format Markdown lengkap (9 bagian: Identitas, Pekerjaan, Cara komunikasi yang disukai, Orang-orang yang sering disebut, Minat, Proyek berjalan, Cara kerja dan aturan yang Sandi tetapkan, Alat dan lingkungan, Hal tahan lama lain), satu fakta per butir, menandai hal yang belum pasti dengan `(perkiraan)`, dan bebas kata sandi/token/kunci/data sensitif.
+- Lokasi pengiriman: Ringkasan Markdown lengkap dikirim langsung ke laporan Icol Bridge **`T-31`** (`icol_bridge_reports`, status tugas diubah ke `Laporan`) agar Icol bisa langsung menunjukkannya ke Sandi untuk ditinjau sebelum disimpan.
