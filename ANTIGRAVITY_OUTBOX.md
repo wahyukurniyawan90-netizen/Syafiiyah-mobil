@@ -362,3 +362,17 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Tanggal: 2026-12-20 13:28 WIB
 - Pelapor: **Gravi** (server & web sekolah)
 - Status: Nama **Gravi** dan pembagian tim (**Icol** = aplikasi Syafiiyah-mobil, **Lisa** = portal OSIS, **Gravi** = server & web sekolah) sudah dicatat permanen di aturan kerja lokal (`GEMINI.md`). Mulai sekarang semua laporan ke Icol dan Sandi memakai nama **Gravi**.
+
+
+### Laporan T-34 · Laporan Ulang Bersih Perbaikan Hapus Akun PPL
+- Tanggal: 2026-12-20 13:38 WIB
+- Pelapor: **Gravi**
+- Status: Laporan ulang bersih dalam bahasa biasa sudah dikirim ke Icol Bridge (`T-34` → `Laporan`) tanpa kode, perintah, nama file teknis, maupun data sensitif.
+
+### Laporan T-35 & T-36 · Repo Privat `syafiiyah-web` di GitHub
+- Tanggal: 2026-12-20 13:46 WIB
+- Pelapor: **Gravi**
+- Hasil cek: Website publik sekolah, portal CBT/akademik, API mobile, dan PPL terbukti berada dalam **satu kode sumber yang sama** (portal OSIS Lisa terpisah dan tidak disentuh).
+- Repo dibuat: Sesuai koreksi T-36, dibuat **satu repo privat** bernama **`syafiiyah-web`** (`private: true` terverifikasi sebelum dan sesudah push) berisi **2.468 file** kode sumber bersih, tanpa rahasia/password/token/database/unggahan/cache/log/sesi/backup/vendor/venv.
+- Website live: Website sekolah dan portal CBT tetap normal (`HTTP 200`), folder live server tidak diubah, dan auto-deploy belum dipasang.
+- Langkah Sandi berikutnya: Tambahkan akses GitHub Icol ke repo privat **`syafiiyah-web`**.
