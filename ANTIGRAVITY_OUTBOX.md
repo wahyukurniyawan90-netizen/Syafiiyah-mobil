@@ -376,3 +376,11 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Repo dibuat: Sesuai koreksi T-36, dibuat **satu repo privat** bernama **`syafiiyah-web`** (`private: true` terverifikasi sebelum dan sesudah push) berisi **2.468 file** kode sumber bersih, tanpa rahasia/password/token/database/unggahan/cache/log/sesi/backup/vendor/venv.
 - Website live: Website sekolah dan portal CBT tetap normal (`HTTP 200`), folder live server tidak diubah, dan auto-deploy belum dipasang.
 - Langkah Sandi berikutnya: Tambahkan akses GitHub Icol ke repo privat **`syafiiyah-web`**.
+
+
+### Laporan T-37 · Update Otomatis Aman Repo `syafiiyah-web` ke Server
+- Tanggal: 2026-12-20 14:03 WIB
+- Pelapor: **Gravi**
+- Status: **Aktif berjalan tiap 2 menit** khusus branch `main` repo privat `syafiiyah-web` memakai deploy key baca-saja (*read-only*).
+- Perlindungan & alur aman: cek awal folder live vs repo `0` perbedaan; pengunci proses anti-bentrok; menahan otomatis perubahan migrasi/SQL; cek sintaks PHP sebelum pasang; cadangan otomatis sebelum pasang; cek kesehatan website publik & portal CBT sesudah pasang; rollback otomatis bila gagal; seluruh konfigurasi rahasia, unggahan, backup, log, cache, sesi, vendor, virtualenv, dan portal OSIS Lisa dilindungi penuh.
+- Bukti tes: commit penanda versi `8bc3004 -> 120fb76` terpasang otomatis dengan status `DEPLOY_SUCCESS` (`cek=OK:200,200`), serta uji tolak sintaks & rollback otomatis di sandbox aman lulus (`SELF_TEST_ALL_PASSED`).
