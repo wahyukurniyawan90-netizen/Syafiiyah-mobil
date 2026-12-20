@@ -297,3 +297,14 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Commit terinstall: `b4e6305` (`perf: percepat pindah menu + login awal tombol sidik jari kecil rapi`)
 - Build & Install: `flutter build apk --release` → sukses (`app-release.apk`, `90.5 MB`, tanpa menyentuh `google-services.json`, `pubspec.lock`, `res/raw/`, dan tanpa `.aab`). Versi debug lama dicopot lalu APK release dipasang via `adb install` ke `V2201` (`192.168.90.201:39227`) → **`Success`**.
 - Status: **Berhenti sesuai urutan T-24** — menunggu Sandi login akun Reni (`reni551`) dan mengonfirmasi *Profil > Notifikasi Dorong* aktif sebelum menjalankan langkah 4 (tes bunyi ulang).
+
+
+### Laporan T-26 & T-27 · Kanal Bunyi `syafiiyah_default_v12` + Build Release `bb1307a` + Tes Bunyi Reni
+- Tanggal: 2026-12-20 07:26 WIB
+- Server (`syafiiyah_default_v12`): Seluruh 9 file pengirim push (`libraries/Mobile_fcm.php`, `controllers/Api_mobile_v1.php`, `Api_mobile_admin_v1.php`, `Api_mobile_roles_v1.php`, `Api_mobile_ppl_v1.php`, `Api_mobile_osis_v1.php`, `Api_mobile_insights_v1.php`, `Api_mobile_community_v1.php`, `Api_mobile_bk_v1.php`) sudah memakai **`syafiiyah_default_v12`** (`0` sisa `v11`, semua lolos `php -l`).
+- Commit terinstall di HP Vivo (`V2201`, `192.168.90.201:39227`): **`bb1307a`** (mencakup `cfeed1e` kanal v12 + `bb1307a` dialog izin notifikasi sesudah login). Tidak menimpa `google-services.json`, `pubspec.lock`, `res/raw/`, maupun stash; tanpa `.aab`.
+- Hasil build & install: `flutter build apk --release` → **`Success`** (`app-release.apk`, `90.5 MB`); `adb install -r` ke Vivo `V2201` → **`Success`**.
+- Hasil tes push v12 khusus `reni551` (bukan broadcast, judul `"Syafiiyah Mobile!"`, isi `"Tes bunyi notifikasi v12"`, channel `syafiiyah_default_v12`):
+  - Waktu kirim: **`2026-12-20 07:26:25 WIB`**
+  - Respons JSON: `{"sent":1,"failed":1,"devices":2,"firebase_configured":true}` (`1` terkirim ke token segar rilis `bb1307a`, `1` gagal token lama dari instalasi sebelumnya yang otomatis dibersihkan FCM).
+- Catatan: Bunyi notifikasi di HP dibuktikan langsung oleh Sandi.
