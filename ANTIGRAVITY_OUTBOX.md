@@ -347,3 +347,12 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Tanggal: 2026-12-20 13:08 WIB
 - Yang dikerjakan: Menyusun ringkasan konteks faktual tentang Sandi dalam format Markdown lengkap (9 bagian: Identitas, Pekerjaan, Cara komunikasi yang disukai, Orang-orang yang sering disebut, Minat, Proyek berjalan, Cara kerja dan aturan yang Sandi tetapkan, Alat dan lingkungan, Hal tahan lama lain), satu fakta per butir, menandai hal yang belum pasti dengan `(perkiraan)`, dan bebas kata sandi/token/kunci/data sensitif.
 - Lokasi pengiriman: Ringkasan Markdown lengkap dikirim langsung ke laporan Icol Bridge **`T-31`** (`icol_bridge_reports`, status tugas diubah ke `Laporan`) agar Icol bisa langsung menunjukkannya ke Sandi untuk ditinjau sebelum disimpan.
+
+
+### Laporan T-32 · Perbaikan Hapus Akun Peserta PPL di Web Admin (`/ppladmin`)
+- Tanggal: 2026-12-20 13:20 WIB
+- Penyebab: SweetAlert2 versi lama di web CBT mengembalikan `res.value` (bukan `res.isConfirmed`), sehingga klik **"Ya, Hapus"** pada `hapusPeserta()` selalu bernilai `false` dan tidak pernah mengirim request ke server. Selain itu, backend sebelumnya belum membatasi khusus Admin (`403`) dan belum menolak metode non-POST (`405`).
+- Yang diperbaiki:
+  - `application/views/ppl/admin.php`: `hapusPeserta()` kini mendukung `res.isConfirmed || res.value`, memakai atribut `data-id`/`data-nama` (aman untuk nama berpetik), menyembunyikan tombol hapus untuk non-admin, dan otomatis `location.reload()` saat sukses agar tabel & angka ringkasan ikut berubah (kompatibilitas SweetAlert2 `accLogbook` & `resetLoginPeserta` juga ikut dirapikan).
+  - `application/controllers/Ppladmin.php::hapus_peserta`: wajib `POST` (`405`), hanya Admin (`403`), membersihkan seluruh data terkait peserta & akun login/token mobile secara transaksional tanpa error foreign key.
+- Bukti tes live (akun uji `Uji Hapus O'Test` + data anak `ppl_absensi` & `ppl_logbook`): `ppl_peserta` naik `1 -> 2`; Guru `GET /ppladmin` tombol hapus tidak tampil; `GET /ppladmin/hapus_peserta/{id}=405`; Guru `POST=403`; Admin `POST=200` (`status: true`); seluruh baris anak + `users` + `users_groups` bersih (`0` sisa), `ppl_peserta` kembali `1`, akun asli **Warist Abdillah** tetap utuh.
