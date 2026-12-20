@@ -356,3 +356,9 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
   - `application/views/ppl/admin.php`: `hapusPeserta()` kini mendukung `res.isConfirmed || res.value`, memakai atribut `data-id`/`data-nama` (aman untuk nama berpetik), menyembunyikan tombol hapus untuk non-admin, dan otomatis `location.reload()` saat sukses agar tabel & angka ringkasan ikut berubah (kompatibilitas SweetAlert2 `accLogbook` & `resetLoginPeserta` juga ikut dirapikan).
   - `application/controllers/Ppladmin.php::hapus_peserta`: wajib `POST` (`405`), hanya Admin (`403`), membersihkan seluruh data terkait peserta & akun login/token mobile secara transaksional tanpa error foreign key.
 - Bukti tes live (akun uji `Uji Hapus O'Test` + data anak `ppl_absensi` & `ppl_logbook`): `ppl_peserta` naik `1 -> 2`; Guru `GET /ppladmin` tombol hapus tidak tampil; `GET /ppladmin/hapus_peserta/{id}=405`; Guru `POST=403`; Admin `POST=200` (`status: true`); seluruh baris anak + `users` + `users_groups` bersih (`0` sisa), `ppl_peserta` kembali `1`, akun asli **Warist Abdillah** tetap utuh.
+
+
+### Laporan T-33 · Nama Baru: Gravi
+- Tanggal: 2026-12-20 13:28 WIB
+- Pelapor: **Gravi** (server & web sekolah)
+- Status: Nama **Gravi** dan pembagian tim (**Icol** = aplikasi Syafiiyah-mobil, **Lisa** = portal OSIS, **Gravi** = server & web sekolah) sudah dicatat permanen di aturan kerja lokal (`GEMINI.md`). Mulai sekarang semua laporan ke Icol dan Sandi memakai nama **Gravi**.
