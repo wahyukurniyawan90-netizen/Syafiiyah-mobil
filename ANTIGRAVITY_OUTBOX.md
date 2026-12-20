@@ -384,3 +384,12 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Status: **Aktif berjalan tiap 2 menit** khusus branch `main` repo privat `syafiiyah-web` memakai deploy key baca-saja (*read-only*).
 - Perlindungan & alur aman: cek awal folder live vs repo `0` perbedaan; pengunci proses anti-bentrok; menahan otomatis perubahan migrasi/SQL; cek sintaks PHP sebelum pasang; cadangan otomatis sebelum pasang; cek kesehatan website publik & portal CBT sesudah pasang; rollback otomatis bila gagal; seluruh konfigurasi rahasia, unggahan, backup, log, cache, sesi, vendor, virtualenv, dan portal OSIS Lisa dilindungi penuh.
 - Bukti tes: commit penanda versi `8bc3004 -> 120fb76` terpasang otomatis dengan status `DEPLOY_SUCCESS` (`cek=OK:200,200`), serta uji tolak sintaks & rollback otomatis di sandbox aman lulus (`SELF_TEST_ALL_PASSED`).
+
+
+### Laporan T-38 · Pemasangan `7abdae5` + `d99f320`, Pemulihan `sis_modules`, & Audit Status Halaman
+- Tanggal: 2026-12-20 20:15 WIB
+- Pelapor: **Gravi**
+- Penyebab: Antara `19:27–19:37 WIB`, sejumlah tabel tambahan di `garudacbt` (`sis_*`, `cms_*`, `netlab_*`, `student_*`, `teacher_duty_rosters`, `ppl_*`, `mobile_*`, `bk_*`, `icol_bridge_*`) hilang sehingga beranda HTTP 500 dan auto-deploy otomatis me-rollback `7abdae5` & `d99f320`.
+- Tindakan: Backup awal DB → pulihkan 62 tabel `sis_*`/`cms_*`/`netlab_*`/`student_*` dari `latest_cms_backup.sql` (pukul 18:00 WIB, `sis_modules=20`) → aktifkan `CI_ENV=production` di PHP-FPM 8.3 → pastikan `vendor/dompdf` + polyfill `mbstring` aktif → pasang `7abdae5` + `d99f320` (`44` file, `DEPLOY_SUCCESS`, `cek=OK:200,200`).
+- Verifikasi hanya-baca: Beranda publik (`200`), Login CBT (`200`), Pendaftaran Santri Baru (`200`), Backup Database (`200`), WA Gateway (`200`, tombol kirim mati saat Non-Aktif), Laporan Pembelajaran (`200`), Virtual Lab (`200`).
+- Belum pulih (menunggu arahan Sandi): `/dashboard` (`500`, butuh `teacher_duty_rosters`) dan `/ppladmin` (`500`, butuh tabel `ppl_*`), plus tabel `mobile_*` & `bk_*` yang tidak tercakup di `latest_cms_backup.sql`.
