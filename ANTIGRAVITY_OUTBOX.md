@@ -308,3 +308,36 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
   - Waktu kirim: **`2026-12-20 07:26:25 WIB`**
   - Respons JSON: `{"sent":1,"failed":1,"devices":2,"firebase_configured":true}` (`1` terkirim ke token segar rilis `bb1307a`, `1` gagal token lama dari instalasi sebelumnya yang otomatis dibersihkan FCM).
 - Catatan: Bunyi notifikasi di HP dibuktikan langsung oleh Sandi.
+
+
+### Laporan T-28 · Field Izin Role OSIS di `GET /auth/me`
+- Tanggal: 2026-12-20 10:15 WIB
+- Yang dibuat/diubah:
+  - `application/controllers/Api_mobile_v1.php` (`fullUserDto()`): menambahkan field `is_osis`, `osis_role`, `jabatan`, `division_id`, `is_active`, dan objek `permissions` (`can_manage_members`, `can_manage_programs`, `can_manage_events`, `can_manage_announcements`, `can_manage_aspirations`, `can_approve_proposals`, `can_manage_attendance`, `can_create_letter`, `is_read_only`) yang membaca langsung tabel `osis_members` + `osis_settings` (tanpa menyentuh checkout web OSIS).
+  - Pembina OSIS (`uswatun412`) otomatis terdeteksi sebagai `is_osis: true`, `osis_role: "Pembina OSIS"`, `is_read_only: true`, seluruh aksi tulis `false` / ditolak `403`.
+- Contoh respons JSON (tanpa kredensial): `{"is_osis":true,"osis_role":"KETUA OSIS","jabatan":"KETUA OSIS","division_id":null,"is_active":true,"permissions":{"can_manage_members":true,"can_manage_programs":true,"can_manage_events":true,"can_manage_announcements":true,"can_manage_aspirations":true,"can_approve_proposals":true,"can_manage_attendance":true,"can_create_letter":true,"is_read_only":false}}`
+- Bukti tes: `ketua (ameli)=200` (`is_osis: true`, semua `can_*=true`, `is_read_only: false`); `pembina (uswatun412)=200` (`is_osis: true`, `is_read_only: true`, `can_create_letter: false`); `siswa non-OSIS (Fahri)=200` (`is_osis: false`); tanpa token=`401`.
+
+### Laporan T-29 · Butir 24–28 API Server (Jurnal/Presensi Idempotent, Titip KBM, Tugas, Kepsek, OSIS Lanjutan)
+- Tanggal: 2026-12-20 10:15 WIB
+- Yang dibuat/diubah:
+  - Tabel aditif `mobile_idempotency_keys` di `garudacbt` (anti-duplikat offline replay).
+  - `application/controllers/Api_mobile_ideas_v1.php` + rute di `application/config/routes.php`:
+    - **Butir 24**: `POST /teacher/journals` (`idempotency_key`), `GET /teacher/classes/{id}/students`, `POST /teacher/classes/{id}/attendance` (`idempotency_key`).
+    - **Butir 25**: `POST /teacher/kbm-delegations/{id}/decision` (`accept|reject`, hanya guru pengganti sasaran, replay `409`, push `syafiiyah_default_v12`).
+    - **Butir 27**: `GET /principal/kbm-delegations?date=YYYY-MM-DD` (khusus Kepala Sekolah & Admin).
+    - **Butir 28**: `GET/POST /osis/aspirations`, `PATCH /osis/aspirations/{id}/status`, `GET/POST /osis/activity-proposals`, `POST /osis/activity-proposals/{id}/approve|reject`, `GET/POST /osis/attendance`, `GET/POST /osis/letters` (sinkron tabel `osis_*`, Pembina read-only `403` saat tulis, siswa non-OSIS hanya aspirasi miliknya).
+  - `application/controllers/Api_mobile_ext_v1.php`: **Butir 26** — `GET /tasks` untuk guru kini menyertakan `total_students`, `submitted_count`, dan `not_submitted_count`.
+- Bukti tes (live E2E 100% lulus, semua data uji dibersihkan kembali, tanpa kredensial):
+  - Butir 24: `no_token=401`, `siswa=403`, `invalid=422`, `journal_create=201`, `journal_replay=200 (idempotent_replay: true)`, `class_students=200 (16)`, `att_save=200`, `att_replay=200 (idempotent_replay: true)`.
+  - Butir 25: `no_token=401`, `guru_lain=403`, `invalid=422`, `target_accept=200 ("accepted")`, `repeat=409`.
+  - Butir 26: `GET /tasks` guru=`200` (field `not_submitted_count`, `submitted_count`, `total_students` tampil).
+  - Butir 27: `no_token=401`, `guru=403`, `siswa=403`, `invalid_date=422`, `kepsek=200`, `admin=200`.
+  - Butir 28: `no_token=401`; siswa non-OSIS POST anon=`201` (`sender_name: null`), GET own=`200`, PATCH=`403`, proposals/attendance/letters=`403`; pembina GET att=`200`, semua aksi tulis=`403`; ketua PATCH asp=`200`, POST prop=`201`, approve prop=`200 ("disetujui")`, POST letter=`201` (`letter_number` + `validation_url` terisi).
+
+### Laporan T-30 · Pull `5ecd14b` + Build Release APK + Status Install Vivo V2201
+- Tanggal: 2026-12-20 10:15 WIB
+- Commit repo lokal: **`5ecd14b`** (`git pull origin main` fast-forward, tanpa menyentuh `google-services.json`, `pubspec.lock`, `res/raw/`, maupun stash).
+- Build APK release: `flutter build apk --release` → **SUKSES** (`build/app/outputs/flutter-apk/app-release.apk`, `91.7 MB`; **TIDAK** membangun/mengunggah `.aab`).
+- Server T-28 & T-29: **100% SELESAI & TERUJI LIVE** (lihat laporan T-28 & T-29 di atas).
+- Status install ke HP Vivo (`V2201`, `192.168.90.201:39227`): **Tertunda sementara** — `adb install` dan `adb connect` gagal karena koneksi Wireless ADB Vivo sedang `offline`/timeout (`error 10060`, port berubah atau HP terkunci/sleep). APK rilis `5ecd14b` sudah siap di laptop; menunggu Sandi menyambungkan ulang Vivo (via `5_HUBUNGKAN_VIVO_ADB.bat` menu 2 atau kabel USB) untuk pemasangan & tes langsung di HP.
