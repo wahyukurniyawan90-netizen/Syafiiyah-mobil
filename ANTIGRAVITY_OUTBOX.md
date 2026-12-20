@@ -393,3 +393,14 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Tindakan: Backup awal DB → pulihkan 62 tabel `sis_*`/`cms_*`/`netlab_*`/`student_*` dari `latest_cms_backup.sql` (pukul 18:00 WIB, `sis_modules=20`) → aktifkan `CI_ENV=production` di PHP-FPM 8.3 → pastikan `vendor/dompdf` + polyfill `mbstring` aktif → pasang `7abdae5` + `d99f320` (`44` file, `DEPLOY_SUCCESS`, `cek=OK:200,200`).
 - Verifikasi hanya-baca: Beranda publik (`200`), Login CBT (`200`), Pendaftaran Santri Baru (`200`), Backup Database (`200`), WA Gateway (`200`, tombol kirim mati saat Non-Aktif), Laporan Pembelajaran (`200`), Virtual Lab (`200`).
 - Belum pulih (menunggu arahan Sandi): `/dashboard` (`500`, butuh `teacher_duty_rosters`) dan `/ppladmin` (`500`, butuh tabel `ppl_*`), plus tabel `mobile_*` & `bk_*` yang tidak tercakup di `latest_cms_backup.sql`.
+
+
+### Laporan T-39 · Perbaikan HTTP 500 `/dashboard` Pasca Login Admin
+- Tanggal: 2026-12-20 20:41 WIB
+- Pelapor: **Gravi**
+- Penyebab: Log Nginx pukul 20:34–20:36 WIB membuktikan login admin sukses lalu redirect (`307`) ke `/dashboard`, namun `/dashboard` HTTP 500 karena tabel `teacher_duty_rosters` ikut hilang pada insiden 19:27–19:37 WIB dan `application/views/dashboard.php` baris 129 langsung melakukan query tanpa `table_exists()`.
+- Tindakan & verifikasi:
+  - Membuat ulang secara aditif (`CREATE TABLE IF NOT EXISTS`, tanpa ubah/hapus data) tabel `teacher_duty_rosters` & `teacher_duty_assignments` sesuai migrasi resmi.
+  - Verifikasi 44 file `7abdae5`+`d99f320` live vs repo: `0` mismatch; folder sesi writable; disk `339 GB` kosong; `CI_ENV=production` aktif; Dompdf & polyfill `mbstring` sehat; `sis_modules` (20 baris) pulih.
+  - Tes akhir: Beranda (`200`), `GET /login` (`200`), 1× login admin uji (`200`), `GET /dashboard` (`200`, `120 KB`, token tersamar aktif).
+- Catatan besok: Disarankan ke Icol menambah `table_exists('teacher_duty_rosters')` di `dashboard.php` baris 129; tabel `ppl_*`, `mobile_*`, dan `bk_*` menunggu arahan Sandi.
