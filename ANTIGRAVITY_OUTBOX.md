@@ -404,3 +404,14 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
   - Verifikasi 44 file `7abdae5`+`d99f320` live vs repo: `0` mismatch; folder sesi writable; disk `339 GB` kosong; `CI_ENV=production` aktif; Dompdf & polyfill `mbstring` sehat; `sis_modules` (20 baris) pulih.
   - Tes akhir: Beranda (`200`), `GET /login` (`200`), 1× login admin uji (`200`), `GET /dashboard` (`200`, `120 KB`, token tersamar aktif).
 - Catatan besok: Disarankan ke Icol menambah `table_exists('teacher_duty_rosters')` di `dashboard.php` baris 129; tabel `ppl_*`, `mobile_*`, dan `bk_*` menunggu arahan Sandi.
+
+
+### Laporan T-40 · Verifikasi `7f09cad` & Daftar 20 Tabel Hilang untuk Keputusan Sandi
+- Tanggal: 2026-12-20 20:50 WIB
+- Pelapor: **Gravi**
+- Auto-deploy `7f09cad`: Terpasang otomatis pukul `20:39:06 WIB` (`DEPLOY_SUCCESS`, `cek=OK:200,200`); `/dashboard` admin sudah `200` penuh (`120 KB`).
+- Daftar 20 tabel yang masih hilang (tidak disentuh/dibuat ulang, menunggu keputusan Sandi besok):
+  - **PPL (9)**: `ppl_peserta`, `ppl_absensi`, `ppl_logbook`, `ppl_tugas`, `ppl_nilai`, `ppl_documents`, `ppl_guidance`, `ppl_jadwal`, `ppl_settings` (isi terakhir: 1 peserta aktif Warist Abdillah, 2 absensi, 2 logbook).
+  - **Mobile API (10)**: `mobile_push_tokens`, `mobile_devices`, `mobile_api_tokens`, `mobile_api_audit_logs`, `mobile_admin_audit_logs`, `mobile_api_login_attempts`, `mobile_idempotency_keys`, `mobile_app_releases`, `mobile_app_downloads`, `mobile_crash_reports` (isi terakhir: token sesi/push perangkat uji & rilis).
+  - **BK (1)**: `bk_records` (isi terakhir: 0 data nyata).
+- Catatan jujur: `teacher_duty_rosters` & `teacher_duty_assignments` sempat dibuat kosong saat T-39 pukul 20:40 WIB (sebelum T-40 terbaca); `jabatan_guru`, `sis_modules`, 62 tabel CMS/SIS, dan 30 tabel OSIS utuh.
