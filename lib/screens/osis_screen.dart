@@ -9,12 +9,19 @@ import '../widgets/genz_premium.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
 import '../core/osis_officers.dart';
+import '../core/osis_policy.dart';
 import '../core/text_clean.dart';
 import 'api_features_screen.dart' show fmtDateId;
 
-/// Menu OSIS — hanya muncul otomatis untuk siswa pengurus OSIS
-/// (penanda is_osis/osis_role di /auth/me, lihat RoleMarkers).
-/// Siswa bukan OSIS tidak melihat menu ini sama sekali.
+/// Menu OSIS — pintu per jabatan (audit 2026-12-20,
+/// OsisPolicy): siswa berpenanda OSIS, guru pembina
+/// berpenanda (osis_role=pembina/is_osis_pembina, lihat saja),
+/// admin berpenanda/admin_sistem. Bukan OSIS tidak melihat
+/// menu ini sama sekali, dan layar ini menolak dibuka paksa.
+/// Hak tambah mengikuti jabatan: Ketua/Wakil, Sekretaris &
+/// Admin tambah agenda/proker/pengumuman/dokumentasi;
+/// Koordinator tanpa pengumuman; Bendahara/Anggota
+/// dokumentasi saja; Pembina lihat saja.
 ///
 /// Isi: pengurus/jabatan, seksi bidang, program kerja,
 /// agenda/kegiatan, pengumuman OSIS, dokumentasi.
@@ -27,7 +34,18 @@ import 'api_features_screen.dart' show fmtDateId;
 /// (0) padahal data ada (Sandi 2026-12-19 23.08 WIB).
 class OsisScreen extends StatefulWidget {
   final bool previewSample;
-  const OsisScreen({super.key, this.previewSample = false});
+
+  /// Pratinjau berlabel per jabatan (screenshot/tes):
+  /// osis_role contoh + peran aplikasi contoh, mis.
+  /// previewOsisRole 'pembina' + previewAppRole 'guru'.
+  final String previewOsisRole;
+  final String previewAppRole;
+  const OsisScreen({
+    super.key,
+    this.previewSample = false,
+    this.previewOsisRole = '',
+    this.previewAppRole = 'siswa',
+  });
 
   @override
   State<OsisScreen> createState() => _OsisScreenState();
@@ -71,7 +89,18 @@ class _OsisScreenState extends State<OsisScreen> {
   int _tab = 0; // 0 Beranda, 1 Kegiatan, 2 Pengurus, 3 Seksi
 
   bool get _connected => _waiting == null && !_preview && !_loading;
-  String get _jabatan => ApiClient.instance.osisRoleLabel;
+
+  /// Hak jabatan akun ini; pratinjau memakai jabatan contoh
+  /// berlabel agar tombol Tambah tampil sesuai haknya.
+  OsisAccess get _access => _preview
+      ? OsisPolicy.access({
+          'is_osis': true,
+          if (widget.previewOsisRole.isNotEmpty)
+            'osis_role': widget.previewOsisRole,
+          if (widget.previewOsisRole == 'pembina') 'is_osis_pembina': true,
+        }, widget.previewAppRole)
+      : ApiClient.instance.osisAccess;
+  String get _jabatan => _access.label;
 
   @override
   void initState() {
@@ -80,6 +109,9 @@ class _OsisScreenState extends State<OsisScreen> {
     if (_preview) {
       _loading = false;
       _fillSample();
+    } else if (!_access.canView) {
+      // Bukan OSIS: jangan muat data apa pun, layar terkunci.
+      _loading = false;
     } else {
       _load();
     }
@@ -402,6 +434,7 @@ class _OsisScreenState extends State<OsisScreen> {
   // Tidak ada lagi grid modul seragam + daftar panjang campur.
   @override
   Widget build(BuildContext context) {
+    if (!_preview && !_access.canView) return _lockedScreen(context);
     return Scaffold(
       backgroundColor: const Color(0xFFF6F3FF),
       appBar: AppBar(
@@ -512,6 +545,60 @@ class _OsisScreenState extends State<OsisScreen> {
     );
   }
 
+  /// Penjaga layar: dibuka paksa akun bukan OSIS (siswa biasa,
+  /// guru bukan pembina, admin tanpa penanda, orang tua/PPL)
+  /// ditolak jujur, tanpa data OSIS apa pun.
+  Widget _lockedScreen(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F3FF),
+      appBar: premiumAppBar(
+        title: 'OSIS',
+        colors: const [
+          Color(0xFF4C1D95),
+          Color(0xFF7C3AED),
+          Color(0xFFDB2777),
+        ],
+      ),
+      body: ResponsiveContent(
+        child: ListView(
+          padding: AppResponsive.pagePadding(context),
+          children: [
+            GenZCard(
+              accent: const Color(0xFF7C3AED),
+              child: Column(children: [
+                const Icon(Icons.lock_rounded,
+                    color: Color(0xFF7C3AED), size: 34),
+                const SizedBox(height: 10),
+                const Text('Menu OSIS khusus pengurus & pembina',
+                    textAlign: TextAlign.center,
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 6),
+                const Text(
+                  'Menu ini hanya untuk siswa pengurus OSIS, guru '
+                  'pembina OSIS, dan admin OSIS yang ditunjuk di '
+                  'server. Akun ini belum berpenanda OSIS, jadi '
+                  'data OSIS tidak ditampilkan.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.45,
+                      color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                PremiumPrimaryButton(
+                  label: 'Kembali',
+                  icon: Icons.arrow_back_rounded,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _heroRingkas() {
     final status = _preview
         ? 'PRATINJAU CONTOH'
@@ -574,6 +661,29 @@ class _OsisScreenState extends State<OsisScreen> {
                             fontWeight: FontWeight.w900)),
                     const Text('Satu tempat buat kegiatan OSIS kamu.',
                         style: TextStyle(color: Colors.white70, fontSize: 11)),
+                    const SizedBox(height: 6),
+                    // Badge jabatan + hak ringkas (audit per
+                    // jabatan): jelas siapa dan boleh apa.
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                            color: AppColors.goldLight.withValues(alpha: 0.75)),
+                      ),
+                      child: Text(
+                        _jabatan.isEmpty
+                            ? _access.rightsSummary
+                            : '$_jabatan • ${_access.rightsSummary}',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            height: 1.35,
+                            fontWeight: FontWeight.w800),
+                      ),
+                    ),
                   ]),
             ),
             Transform.scale(
@@ -1562,6 +1672,7 @@ class _OsisScreenState extends State<OsisScreen> {
       isi = Image.asset(raw,
           width: size,
           height: size,
+          cacheWidth: (size * 3).round(),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => fallback());
     } else if (ApiClient.resolveMediaUrl(raw).isNotEmpty) {
@@ -1846,12 +1957,32 @@ class _OsisScreenState extends State<OsisScreen> {
   }
 
   void _openModule(_OsisModule m) {
+    // Pratinjau contoh: modul dibuka dengan data contoh
+    // berlabel agar hak tombol Tambah per jabatan terlihat;
+    // simpan tidak menembak server (lihat _OsisModuleScreen).
+    if (_preview) {
+      final sample = switch (m.key) {
+        'members' => _officers,
+        'programs' => _programs,
+        'agenda' => _agenda,
+        'announcements' => _announcements,
+        _ => <Map<String, dynamic>>[],
+      };
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => _OsisModuleScreen(
+                module: m, prefetched: sample, access: _access, preview: true)),
+      );
+      return;
+    }
     // Dokumentasi selalu dibuka ke layar modulnya (endpoint
     // dimuat di sana), bukan sheet "belum dibuat".
     if (m.key == 'documentation' && !_preview) {
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => _OsisModuleScreen(module: m)),
+        MaterialPageRoute(
+            builder: (_) => _OsisModuleScreen(module: m, access: _access)),
       );
       return;
     }
@@ -1949,7 +2080,8 @@ class _OsisScreenState extends State<OsisScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-          builder: (_) => _OsisModuleScreen(module: m, prefetched: prefetched)),
+          builder: (_) => _OsisModuleScreen(
+              module: m, prefetched: prefetched, access: _access)),
     );
   }
 
@@ -1980,7 +2112,16 @@ class _OsisScreenState extends State<OsisScreen> {
 class _OsisModuleScreen extends StatefulWidget {
   final _OsisModule module;
   final List<Map<String, dynamic>>? prefetched;
-  const _OsisModuleScreen({required this.module, this.prefetched});
+
+  /// Hak jabatan akun yang membuka modul ini; tombol Tambah
+  /// hanya tampil bila jabatan berhak atas modul ini.
+  final OsisAccess access;
+  final bool preview;
+  const _OsisModuleScreen(
+      {required this.module,
+      this.prefetched,
+      required this.access,
+      this.preview = false});
 
   @override
   State<_OsisModuleScreen> createState() => _OsisModuleScreenState();
@@ -1992,12 +2133,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
   List<Map<String, dynamic>> _items = [];
   String _query = '';
 
-  bool get _canCreate => [
-        'programs',
-        'agenda',
-        'announcements',
-        'documentation'
-      ].contains(widget.module.key);
+  bool get _canCreate => widget.access.canCreate(widget.module.key);
 
   @override
   void initState() {
@@ -2011,6 +2147,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
   }
 
   Future<void> _load() async {
+    if (widget.preview) return;
     // Refresh SELALU memuat ulang endpoint modul (termasuk
     // program kerja), bukan hanya GET /osis. Pengurus digabung
     // ulang mergeOsisOfficers (members modul + koordinator
@@ -2107,6 +2244,37 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
   }
 
   Future<void> _createForm() async {
+    if (!_canCreate) return;
+    if (widget.preview) {
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              PremiumSheetHeader(
+                icon: widget.module.icon,
+                title: 'Tambah ${widget.module.label}',
+                subtitle: 'PRATINJAU DATA CONTOH — jabatan '
+                    '${widget.access.label} berhak menambah '
+                    '${widget.module.label.toLowerCase()}; form asli '
+                    'tersimpan ke server OSIS.',
+              ),
+              const SizedBox(height: 14),
+              PremiumPrimaryButton(
+                label: 'Mengerti',
+                icon: Icons.check_rounded,
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ]),
+          ),
+        ),
+      );
+      return;
+    }
     final title = TextEditingController();
     final desc = TextEditingController();
     final date = TextEditingController();
@@ -2289,6 +2457,31 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                     icon: Icons.search_rounded),
               ),
               const SizedBox(height: 10),
+              if (!_canCreate &&
+                  const ['programs', 'agenda', 'announcements', 'documentation']
+                      .contains(widget.module.key)) ...[
+                GenZCard(
+                  accent: const Color(0xFF7C3AED),
+                  child: Row(children: [
+                    const Icon(Icons.lock_rounded,
+                        color: Color(0xFF7C3AED), size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${widget.access.label}: '
+                        '${widget.access.rightsSummary}. '
+                        'Tambah ${widget.module.label.toLowerCase()} '
+                        'bukan hak jabatan ini.',
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            height: 1.4,
+                            color: AppColors.textSecondary),
+                      ),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+              ],
               if (_error != null && _items.isNotEmpty) ...[
                 GenZCard(
                   accent: AppColors.goldMain,

@@ -173,9 +173,10 @@ extension _StudentView on _HomeDashboardScreenState {
                       _attentionCard(),
                       const SizedBox(height: 9),
                       _layananAkademik(counts),
-                      // Menu otomatis OSIS: hanya siswa pengurus
-                      // OSIS yang melihat kartu ini.
-                      if (ApiClient.instance.isOsisStudent) ...[
+                      // Menu otomatis OSIS: hanya siswa berpenanda
+                      // OSIS yang melihat kartu ini (hak tambah
+                      // mengikuti jabatan, OsisPolicy).
+                      if (ApiClient.instance.canAccessOsis) ...[
                         const SizedBox(height: 9),
                         OsisCard(
                           user: _user,
@@ -1456,7 +1457,8 @@ extension _StudentView on _HomeDashboardScreenState {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              cleanField(latest[i], ['title','judul'], 'Informasi'),
+                              cleanField(
+                                  latest[i], ['title', 'judul'], 'Informasi'),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(

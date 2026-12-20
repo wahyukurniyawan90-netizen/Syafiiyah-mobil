@@ -64,6 +64,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _centerPressed.dispose();
     super.dispose();
   }
 
@@ -149,10 +150,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    _visited.add(_index);
-    final pages = [
+  /// Halaman tab dibangun SEKALI (audit kecepatan 2026-12-20):
+  /// widget identik membuat Flutter melewati rebuild dashboard
+  /// saat pindah tab / menekan tombol tengah. Peran tetap selama
+  /// sesi shell ini (ganti akun = shell baru sesudah login).
+  late final List<Widget> _pages = _buildPages();
+
+  List<Widget> _buildPages() {
+    return [
       HomeDashboardScreen(
         onOpenScheduleTab: () => _selectTab(1),
         onOpenNotificationsTab: () => _selectTab(2),
@@ -167,6 +172,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       NotificationsScreen(key: _notifKey),
       ProfileScreen(key: _profileKey),
     ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _visited.add(_index);
+    final pages = _pages;
 
     return Scaffold(
       extendBody: true,
@@ -335,7 +346,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  bool _centerPressed = false;
+  /// Status tekan tombol tengah terisolasi: setState di sini dulu
+  /// membangun ulang seluruh shell + dashboard tiap sentuhan.
+  final _centerPressed = ValueNotifier<bool>(false);
 
   Widget _centerButton() {
     final label = _isStudent
@@ -356,9 +369,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       button: true,
       label: label,
       child: GestureDetector(
-        onTapDown: (_) => setState(() => _centerPressed = true),
-        onTapCancel: () => setState(() => _centerPressed = false),
-        onTapUp: (_) => setState(() => _centerPressed = false),
+        onTapDown: (_) => _centerPressed.value = true,
+        onTapCancel: () => _centerPressed.value = false,
+        onTapUp: (_) => _centerPressed.value = false,
         onTap: () {
           if (_isStudent) {
             Navigator.of(context).push(
@@ -375,40 +388,43 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             AiAssistantSheet.show(context);
           }
         },
-        child: AnimatedScale(
-          scale: _centerPressed ? 0.92 : 1.0,
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutBack,
-          child: Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppColors.emeraldLight,
-                  AppColors.emeraldMain,
-                  AppColors.emeraldDeep,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _centerPressed,
+          builder: (context, pressed, child) => AnimatedScale(
+            scale: pressed ? 0.92 : 1.0,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutBack,
+            child: Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppColors.emeraldLight,
+                    AppColors.emeraldMain,
+                    AppColors.emeraldDeep,
+                  ],
+                ),
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.goldMain, width: 3.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.emeraldMain.withValues(alpha: 0.35),
+                    blurRadius: 18,
+                    spreadRadius: 1,
+                    offset: const Offset(0, 7),
+                  ),
+                  BoxShadow(
+                    color: AppColors.goldMain.withValues(alpha: 0.25),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
                 ],
               ),
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.goldMain, width: 3.5),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.emeraldMain.withValues(alpha: 0.35),
-                  blurRadius: 18,
-                  spreadRadius: 1,
-                  offset: const Offset(0, 7),
-                ),
-                BoxShadow(
-                  color: AppColors.goldMain.withValues(alpha: 0.25),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              child: Icon(icon, color: Colors.white, size: 28),
             ),
-            child: Icon(icon, color: Colors.white, size: 28),
           ),
         ),
       ),

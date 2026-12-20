@@ -113,152 +113,159 @@ class _GenZHeroState extends State<GenZHero>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, _) {
-        final t = _c.value;
-        final wave = math.sin(t * math.pi * 2);
-        final colors = _safeColors(widget.colors);
-        return Container(
-          constraints: const BoxConstraints(minHeight: 104),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: colors,
-              begin: Alignment(-1 + t * 0.9, -1),
-              end: Alignment(1, 1 - t * 0.7),
+    // Isi statis dibangun sekali (AnimatedBuilder.child), hanya
+    // dekorasi yang beranimasi; RepaintBoundary mengisolasi cat
+    // ulang hero dari sisa layar (audit kecepatan 2026-12-20).
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        child: _content(),
+        builder: (context, content) {
+          final t = _c.value;
+          final wave = math.sin(t * math.pi * 2);
+          final colors = _safeColors(widget.colors);
+          return Container(
+            constraints: const BoxConstraints(minHeight: 104),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: colors,
+                begin: Alignment(-1 + t * 0.9, -1),
+                end: Alignment(1, 1 - t * 0.7),
+              ),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                  color: AppColors.goldLight.withValues(alpha: 0.65),
+                  width: 1.2),
+              boxShadow: [
+                BoxShadow(
+                  color: colors[1].withValues(alpha: 0.45),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-                color: AppColors.goldLight.withValues(alpha: 0.65), width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: colors[1].withValues(alpha: 0.45),
-                blurRadius: 22,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(26),
-            child: Stack(children: [
-              // Blob melayang.
-              Positioned(
-                right: -34 + wave * 10,
-                top: -44 + math.cos(t * math.pi * 2) * 8,
-                child: _blob(128, AppColors.goldMain, 0.34),
-              ),
-              Positioned(
-                left: -46 - wave * 8,
-                bottom: -58,
-                child: _blob(118, const Color(0xFF2DD4BF), 0.30),
-              ),
-              // Ring berputar lambat.
-              Positioned(
-                right: 16,
-                bottom: -30,
-                child: Transform.rotate(
-                  angle: t * math.pi * 2,
-                  child: Container(
-                    width: 84,
-                    height: 84,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.28),
-                        width: 9,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Sparkle berkelip.
-              for (final s in const [
-                (0.78, 14.0, 13.0),
-                (0.62, 44.0, 9.0),
-                (0.90, 58.0, 10.0),
-              ])
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: Stack(children: [
+                // Blob melayang.
                 Positioned(
-                  left: MediaQuery.of(context).size.width * s.$1 * 0.82,
-                  top: s.$2 + wave * 3,
-                  child: Opacity(
-                    opacity: 0.45 + 0.45 * (0.5 + 0.5 * wave),
-                    child: Icon(Icons.auto_awesome_rounded,
-                        color: AppColors.goldLight, size: s.$3),
-                  ),
+                  right: -34 + wave * 10,
+                  top: -44 + math.cos(t * math.pi * 2) * 8,
+                  child: _blob(128, AppColors.goldMain, 0.34),
                 ),
-              // Shimmer menyapu diagonal.
-              Positioned.fill(
-                child: FractionallySizedBox(
-                  alignment: Alignment(-1.6 + t * 3.2, 0),
-                  widthFactor: 0.34,
+                Positioned(
+                  left: -46 - wave * 8,
+                  bottom: -58,
+                  child: _blob(118, const Color(0xFF2DD4BF), 0.30),
+                ),
+                // Ring berputar lambat.
+                Positioned(
+                  right: 16,
+                  bottom: -30,
                   child: Transform.rotate(
-                    angle: 0.42,
+                    angle: t * math.pi * 2,
                     child: Container(
+                      width: 84,
+                      height: 84,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [
-                          Colors.white.withValues(alpha: 0),
-                          Colors.white.withValues(alpha: 0.16),
-                          Colors.white.withValues(alpha: 0),
-                        ]),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.28),
+                          width: 9,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _glassIcon(wave),
-                            const SizedBox(width: 11),
-                            Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(widget.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 16.5,
-                                            fontWeight: FontWeight.w900,
-                                            height: 1.2)),
-                                    const SizedBox(height: 3),
-                                    Text(widget.subtitle,
-                                        style: const TextStyle(
-                                            color: Colors.white70,
-                                            fontSize: 11,
-                                            height: 1.45)),
-                                  ]),
-                            ),
-                            if (widget.badge != null) ...[
-                              const SizedBox(width: 8),
-                              Flexible(child: _badge(widget.badge!)),
-                            ],
-                          ]),
-                      if (widget.chips.isNotEmpty) ...[
-                        const SizedBox(height: 11),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(children: [
-                            for (var i = 0; i < widget.chips.length; i++) ...[
-                              widget.chips[i],
-                              if (i < widget.chips.length - 1)
-                                const SizedBox(width: 7),
-                            ],
+                // Sparkle berkelip.
+                for (final s in const [
+                  (0.78, 14.0, 13.0),
+                  (0.62, 44.0, 9.0),
+                  (0.90, 58.0, 10.0),
+                ])
+                  Positioned(
+                    left: MediaQuery.of(context).size.width * s.$1 * 0.82,
+                    top: s.$2 + wave * 3,
+                    child: Opacity(
+                      opacity: 0.45 + 0.45 * (0.5 + 0.5 * wave),
+                      child: Icon(Icons.auto_awesome_rounded,
+                          color: AppColors.goldLight, size: s.$3),
+                    ),
+                  ),
+                // Shimmer menyapu diagonal.
+                Positioned.fill(
+                  child: FractionallySizedBox(
+                    alignment: Alignment(-1.6 + t * 3.2, 0),
+                    widthFactor: 0.34,
+                    child: Transform.rotate(
+                      angle: 0.42,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: [
+                            Colors.white.withValues(alpha: 0),
+                            Colors.white.withValues(alpha: 0.16),
+                            Colors.white.withValues(alpha: 0),
                           ]),
                         ),
-                      ],
-                    ]),
-              ),
+                      ),
+                    ),
+                  ),
+                ),
+                content!,
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _content() {
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) =>
+                _glassIcon(math.sin(_c.value * math.pi * 2)),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w900,
+                      height: 1.2)),
+              const SizedBox(height: 3),
+              Text(widget.subtitle,
+                  style: const TextStyle(
+                      color: Colors.white70, fontSize: 11, height: 1.45)),
             ]),
           ),
-        );
-      },
+          if (widget.badge != null) ...[
+            const SizedBox(width: 8),
+            Flexible(child: _badge(widget.badge!)),
+          ],
+        ]),
+        if (widget.chips.isNotEmpty) ...[
+          const SizedBox(height: 11),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (var i = 0; i < widget.chips.length; i++) ...[
+                widget.chips[i],
+                if (i < widget.chips.length - 1) const SizedBox(width: 7),
+              ],
+            ]),
+          ),
+        ],
+      ]),
     );
   }
 
@@ -590,26 +597,28 @@ class _GenZPulseDotState extends State<GenZPulseDot>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, _) {
-        final t = _c.value;
-        return Container(
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: widget.color,
-            boxShadow: [
-              BoxShadow(
-                color: widget.color.withValues(alpha: 0.25 + t * 0.5),
-                blurRadius: 4 + t * 7,
-                spreadRadius: t * 2.5,
-              ),
-            ],
-          ),
-        );
-      },
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final t = _c.value;
+          return Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: widget.color,
+              boxShadow: [
+                BoxShadow(
+                  color: widget.color.withValues(alpha: 0.25 + t * 0.5),
+                  blurRadius: 4 + t * 7,
+                  spreadRadius: t * 2.5,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -671,12 +680,21 @@ class LivingGradient extends StatefulWidget {
   final Color blobColor;
   final Color blobColor2;
   final bool goldBottomLine;
-  final Widget Function(BuildContext context, double wave) builder;
+
+  /// Isi statis (pilihan utama, audit kecepatan 2026-12-20):
+  /// dibangun sekali, hanya lapisan dekorasi yang beranimasi.
+  /// Dulu isi dibangun ulang 61x/detik mengikuti animasi.
+  final Widget? child;
+
+  /// Isi yang butuh nilai wave (ikon melayang OSIS/BK).
+  /// Isinya dibangun ulang tiap frame — pakai hanya bila perlu.
+  final Widget Function(BuildContext context, double wave)? builder;
 
   const LivingGradient({
     super.key,
     required this.colors,
-    required this.builder,
+    this.child,
+    this.builder,
     this.borderRadius = const BorderRadius.all(Radius.circular(24)),
     this.borderColor = AppColors.goldLight,
     required this.shadowColor,
@@ -728,8 +746,9 @@ class _LivingGradientState extends State<LivingGradient>
         ),
       );
 
-  @override
-  Widget build(BuildContext context) {
+  /// Lapisan dekorasi beranimasi (gradasi/blob/ring/shimmer):
+  /// hanya lapisan ini yang dibangun ulang tiap frame.
+  Widget _decoration() {
     return AnimatedBuilder(
       animation: _c,
       builder: (context, _) {
@@ -744,137 +763,164 @@ class _LivingGradientState extends State<LivingGradient>
               begin: Alignment(-1 + t * 0.9, -1),
               end: Alignment(1, 1 - t * 0.7),
             ),
-            borderRadius: widget.borderRadius,
-            border: Border.all(
-                color: widget.borderColor.withValues(alpha: 0.75), width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: widget.shadowColor,
-                blurRadius: 20,
-                offset: const Offset(0, 9),
-              ),
-            ],
           ),
-          child: ClipRRect(
-            borderRadius: widget.borderRadius,
-            child: Stack(children: [
-              // Blob melayang dua arah.
-              Positioned(
-                right: -36 + wave * 12,
-                top: -48 + wave2 * 9,
-                child: _blob(136, widget.blobColor, 0.36),
-              ),
-              Positioned(
-                left: -50 - wave * 9,
-                bottom: -62 + wave2 * 6,
-                child: _blob(124, widget.blobColor2, 0.30),
-              ),
-              // Ring berputar + titik emas mengelilingi.
-              Positioned(
-                right: 14,
-                bottom: -34,
-                child: Transform.rotate(
-                  angle: t * math.pi * 2,
-                  child: SizedBox(
-                    width: 88,
-                    height: 88,
-                    child: Stack(children: [
-                      Container(
+          child: Stack(children: [
+            // Blob melayang dua arah.
+            Positioned(
+              right: -36 + wave * 12,
+              top: -48 + wave2 * 9,
+              child: _blob(136, widget.blobColor, 0.36),
+            ),
+            Positioned(
+              left: -50 - wave * 9,
+              bottom: -62 + wave2 * 6,
+              child: _blob(124, widget.blobColor2, 0.30),
+            ),
+            // Ring berputar + titik emas mengelilingi.
+            Positioned(
+              right: 14,
+              bottom: -34,
+              child: Transform.rotate(
+                angle: t * math.pi * 2,
+                child: SizedBox(
+                  width: 88,
+                  height: 88,
+                  child: Stack(children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.26),
+                          width: 9,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 1,
+                      left: 38,
+                      child: Container(
+                        width: 10,
+                        height: 10,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.26),
-                            width: 9,
-                          ),
+                          color: AppColors.goldLight,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.goldMain.withValues(alpha: 0.8),
+                              blurRadius: 8,
+                            ),
+                          ],
                         ),
-                      ),
-                      Positioned(
-                        top: 1,
-                        left: 38,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.goldLight,
-                            boxShadow: [
-                              BoxShadow(
-                                color:
-                                    AppColors.goldMain.withValues(alpha: 0.8),
-                                blurRadius: 8,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-              // Titik geometri emas halus, berkelip bergantian.
-              for (var i = 0; i < 5; i++)
-                Positioned(
-                  right: 26.0 + i * 15,
-                  top: 12.0 + (i.isEven ? 0 : 7),
-                  child: Opacity(
-                    opacity: 0.25 +
-                        0.55 *
-                            (0.5 + 0.5 * math.sin(t * math.pi * 2 + i * 1.3)),
-                    child: Container(
-                      width: 4,
-                      height: 4,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.goldLight,
                       ),
                     ),
-                  ),
+                  ]),
                 ),
-              // Sparkle berkelip melayang.
-              for (final sp in const [
-                (88.0, 30.0, 13.0, 0.0),
-                (128.0, 58.0, 9.0, 2.1),
-                (52.0, 66.0, 10.0, 4.2),
-              ])
-                Positioned(
-                  right: sp.$1,
-                  top: sp.$2 + wave * 3,
-                  child: Opacity(
-                    opacity: 0.35 +
-                        0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 2 + sp.$4)),
-                    child: Icon(Icons.auto_awesome_rounded,
-                        color: AppColors.goldLight, size: sp.$3),
-                  ),
-                ),
-              // Shimmer menyapu diagonal.
-              Positioned.fill(
-                child: FractionallySizedBox(
-                  alignment: Alignment(-1.6 + t * 3.2, 0),
-                  widthFactor: 0.34,
-                  child: Transform.rotate(
-                    angle: 0.42,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [
-                          Colors.white.withValues(alpha: 0),
-                          Colors.white.withValues(alpha: 0.15),
-                          Colors.white.withValues(alpha: 0),
-                        ]),
-                      ),
+              ),
+            ),
+            // Titik geometri emas halus, berkelip bergantian.
+            for (var i = 0; i < 5; i++)
+              Positioned(
+                right: 26.0 + i * 15,
+                top: 12.0 + (i.isEven ? 0 : 7),
+                child: Opacity(
+                  opacity: 0.25 +
+                      0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 2 + i * 1.3)),
+                  child: Container(
+                    width: 4,
+                    height: 4,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.goldLight,
                     ),
                   ),
                 ),
               ),
-              widget.builder(context, wave),
-              // Garis emas bawah dengan cahaya berjalan.
-              if (widget.goldBottomLine)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 3,
-                  child: FractionallySizedBox(
-                    alignment: Alignment(-1 + t * 2, 0),
+            // Sparkle berkelip melayang.
+            for (final sp in const [
+              (88.0, 30.0, 13.0, 0.0),
+              (128.0, 58.0, 9.0, 2.1),
+              (52.0, 66.0, 10.0, 4.2),
+            ])
+              Positioned(
+                right: sp.$1,
+                top: sp.$2 + wave * 3,
+                child: Opacity(
+                  opacity: 0.35 +
+                      0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 2 + sp.$4)),
+                  child: Icon(Icons.auto_awesome_rounded,
+                      color: AppColors.goldLight, size: sp.$3),
+                ),
+              ),
+            // Shimmer menyapu diagonal.
+            Positioned.fill(
+              child: FractionallySizedBox(
+                alignment: Alignment(-1.6 + t * 3.2, 0),
+                widthFactor: 0.34,
+                child: Transform.rotate(
+                  angle: 0.42,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [
+                        Colors.white.withValues(alpha: 0),
+                        Colors.white.withValues(alpha: 0.15),
+                        Colors.white.withValues(alpha: 0),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    assert(widget.child != null || widget.builder != null,
+        'LivingGradient butuh child atau builder');
+    final colors = _safeColors(widget.colors);
+    // RepaintBoundary: cat ulang header hidup tidak mengotori
+    // seluruh layar saat gulir (audit kecepatan 2026-12-20).
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.first,
+          borderRadius: widget.borderRadius,
+          border: Border.all(
+              color: widget.borderColor.withValues(alpha: 0.75), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: widget.shadowColor,
+              blurRadius: 20,
+              offset: const Offset(0, 9),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: widget.borderRadius,
+          child: Stack(children: [
+            Positioned.fill(child: _decoration()),
+            if (widget.child != null)
+              widget.child!
+            else
+              AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) =>
+                    widget.builder!(context, math.sin(_c.value * math.pi * 2)),
+              ),
+            // Garis emas bawah dengan cahaya berjalan.
+            if (widget.goldBottomLine)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 3,
+                child: AnimatedBuilder(
+                  animation: _c,
+                  builder: (context, _) => FractionallySizedBox(
+                    alignment: Alignment(-1 + _c.value * 2, 0),
                     widthFactor: 0.55,
                     child: Container(
                       decoration: const BoxDecoration(
@@ -888,10 +934,10 @@ class _LivingGradientState extends State<LivingGradient>
                     ),
                   ),
                 ),
-            ]),
-          ),
-        );
-      },
+              ),
+          ]),
+        ),
+      ),
     );
   }
 }

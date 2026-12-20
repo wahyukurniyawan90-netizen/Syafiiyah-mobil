@@ -385,7 +385,7 @@ class StudentCardFace extends StatelessWidget {
         backgroundColor: Colors.white,
         child: Padding(
           padding: const EdgeInsets.all(1),
-          child: Image.asset(asset, fit: BoxFit.contain),
+          child: Image.asset(asset, fit: BoxFit.contain, cacheWidth: 240),
         ),
       ),
     );
@@ -647,6 +647,7 @@ class StudentCardFace extends StatelessWidget {
                                 'assets/images/logo-smk-salafiyah.png',
                                 width: 136,
                                 height: 136,
+                                cacheWidth: 408,
                               ),
                             ),
                           ),
@@ -1057,6 +1058,7 @@ class StudentCardFace extends StatelessWidget {
                                 'assets/images/logo-pondok-al-fadly.png',
                                 width: 148,
                                 height: 148,
+                                cacheWidth: 444,
                               ),
                             ),
                           ),

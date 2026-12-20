@@ -233,6 +233,9 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
       }
     }
 
+    // Usulan perubahan dimuat BERSAMA daftar siswa, bukan sesudahnya
+    // (audit kecepatan 2026-12-20).
+    final proposalsFuture = loadProposals();
     try {
       if (widget.adminMode) {
         _className = 'Semua Kelas (Admin)';
@@ -244,15 +247,17 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
         // Admin TIDAK hardcoded "menunggu server": simpan dicoba
         // sungguhan, gagalnya jujur saat menyimpan.
         _waitingSave = false;
-        await loadProposals();
+        await proposalsFuture;
         return;
       }
-      try {
-        final cls = await ApiClient.instance.getHomeroomClass();
-        _className = _s(cls, ['class_name', 'name']);
-      } catch (_) {
+      // Nama kelas bersama daftar kontak di bawah.
+      final classFuture = ApiClient.instance
+          .getHomeroomClass()
+          .then((cls) => _className = _s(cls, ['class_name', 'name']))
+          .catchError((_) {
         // Nama kelas gagal tidak membatalkan daftar siswa.
-      }
+        return '';
+      });
       try {
         final rows = await ApiClient.instance.getHomeroomParentContacts();
         _students = rows
@@ -276,7 +281,8 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
               'Menampilkan daftar siswa kelas Anda; data kontak mungkin belum lengkap.';
         }
       }
-      await loadProposals();
+      await classFuture;
+      await proposalsFuture;
     } catch (e) {
       _error = '$e';
     } finally {

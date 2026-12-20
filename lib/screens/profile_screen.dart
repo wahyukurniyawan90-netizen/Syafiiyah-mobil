@@ -533,13 +533,8 @@ class ProfileScreenState extends State<ProfileScreen> {
               ? '${ApiClient.instance.pplMenteeCount} peserta bimbingan'
               : 'Ya'
         ),
-      if (ApiClient.instance.isOsisStudent)
-        (
-          'OSIS',
-          ApiClient.instance.osisRoleLabel.isEmpty
-              ? 'Pengurus OSIS'
-              : ApiClient.instance.osisRoleLabel
-        ),
+      if (ApiClient.instance.canAccessOsis)
+        ('OSIS', ApiClient.instance.osisAccess.label),
       if ((teacher['email'] ?? user['email'] ?? '').toString().isNotEmpty)
         ('Email', (teacher['email'] ?? user['email']).toString()),
       if ((teacher['phone'] ?? user['phone'] ?? '').toString().isNotEmpty)
@@ -970,16 +965,15 @@ class ProfileScreenState extends State<ProfileScreen> {
                               : 'peserta bimbingan • jurnal, RPP, bimbingan & penilaian',
                           () => _open(const PplScreen())),
                     ])),
-              if (ApiClient.instance.isOsisStudent)
+              if (ApiClient.instance.canAccessOsis)
                 _accordion(
                     'Menu OSIS',
                     _group([
                       _tile(
                           Icons.flag_rounded,
                           'OSIS',
-                          ApiClient.instance.osisRoleLabel.isEmpty
-                              ? 'program kerja, agenda, pengumuman & dokumentasi'
-                              : '${ApiClient.instance.osisRoleLabel} • program kerja, agenda & dokumentasi',
+                          '${ApiClient.instance.osisAccess.label} • '
+                              '${ApiClient.instance.osisAccess.rightsSummary}',
                           () => _open(const OsisScreen())),
                     ])),
               if (role == 'ppl' ||

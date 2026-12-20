@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fcm_service.dart';
 import 'bk_policy.dart';
+import 'osis_policy.dart';
 import 'parent_contact_policy.dart';
 import 'role_markers.dart';
 
@@ -117,9 +118,21 @@ class ApiClient {
   int get pplMenteeCount => RoleMarkers.pplMenteeCount(_cachedUser);
   int get pplPendingCount => RoleMarkers.pplPendingCount(_cachedUser);
 
-  /// Siswa pengurus OSIS: menu OSIS hanya untuk akun ini.
+  /// Siswa pengurus OSIS (penanda lama, khusus siswa).
   bool get isOsisStudent => RoleMarkers.isOsisStudent(_cachedUser, currentRole);
-  String get osisRoleLabel => RoleMarkers.osisRoleLabel(_cachedUser);
+
+  /// Hak OSIS per jabatan (audit 2026-12-20): siswa berpenanda,
+  /// guru pembina berpenanda, admin berpenanda/admin_sistem.
+  /// Bukan OSIS = tidak ada menu; hak tambah mengikuti jabatan
+  /// (lihat OsisPolicy), bukan biner semua pengurus bisa semua.
+  OsisAccess get osisAccess => OsisPolicy.access(_cachedUser, currentRole);
+  bool get canAccessOsis => osisAccess.canView;
+  String get osisRoleLabel {
+    final access = osisAccess;
+    return access.canView
+        ? access.label
+        : RoleMarkers.osisRoleLabel(_cachedUser);
+  }
 
   /// Rekam Siswa Bermasalah/BK: hanya guru BK, wali kelas,
   /// kepala sekolah, admin. Siswa/orang tua tidak pernah.
@@ -1709,6 +1722,15 @@ class ApiClient {
     return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
+  void _guardOsisCreate(String module, String label) {
+    if (!osisAccess.canCreate(module)) {
+      throw ApiException(
+          'Jabatan ${osisAccess.label.isEmpty ? 'OSIS' : osisAccess.label} '
+          'tidak berhak menambah $label. ${osisAccess.rightsSummary}.',
+          statusCode: 403);
+    }
+  }
+
   /// Modul OSIS: members|programs|agenda|announcements|
   /// documentation.
   Future<List<Map<String, dynamic>>> getOsisModule(String module) async {
@@ -1740,12 +1762,14 @@ class ApiClient {
         .toList();
   }
 
-  /// Pengurus OSIS membuat program/agenda/pengumuman OSIS.
-  /// Server wajib menolak (403) siswa bukan pengurus OSIS.
+  /// Pengurus OSIS membuat program/agenda/pengumuman OSIS
+  /// sesuai hak jabatannya (OsisPolicy). Server wajib menolak
+  /// (403) yang bukan pengurus / di luar hak jabatannya.
   Future<void> createOsisItem(String module,
       {required String title,
       String description = '',
       String date = ''}) async {
+    _guardOsisCreate(module, module);
     await _request('POST', '/osis/$module', body: {
       'title': title,
       'description': description,
@@ -1760,6 +1784,7 @@ class ApiClient {
     List<int>? fileBytes,
     String? fileName,
   }) async {
+    _guardOsisCreate('documentation', 'dokumentasi');
     await _multipart('/osis/documentation',
         fields: {'title': title, 'description': description},
         fileField: fileBytes != null ? 'file' : null,

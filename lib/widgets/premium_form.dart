@@ -378,7 +378,7 @@ PreferredSizeWidget premiumAppBar({
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
       shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.35),
       goldBottomLine: true,
-      builder: (context, wave) => const SizedBox.expand(),
+      child: const SizedBox.expand(),
     ),
   );
 }

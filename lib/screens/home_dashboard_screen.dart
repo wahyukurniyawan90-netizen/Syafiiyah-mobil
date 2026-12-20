@@ -75,6 +75,27 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   int _weekJournalTotal = 0;
   bool _weekJournalLoaded = false;
   Timer? _liveTimer;
+
+  /// Dashboard terlihat? (tab aktif + tidak tertutup halaman lain)
+  /// Timer 30 detik tidak membangun ulang dashboard tersembunyi
+  /// (audit kecepatan 2026-12-20).
+  bool _visible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wasVisible = _visible;
+    _visible =
+        TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    if (_visible && !wasVisible) {
+      // Baru terlihat lagi: segarkan jam Live Jadwal/semangat
+      // sekali, jangan menunggu timer berikutnya.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _visible) setState(() {});
+      });
+    }
+  }
+
   Map<String, dynamic> _teacherDuty = {};
   Map<String, dynamic> _delegations = {};
   // Kepala sekolah: ringkasan + jurnal semua guru + kehadiran semua
@@ -140,7 +161,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     _liveTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       // Guru: status Live Jadwal. Semua peran: kata motivasi strip
       // Semangat berganti tiap 3 jam walau aplikasi tetap terbuka.
-      if (mounted) setState(() {});
+      // Tab tersembunyi/tertutup halaman lain: lewati, tampilan
+      // menyusul segar saat kembali terlihat (build berikutnya).
+      if (mounted && _visible) setState(() {});
     });
   }
 

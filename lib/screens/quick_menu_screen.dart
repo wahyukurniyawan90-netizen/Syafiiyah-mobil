@@ -54,10 +54,8 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
     final isHomeroom = RoleMarkers.isHomeroom(user);
     final role = api.currentRole;
     // Menu PPL hanya peserta/pamong/admin/kepsek.
-    final canPpl = role == 'ppl' ||
-        role == 'admin' ||
-        isPrincipal ||
-        api.isPplMentor;
+    final canPpl =
+        role == 'ppl' || role == 'admin' || isPrincipal || api.isPplMentor;
     final all = <_Item>[
       const _Item(Icons.insights_rounded, 'Pusat Wawasan',
           'tugas, target, lencana, rekap per peran', InsightsScreen()),
@@ -72,41 +70,68 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
           roles: {'siswa', 'guru', 'ppl', 'kepala_sekolah'}),
       const _Item(Icons.notifications_rounded, 'Notifikasi & Pengumuman',
           'berita, agenda, pengumuman', NotificationsScreen()),
-      const _Item(Icons.person_rounded, 'Profil', 'akun & pengaturan',
-          ProfileScreen()),
-      const _Item(Icons.assignment_rounded, 'Tugas & PR', 'tugas siswa',
-          AcademicModuleScreen(type: AcademicModuleType.tasks, title: 'Tugas & PR'), roles: {'siswa', 'guru'}),
-      const _Item(Icons.menu_book_rounded, 'Materi', 'materi ajar',
-          AcademicModuleScreen(type: AcademicModuleType.materials, title: 'Materi'), roles: {'siswa', 'guru'}),
+      const _Item(
+          Icons.person_rounded, 'Profil', 'akun & pengaturan', ProfileScreen()),
+      const _Item(
+          Icons.assignment_rounded,
+          'Tugas & PR',
+          'tugas siswa',
+          AcademicModuleScreen(
+              type: AcademicModuleType.tasks, title: 'Tugas & PR'),
+          roles: {'siswa', 'guru'}),
+      const _Item(
+          Icons.menu_book_rounded,
+          'Materi',
+          'materi ajar',
+          AcademicModuleScreen(
+              type: AcademicModuleType.materials, title: 'Materi'),
+          roles: {'siswa', 'guru'}),
       const _Item(Icons.quiz_rounded, 'Ujian', 'ujian CBT',
-          AcademicModuleScreen(type: AcademicModuleType.exams, title: 'Ujian'), roles: {'siswa', 'guru'}),
+          AcademicModuleScreen(type: AcademicModuleType.exams, title: 'Ujian'),
+          roles: {'siswa', 'guru'}),
       const _Item(Icons.grade_rounded, 'Nilai', 'nilai siswa',
           AcademicModuleScreen(type: AcademicModuleType.grades, title: 'Nilai'),
           roles: {'siswa'}),
-      const _Item(Icons.fact_check_rounded, 'Kehadiran', 'riwayat hadir',
+      const _Item(
+          Icons.fact_check_rounded,
+          'Kehadiran',
+          'riwayat hadir',
           AcademicModuleScreen(
               type: AcademicModuleType.attendance, title: 'Kehadiran'),
           roles: {'siswa'}),
       const _Item(Icons.qr_code_scanner_rounded, 'Scan QR Presensi',
-          'presensi QR', QrAttendanceScreen(), roles: {'siswa'}),
+          'presensi QR', QrAttendanceScreen(),
+          roles: {'siswa'}),
       const _Item(Icons.bar_chart_rounded, 'Laporan Pembelajaran',
           'kehadiran, nilai, tugas', LearningReportScreen(),
           roles: {'siswa'}),
-      const _Item(Icons.folder_rounded, 'Dokumen', 'dokumen sekolah',
-          DocumentsScreen(), roles: {'siswa', 'guru'}),
-      const _Item(Icons.cast_for_education_rounded, 'Ruang Mengajar',
-          'sesi & jurnal', AcademicModuleScreen(
-              type: AcademicModuleType.teacherSessions, title: 'Ruang Mengajar'),
+      const _Item(
+          Icons.folder_rounded, 'Dokumen', 'dokumen sekolah', DocumentsScreen(),
+          roles: {'siswa', 'guru'}),
+      const _Item(
+          Icons.cast_for_education_rounded,
+          'Ruang Mengajar',
+          'sesi & jurnal',
+          AcademicModuleScreen(
+              type: AcademicModuleType.teacherSessions,
+              title: 'Ruang Mengajar'),
           roles: {'guru'}),
-      const _Item(Icons.forward_to_inbox_rounded, 'Titip KBM',
-          'delegasi mengajar', AcademicModuleScreen(
+      const _Item(
+          Icons.forward_to_inbox_rounded,
+          'Titip KBM',
+          'delegasi mengajar',
+          AcademicModuleScreen(
               type: AcademicModuleType.kbmDelegations, title: 'Titip KBM'),
           roles: {'guru'}),
       const _Item(Icons.bar_chart_rounded, 'Laporan Kelas',
           'nilai & kehadiran kelas', TeacherClassReportScreen(),
           roles: {'guru'}),
-      const _Item(Icons.event_rounded, 'Agenda', 'agenda sekolah',
-          AcademicModuleScreen(type: AcademicModuleType.agenda, title: 'Agenda')),
+      const _Item(
+          Icons.event_rounded,
+          'Agenda',
+          'agenda sekolah',
+          AcademicModuleScreen(
+              type: AcademicModuleType.agenda, title: 'Agenda')),
       if (canPpl)
         const _Item(Icons.school_rounded, 'Peserta PPL', 'magang PPL peserta',
             PplScreen()),
@@ -126,8 +151,12 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
       if (isHomeroom && role == 'guru')
         const _Item(Icons.groups_rounded, 'Kelas Saya',
             'kelas wali siswa orang tua', HomeroomScreen()),
-      if (api.isOsisStudent)
-        const _Item(Icons.groups_rounded, 'OSIS', 'pengurus OSIS', OsisScreen()),
+      if (api.canAccessOsis)
+        _Item(
+            Icons.groups_rounded,
+            'OSIS',
+            '${api.osisAccess.label} pengurus pembina OSIS',
+            const OsisScreen()),
       if (api.canAccessBk)
         const _Item(Icons.favorite_rounded, 'Rekam Siswa Bermasalah',
             'catatan BK rahasia guru BK wali kelas', BkRecordsScreen()),
@@ -135,10 +164,12 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
         const _Item(Icons.family_restroom_rounded, 'Lengkapi Data Orang Tua',
             'WA & biodata wali', HomeroomParentContactsScreen()),
       if (api.isParent)
-        const _Item(Icons.child_care_rounded, 'Anak Saya',
-            'ringkasan anak', ParentDashboardScreen()),
+        const _Item(Icons.child_care_rounded, 'Anak Saya', 'ringkasan anak',
+            ParentDashboardScreen()),
     ];
-    return all.where((i) => i.roles == null || i.roles!.contains(role)).toList();
+    return all
+        .where((i) => i.roles == null || i.roles!.contains(role))
+        .toList();
   }
 
   @override
@@ -169,7 +200,8 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
             child: items.isEmpty
                 ? const Center(child: Text('Menu tidak ditemukan.'))
                 : ListView.separated(
-                    padding: AppResponsive.pagePadding(context, top: 2, bottom: 24),
+                    padding:
+                        AppResponsive.pagePadding(context, top: 2, bottom: 24),
                     itemCount: items.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 7),
                     itemBuilder: (_, i) {
@@ -177,7 +209,8 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
                       return Card(
                         child: ListTile(
                           leading: Container(
-                            width: 38, height: 38,
+                            width: 38,
+                            height: 38,
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(colors: [
                                 AppColors.emeraldDeep,
@@ -197,8 +230,8 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
                             if (it.onTap != null) {
                               it.onTap!(context);
                             } else if (it.page != null) {
-                              Navigator.of(context).push(MaterialPageRoute(
-                                  builder: (_) => it.page!));
+                              Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (_) => it.page!));
                             }
                           },
                         ),

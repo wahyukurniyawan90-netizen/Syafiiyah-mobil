@@ -121,55 +121,83 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
     final found = <_Contact>[];
     var anyFail = false;
 
-    // 1) Kontak sekolah resmi (butir 21) + cache offline.
-    try {
-      final data = await api.getSchoolContacts();
-      await OfflineCache.save('school_contacts', data);
-      _serverReady = true;
-      found.addAll(data.whereType<Map>().map(_fromMap).whereType<_Contact>());
-    } catch (_) {
-      anyFail = true;
-      final cached = await OfflineCache.loadList('school_contacts');
-      found.addAll(cached.whereType<Map>().map(_fromMap).whereType<_Contact>());
+    // Tiga sumber dimuat BERSAMA, urutan gabung tetap 1-2-3
+    // (audit kecepatan 2026-12-20).
+    Future<List<_Contact>> sourceSchool() async {
+      // 1) Kontak sekolah resmi (butir 21) + cache offline.
+      try {
+        final data = await api.getSchoolContacts();
+        await OfflineCache.save('school_contacts', data);
+        _serverReady = true;
+        return data
+            .whereType<Map>()
+            .map(_fromMap)
+            .whereType<_Contact>()
+            .toList();
+      } catch (_) {
+        anyFail = true;
+        final cached = await OfflineCache.loadList('school_contacts');
+        return cached
+            .whereType<Map>()
+            .map(_fromMap)
+            .whereType<_Contact>()
+            .toList();
+      }
     }
 
-    // 2) Data yang sudah ada: admin melihat daftar guru/admin.
-    if (api.currentRole == 'admin') {
+    Future<List<_Contact>> sourceAdmin() async {
+      // 2) Data yang sudah ada: admin melihat daftar guru/admin.
+      if (api.currentRole != 'admin') return const [];
       try {
         final users = await api.getAdminUsers(perPage: 200);
+        final out = <_Contact>[];
         for (final u in users.whereType<Map>()) {
           final role = _s(u, ['school_role', 'role']);
           if (role == 'siswa' || role == 'orang_tua') continue;
           final c = _fromMap(u);
-          if (c != null && c.hasAnyNumber) found.add(c);
+          if (c != null && c.hasAnyNumber) out.add(c);
         }
+        return out;
       } catch (_) {
         anyFail = true;
+        return const [];
       }
     }
 
-    // 3) Wali kelas dari data kelas wali bila akun ini wali kelas.
-    if (api.canEditParentContact && api.currentRole != 'admin') {
+    Future<List<_Contact>> sourceHomeroom() async {
+      // 3) Wali kelas dari data kelas wali bila akun ini wali kelas.
+      if (!api.canEditParentContact || api.currentRole == 'admin') {
+        return const [];
+      }
       try {
         final cls = await api.getHomeroomClass();
+        final out = <_Contact>[];
         for (final key in ['homeroom_teacher', 'wali_kelas', 'teacher']) {
           if (cls[key] is Map) {
             final c = _fromMap(Map<String, dynamic>.from(cls[key] as Map));
             if (c != null) {
-              found.add(_Contact(c.name,
-                  c.role.isEmpty ? 'Wali Kelas' : c.role, c.phone,
+              out.add(_Contact(
+                  c.name, c.role.isEmpty ? 'Wali Kelas' : c.role, c.phone,
                   whatsapp: c.whatsapp, photo: c.photo));
             }
           }
         }
         final name = _s(cls, ['homeroom_teacher_name', 'wali_kelas_nama']);
         if (name.isNotEmpty) {
-          found.add(_Contact(name, 'Wali Kelas',
+          out.add(_Contact(name, 'Wali Kelas',
               _s(cls, ['homeroom_teacher_phone', 'wali_kelas_phone'])));
         }
+        return out;
       } catch (_) {
         anyFail = true;
+        return const [];
       }
+    }
+
+    final parts = await Future.wait<List<_Contact>>(
+        [sourceSchool(), sourceAdmin(), sourceHomeroom()]);
+    for (final part in parts) {
+      found.addAll(part);
     }
 
     // Dedupe nama+nomor; urutan server (sort_order) dihormati.
@@ -183,14 +211,15 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
     // Penanda jujur untuk peran penting yang belum ada datanya.
     for (final p in _placeholders) {
       final exists = deduped.any((c) =>
-          c.role.toLowerCase().contains(p.name.split(' ').first.toLowerCase()) ||
+          c.role
+              .toLowerCase()
+              .contains(p.name.split(' ').first.toLowerCase()) ||
           c.name.toLowerCase().contains(p.name.split(' ').first.toLowerCase()));
       if (!exists) deduped.add(p);
     }
 
-    final saved = anyFail
-        ? await OfflineCache.savedAt('school_contacts')
-        : null;
+    final saved =
+        anyFail ? await OfflineCache.savedAt('school_contacts') : null;
     if (!mounted) return;
     setState(() {
       _contacts = deduped;
@@ -208,8 +237,7 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
       ok = false;
     }
     if (!ok && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(fail)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(fail)));
     }
   }
 
@@ -302,17 +330,25 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
                 if (telInvalid)
                   'Nomor telepon tidak valid, tombol Telepon mati.',
               ].join(' '),
-              style: const TextStyle(
-                  fontSize: 10.5, color: AppColors.goldDark),
+              style: const TextStyle(fontSize: 10.5, color: AppColors.goldDark),
             ),
           ],
           const SizedBox(height: 8),
           Row(children: [
-            _action(Icons.chat_rounded, 'WhatsApp',
-                wa == null ? null : () => _open(Uri.parse(wa), 'WhatsApp tidak bisa dibuka.')),
+            _action(
+                Icons.chat_rounded,
+                'WhatsApp',
+                wa == null
+                    ? null
+                    : () =>
+                        _open(Uri.parse(wa), 'WhatsApp tidak bisa dibuka.')),
             const SizedBox(width: 6),
-            _action(Icons.call_rounded, 'Telepon',
-                tel == null ? null : () => _open(tel, 'Telepon tidak bisa dibuka.')),
+            _action(
+                Icons.call_rounded,
+                'Telepon',
+                tel == null
+                    ? null
+                    : () => _open(tel, 'Telepon tidak bisa dibuka.')),
             const SizedBox(width: 6),
             _action(
                 Icons.copy_rounded,

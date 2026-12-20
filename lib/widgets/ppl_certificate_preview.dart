@@ -165,6 +165,7 @@ class PplCertificatePreview extends StatelessWidget {
                       'assets/images/logo-smk-salafiyah.png',
                       width: 330,
                       height: 330,
+                      cacheWidth: 660,
                       fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                     ),
@@ -595,6 +596,7 @@ class PplCertificatePreview extends StatelessWidget {
         ),
         child: Image.asset(asset,
             fit: BoxFit.contain,
+            cacheWidth: 360,
             errorBuilder: (_, __, ___) => const Icon(Icons.school_rounded,
                 color: AppColors.emeraldDeep, size: 44)),
       );

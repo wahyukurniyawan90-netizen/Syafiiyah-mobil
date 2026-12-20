@@ -913,3 +913,50 @@ Aturan wajib setiap mengubah tampilan:
   (MethodChannel `safiyah/settings` di MainActivity), bukan toast
   saja. Status segar saat aplikasi kembali ke depan dan Profil
   dibuka lagi. Tes: `test/fcm_auto_test.dart`.
+
+## Audit responsif + kecepatan semua peran (2026-12-20)
+- Perintah Sandi: semua menu semua peran (guru, siswa, wali kelas,
+  kepsek, orang tua, admin, PPL, pamong, OSIS, BK) responsif dan
+  cepat, tidak lambat. DILARANG mengembalikan penyebab lambat:
+  isi header hidup dibangun ulang tiap frame (LivingGradient pakai
+  `child` statis, `builder` hanya bila butuh wave seperti ikon
+  OSIS/BK; GenZHero isi dicache AnimatedBuilder.child; keduanya
+  RepaintBoundary), halaman tab MainShell dibangun ulang tiap
+  pindah tab/tekan tombol tengah (halaman dicache sekali, status
+  tekan ValueNotifier terpisah), timer dashboard 30 detik
+  membangun ulang saat tab tersembunyi (lewati bila tidak
+  terlihat, segarkan sekali saat kembali), request independen
+  berurutan (Wawasan/Kontak Penting/Kontak Ortu Wali wajib
+  Future.wait bersama), logo aset besar didekode penuh untuk
+  tampil kecil (wajib cacheWidth; login dikecualikan, sudah fix).
+- Tes wajib: `test/audit_performa_responsif_test.dart` (layar
+  nyata OSIS/BK/PPL/orang tua/wali kontak 320/360/412dp skala
+  1.0+1.3 digulir, probe build header hidup, screenshot golden
+  audit_*) + overflow + performance harus lulus.
+
+## Hak OSIS per jabatan (2026-12-20)
+- Menu OSIS TIDAK biner lagi (dulu semua siswa berpenanda bisa
+  tambah agenda/proker/pengumuman/dokumentasi, pembina/admin
+  tidak ada menu). Satu sumber aturan `lib/core/osis_policy.dart`
+  (`OsisPolicy.access(user, role)`), selaras rule portal Lisa:
+  Ketua/Wakil, Sekretaris & Admin Sistem tambah agenda/proker/
+  pengumuman/dokumentasi; Koordinator agenda/proker/dokumentasi
+  (BUKAN pengumuman); Bendahara & Anggota dokumentasi saja;
+  Pembina lihat saja di aplikasi (review/aspirasi/surat di portal).
+- Pintu menu: siswa berpenanda OSIS, guru pembina berpenanda
+  (`osis_role=pembina`/`is_osis_pembina`), admin berpenanda/
+  `osis_role=admin_sistem`. Bukan OSIS tidak melihat menu di
+  dashboard/Profil/Cari Menu Cepat dan `OsisScreen` terkunci
+  bila dibuka paksa; tombol Tambah modul + penjaga ApiClient
+  (`createOsisItem`/`uploadOsisDocumentation`) mengikuti jabatan.
+- Badge jabatan + hak ringkas tampil di hero OSIS dan kartu
+  menu. Parse `osis_role`/`jabatan_osis`/`jabatan` (termasuk
+  "Sie ..."/"Ketua Seksi ..." = koordinator, wakil ketua),
+  `division_id`, `is_active` nonaktif menutup menu, `permissions`
+  tambah yang dikenali hanya membatasi. Kontrak field server
+  diminta ke Antigravity/Lisa lewat KOORDINASI-AGENT.md repo OSIS.
+- Tes wajib: `test/osis_policy_test.dart` (hak per jabatan,
+  pintu pembina/admin/bukan OSIS, tombol Tambah modul, badge
+  tanpa overflow 320/360/412 skala 1.0+1.3, screenshot golden
+  `osis-jabatan-*`) + overflow. Jangan kembalikan `_canCreate`
+  daftar modul tetap untuk semua pengurus.

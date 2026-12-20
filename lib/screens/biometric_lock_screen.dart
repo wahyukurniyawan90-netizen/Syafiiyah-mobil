@@ -96,7 +96,7 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
         borderColor: Colors.transparent,
         shadowColor: Colors.transparent,
         goldBottomLine: true,
-        builder: (context, wave) => SafeArea(
+        child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
@@ -312,6 +312,6 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
             ),
           ],
         ),
-        child: Image.asset(asset, fit: BoxFit.contain),
+        child: Image.asset(asset, fit: BoxFit.contain, cacheWidth: 216),
       );
 }

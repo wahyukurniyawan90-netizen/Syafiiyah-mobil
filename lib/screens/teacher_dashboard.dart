@@ -284,6 +284,21 @@ extension _TeacherView on _HomeDashboardScreenState {
               ),
             ),
           ],
+          // Menu OSIS guru: hanya pembina berpenanda
+          // (osis_role=pembina/is_osis_pembina, lihat saja) atau
+          // admin_sistem; guru biasa tidak melihatnya.
+          if (ApiClient.instance.canAccessOsis) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: OsisCard(
+                user: _user,
+                role: ApiClient.instance.currentRole,
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const OsisScreen())),
+              ),
+            ),
+          ],
           // Layanan guru
           _tSection(_isWaliKelas ? 'Layanan Guru & Wali Kelas' : 'Layanan Guru',
               Icons.apps_rounded),
@@ -834,7 +849,7 @@ extension _TeacherView on _HomeDashboardScreenState {
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.35),
       goldBottomLine: true,
-      builder: (context, wave) => Stack(
+      child: Stack(
         children: [
           // Ornamen premium senada header siswa: garis lengkung emas,
           // pola geometri Islami halus, titik emas.
@@ -1398,7 +1413,7 @@ extension _TeacherView on _HomeDashboardScreenState {
         borderRadius: BorderRadius.circular(20),
         shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.30),
         goldBottomLine: true,
-        builder: (context, wave) => Stack(
+        child: Stack(
           children: [
             const Positioned.fill(
               child: IgnorePointer(

@@ -37,8 +37,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   bool get _isPrincipal =>
       RoleMarkers.isPrincipal(ApiClient.instance.currentUser);
 
-  bool _failedHas(List<String> names) =>
-      names.any((n) => _failed.contains(n));
+  bool _failedHas(List<String> names) => names.any((n) => _failed.contains(n));
 
   /// Hadir hanya bila benar hadir: "tidak hadir"/alfa/sakit/izin
   /// BUKAN hadir walau mengandung kata "hadir".
@@ -60,8 +59,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   bool _taskDone(Map<String, dynamic> t) {
     for (final k in [
-      'is_submitted', 'submitted', 'is_done', 'done', 'completed',
-      'is_completed', 'terkumpul',
+      'is_submitted',
+      'submitted',
+      'is_done',
+      'done',
+      'completed',
+      'is_completed',
+      'terkumpul',
     ]) {
       final v = t[k];
       if (v == true || v == 1 || '$v'.toLowerCase() == 'true' || '$v' == '1') {
@@ -79,8 +83,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   String get _userKey {
     final u = ApiClient.instance.currentUser ?? {};
-    final raw = (u['username'] ?? u['id'] ?? u['nis'] ?? 'pengguna')
-        .toString();
+    final raw = (u['username'] ?? u['id'] ?? u['nis'] ?? 'pengguna').toString();
     return raw.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
   }
 
@@ -95,7 +98,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
   List<dynamic> _l(dynamic v) {
     if (v is List) return v;
     if (v is Map) {
-      for (final k in ['items', 'records', 'logs', 'data', 'students', 'users']) {
+      for (final k in [
+        'items',
+        'records',
+        'logs',
+        'data',
+        'students',
+        'users'
+      ]) {
         if (v[k] is List) return v[k] as List;
       }
     }
@@ -144,8 +154,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         _sections.add(_Section(
           icon: Icons.insights_rounded,
           title: 'Wawasan Peran Ini',
-          subtitle:
-              'Pusat Wawasan khusus peran "$_role" belum tersedia. '
+          subtitle: 'Pusat Wawasan khusus peran "$_role" belum tersedia. '
               'Menu lain tetap bisa dipakai seperti biasa.',
           rows: const [],
         ));
@@ -164,15 +173,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _targetMinutes = prefs.getInt('smk_study_target_$_userKey') ?? 30;
     final today = DateTime.now().toIso8601String().substring(0, 10);
     _doneMinutes = prefs.getInt('smk_study_done_${_userKey}_$today') ?? 0;
-    final tasks = await _safe('tugas', api.getTasks(), <dynamic>[]);
-    final att = await _safe('kehadiran', api.getAttendance(), null);
-    final grades = await _safe('nilai', api.getGrades(), <dynamic>[]);
+    // Bersama, bukan berurutan (audit kecepatan 2026-12-20).
+    final r = await Future.wait<dynamic>([
+      _safe('tugas', api.getTasks(), <dynamic>[]),
+      _safe('kehadiran', api.getAttendance(), null),
+      _safe('nilai', api.getGrades(), <dynamic>[]),
+    ]);
+    final tasks = r[0] as List<dynamic>;
+    final att = r[1];
+    final grades = r[2] as List<dynamic>;
     final pending = tasks.map(_m).where((t) => !_taskDone(t)).toList()
       ..sort((a, b) {
-        final da = dateOfFields(
-            a, ['deadline', 'due_date', 'tenggat', 'due_at']);
-        final db = dateOfFields(
-            b, ['deadline', 'due_date', 'tenggat', 'due_at']);
+        final da =
+            dateOfFields(a, ['deadline', 'due_date', 'tenggat', 'due_at']);
+        final db =
+            dateOfFields(b, ['deadline', 'due_date', 'tenggat', 'due_at']);
         if (da == null && db == null) return 0;
         if (da == null) return 1;
         if (db == null) return -1;
@@ -184,9 +199,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final attPct = items.isEmpty ? 0 : (present * 100 ~/ items.length);
     final scores = grades.map(_m).map(gradeValueOf).whereType<num>().toList();
     final tasksFailed = _failedHas(['tugas']);
-    final avg = scores.isEmpty
-        ? 0
-        : scores.reduce((a, b) => a + b) / scores.length;
+    final avg =
+        scores.isEmpty ? 0 : scores.reduce((a, b) => a + b) / scores.length;
     _sections.add(_Section(
       icon: Icons.assignment_late_rounded,
       title: 'Tugas Belum Dikumpul',
@@ -230,8 +244,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 ? '🏆 Tugas Tuntas'
                 : 'Tugas Tuntas',
             '$submitted/${tasks.length} tugas terkumpul'),
-        _Row(avg >= 85 ? '🏆 Bintang Nilai' : 'Bintang Nilai',
-            scores.isEmpty ? 'belum ada nilai' : 'rata-rata ${avg.toStringAsFixed(1)}'),
+        _Row(
+            avg >= 85 ? '🏆 Bintang Nilai' : 'Bintang Nilai',
+            scores.isEmpty
+                ? 'belum ada nilai'
+                : 'rata-rata ${avg.toStringAsFixed(1)}'),
       ],
     ));
   }
@@ -248,19 +265,29 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final classes = await _safe('kelas', api.getTeacherClasses(), <dynamic>[]);
     final rows = <_Row>[];
     var missing = 0;
+    // Nilai 6 kelas dimuat bersama, bukan satu-satu berurutan.
+    final gradeRows = await Future.wait<Map<String, dynamic>>([
+      for (final raw in classes.take(6))
+        _safe(
+            'nilai kelas',
+            api.getTeacherClassGrades(_m(raw)['id'], _m(raw)['subject_id']),
+            <String, dynamic>{}),
+    ]);
+    var gradeIndex = 0;
     for (final raw in classes.take(6)) {
       final c = _m(raw);
-      final g = await _safe('nilai kelas',
-          api.getTeacherClassGrades(c['id'], c['subject_id']),
-          <String, dynamic>{});
+      final g = gradeRows[gradeIndex++];
       for (final sRaw in _l(g['students'])) {
         final s = _m(sRaw);
         final fin = _m(s['scores'])['final_grade'];
         if (fin == null) {
           missing++;
           if (rows.length < 10) {
-            rows.add(_Row(_s(s, ['name', 'nama']),
-                '${_s(c, ['class_name'])} • ${_s(c, ['subject_name'])} • nilai/tugas belum lengkap'));
+            rows.add(_Row(
+                _s(s, ['name', 'nama']),
+                '${_s(c, ['class_name'])} • ${_s(c, [
+                      'subject_name'
+                    ])} • nilai/tugas belum lengkap'));
           }
         }
       }
@@ -293,27 +320,38 @@ class _InsightsScreenState extends State<InsightsScreen> {
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: message));
       if (mounted) {
-        _snack('Server pengingat belum siap — pesan disalin, tempel ke WA/grup kelas.');
+        _snack(
+            'Server pengingat belum siap — pesan disalin, tempel ke WA/grup kelas.');
       }
     }
   }
 
   // ---------- WALI KELAS ----------
   Future<void> _homeroom(ApiClient api) async {
-    final att = await _safe('kehadiran kelas', api.getHomeroomAttendance(), <dynamic>[]);
-    final contacts =
-        await _safe('kontak orang tua', api.getHomeroomParentContacts(), <dynamic>[]);
-    final students = await _safe('siswa kelas', api.getHomeroomStudents(), <dynamic>[]);
+    final r = await Future.wait<List<dynamic>>([
+      _safe('kehadiran kelas', api.getHomeroomAttendance(), <dynamic>[]),
+      _safe('kontak orang tua', api.getHomeroomParentContacts(), <dynamic>[]),
+      _safe('siswa kelas', api.getHomeroomStudents(), <dynamic>[]),
+    ]);
+    final att = r[0];
+    final contacts = r[1];
+    final students = r[2];
     final late = <_Row>[];
     for (final raw in _l(att)) {
       final a = _m(raw);
       final s = _s(a, ['status', 'keterangan']).toLowerCase();
-      if (s.contains('late') || s.contains('terlambat') ||
-          s.contains('alfa') || s.contains('alpa') ||
-          s.contains('absent') || s.contains('alpha') ||
+      if (s.contains('late') ||
+          s.contains('terlambat') ||
+          s.contains('alfa') ||
+          s.contains('alpa') ||
+          s.contains('absent') ||
+          s.contains('alpha') ||
           s.contains('tidak hadir')) {
-        late.add(_Row(_s(a, ['student_name', 'name', 'nama']),
-            s.contains('late') || s.contains('terlambat') ? 'Terlambat' : 'Alfa'));
+        late.add(_Row(
+            _s(a, ['student_name', 'name', 'nama']),
+            s.contains('late') || s.contains('terlambat')
+                ? 'Terlambat'
+                : 'Alfa'));
       }
     }
     // Gabung kontak + daftar siswa: yang BELUM punya WA juga
@@ -361,9 +399,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
               : 'WA terisi $withWa dari $total siswa.'
                   '${total > 8 ? ' Menampilkan 8 pertama (belum WA didahulukan).' : ''}',
       rows: [
-        for (final e in ([...entries]
-              ..sort((a, b) => (a.phone.isEmpty ? 0 : 1)
-                  .compareTo(b.phone.isEmpty ? 0 : 1)))
+        for (final e in ([...entries]..sort((a, b) =>
+                (a.phone.isEmpty ? 0 : 1).compareTo(b.phone.isEmpty ? 0 : 1)))
             .take(8))
           _Row(
               e.name,
@@ -390,12 +427,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   // ---------- ORANG TUA ----------
   Future<void> _parent(ApiClient api) async {
-    final kids = await _safe('anak', api.getParentChildren(), <Map<String, dynamic>>[]);
+    final kids =
+        await _safe('anak', api.getParentChildren(), <Map<String, dynamic>>[]);
     for (final kid in kids) {
       final id = kid['id'] ?? kid['student_id'];
-      final att = await _safe('kehadiran anak', api.getParentChildAttendance(id), <dynamic>[]);
-      final tasks = await _safe('tugas anak', api.getParentChildTasks(id), <dynamic>[]);
-      final grades = await _safe('nilai anak', api.getParentChildGrades(id), <dynamic>[]);
+      final r = await Future.wait<List<dynamic>>([
+        _safe('kehadiran anak', api.getParentChildAttendance(id), <dynamic>[]),
+        _safe('tugas anak', api.getParentChildTasks(id), <dynamic>[]),
+        _safe('nilai anak', api.getParentChildGrades(id), <dynamic>[]),
+      ]);
+      final att = r[0];
+      final tasks = r[1];
+      final grades = r[2];
       final since = DateTime.now().subtract(const Duration(days: 7));
       bool recent(Map<String, dynamic> m) {
         final d = DateTime.tryParse(_s(m, ['date', 'tanggal', 'created_at']));
@@ -404,22 +447,27 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
       final attWeek = _l(att).map(_m).where(recent).toList();
       final present = attWeek.where(_isPresent).length;
-      final pending =
-          tasks.map(_m).where((t) => !_taskDone(t)).length;
-      final scores =
-          grades.map(_m).map(gradeValueOf).whereType<num>().toList();
+      final pending = tasks.map(_m).where((t) => !_taskDone(t)).length;
+      final scores = grades.map(_m).map(gradeValueOf).whereType<num>().toList();
       _sections.add(_Section(
         icon: Icons.family_restroom_rounded,
         title: 'Ringkasan ${_s(kid, ['name', 'nama'])} Minggu Ini',
-        subtitle: _failedHas(
-                ['kehadiran anak', 'tugas anak', 'nilai anak'])
+        subtitle: _failedHas(['kehadiran anak', 'tugas anak', 'nilai anak'])
             ? 'Sebagian data anak gagal dimuat.'
             : '7 hari terakhir dari data sekolah.',
         rows: [
-          _Row('Kehadiran', attWeek.isEmpty ? 'belum ada catatan' : 'hadir $present dari ${attWeek.length} catatan'),
+          _Row(
+              'Kehadiran',
+              attWeek.isEmpty
+                  ? 'belum ada catatan'
+                  : 'hadir $present dari ${attWeek.length} catatan'),
           _Row('Tugas belum dikumpul', '$pending tugas'),
-          _Row('Rata-rata nilai',
-              scores.isEmpty ? 'belum ada nilai' : (scores.reduce((a, b) => a + b) / scores.length).toStringAsFixed(1)),
+          _Row(
+              'Rata-rata nilai',
+              scores.isEmpty
+                  ? 'belum ada nilai'
+                  : (scores.reduce((a, b) => a + b) / scores.length)
+                      .toStringAsFixed(1)),
         ],
       ));
     }
@@ -437,16 +485,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   // ---------- KEPALA SEKOLAH ----------
   Future<void> _principal(ApiClient api) async {
-    final journals = await _safe('jurnal', api.getPrincipalJournals(), <dynamic>[]);
-    final att = await _safe('kehadiran', api.getPrincipalAttendance(), null);
+    final r = await Future.wait<dynamic>([
+      _safe('jurnal', api.getPrincipalJournals(), <dynamic>[]),
+      _safe('kehadiran', api.getPrincipalAttendance(), null),
+    ]);
+    final journals = r[0] as List<dynamic>;
+    final att = r[1];
     final noJournal = <_Row>[];
     for (final raw in _l(journals)) {
       final j = _m(raw);
       final filled = j['filled'] == true ||
           _s(j, ['journal', 'judul', 'title']).isNotEmpty;
       if (!filled) {
-        noJournal.add(_Row(_s(j, ['teacher_name', 'teacher', 'name']),
-            '${_s(j, ['class_name'])} • ${_s(j, ['subject_name'])} • jurnal belum diisi'));
+        noJournal.add(_Row(
+            _s(j, ['teacher_name', 'teacher', 'name']),
+            '${_s(j, ['class_name'])} • ${_s(j, [
+                  'subject_name'
+                ])} • jurnal belum diisi'));
       }
     }
     final classRows = <({String name, double pct})>[];
@@ -455,7 +510,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
         final m = _m(v);
         final name = _s(m, ['class_name', 'name']);
         final present = num.tryParse(_s(m, ['present', 'hadir'])) ?? 0;
-        final total = num.tryParse(_s(m, ['total', 'students_total', 'total_roster'])) ?? 0;
+        final total =
+            num.tryParse(_s(m, ['total', 'students_total', 'total_roster'])) ??
+                0;
         if (name.isNotEmpty && total > 0) {
           classRows.add((name: name, pct: present * 100 / total));
         }
@@ -499,17 +556,26 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   // ---------- ADMIN ----------
   Future<void> _admin(ApiClient api) async {
-    final users = await _safe('pengguna', api.getAdminUsers(perPage: 200), <dynamic>[]);
-    final students = await _safe('siswa', api.getAdminList('/admin/students'), <dynamic>[]);
-    bool empty(Map<String, dynamic> m, List<String> keys) => _s(m, keys).isEmpty;
+    final r = await Future.wait<List<dynamic>>([
+      _safe('pengguna', api.getAdminUsers(perPage: 200), <dynamic>[]),
+      _safe('siswa', api.getAdminList('/admin/students'), <dynamic>[]),
+    ]);
+    final users = r[0];
+    final students = r[1];
+    bool empty(Map<String, dynamic> m, List<String> keys) =>
+        _s(m, keys).isEmpty;
     final inactive = users.map(_m).where((u) {
       final v = u['is_active'] ?? u['active'];
       return v == false || v == 0 || '$v' == '0';
     }).toList();
-    final noPhoto = students.map(_m).where((s) => empty(s, ['photo_url', 'photo', 'foto'])).toList();
+    final noPhoto = students
+        .map(_m)
+        .where((s) => empty(s, ['photo_url', 'photo', 'foto']))
+        .toList();
     final noWa = students
         .map(_m)
-        .where((s) => empty(s, ['parent_phone', 'phone', 'whatsapp', 'wa', 'no_hp']))
+        .where((s) =>
+            empty(s, ['parent_phone', 'phone', 'whatsapp', 'wa', 'no_hp']))
         .toList();
     _sections.add(_Section(
       icon: Icons.admin_panel_settings_rounded,
@@ -556,23 +622,30 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           AppColors.emeraldMain,
                         ]),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.goldMain, width: 0.8),
+                        border:
+                            Border.all(color: AppColors.goldMain, width: 0.8),
                       ),
                       child: const Row(children: [
-                        Icon(Icons.insights_rounded, color: AppColors.goldLight, size: 30),
+                        Icon(Icons.insights_rounded,
+                            color: AppColors.goldLight, size: 30),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'Wawasan dari data asli sekolah, khusus peranmu.',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13),
                           ),
                         ),
                       ]),
                     ),
                     if (_failed.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      Text('Sebagian data gagal dimuat: ${_failed.toSet().join(', ')}.',
-                          style: const TextStyle(fontSize: 11, color: AppColors.goldDark)),
+                      Text(
+                          'Sebagian data gagal dimuat: ${_failed.toSet().join(', ')}.',
+                          style: const TextStyle(
+                              fontSize: 11, color: AppColors.goldDark)),
                     ],
                     if (_role == 'siswa') ...[
                       const SizedBox(height: 10),
@@ -600,16 +673,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
           const Row(children: [
             Icon(Icons.track_changes_rounded, color: AppColors.emeraldMain),
             SizedBox(width: 8),
-            Expanded(child: Text('Target Belajar Hari Ini',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5))),
+            Expanded(
+                child: Text('Target Belajar Hari Ini',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900, fontSize: 13.5))),
           ]),
           const SizedBox(height: 6),
           Text('Sudah $_doneMinutes dari $_targetMinutes menit.',
               style: const TextStyle(fontSize: 11.5)),
           const SizedBox(height: 8),
           LinearProgressIndicator(
-              value: pct, minHeight: 8, borderRadius: BorderRadius.circular(99),
-              color: AppColors.goldMain, backgroundColor: AppColors.emeraldSoft),
+              value: pct,
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(99),
+              color: AppColors.goldMain,
+              backgroundColor: AppColors.emeraldSoft),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final m in [15, 30, 45, 60])
@@ -643,7 +721,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(
-              width: 36, height: 36,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                     colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
@@ -653,13 +732,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
             ),
             const SizedBox(width: 9),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.title,
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
-                Text(s.subtitle,
-                    style: TextStyle(fontSize: 11,
-                        color: dark ? Colors.white70 : AppColors.textSecondary)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.title,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 13.5)),
+                    Text(s.subtitle,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: dark
+                                ? Colors.white70
+                                : AppColors.textSecondary)),
+                  ]),
             ),
           ]),
           if (s.rows.isNotEmpty) const SizedBox(height: 8),
@@ -672,14 +757,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 child: Row(children: [
                   const Icon(Icons.circle, size: 6, color: AppColors.goldMain),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(r.title.isEmpty ? '-' : r.title,
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                  Expanded(
+                      child: Text(r.title.isEmpty ? '-' : r.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700))),
                   const SizedBox(width: 8),
-                  Flexible(child: Text(r.subtitle,
-                      maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end,
-                      style: TextStyle(fontSize: 11,
-                          color: dark ? Colors.white70 : AppColors.textSecondary))),
+                  Flexible(
+                      child: Text(r.subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: dark
+                                  ? Colors.white70
+                                  : AppColors.textSecondary))),
                   if (r.onTap != null)
                     const Icon(Icons.chevron_right_rounded, size: 17),
                 ]),

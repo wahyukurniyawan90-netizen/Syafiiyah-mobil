@@ -388,6 +388,21 @@ extension _AdminView on _HomeDashboardScreenState {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _smartToolsRow(),
           ),
+          // Menu OSIS admin: hanya admin berpenanda OSIS /
+          // osis_role=admin_sistem; admin tanpa penanda tidak
+          // melihatnya (audit hak per jabatan 2026-12-20).
+          if (ApiClient.instance.canAccessOsis) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: OsisCard(
+                user: _user,
+                role: ApiClient.instance.currentRole,
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const OsisScreen())),
+              ),
+            ),
+          ],
 
           _tSection('Perlu Perhatian', Icons.priority_high_rounded),
           _tCard(
@@ -612,7 +627,8 @@ extension _AdminView on _HomeDashboardScreenState {
                           const SizedBox(width: 8),
                           Expanded(
                               child: Text(
-                                  cleanField(a, ['title','judul'], 'Pengumuman'),
+                                  cleanField(
+                                      a, ['title', 'judul'], 'Pengumuman'),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -628,7 +644,11 @@ extension _AdminView on _HomeDashboardScreenState {
                           const SizedBox(width: 8),
                           Expanded(
                               child: Text(
-                                  [cleanField(a, ['title','judul'], '-'), formatDateId(dateOfFields(a, agendaDateKeys))].where((e) => e.isNotEmpty).join(' • '),
+                                  [
+                                    cleanField(a, ['title', 'judul'], '-'),
+                                    formatDateId(
+                                        dateOfFields(a, agendaDateKeys))
+                                  ].where((e) => e.isNotEmpty).join(' • '),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import '../core/osis_policy.dart';
 import '../core/role_markers.dart';
 import 'genz_premium.dart';
 import 'premium_motion.dart';
 
 /// Kartu menu otomatis per penanda peran (perintah Sandi
 /// 2026-12-19): menu Guru Pamong hanya muncul untuk guru yang
-/// ditunjuk pamong PPL, menu OSIS hanya untuk siswa OSIS.
+/// ditunjuk pamong PPL, menu OSIS untuk siswa berpenanda OSIS,
+/// guru pembina berpenanda, dan admin berpenanda/admin_sistem
+/// (audit hak per jabatan 2026-12-20, OsisPolicy).
 /// Bukan pemilik penanda = tidak tampil sama sekali.
 
 class GuruPamongCard extends StatelessWidget {
@@ -152,10 +155,14 @@ class OsisCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!RoleMarkers.isOsisStudent(user, role)) {
+    // Pintu menu per jabatan (audit 2026-12-20): siswa
+    // berpenanda, guru pembina berpenanda, admin berpenanda/
+    // admin_sistem. Bukan OSIS tidak melihat kartu ini.
+    final access = OsisPolicy.access(user, role);
+    if (!access.canView) {
       return const SizedBox.shrink();
     }
-    final jabatan = RoleMarkers.osisRoleLabel(user);
+    final jabatan = access.label;
     return GenZEntrance(
       index: 1,
       child: PressableScale(
@@ -222,11 +229,7 @@ class OsisCard extends StatelessWidget {
                         ]),
                         const SizedBox(height: 2),
                         Text(
-                          jabatan.isEmpty
-                              ? 'Pengurus OSIS: program kerja, agenda, '
-                                  'pengumuman & dokumentasi.'
-                              : 'Kamu $jabatan. Program kerja, agenda, '
-                                  'pengumuman & dokumentasi OSIS.',
+                          '$jabatan • ${access.rightsSummary}.',
                           style: const TextStyle(
                               color: Colors.white70, fontSize: 11, height: 1.4),
                         ),
