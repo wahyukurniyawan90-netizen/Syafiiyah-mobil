@@ -1114,15 +1114,23 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
       activity_title,present_count,izin_count,alfa_count,
       records:[{member_id,name,status:hadir|izin|alfa}]}`;
       surat `{id,title,activity_name,date,location,recipient,
-      letter_number,status,qr_payload,validation_url}`.
+      letter_number,status,qr_payload,validation_url,
+      signed_by_name,signed_at}` (nama + waktu persetujuan
+      Ketua OSIS; belum dikirim server = aplikasi hanya
+      menampilkan keterangan tanda tangan elektroniknya).
     - Tulis: `POST /osis/aspirations {title,category,body,
       is_anonymous}`; `POST /osis/activity-proposals {title,
       date,location,budget,reason}`; `POST /osis/attendance
       {date,activity_title,records:[...]}`; `POST /osis/letters
       {title,activity_name,date,location,recipient,note}`
-      (server menerbitkan letter_number + qr_payload/
-      validation_url resmi; aplikasi tidak membuat QR palsu,
-      draf berlabel belum resmi). Aksi: `PATCH /osis/
+      (QR = tanda tangan elektronik Ketua OSIS: server
+      menerbitkan letter_number + qr_payload/validation_url
+      HANYA sesudah Ketua OSIS menyetujui, status terbit/
+      disetujui, beserta signed_by_name + signed_at; halaman
+      validasi QR menampilkan nama ketua + waktu persetujuan
+      itu. Aplikasi tidak membuat QR palsu dan menyembunyikan
+      QR berstatus menunggu/draf/ditolak; draf berlabel belum
+      resmi dan belum ditandatangani). Aksi: `PATCH /osis/
       aspirations/{id} {status}`, `POST /osis/activity-
       proposals/{id}/approve|reject`.
     - Hak WAJIB 403 sesuai jabatan (satu sumber portal Lisa):

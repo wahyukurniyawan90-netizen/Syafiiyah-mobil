@@ -1254,7 +1254,7 @@ class AppTour {
                 'Aspirasi: baca dan ubah statusnya sesuai hak jabatanmu.',
                 'Pengajuan Kegiatan: ajukan kegiatan; Ketua/Wakil/Sekretaris/Admin yang menyetujui.',
                 'Absensi OSIS: tandai hadir/izin/alfa pengurus per kegiatan.',
-                'Surat Izin QR: buat surat; QR resmi tampil sesudah server menerbitkannya, draf berlabel belum resmi.',
+                'Surat Izin QR: buat surat; QR resmi adalah tanda tangan elektronik Ketua OSIS dan tampil sesudah ketua menyetujui, jadi tidak perlu tanda tangan manual. Draf berlabel belum resmi.',
               ]
             : const [
                 'Di Beranda ketuk Kirim Aspirasi OSIS.',

@@ -265,6 +265,8 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         'recipient': 'Kepala Sekolah',
         'status': 'terbit',
         'qr_payload': 'CONTOH-PRATINJAU-BUKAN-SURAT-RESMI',
+        'signed_by_name': 'Contoh: Nadia Prameswari',
+        'signed_at': '2026-12-20 09:30:00',
       },
       {
         'id': 2,
@@ -1197,6 +1199,27 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
     // lalu qr_payload. Tidak ada keduanya = DRAF, tanpa QR
     // palsu yang mengaku resmi.
     final qrData = _s(l, ['validation_url', 'qr_payload', 'qr_data', 'qr']);
+    // QR = tanda tangan elektronik Ketua OSIS: hanya tampil
+    // bila server menerbitkannya SESUDAH persetujuan ketua
+    // (status terbit/disetujui). QR berstatus menunggu/draf/
+    // ditolak tidak ditampilkan dan tidak mengaku resmi.
+    final signed = qrData.isNotEmpty &&
+        (status == 'terbit' || status == 'disetujui');
+    final signerName = _s(l, [
+      'signed_by_name',
+      'chair_name',
+      'ketua_name',
+      'ketua_osis_name',
+      'approved_by_name',
+      'approver_name',
+      'signer_name',
+    ]);
+    final signedAt = formatDateId(dateOfFields(l, [
+      'signed_at',
+      'approved_at',
+      'chair_approved_at',
+      'issued_at',
+    ]));
     final date = formatDateId(
         dateOfFields(l, ['date', 'tanggal', 'activity_date', 'issued_at']),
         withTime: false);
@@ -1206,7 +1229,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         _cardTitle(
             _s(l, ['title', 'perihal', 'subject', 'name'],
                 'Surat izin kegiatan'),
-            qrData.isEmpty ? 'draf' : status),
+            signed ? status : (status == 'ditolak' ? status : 'draf')),
         _metaRow(Icons.celebration_rounded,
             _s(l, ['activity_name', 'kegiatan', 'activity'])),
         _metaRow(Icons.calendar_month_rounded, date),
@@ -1217,7 +1240,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
             _s(l, ['letter_number', 'nomor_surat', 'number', 'code'])),
         const SizedBox(height: 12),
         Center(
-          child: qrData.isNotEmpty
+          child: signed
               ? Column(children: [
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -1237,12 +1260,49 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                           color: _unguTua),
                     ),
                   ),
-                  const SizedBox(height: 7),
-                  const Text('QR validasi resmi dari server',
-                      style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w900,
-                          color: _ungu)),
+                  const SizedBox(height: 8),
+                  const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.verified_rounded, size: 15, color: _ungu),
+                    SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'Ditandatangani secara elektronik '
+                        'oleh Ketua OSIS',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: _ungu),
+                      ),
+                    ),
+                  ]),
+                  if (signerName.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(signerName,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: _unguTua)),
+                  ],
+                  if (signedAt.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text('Disetujui $signedAt',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.textSecondary)),
+                  ],
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Pindai QR untuk memeriksa keabsahan surat. '
+                    'Tidak perlu tanda tangan manual.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        height: 1.35,
+                        color: AppColors.textSecondary),
+                  ),
                 ])
               : Container(
                   constraints: const BoxConstraints(minHeight: 148),
@@ -1267,9 +1327,9 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                                 color: _pink)),
                         SizedBox(height: 4),
                         Text(
-                          'QR resmi menunggu server menerbitkan '
-                          'qr_payload/validation_url. Pratinjau ini '
-                          'bukan surat resmi.',
+                          'Belum ditandatangani. QR resmi tampil '
+                          'sesudah Ketua OSIS menyetujui dan server '
+                          'menerbitkannya.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               fontSize: 10.5,

@@ -236,11 +236,49 @@ void main() {
       await t.pump(const Duration(milliseconds: 600));
       // Satu surat contoh ber-qr_payload, satu draf tanpa QR.
       expect(find.byType(QrImageView), findsOneWidget);
-      expect(find.text('QR validasi resmi dari server'), findsOneWidget);
+      expect(
+          find.textContaining(
+              'Ditandatangani secara elektronik oleh Ketua OSIS'),
+          findsOneWidget);
+      expect(find.text('Contoh: Nadia Prameswari'), findsOneWidget);
+      expect(find.textContaining('Disetujui'), findsOneWidget);
+      expect(
+          find.textContaining('Tidak perlu tanda tangan manual'),
+          findsOneWidget);
       await t.drag(find.byType(ListView), const Offset(0, -700));
       await t.pump(const Duration(milliseconds: 400));
       expect(find.text('DRAF — BELUM RESMI'), findsOneWidget);
+      expect(find.textContaining('Belum ditandatangani'), findsOneWidget);
       expect(find.byType(QrImageView), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('QR berstatus menunggu tidak tampil sebagai tanda tangan',
+        (t) async {
+      await t.pumpWidget(_wrap(
+        OsisExpansionScreen(
+          initialTab: 3,
+          accessOverride: _siswa('ketua'),
+          loader: (module) async => module == 'letters'
+              ? [
+                  {
+                    'id': 9,
+                    'title': 'Izin belum disetujui',
+                    'status': 'menunggu',
+                    'qr_payload': 'BELUM-DISETUJUI',
+                  }
+                ]
+              : <Map<String, dynamic>>[],
+        ),
+        360,
+        1.3,
+      ));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byType(QrImageView), findsNothing);
+      expect(find.text('DRAF — BELUM RESMI'), findsOneWidget);
+      expect(
+          find.textContaining('Ditandatangani secara elektronik'),
+          findsNothing);
       expect(t.takeException(), isNull);
     });
 
