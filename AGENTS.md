@@ -881,3 +881,18 @@ Aturan wajib setiap mengubah tampilan:
   `memCacheWidth/cacheWidth` sesuai ukuran tampil.
 - Tampilan premium/animasi hidup tetap, hanya lebih cepat.
   Tes: `test/performance_test.dart` + overflow wajib lulus.
+
+## Kanal notifikasi v12 berbunyi (2026-12-20)
+- Tes push T-25 jam 06.50 tampil di HP Sandi tapi TIDAK bunyi,
+  volume HP aman. Penyebab: kanal `syafiiyah_default_v11` tidak
+  pernah dibuat eksplisit di kode, pertama terbuat bisa tanpa
+  bunyi, dan Android mengunci bunyi/tingkat penting kanal yang
+  sudah terbuat — aplikasi tidak bisa mengubahnya lagi.
+- Perbaikan: kanal baru `_v12` (push `syafiiyah_default_v12` +
+  semua `pengingat_*_v12`), dibuat EKSPLISIT berbunyi
+  `Importance.high` + `RawResourceAndroidNotificationSound`
+  + getar di `ReminderService._createChannels`, dipanggil
+  `FcmService.start` lewat `ensureChannels()` sebelum token/
+  pesan. DILARANG kembali ke v11 atau mengandalkan pembuatan
+  kanal implisit. Server wajib mengirim channel_id
+  `syafiiyah_default_v12`. Tes: `test/fcm_auto_test.dart`.

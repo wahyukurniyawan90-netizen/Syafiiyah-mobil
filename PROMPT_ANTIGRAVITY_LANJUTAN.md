@@ -64,7 +64,7 @@ Icol sendiri — tidak ada butir dihapus):
   minta (kata sandi jangan di file).
 - T-06 tes push: SEBAGIAN terbukti — notifikasi masuk
   HP Sandi, tetapi HP belum install aplikasi terbaru,
-  jadi channel syafiiyah_default_v11 + bunyi vokal
+  jadi channel syafiiyah_default_v12 + bunyi vokal
   terbaru BELUM terbukti. Jangan hapus butir 6; tes
   ulang hanya ke akun wali kelas Sandi sesudah ia
   install versi terbaru, jangan ke semua orang.
@@ -101,20 +101,20 @@ Rute BELUM ADA/belum positif, buat/buktikan:
   {score,note} pamong. Item: id,participant_id,title,
   description,deadline,status,submitted_at,submission_note,
   submission_file_url,score,grade_note. Notifikasi dua arah
-  channel syafiiyah_default_v11: tugas baru ke peserta,
+  channel syafiiyah_default_v12: tugas baru ke peserta,
   pengumpulan ke pamong, nilai ke peserta.
 - GET /ppl/participants/{id}/<modul> untuk pamong/kepsek/admin
   (pamong peserta lain WAJIB 403)
 - POST /ppl/participants/{id}/guidance {topic,note} dan
   /assessment {aspect,score,note} hanya pamong peserta itu/
-  kepsek, push channel syafiiyah_default_v11 ke peserta
+  kepsek, push channel syafiiyah_default_v12 ke peserta
 - Admin POST/PUT/DELETE /admin/ppl/participants[/{id}] +
   POST /admin/ppl/participants/{id}/mentor {mentor_teacher_id}
 - Penanda /auth/me: peserta role "ppl" + ppl_participant_id;
   guru pamong is_ppl_mentor:true + ppl_mentee_count +
   ppl_pending_count + is_new_ppl_mentor saat baru ditunjuk.
   Saat admin menunjuk pamong: push "Anda ditunjuk sebagai
-  Guru Pamong" channel syafiiyah_default_v11 + notifikasi
+  Guru Pamong" channel syafiiyah_default_v12 + notifikasi
   in-app, balas notification_sent.
 - SERTIFIKAT TERKUNCI PERSETUJUAN (wajib): masa PPL selesai +
   jurnal lengkap + laporan lengkap -> guru pamong menilai +
@@ -137,7 +137,7 @@ Rute BELUM ADA/belum positif, buat/buktikan:
   hanya kepsek. Penerima delegasi mengesahkan atas nama
   kepsek: POST .../certificate/delegated-approval {note},
   WAJIB 403 tanpa delegasi aktif, 422 pamong belum setuju,
-  push syafiiyah_default_v11 ke peserta + kepsek.
+  push syafiiyah_default_v12 ke peserta + kepsek.
   Pamong bisa mengajukan bypass: POST
   .../certificate/bypass-request {reason} alasan wajib,
   audit log + push ke kepsek; kepsek memutuskan POST
@@ -228,7 +228,7 @@ BUTIR LAIN (detail API_REQUEST.md):
 4. POST /admin/classes/promote transaksi+audit+dry_run.
 5. POST /admin/users/import validasi+transaksi+dry_run.
 6. POST /admin/notifications/test hanya pengguna sasaran,
-   channel syafiiyah_default_v11, balas {sent,failed,devices}.
+   channel syafiiyah_default_v12, balas {sent,failed,devices}.
 7. /parent/* anak sendiri 200, anak orang lain 403.
 8. Titip KBM: GET daftar + teachers:[{id,name}], POST valid,
    push wajib ke guru pengganti, balas notification_sent.

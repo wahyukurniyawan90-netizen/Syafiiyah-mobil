@@ -58,7 +58,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Ringkas: dilaporkan `POST /admin/notifications/test`
   hanya ke akun wali kelas sasaran, balas
   {sent:1,failed:0,devices:1}, channel
-  `syafiiyah_default_v11`, tanpa pengumuman ke semua.
+  `syafiiyah_default_v12`, tanpa pengumuman ke semua.
   Sandi mengonfirmasi notifikasi tes MASUK HP-nya, TETAPI
   HP Sandi BELUM terpasang aplikasi versi terbaru
   (koreksi Sandi 2026-12-19 14:46 WIB). Jadi push server
@@ -163,7 +163,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
 - Status: Laporan (laporan Antigravity masuk GitHub head `0e75ff5` 2026-12-19 18:43 WIB + Icol Bridge; jalur positif+403 BELUM dibuktikan Icol, jangan dihapus)
 - Ringkas: `GET /teacher/tasks/{task_id}/unsubmitted` +
   `POST .../remind-unsubmitted {student_ids?,message?,
-  dry_run?}`; push `syafiiyah_default_v11` + in-app hanya
+  dry_run?}`; push `syafiiyah_default_v12` + in-app hanya
   siswa belum kumpul (cek ulang saat kirim), anti-spam
   6 jam/siswa/tugas, audit, balas hitungan
   reminded/skipped. Guru bukan pemilik/mapel/wali kelas
@@ -237,7 +237,7 @@ Jangan hapus tugas sendiri. Tanpa kata sandi/token di file.
   semua peran login; `GET /suggestions` hanya admin+kepsek
   (lain 403, tanpa token 401, invalid 422); anonim = nama
   tidak keluar di mana pun; anti-spam; opsional ubah status
-  + push `syafiiyah_default_v11` ke pengirim non-anonim.
+  + push `syafiiyah_default_v12` ke pengirim non-anonim.
   Aplikasi siap (form+draf menunggu server+daftar admin/kepsek).
 - Rujuk: `API_REQUEST.md` butir 20.
 

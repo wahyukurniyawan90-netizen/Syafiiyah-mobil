@@ -33,7 +33,7 @@ tes Antigravity di laporan), jadi belum ada butir dihapus.
 Khusus T-06: Sandi mengonfirmasi notifikasi tes masuk
 HP-nya, TETAPI HP Sandi belum terpasang aplikasi versi
 terbaru (koreksi Sandi 14:46 WIB) — push server sampai
-perangkat terbukti sebagian, channel `syafiiyah_default_v11`
+perangkat terbukti sebagian, channel `syafiiyah_default_v12`
 + bunyi vokal terbaru BELUM terbukti, butir 6 TIDAK
 dihapus penuh. Token jembatan di brankas aman Icol;
 jangan tulis di file/chat/MD. File ini HANYA berisi
@@ -161,7 +161,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
    - `POST /parent/children/{id}/parent-contact-proposal` —
      orang tua anak itu saja (anak lain 403), body sama,
      status pending, TIDAK langsung mengubah data resmi;
-     notifikasi in-app + push `syafiiyah_default_v11` ke wali
+     notifikasi in-app + push `syafiiyah_default_v12` ke wali
      kelas anak itu.
    - `GET /homeroom/parent-contact-proposals` +
      `POST /homeroom/parent-contact-proposals/{id}/decision`
@@ -210,7 +210,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
    `audience`+`class_id`+`class_name`+`category`.
    `POST /admin/agenda` menerima `audience`. Pembaca hanya
    menerima sasaran perannya. Saat terbit, push FCM channel
-   `syafiiyah_default_v11` hanya ke sasaran.
+   `syafiiyah_default_v12` hanya ke sasaran.
    **Laporan Antigravity head `4818758`:** diklaim teruji
    sasaran orang tua/siswa/kelas tidak bocor ke peran lain,
    agenda orang tua tidak tampil di siswa, data uji
@@ -241,14 +241,14 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
 6. **⚠️ BELUM TERBUKTI — Tes push per pengguna + channel v11.**
    Rute `POST /admin/notifications/test` ada. Buktikan akun
    admin: `{user_id|username,title,body}`, push FCM channel
-   **`syafiiyah_default_v11`** hanya ke perangkat pengguna
+   **`syafiiyah_default_v12`** hanya ke perangkat pengguna
    itu, tanpa membuat pengumuman, balas `{sent,failed,devices}`
    tanpa nilai token, audit log, token UNREGISTERED
    dibersihkan. `GET /devices` tambah `has_fcm_token`+
    `fcm_token_updated_at` (tanpa nilai token).
    `GET /admin/system` keluarkan `firebase_configured` +
    jumlah `device_tokens` aktif. SEMUA push server wajib
-   `channel_id: syafiiyah_default_v11`. Tes hanya ke akun
+   `channel_id: syafiiyah_default_v12`. Tes hanya ke akun
    wali kelas Sandi, jangan ke semua orang.
    **Laporan head `4818758` + koreksi Sandi:** tes push
    diklaim terkirim hanya ke akun wali kelas sasaran
@@ -297,7 +297,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
      pengirim, pengganti valid bukan diri sendiri, alasan +
      tugas wajib (422), 401/403 benar.
    - **Notifikasi pengganti WAJIB saat titip dibuat:** push
-     FCM channel `syafiiyah_default_v11` hanya ke guru
+     FCM channel `syafiiyah_default_v12` hanya ke guru
      pengganti (judul "Titip KBM", isi pengirim/mapel/kelas/
      tanggal/jam/tugas) + notifikasi di dalam aplikasi.
      Balasan POST sertakan `notification_sent` + jumlah
@@ -376,7 +376,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
       deadline,status(belum|terkumpul|dinilai),submitted_at,
       submission_note,submission_file_url,score,grade_note,
       mentor_teacher_name`. Notifikasi dua arah WAJIB channel
-      `syafiiyah_default_v11`: tugas baru → peserta;
+      `syafiiyah_default_v12`: tugas baru → peserta;
       pengumpulan → pamong; nilai tugas → peserta; plus
       notifikasi di dalam aplikasi. Balas `notification_sent`.
     - Modul peserta tertentu:
@@ -385,7 +385,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
       certificate` (pembimbing peserta lain WAJIB 403)
     - `POST /ppl/participants/{id}/guidance {topic,note}`
       hanya pamong peserta itu/kepala sekolah; push channel
-      `syafiiyah_default_v11` ke peserta + notifikasi in-app.
+      `syafiiyah_default_v12` ke peserta + notifikasi in-app.
     - `POST /ppl/participants/{id}/assessment
       {aspect,score 0-100,note}` hanya pamong/kepala sekolah,
       audit log, push ke peserta.
@@ -426,7 +426,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
       `POST /ppl/participants/{id}/certificate/
       delegated-approval {note}` — WAJIB 403 bila pemanggil
       tidak punya delegasi aktif, 422 bila pamong belum
-      menyetujui; push channel `syafiiyah_default_v11` ke
+      menyetujui; push channel `syafiiyah_default_v12` ke
       peserta + kepsek, balas `notification_sent`.
       (b) **Pengajuan bypass pamong:** `POST /ppl/
       participants/{id}/certificate/bypass-request {reason}`
@@ -514,7 +514,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
       (menu Guru Pamong muncul otomatis hanya untuknya).
     - **Notifikasi penunjukan pamong WAJIB:** saat admin
       menunjuk/mengganti pembimbing, push FCM channel
-      `syafiiyah_default_v11` hanya ke pamong baru (judul
+      `syafiiyah_default_v12` hanya ke pamong baru (judul
       "Anda ditunjuk sebagai Guru Pamong", isi peserta/
       mapel/kelas/masa PPL) + notifikasi in-app; balas
       `notification_sent`.
@@ -606,7 +606,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
       muncul otomatis untuk siswa itu; bukan OSIS tidak
       melihatnya. Penunjukan pengurus oleh admin/pembina
       (CRUD + jabatan + periode), audit log; saat ditunjuk
-      push channel `syafiiyah_default_v11` ke siswa itu.
+      push channel `syafiiyah_default_v12` ke siswa itu.
     - `GET /osis/members` (rute ada 401 JSON) `{id,name,osis_role,class_name,
       division,photo_url}` (tanpa HP/email pribadi).
     - `GET/POST /osis/programs {title,description,status,
@@ -686,7 +686,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
       Kosong `student_ids` = semua yang BELUM kumpul saat itu
       (dicek ulang server saat kirim; yang baru kumpul
       dilewati, tidak di-push). Push FCM channel
-      `syafiiyah_default_v11` + notifikasi in-app hanya ke
+      `syafiiyah_default_v12` + notifikasi in-app hanya ke
       siswa sasaran (judul tugas/mapel/deadline + pesan guru).
       Anti-spam: maks 1 pengingat per siswa per tugas per
       6 jam (kelebihan masuk `skipped_cooldown`, bukan error);
@@ -753,7 +753,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
     - Pemberian idempoten: unik per siswa+lencana+periode,
       tidak dobel walau endpoint dipanggil berulang; saat
       BARU diraih: notifikasi in-app + push channel
-      `syafiiyah_default_v11` hanya ke siswa itu.
+      `syafiiyah_default_v12` hanya ke siswa itu.
     - Admin katalog (opsional tapi bila dibuat): `GET/POST
       /admin/badges`, `PUT/DELETE /admin/badges/{code}`
       khusus admin.
@@ -812,7 +812,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
     - `POST /parent/children/{id}/weekly-summary/read`
       `{week_start}` — tandai dibaca, balas `read_at`.
     - Push mingguan: tiap Senin pagi (WIB, jam dilaporkan)
-      push channel `syafiiyah_default_v11` + in-app hanya ke
+      push channel `syafiiyah_default_v12` + in-app hanya ke
       orang tua anak itu ("Ringkasan mingguan <nama> siap"),
       tanpa nilai rinci di isi push. Sediakan saklar
       `PUT /parent/weekly-summary-preference {enabled:bool}`
@@ -882,7 +882,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
     kredensial/data pribadi, rumus/aturan bila ada), tes
     positif akun berhak + 403 peran/relasi salah + 401 tanpa
     token + 422 invalid, data uji dibersihkan, push hanya ke
-    sasaran channel `syafiiyah_default_v11`. Icol mengecek
+    sasaran channel `syafiiyah_default_v12`. Icol mengecek
     live sebelum butir dihapus; jangan hapus tugas sendiri.
 
 20. **🆕 BARU — Kotak Saran.**
@@ -901,7 +901,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
     - Opsional tapi dilaporkan bila dibuat:
       `POST /suggestions/{id}/status {status,note?}` admin/
       kepsek saja + audit + notifikasi in-app/push
-      `syafiiyah_default_v11` ke pengirim non-anonim.
+      `syafiiyah_default_v12` ke pengirim non-anonim.
     - Anti-spam wajar (mis. maks 5/jam/akun, 429/422 jelas),
       kategori/isi invalid 422. Aplikasi SUDAH siap: form
       kategori+isi+anonim, draf tersimpan di HP + pesan jujur
@@ -997,7 +997,7 @@ Kotak surat tugas/laporan: `ANTIGRAVITY_INBOX.md` +
     - Audit wajib: siapa membuat/mengubah/menandatangani +
       waktu; hapus hanya admin + konfirmasi + audit (aplikasi
       tidak menyediakan tombol hapus). Push
-      `syafiiyah_default_v11` hanya ke guru BK + wali kelas
+      `syafiiyah_default_v12` hanya ke guru BK + wali kelas
       siswa itu saat catatan baru/tindak lanjut, TANPA isi
       permasalahan di notifikasi (cukup "Catatan BK baru").
     - Aplikasi SUDAH siap: menu Profil > Menu BK + Cari Menu
@@ -1025,7 +1025,7 @@ di atas oleh Icol.
 
 - **2026-12-19 (diterima lewat Sandi, ringkasan tanpa kredensial):**
   Antigravity melaporkan channel push server seragam
-  `syafiiyah_default_v11`; HP wali 0/58 (menunggu daftar sah);
+  `syafiiyah_default_v12`; HP wali 0/58 (menunggu daftar sah);
   `photo_url` admin keluar URL absolut; Titip KBM payload baru
   + push pengganti + `notification_sent`; PPL endpoint lengkap
   (penanda pamong/peserta, modul, tugas 2 arah, admin CRUD,

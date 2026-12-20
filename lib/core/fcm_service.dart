@@ -22,7 +22,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 class FcmService {
   FcmService._();
 
-  static const channelId = 'syafiiyah_default_v11';
+  static const channelId = ReminderService.pushChannelId;
   static const activeStatus =
       'aktif, HP ini terdaftar menerima notifikasi sekolah';
   static const retryDelays = <Duration>[
@@ -68,8 +68,10 @@ class FcmService {
             '(google-services.json belum ada)');
         return;
       }
-      FirebaseMessaging.onBackgroundMessage(
-          firebaseMessagingBackgroundHandler);
+      // Kanal v12 dibuat eksplisit berbunyi dulu, sebelum token/
+      // pesan apa pun, agar tidak terkunci senyap seperti v11.
+      await ReminderService.ensureChannels();
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
       final messaging = FirebaseMessaging.instance;
 
       var settings = await messaging.getNotificationSettings();

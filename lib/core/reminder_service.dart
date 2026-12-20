@@ -39,6 +39,40 @@ class ReminderService {
   static const _kMinutesBefore = 'reminder_minutes_before';
   static const _kSoundEnabled = 'reminder_sound_enabled';
 
+  /// Kanal push server. Server WAJIB mengirim channel_id ini.
+  static const pushChannelId = 'syafiiyah_default_v12';
+  static const pushSoundName = 'bunyi_push';
+
+  /// Semua kanal (id, nama, file bunyi) dibuat eksplisit berbunyi
+  /// Importance.high di _init. Jangan mengandalkan pembuatan
+  /// implisit saat notifikasi pertama: kanal yang pertama terbuat
+  /// tanpa bunyi terkunci senyap selamanya di HP itu.
+  static const channelSpecs = <(String, String, String)>[
+    (pushChannelId, 'Notifikasi Sekolah', pushSoundName),
+    ('pengingat_pelajaran_v12', 'Pengingat Pelajaran', 'bunyi_pelajaran'),
+    ('pengingat_ujian_v12', 'Pengingat Ujian', 'bunyi_ujian'),
+    ('pengingat_jurnal_v12', 'Pengingat Jurnal', 'bunyi_jurnal'),
+    ('pengingat_tugas_v12', 'Pengingat Tugas', 'bunyi_tugas'),
+    (
+      'pengingat_siap_mengajar_v12',
+      'Siap-siap Mengajar',
+      'bunyi_siap_mengajar'
+    ),
+    (
+      'pengingat_saatnya_mengajar_v12',
+      'Saatnya Mengajar',
+      'bunyi_saatnya_mengajar'
+    ),
+    (
+      'pengingat_selesai_mengajar_v12',
+      'Pelajaran Selesai',
+      'bunyi_selesai_mengajar'
+    ),
+    ('pengingat_wali_v12', 'Pengingat Wali Kelas', 'bunyi_wali'),
+    ('pengingat_istirahat_v12', 'Istirahat', 'bunyi_istirahat'),
+    ('pengingat_masuk_lagi_v12', 'Masuk Lagi', 'bunyi_masuk_lagi'),
+  ];
+
   static Future<bool> isEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_kEnabled) ?? true;
@@ -177,47 +211,50 @@ class ReminderService {
 
   /// Kanal + bunyi per jenis pengingat. File bunyi ada di
   /// android/app/src/main/res/raw/bunyi_*.wav (jingle vokal ceria: suara perempuan menyebut berirama jenisnya
-  /// (push: 'Syafiiyah Mobile') di atas musik synth pop + marimba orisinal gaya aplikasi bank, beda per jenis). ID kanal berakhiran _v11:
-  /// Android mengunci bunyi kanal yang sudah terbuat di HP, jadi
-  /// nada baru WAJIB kanal baru agar terdengar di HP lama.
+  /// (push: 'Syafiiyah Mobile') di atas musik synth pop + marimba orisinal gaya aplikasi bank, beda per jenis). ID kanal berakhiran _v12: Android mengunci bunyi/tingkat
+  /// penting kanal yang sudah terbuat di HP dan tidak bisa diubah
+  /// aplikasi. Kanal v11 di HP Sandi tampil tapi senyap (2026-12-20,
+  /// volume aman) karena kanal tidak pernah dibuat eksplisit, jadi
+  /// pertama terbuat bisa tanpa bunyi. Kanal baru WAJIB dibuat
+  /// eksplisit berbunyi di _init sebelum push/pengingat pertama.
   static NotificationDetails _detailsFor(String kind, bool sound) {
     final (channelId, channelName, soundName) = switch (kind) {
-      'ujian' => ('pengingat_ujian_v11', 'Pengingat Ujian', 'bunyi_ujian'),
-      'jurnal' => ('pengingat_jurnal_v11', 'Pengingat Jurnal', 'bunyi_jurnal'),
-      'tugas' => ('pengingat_tugas_v11', 'Pengingat Tugas', 'bunyi_tugas'),
+      'ujian' => ('pengingat_ujian_v12', 'Pengingat Ujian', 'bunyi_ujian'),
+      'jurnal' => ('pengingat_jurnal_v12', 'Pengingat Jurnal', 'bunyi_jurnal'),
+      'tugas' => ('pengingat_tugas_v12', 'Pengingat Tugas', 'bunyi_tugas'),
       'siap_mengajar' => (
-          'pengingat_siap_mengajar_v11',
+          'pengingat_siap_mengajar_v12',
           'Siap-siap Mengajar',
           'bunyi_siap_mengajar'
         ),
       'saatnya_mengajar' => (
-          'pengingat_saatnya_mengajar_v11',
+          'pengingat_saatnya_mengajar_v12',
           'Saatnya Mengajar',
           'bunyi_saatnya_mengajar'
         ),
       'selesai_mengajar' => (
-          'pengingat_selesai_mengajar_v11',
+          'pengingat_selesai_mengajar_v12',
           'Pelajaran Selesai',
           'bunyi_selesai_mengajar'
         ),
       'mengajar' => (
-          'pengingat_saatnya_mengajar_v11',
+          'pengingat_saatnya_mengajar_v12',
           'Saatnya Mengajar',
           'bunyi_saatnya_mengajar'
         ),
-      'wali' => ('pengingat_wali_v11', 'Pengingat Wali Kelas', 'bunyi_wali'),
+      'wali' => ('pengingat_wali_v12', 'Pengingat Wali Kelas', 'bunyi_wali'),
       'istirahat' => (
-          'pengingat_istirahat_v11',
+          'pengingat_istirahat_v12',
           'Istirahat',
           'bunyi_istirahat'
         ),
       'masuk_lagi' => (
-          'pengingat_masuk_lagi_v11',
+          'pengingat_masuk_lagi_v12',
           'Masuk Lagi',
           'bunyi_masuk_lagi'
         ),
       _ => (
-          'pengingat_pelajaran_v11',
+          'pengingat_pelajaran_v12',
           'Pengingat Pelajaran',
           'bunyi_pelajaran'
         ),
@@ -254,7 +291,7 @@ class ReminderService {
 
   /// Tampilkan notifikasi push server saat aplikasi terbuka
   /// (Android tidak menampilkannya sendiri di foreground).
-  /// Channel sama dengan server: syafiiyah_default_v11 (nada push
+  /// Channel sama dengan server: syafiiyah_default_v12 (nada push
   /// jingle vokal 'Syafiiyah Mobile' bunyi_push; server wajib mengirim channel_id ini,
   /// lihat API_REQUEST.md).
   static Future<void> showPush(String title, String body) async {
@@ -267,19 +304,48 @@ class ReminderService {
       body,
       NotificationDetails(
         android: AndroidNotificationDetails(
-          'syafiiyah_default_v11',
+          pushChannelId,
           'Notifikasi Sekolah',
           channelDescription: 'Pengumuman dan info Syafiiyah Mobile',
           importance: Importance.high,
           priority: Priority.high,
           playSound: sound,
           sound: sound
-              ? const RawResourceAndroidNotificationSound('bunyi_push')
+              ? const RawResourceAndroidNotificationSound(pushSoundName)
               : null,
+          enableVibration: true,
         ),
         iOS: DarwinNotificationDetails(presentSound: sound),
       ),
     );
+  }
+
+  /// Buat semua kanal eksplisit berbunyi. Dipanggil FcmService
+  /// saat aplikasi dibuka/login, SEBELUM push pertama bisa masuk,
+  /// agar kanal push tidak pertama terbuat senyap oleh sistem.
+  static Future<void> ensureChannels() async {
+    if (kIsWeb) return;
+    await _init();
+  }
+
+  static Future<void> _createChannels() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return;
+    for (final (id, name, soundName) in channelSpecs) {
+      await android.createNotificationChannel(
+        AndroidNotificationChannel(
+          id,
+          name,
+          description: '$name Syafiiyah Mobile',
+          importance: Importance.high,
+          playSound: true,
+          sound: RawResourceAndroidNotificationSound(soundName),
+          enableVibration: true,
+          audioAttributesUsage: AudioAttributesUsage.notification,
+        ),
+      );
+    }
   }
 
   static Future<void> _init() async {
@@ -298,6 +364,7 @@ class ReminderService {
     await _plugin.initialize(
       const InitializationSettings(android: android, iOS: ios),
     );
+    await _createChannels();
     _ready = true;
   }
 

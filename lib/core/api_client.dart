@@ -619,7 +619,7 @@ class ApiClient {
   /// siap, pemanggil menyalin pesan untuk WA/grup (jujur, tidak pura-pura).
   Future<void> remindStudents(String message) async {
     await _request('POST', '/teacher/reminders',
-        body: {'message': message, 'channel_id': 'syafiiyah_default_v11'});
+        body: {'message': message, 'channel_id': 'syafiiyah_default_v12'});
   }
 
   Future<String> askAiAssistant(String message) async {
