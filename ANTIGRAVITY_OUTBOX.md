@@ -415,3 +415,12 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
   - **Mobile API (10)**: `mobile_push_tokens`, `mobile_devices`, `mobile_api_tokens`, `mobile_api_audit_logs`, `mobile_admin_audit_logs`, `mobile_api_login_attempts`, `mobile_idempotency_keys`, `mobile_app_releases`, `mobile_app_downloads`, `mobile_crash_reports` (isi terakhir: token sesi/push perangkat uji & rilis).
   - **BK (1)**: `bk_records` (isi terakhir: 0 data nyata).
 - Catatan jujur: `teacher_duty_rosters` & `teacher_duty_assignments` sempat dibuat kosong saat T-39 pukul 20:40 WIB (sebelum T-40 terbaca); `jabatan_guru`, `sis_modules`, 62 tabel CMS/SIS, dan 30 tabel OSIS utuh.
+
+
+### Laporan T-41 · Pembuatan Ulang 20 Tabel Hilang (PPL/Mobile/BK) & Verifikasi Penuh
+- Tanggal: 2026-12-20 22:24 WIB
+- Pelapor: **Gravi**
+- Tindakan (dengan persetujuan Sandi 22:12 WIB): Backup awal DB → buat ulang secara aditif 20 tabel dari migrasi/skema resmi kode (**9 `ppl_*`**, **10 `mobile_*`**, **1 `bk_records`**); `teacher_duty_rosters` & `teacher_duty_assignments` sudah ada (`teacher_duty_logs` tidak dipakai di kode). Data yang masih ada, rahasia, unggahan, dan portal OSIS Lisa tidak disentuh.
+- Data pulih vs kosong: 62 tabel CMS/SIS/Netlab/Student (`sis_modules` 20 baris), data inti CBT/guru/siswa, dan 30 tabel OSIS utuh; 20 tabel PPL/Mobile/BK mulai kosong (tidak ada backup SQL penuh di server yang mencakupnya — token mobile otomatis terisi lagi saat login HP, peserta PPL bisa diinput kembali di `/ppladmin`).
+- Bukti verifikasi live (nol 500): Beranda (`200`), Login CBT (`200`), Dashboard Admin (`200`), Monitoring PPL Admin (`200`), Monitoring PPL Guru (`200`), Peserta PPL `/ppl` (`200`), Piket Guru (`200`), Rilis Aplikasi APK (`200`), Mobile API `/health` (`200`), `/auth/login` (`200`), `/ppl/participants` (`200`), `/bk/records` & `/bk/students` (`401` tanpa token, `200` dengan token).
+- Username Kepala Sekolah (**NUR JAMIK, S.Pd**): **`nur676`** (tanpa kata sandi).
