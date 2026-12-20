@@ -6,6 +6,7 @@ import '../core/app_theme.dart';
 import '../core/fcm_service.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/premium_form.dart';
+import '../widgets/notification_permission_dialog.dart';
 import '../widgets/premium_motion.dart';
 import 'dart:ui' as ui;
 import 'academic_module_screen.dart';
@@ -53,6 +54,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     // Push terdaftar otomatis tiap aplikasi dibuka sesudah login.
     FcmService.start();
     _checkUpdateSilently();
+    // Izin notifikasi: jelaskan dulu sekali (premium), baru minta
+    // izin sistem saat layar sudah tampil.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeExplainNotificationPermission();
+    });
   }
 
   @override
@@ -67,6 +73,23 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       // Kembali ke depan: segarkan token bila berubah/gagal kemarin.
       FcmService.start();
     }
+  }
+
+  Future<void> _maybeExplainNotificationPermission() async {
+    if (!await FcmService.shouldShowExplanation() || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => NotificationPermissionDialog(
+        onAllow: () async {
+          Navigator.pop(ctx);
+          await FcmService.requestPermission();
+        },
+        onLater: () async {
+          Navigator.pop(ctx);
+          await FcmService.markExplained();
+        },
+      ),
+    );
   }
 
   Future<void> _checkUpdateSilently() async {

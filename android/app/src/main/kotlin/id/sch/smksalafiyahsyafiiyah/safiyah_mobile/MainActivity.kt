@@ -3,6 +3,10 @@ package id.sch.smksalafiyahsyafiiyah.safiyah_mobile
 import io.flutter.embedding.android.FlutterFragmentActivity
 
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -31,6 +35,34 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Buka Pengaturan Notifikasi aplikasi (izin ditolak permanen).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safiyah/settings")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "openNotificationSettings") {
+                    result.notImplemented()
+                } else {
+                    try {
+                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(Uri.parse("package:$packageName"))
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        try {
+                            startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                    .setData(Uri.parse("package:$packageName")))
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                }
+            }
         val file = AtomicFile(File(noBackupFilesDir, "session.v1"))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safiyah/session")
             .setMethodCallHandler { call, result ->

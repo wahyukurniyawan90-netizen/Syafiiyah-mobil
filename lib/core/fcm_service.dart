@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
 import 'reminder_service.dart';
@@ -37,7 +39,17 @@ class FcmService {
 
   static bool _ready = false;
   static bool _starting = false;
-  static bool _permissionAsked = false;
+
+  /// Izin ditolak permanen di HP: baris Profil membuka Pengaturan.
+  static bool permissionDenied = false;
+
+  /// Izin belum ditentukan: dialog penjelasan premium boleh tampil.
+  static bool permissionNotDetermined = false;
+  static const explainedKey = 'notif_permission_explained_v1';
+  static const deniedStatus =
+      'izin ditolak, ketuk untuk membuka Pengaturan Notifikasi';
+  static const notDeterminedStatus =
+      'izin belum diberikan, ketuk untuk mengizinkan';
   static String? _pendingToken;
   static String? _registeredToken;
   static int _retryIndex = 0;
@@ -74,18 +86,22 @@ class FcmService {
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
       final messaging = FirebaseMessaging.instance;
 
-      var settings = await messaging.getNotificationSettings();
-      if (settings.authorizationStatus == AuthorizationStatus.notDetermined &&
-          !_permissionAsked) {
-        _permissionAsked = true;
-        settings = await messaging.requestPermission(
-          alert: true,
-          badge: true,
-          sound: true,
-        );
+      // JANGAN minta izin di sini: start() juga dipanggil dari
+      // main() sebelum layar tampil, permintaan saat itu bisa
+      // langsung dianggap ditolak HP (foto Sandi 2026-12-20).
+      // Izin diminta sesudah dialog penjelasan premium tampil
+      // (MainShell) atau saat pengguna mengetuk baris Profil.
+      final settings = await messaging.getNotificationSettings();
+      permissionDenied =
+          settings.authorizationStatus == AuthorizationStatus.denied;
+      permissionNotDetermined =
+          settings.authorizationStatus == AuthorizationStatus.notDetermined;
+      if (permissionDenied) {
+        _setStatus(deniedStatus);
+        return;
       }
-      if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        _setStatus('izin notifikasi ditolak di HP ini');
+      if (permissionNotDetermined) {
+        _setStatus(notDeterminedStatus);
         return;
       }
       await messaging.setForegroundNotificationPresentationOptions(
@@ -158,6 +174,72 @@ class FcmService {
       _retryTimer = null;
       start();
     });
+  }
+
+  /// Dialog penjelasan hanya sekali: belum pernah dijelaskan DAN
+  /// izin HP belum ditentukan. Ditolak permanen tidak ditanya lagi,
+  /// jalurnya Pengaturan lewat baris Profil.
+  static Future<bool> shouldShowExplanation() async {
+    if (kIsWeb) return false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(explainedKey) ?? false) return false;
+      await Firebase.initializeApp();
+      final settings =
+          await FirebaseMessaging.instance.getNotificationSettings();
+      return settings.authorizationStatus ==
+          AuthorizationStatus.notDetermined;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> markExplained() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(explainedKey, true);
+    } catch (_) {}
+  }
+
+  /// Minta izin sistem (hanya dari dialog penjelasan / ketuk Profil,
+  /// saat layar sudah tampil). true bila diizinkan.
+  static Future<bool> requestPermission() async {
+    await markExplained();
+    try {
+      await Firebase.initializeApp();
+      final settings = await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      permissionDenied =
+          settings.authorizationStatus == AuthorizationStatus.denied;
+      permissionNotDetermined =
+          settings.authorizationStatus == AuthorizationStatus.notDetermined;
+      if (permissionDenied) {
+        _setStatus(deniedStatus);
+        return false;
+      }
+      if (permissionNotDetermined) {
+        _setStatus(notDeterminedStatus);
+        return false;
+      }
+      await start();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Buka Pengaturan Notifikasi aplikasi di HP (Android/iOS).
+  static Future<bool> openNotificationSettings() async {
+    try {
+      const channel = MethodChannel('safiyah/settings');
+      return await channel.invokeMethod<bool>('openNotificationSettings') ??
+          false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Sesudah logout token HP tidak boleh dianggap milik akun lama;

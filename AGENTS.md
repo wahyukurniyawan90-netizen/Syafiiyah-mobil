@@ -896,3 +896,20 @@ Aturan wajib setiap mengubah tampilan:
   pesan. DILARANG kembali ke v11 atau mengandalkan pembuatan
   kanal implisit. Server wajib mengirim channel_id
   `syafiiyah_default_v12`. Tes: `test/fcm_auto_test.dart`.
+
+## Izin notifikasi (2026-12-20)
+- Foto HP Sandi sesudah install: Profil "izin notifikasi ditolak"
+  padahal sebelumnya aktif. Penyebab: `FcmService.start()` juga
+  dipanggil dari `main()` sebelum layar tampil dan dulu langsung
+  meminta izin di sana — permintaan sebelum UI siap bisa langsung
+  dianggap ditolak HP, lalu status denied tidak pernah ditanya lagi.
+- Aturan: `start()` DILARANG meminta izin; hanya membaca status.
+  Izin diminta sekali sesudah dialog penjelasan premium
+  (`NotificationPermissionDialog`, tampil sekali via
+  `shouldShowExplanation` + kunci `notif_permission_explained_v1`
+  di MainShell sesudah login/layar tampil) atau saat pengguna
+  mengetuk baris Profil. Ditolak permanen: ketuk baris Notifikasi
+  Dorong membuka Pengaturan Notifikasi aplikasi
+  (MethodChannel `safiyah/settings` di MainActivity), bukan toast
+  saja. Status segar saat aplikasi kembali ke depan dan Profil
+  dibuka lagi. Tes: `test/fcm_auto_test.dart`.

@@ -79,6 +79,8 @@ class ProfileScreenState extends State<ProfileScreen> {
   void refreshInBackground() {
     _refreshMe();
     _loadSettings();
+    // Status push segar (mis. baru mengizinkan di Pengaturan HP).
+    FcmService.start();
   }
 
   Future<void> _refreshMe() async {
@@ -1041,8 +1043,21 @@ class ProfileScreenState extends State<ProfileScreen> {
                             Icons.cloud_done_rounded,
                             'Notifikasi Dorong (Push)',
                             status, () async {
-                          await FcmService.start();
-                          _snack('Push: ${FcmService.status}');
+                          if (FcmService.permissionDenied) {
+                            // Ditolak permanen: buka Pengaturan
+                            // Notifikasi aplikasi, bukan toast saja.
+                            final ok =
+                                await FcmService.openNotificationSettings();
+                            _snack(ok
+                                ? 'Aktifkan Notifikasi Syafiiyah Mobile, lalu kembali ke aplikasi'
+                                : 'Buka Pengaturan HP > Aplikasi > Syafiiyah Mobile > Notifikasi');
+                          } else if (FcmService.permissionNotDetermined) {
+                            await FcmService.requestPermission();
+                            _snack('Push: ${FcmService.status}');
+                          } else {
+                            await FcmService.start();
+                            _snack('Push: ${FcmService.status}');
+                          }
                         }),
                       ),
                     ]),

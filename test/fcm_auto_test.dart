@@ -24,4 +24,9 @@ void main() {
     }
     expect(ReminderService.channelSpecs.length, 11);
   });
+  test('izin ditolak/belum: status mengarahkan, bukan toast mati', () {
+    expect(FcmService.deniedStatus, contains('Pengaturan Notifikasi'));
+    expect(FcmService.notDeterminedStatus, contains('mengizinkan'));
+    expect(FcmService.explainedKey, isNotEmpty);
+  });
 }
