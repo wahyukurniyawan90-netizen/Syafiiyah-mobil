@@ -553,6 +553,26 @@ class ApiClient {
     return int.tryParse('${(data as Map)['id']}') ?? 0;
   }
 
+  /// Draf Modul Ajar dari Gemini AI di server sekolah.
+  Future<Map<String, dynamic>> modulAjarDrafAi({
+    required int idMapel,
+    required int idKelas,
+    required String namaMapel,
+    required String kelas,
+    required String topik,
+    String tujuan = '',
+  }) async {
+    final data = await _request('POST', '/modul-ajar/draf-ai', body: {
+      'id_mapel': idMapel,
+      'id_kelas': idKelas,
+      'nama_mapel': namaMapel,
+      'kelas': kelas,
+      'topik': topik,
+      'tujuan': tujuan,
+    });
+    return Map<String, dynamic>.from((data as Map)['draft'] as Map);
+  }
+
   Future<void> deleteModulAjar(int id) async {
     await _request('POST', '/modul-ajar/$id/hapus', body: const {});
   }

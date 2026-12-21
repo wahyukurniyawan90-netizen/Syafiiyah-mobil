@@ -53,7 +53,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.textContaining('Langkah 1 dari 5'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Subnetting Dasar');
-    await tester.tap(find.text('Buatkan Draf Otomatis'));
+    await tester.tap(find.text('Buatkan Draf dengan AI'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Lanjut'));
     await tester.pump(const Duration(milliseconds: 900));

@@ -311,6 +311,7 @@ class _ModulWizardScreen extends StatefulWidget {
 class _ModulWizardScreenState extends State<_ModulWizardScreen> {
   int _step = 0;
   bool _saving = false;
+  bool _aiLoading = false;
   int? _mapelId;
   int? _kelasId;
   String _status = 'draft';
@@ -378,6 +379,56 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         return '${m['nama_mapel']}';
     }
     return 'mata pelajaran ini';
+  }
+
+  String get _kelasName {
+    for (final a in widget.assignments) {
+      if ((a['id_kelas'] as num).toInt() == _kelasId)
+        return '${a['nama_kelas']}';
+    }
+    for (final k in widget.classes) {
+      if ((k['id_kelas'] as num).toInt() == _kelasId)
+        return '${k['nama_kelas']}';
+    }
+    return '';
+  }
+
+  /// Draf AI Gemini lewat server; gagal -> template lokal jujur.
+  Future<void> _buatDrafAi() async {
+    final topik = _c['title']!.text.trim();
+    if (topik.isEmpty || _mapelId == null || _kelasId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Isi mata pelajaran, kelas, dan topik dulu ya.')));
+      return;
+    }
+    setState(() => _aiLoading = true);
+    try {
+      if (widget.seedMode) throw Exception('seed');
+      final draft = await ApiClient.instance.modulAjarDrafAi(
+        idMapel: _mapelId!,
+        idKelas: _kelasId!,
+        namaMapel: _mapelName,
+        kelas: _kelasName,
+        topik: topik,
+        tujuan: _c['learning_objectives']!.text.trim(),
+      );
+      if (!mounted) return;
+      for (final f in _fields) {
+        final v = '${draft[f] ?? ''}'.trim();
+        if (v.isNotEmpty && f != 'title') _c[f]!.text = v;
+      }
+      setState(() => _aiLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Draf AI terisi. Periksa dan sesuaikan dengan kelas Anda sebelum disimpan.')));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _aiLoading = false);
+      _buatDraf();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'AI belum tersedia, memakai draf template. Semua isian bisa diubah.')));
+    }
   }
 
   /// Draf template cerdas lokal dari topik + tujuan. Jujur: ini
@@ -564,15 +615,16 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         _field('title', 'Judul / Topik Modul Ajar',
             lines: 2,
             hint:
-                'Contoh: Pengalamatan IP Address. Sesudah ini ketuk Buatkan Draf Otomatis.'),
+                'Contoh: Pengalamatan IP Address. Sesudah ini ketuk Buatkan Draf dengan AI.'),
         PremiumPrimaryButton(
-          label: 'Buatkan Draf Otomatis',
+          label:
+              _aiLoading ? 'AI sedang membuat draf…' : 'Buatkan Draf dengan AI',
           icon: Icons.auto_awesome_rounded,
-          onPressed: _buatDraf,
+          onPressed: _aiLoading ? null : _buatDrafAi,
         ),
         const SizedBox(height: 6),
         const Text(
-            'Draf awal dari topik, semua isian bisa diubah. Periksa sebelum disimpan.',
+            'AI membuat draf dari topik Anda. Bila AI belum tersedia, otomatis memakai draf template. Semua isian bisa diubah.',
             style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
       ]),
       Column(children: [
