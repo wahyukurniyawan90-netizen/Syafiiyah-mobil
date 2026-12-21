@@ -667,9 +667,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget _groupedSchedule(List<Map<String, dynamic>> items) {
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final item in items) {
-      final key = _isBreak(item)
-          ? 'break-${_startOf(item)}'
-          : '${item['jam_ke'] ?? _startOf(item)}';
+      final key = _isBreak(item) ? 'break-${_startOf(item)}' : _startOf(item);
       groups.putIfAbsent(key, () => []).add(item);
     }
     final keys = groups.keys.toList();
@@ -725,7 +723,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        'Jam ke-${first['jam_ke'] ?? '-'}',
+                        'Jam ke-${(first['periods'] is List && (first['periods'] as List).isNotEmpty) ? ((first['periods'] as List).length > 1 ? '${(first['periods'] as List).first}-${(first['periods'] as List).last}' : '${(first['periods'] as List).first}') : (first['jam_ke'] ?? '-')}',
                         style: const TextStyle(
                           fontSize: 10.3,
                           fontWeight: FontWeight.w900,
@@ -764,15 +762,39 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
+  /// Nama mapel panjang dipendekkan agar kartu ringkas
+  /// (keputusan Sandi 2026-12-21).
+  String _shortMapel(String v) {
+    const map = {
+      'Pendidikan Pancasila dan Kewarganegaraan (PKN)': 'PPKn',
+      'Pendidikan Pancasila dan Kewarganegaraan': 'PPKn',
+      'Produk Kreatif dan Kewirausahaan (PKK)': 'PKK',
+      'Produk Kreatif dan Kewirausahaan': 'PKK',
+      'Perencanaan dan Pengalamatan Jaringan (PPJ)': 'PPJ',
+      'Teknologi Jaringan Kabel dan Nirkabel (TJKN)': 'TJKN',
+      'Administrasi Infrastruktur Jaringan (AIJ)': 'AIJ',
+      'Pendidikan Agama Islam dan Budi Pekerti': 'PAI',
+      'Bahasa Indonesia': 'B. Indonesia',
+      'Bahasa Inggris': 'B. Inggris',
+      'Informatika': 'Informatika',
+    };
+    if (map.containsKey(v)) return map[v]!;
+    final m = RegExp(r'\(([A-Z]{2,6})\)\s*$').firstMatch(v);
+    if (m != null && v.length > 22) return m.group(1)!;
+    return v;
+  }
+
   Widget _classMiniCard(Map<String, dynamic> item) {
     final mine = _isMine(item);
     final kelas = (item['nama_kelas'] ?? item['class_name'] ?? '').toString();
-    final mapel =
+    final mapel = _shortMapel(
         (item['nama_mapel'] ?? item['subject_name'] ?? 'Mata Pelajaran')
-            .toString();
+            .toString());
     final guru = (item['nama_guru'] ?? item['teacher_name'] ?? '').toString();
+    final kodeGuru =
+        (item['kode_guru'] ?? item['teacher_code'] ?? '').toString().trim();
     return Container(
-      constraints: const BoxConstraints(minHeight: 74),
+      constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
       decoration: BoxDecoration(
         gradient: mine
@@ -802,7 +824,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           const SizedBox(height: 2),
           Text(
             mapel,
-            maxLines: 3,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 10.8,
@@ -811,8 +833,21 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               height: 1.25,
             ),
           ),
-          if (mine) ...[
+          if (kodeGuru.isNotEmpty) ...[
             const SizedBox(height: 3),
+            Text(
+              'KG $kodeGuru',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 9.3,
+                fontWeight: FontWeight.w900,
+                color: mine ? AppColors.goldDark : AppColors.emeraldMain,
+              ),
+            ),
+          ],
+          if (mine) ...[
+            const SizedBox(height: 2),
             const Text(
               'Jadwal Anda',
               style: TextStyle(
