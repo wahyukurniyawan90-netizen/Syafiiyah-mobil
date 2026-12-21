@@ -105,8 +105,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _maybeStartTour() async {
-    final kind =
-        await AppTour.pendingKind(_tourAccount, profile: _tourProfile);
+    final kind = await AppTour.pendingKind(_tourAccount, profile: _tourProfile);
     if (!mounted) return;
     if (kind == 'full') {
       setState(() {
@@ -337,7 +336,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               ? const ParentDashboardScreen()
               : const ScheduleScreen(),
       NotificationsScreen(key: _notifKey),
-      ProfileScreen(key: _profileKey, onReplayTour: _replayTour),
+      ProfileScreen(
+        key: _profileKey,
+        onReplayTour: _replayTour,
+        checklist: QuickStartChecklist(
+          key: _checklistKey,
+          profile: _tourProfile,
+          account: _tourAccount,
+          onTarget: _checklistTarget,
+        ),
+      ),
     ];
   }
 
@@ -350,29 +358,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       children: [
         Scaffold(
           extendBody: true,
-          body: Column(
+          body: IndexedStack(
+            index: _index,
             children: [
-              if (_index == 0)
-                SafeArea(
-                  bottom: false,
-                  child: QuickStartChecklist(
-                    key: _checklistKey,
-                    profile: _tourProfile,
-                    account: _tourAccount,
-                    onTarget: _checklistTarget,
-                  ),
-                ),
-              Expanded(
-                child: IndexedStack(
-                  index: _index,
-                  children: [
-                    for (int i = 0; i < pages.length; i++)
-                      _visited.contains(i)
-                          ? _tabPage(i, pages[i])
-                          : const SizedBox.shrink(),
-                  ],
-                ),
-              ),
+              for (int i = 0; i < pages.length; i++)
+                _visited.contains(i)
+                    ? _tabPage(i, pages[i])
+                    : const SizedBox.shrink(),
             ],
           ),
           bottomNavigationBar: SafeArea(

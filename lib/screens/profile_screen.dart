@@ -47,7 +47,11 @@ import 'schedule_screen.dart';
 class ProfileScreen extends StatefulWidget {
   /// Ulang tour singkat dari Profil > Panduan Aplikasi.
   final VoidCallback? onReplayTour;
-  const ProfileScreen({super.key, this.onReplayTour});
+
+  /// Checklist Mulai Cepat (keputusan Sandi 2026-12-21: di Profil,
+  /// bukan menutupi Beranda).
+  final Widget? checklist;
+  const ProfileScreen({super.key, this.onReplayTour, this.checklist});
 
   @override
   State<ProfileScreen> createState() => ProfileScreenState();
@@ -1144,8 +1148,8 @@ class ProfileScreenState extends State<ProfileScreen> {
                         Icons.explore_rounded,
                         'Panduan Aplikasi',
                         'cara kerja menu penting sesuai peranmu + ulang tour',
-                        () => _open(AppGuideScreen(
-                            onReplayTour: widget.onReplayTour))),
+                        () => _open(
+                            AppGuideScreen(onReplayTour: widget.onReplayTour))),
                   ])),
 
               const SizedBox(height: 12),
