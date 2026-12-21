@@ -113,182 +113,188 @@ class _AppTourOverlayState extends State<AppTourOverlay> {
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: MotionEntrance(
                   key: ValueKey(_step.id),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: accent, width: 1.4),
-                      boxShadow: [
-                        BoxShadow(
-                          color: primary.withValues(alpha: 0.35),
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: ConstrainedBox(
-                      constraints:
-                          BoxConstraints(maxHeight: size.height * 0.52),
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                SyafiiyahMascot(size: 64, purple: purple),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _step.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w900,
-                                          color: primary,
-                                          height: 1.15,
-                                        ),
-                                      ),
-                                      Text(
-                                        'Panduan ${widget.roleLabel} • '
-                                        '${_i + 1} dari ${widget.steps.length}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (!_last)
-                                  TextButton(
-                                    onPressed: widget.onSkip,
-                                    child: const Text('Lewati'),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _step.body,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                height: 1.45,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            if (_step.isSetup) ...[
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
+                  // Material wajib: chip setup memakai InkWell dan teks
+                  // butuh gaya Material; tanpa ini langkah terakhir
+                  // error merah "No Material widget found" di HP.
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: accent, width: 1.4),
+                        boxShadow: [
+                          BoxShadow(
+                            color: primary.withValues(alpha: 0.35),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxHeight: size.height * 0.52),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
                                 children: [
-                                  _setupChip(
-                                    Icons.notifications_rounded,
-                                    'Izinkan Notifikasi',
-                                    () => _setup(widget.onSetupNotifications),
-                                    primary,
-                                  ),
-                                  _setupChip(
-                                    Icons.fingerprint_rounded,
-                                    'Aktifkan Sidik Jari',
-                                    () => _setup(widget.onSetupBiometric),
-                                    primary,
-                                  ),
-                                  _setupChip(
-                                    Icons.lock_reset_rounded,
-                                    'Ganti Kata Sandi',
-                                    () => _setup(widget.onSetupPassword),
-                                    primary,
-                                  ),
-                                ],
-                              ),
-                            ],
-                            const SizedBox(height: 12),
-                            // Titik kemajuan.
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                for (var d = 0; d < widget.steps.length; d++)
-                                  AnimatedContainer(
-                                    duration: AppMotion.fast,
-                                    margin: const EdgeInsets.symmetric(
-                                        horizontal: 2),
-                                    width: d == _i ? 18 : 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: d == _i
-                                          ? accent
-                                          : AppColors.borderLight,
-                                      borderRadius: BorderRadius.circular(4),
+                                  SyafiiyahMascot(size: 64, purple: purple),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          _step.title,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w900,
+                                            color: primary,
+                                            height: 1.15,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Panduan ${widget.roleLabel} • '
+                                          '${_i + 1} dari ${widget.steps.length}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textMuted,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
+                                  if (!_last)
+                                    TextButton(
+                                      onPressed: widget.onSkip,
+                                      child: const Text('Lewati'),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _step.body,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  height: 1.45,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              if (_step.isSetup) ...[
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    _setupChip(
+                                      Icons.notifications_rounded,
+                                      'Izinkan Notifikasi',
+                                      () => _setup(widget.onSetupNotifications),
+                                      primary,
+                                    ),
+                                    _setupChip(
+                                      Icons.fingerprint_rounded,
+                                      'Aktifkan Sidik Jari',
+                                      () => _setup(widget.onSetupBiometric),
+                                      primary,
+                                    ),
+                                    _setupChip(
+                                      Icons.lock_reset_rounded,
+                                      'Ganti Kata Sandi',
+                                      () => _setup(widget.onSetupPassword),
+                                      primary,
+                                    ),
+                                  ],
+                                ),
                               ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                if (_i > 0)
+                              const SizedBox(height: 12),
+                              // Titik kemajuan.
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  for (var d = 0; d < widget.steps.length; d++)
+                                    AnimatedContainer(
+                                      duration: AppMotion.fast,
+                                      margin: const EdgeInsets.symmetric(
+                                          horizontal: 2),
+                                      width: d == _i ? 18 : 7,
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        color: d == _i
+                                            ? accent
+                                            : AppColors.borderLight,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  if (_i > 0)
+                                    Expanded(
+                                      child: OutlinedButton(
+                                        onPressed: () => _go(_i - 1),
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(0, 48),
+                                          foregroundColor: primary,
+                                          side: BorderSide(color: primary),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(14)),
+                                        ),
+                                        child: const Text('Kembali',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w800)),
+                                      ),
+                                    ),
+                                  if (_i > 0) const SizedBox(width: 8),
                                   Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: () => _go(_i - 1),
-                                      style: OutlinedButton.styleFrom(
+                                    flex: 2,
+                                    child: ElevatedButton.icon(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _last
+                                              ? widget.onDone()
+                                              : _go(_i + 1),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: primary,
+                                        foregroundColor: Colors.white,
                                         minimumSize: const Size(0, 48),
-                                        foregroundColor: primary,
-                                        side: BorderSide(color: primary),
                                         shape: RoundedRectangleBorder(
                                             borderRadius:
                                                 BorderRadius.circular(14)),
                                       ),
-                                      child: const Text('Kembali',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.w800)),
+                                      icon: Icon(
+                                          _last
+                                              ? Icons.check_rounded
+                                              : Icons.arrow_forward_rounded,
+                                          size: 19),
+                                      label: Text(
+                                        _last ? 'Selesai, Mulai!' : 'Lanjut',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w900),
+                                      ),
                                     ),
                                   ),
-                                if (_i > 0) const SizedBox(width: 8),
-                                Expanded(
-                                  flex: 2,
-                                  child: ElevatedButton.icon(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _last
-                                            ? widget.onDone()
-                                            : _go(_i + 1),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: primary,
-                                      foregroundColor: Colors.white,
-                                      minimumSize: const Size(0, 48),
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14)),
-                                    ),
-                                    icon: Icon(
-                                        _last
-                                            ? Icons.check_rounded
-                                            : Icons.arrow_forward_rounded,
-                                        size: 19),
-                                    label: Text(
-                                      _last ? 'Selesai, Mulai!' : 'Lanjut',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w900),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -388,7 +394,7 @@ class QuickStartChecklist extends StatefulWidget {
 class QuickStartChecklistState extends State<QuickStartChecklist> {
   Set<String> _done = {};
   bool _loaded = false;
-  bool _collapsed = false;
+  bool _collapsed = true;
 
   List<QuickStartItem> get _items => AppTour.checklistFor(widget.profile);
   bool get _allDone =>
@@ -423,141 +429,147 @@ class QuickStartChecklistState extends State<QuickStartChecklist> {
     final purple = widget.profile.canOsis && widget.profile.role == 'siswa';
     final primary = purple ? const Color(0xFF7C3AED) : AppColors.emeraldDeep;
     final doneCount = _items.where((e) => _done.contains(e.id)).length;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [
-          primary,
-          purple ? const Color(0xFF5B21B6) : AppColors.emeraldMain,
-        ]),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-            color: (purple ? const Color(0xFFEC4899) : AppColors.goldMain)
-                .withValues(alpha: 0.8)),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.30),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () => setState(() => _collapsed = !_collapsed),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                children: [
-                  SyafiiyahMascot(
-                      size: 36, purple: purple, waving: false, animate: false),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Mulai Cepat ${widget.profile.roleLabel}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '$doneCount/${_items.length} selesai',
-                    style: const TextStyle(
-                      color: AppColors.goldLight,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Icon(
-                    _collapsed
-                        ? Icons.expand_more_rounded
-                        : Icons.expand_less_rounded,
-                    color: Colors.white,
-                  ),
-                ],
-              ),
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [
+            primary,
+            purple ? const Color(0xFF5B21B6) : AppColors.emeraldMain,
+          ]),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+              color: (purple ? const Color(0xFFEC4899) : AppColors.goldMain)
+                  .withValues(alpha: 0.8)),
+          boxShadow: [
+            BoxShadow(
+              color: primary.withValues(alpha: 0.30),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
             ),
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: _items.isEmpty ? 1 : doneCount / _items.length,
-              minHeight: 6,
-              backgroundColor: Colors.white.withValues(alpha: 0.25),
-              valueColor: const AlwaysStoppedAnimation(AppColors.goldMain),
-            ),
-          ),
-          if (!_collapsed) ...[
-            const SizedBox(height: 6),
-            for (final item in _items)
-              InkWell(
-                onTap: () => _tap(item),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _done.contains(item.id)
-                            ? Icons.check_circle_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                        color: _done.contains(item.id)
-                            ? AppColors.goldLight
-                            : Colors.white70,
-                        size: 21,
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(item.icon, color: Colors.white, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                decoration: _done.contains(item.id)
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                              ),
-                            ),
-                            Text(
-                              item.subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.75),
-                                fontSize: 10.5,
-                              ),
-                            ),
-                          ],
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _collapsed = !_collapsed),
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    SyafiiyahMascot(
+                        size: 36,
+                        purple: purple,
+                        waving: false,
+                        animate: false),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Mulai Cepat ${widget.profile.roleLabel}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
-                      const Icon(Icons.chevron_right_rounded,
-                          color: Colors.white70, size: 18),
-                    ],
-                  ),
+                    ),
+                    Text(
+                      '$doneCount/${_items.length} selesai',
+                      style: const TextStyle(
+                        color: AppColors.goldLight,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Icon(
+                      _collapsed
+                          ? Icons.expand_more_rounded
+                          : Icons.expand_less_rounded,
+                      color: Colors.white,
+                    ),
+                  ],
                 ),
               ),
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: _items.isEmpty ? 1 : doneCount / _items.length,
+                minHeight: 6,
+                backgroundColor: Colors.white.withValues(alpha: 0.25),
+                valueColor: const AlwaysStoppedAnimation(AppColors.goldMain),
+              ),
+            ),
+            if (!_collapsed) ...[
+              const SizedBox(height: 6),
+              for (final item in _items)
+                InkWell(
+                  onTap: () => _tap(item),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _done.contains(item.id)
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          color: _done.contains(item.id)
+                              ? AppColors.goldLight
+                              : Colors.white70,
+                          size: 21,
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(item.icon, color: Colors.white, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  decoration: _done.contains(item.id)
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                ),
+                              ),
+                              Text(
+                                item.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.75),
+                                  fontSize: 10.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded,
+                            color: Colors.white70, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

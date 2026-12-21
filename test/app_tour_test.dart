@@ -14,38 +14,41 @@ import 'package:safiyah_mobile/widgets/mascot_guide.dart';
 
 Widget _tourApp(TourProfile profile,
     {VoidCallback? onDone, List<TourTarget>? targets}) {
+  // Cerminkan MainShell asli: overlay saudara Scaffold di dalam Stack,
+  // BUKAN di dalam body Scaffold. Di dalam body, Scaffold menyediakan
+  // Material sehingga error merah langkah setup tidak ketahuan tes.
   return MaterialApp(
     theme: ThemeData(useMaterial3: true, fontFamily: 'Roboto'),
-    home: Scaffold(
-      backgroundColor: AppColors.surfaceBg,
-      body: Stack(children: [
-        const Center(child: Text('Beranda asli')),
-        Positioned.fill(
-          child: AppTourOverlay(
-            steps: AppTour.stepsFor(profile),
-            roleLabel: profile.roleLabel,
-            onTarget: (t) => targets?.add(t),
-            onDone: onDone ?? () {},
-            onSkip: onDone ?? () {},
-            onSetupNotifications: () async {},
-            onSetupBiometric: () async {},
-            onSetupPassword: () async {},
+    home: Stack(children: [
+      Scaffold(
+        backgroundColor: AppColors.surfaceBg,
+        body: const Center(child: Text('Beranda asli')),
+        bottomNavigationBar: const SizedBox(
+          height: 84,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              Text('Beranda'),
+              Text('Jadwal'),
+              Text('Notifikasi'),
+              Text('Profil'),
+            ],
           ),
         ),
-      ]),
-      bottomNavigationBar: const SizedBox(
-        height: 84,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            Text('Beranda'),
-            Text('Jadwal'),
-            Text('Notifikasi'),
-            Text('Profil'),
-          ],
+      ),
+      Positioned.fill(
+        child: AppTourOverlay(
+          steps: AppTour.stepsFor(profile),
+          roleLabel: profile.roleLabel,
+          onTarget: (t) => targets?.add(t),
+          onDone: onDone ?? () {},
+          onSkip: onDone ?? () {},
+          onSetupNotifications: () async {},
+          onSetupBiometric: () async {},
+          onSetupPassword: () async {},
         ),
       ),
-    ),
+    ]),
   );
 }
 
@@ -132,17 +135,18 @@ void main() {
     // v2: jurnal/presensi guru, aspirasi siswa, peringatan pintar.
     expect(miniGuru.map((e) => e.body).join(' '), contains('Titip KBM'));
     expect(miniSiswa.map((e) => e.body).join(' '), contains('Aspirasi'));
-    expect(miniSiswa.map((e) => e.body).join(' '),
-        isNot(contains('Titip KBM')));
+    expect(
+        miniSiswa.map((e) => e.body).join(' '), isNot(contains('Titip KBM')));
     expect(AppTour.whatsNewVersion, 2);
     final kepsek = AppTour.whatsNewStepsFor(
         const TourProfile(role: 'guru', isPrincipal: true));
     expect(kepsek.map((e) => e.id), contains('baru_rekap_kepsek'));
-    expect(AppTour.whatsNewStepsFor(const TourProfile(role: 'ppl')),
-        isEmpty);
+    expect(AppTour.whatsNewStepsFor(const TourProfile(role: 'ppl')), isEmpty);
     final topikGuru = AppTour.guideTopicsFor(guru).map((e) => e.id);
-    expect(topikGuru,
-        containsAll(['guru_jurnal', 'guru_offline_antrean', 'peringatan_pintar']));
+    expect(
+        topikGuru,
+        containsAll(
+            ['guru_jurnal', 'guru_offline_antrean', 'peringatan_pintar']));
     expect(AppTour.guideTopicsFor(siswa).map((e) => e.id),
         contains('osis_lanjutan'));
     await AppTour.markWhatsNewSeen('u_lama');
@@ -172,6 +176,44 @@ void main() {
     await tester.tap(find.text('Lewati'));
     await tester.pump();
     expect(done, isTrue);
+  });
+
+  // Regresi 2026-12-21: langkah terakhir tour guru error merah
+  // "No Material widget found" di HP Sandi karena chip setup InkWell
+  // tanpa Material. Tes lama hanya mengetuk Lanjut sekali lalu Lewati,
+  // tidak pernah sampai langkah setup. Sekarang semua peran diketuk
+  // sampai langkah terakhir dan chip-nya harus tampil tanpa error.
+  testWidgets('tour semua peran sampai langkah setup tanpa error merah',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final profile in const [
+      TourProfile(role: 'guru'),
+      TourProfile(role: 'guru', isHomeroom: true, isPrincipal: true),
+      TourProfile(role: 'siswa', canOsis: true),
+      TourProfile(role: 'admin'),
+      TourProfile(role: 'orang_tua'),
+      TourProfile(role: 'ppl'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_tourApp(profile));
+      await tester.pump(const Duration(milliseconds: 400));
+      final total = AppTour.stepsFor(profile).length;
+      for (var i = 1; i < total; i++) {
+        await tester.tap(find.text('Lanjut'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull,
+            reason: '${profile.role} langkah ${i + 1}/$total');
+      }
+      expect(find.textContaining('Amankan Akunmu'), findsOneWidget,
+          reason: profile.role);
+      expect(find.text('Izinkan Notifikasi'), findsOneWidget);
+      expect(find.text('Aktifkan Sidik Jari'), findsOneWidget);
+      expect(find.text('Ganti Kata Sandi'), findsOneWidget);
+      expect(find.text('Selesai, Mulai!'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: profile.role);
+    }
   });
 
   testWidgets('tour OSIS ungu + checklist hilang saat selesai', (tester) async {
@@ -227,6 +269,10 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('Mulai Cepat Guru'), findsOneWidget);
+    // Mulai terlipat agar tidak menutupi Beranda; ketuk judul membuka.
+    expect(find.text('Cek jadwal mengajar'), findsNothing);
+    await tester.tap(find.textContaining('Mulai Cepat Guru'));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Cek jadwal mengajar'));
     await tester.pump();
