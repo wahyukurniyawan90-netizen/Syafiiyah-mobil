@@ -77,70 +77,71 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   void _apply(Map<String, dynamic> data,
       {required bool offline, DateTime? savedAt}) {
-      final studentClass = data['student_class'];
-      final rawWeek = data['week_items'];
-      final items = <dynamic>[];
-      if (rawWeek is List) {
-        items.addAll(rawWeek);
-      } else if (rawWeek is Map && rawWeek['days'] is List) {
-        for (final day in rawWeek['days'] as List) {
-          if (day is Map && day['items'] is List) {
-            final dayId = day['day_id'] ?? day['id'] ?? day['id_hari'] ?? day['day'];
-            for (final item in day['items'] as List) {
-              if (item is Map) {
-                items.add({
-                  ...Map<String, dynamic>.from(item),
-                  'day_id': item['day_id'] ?? item['id_hari'] ?? dayId
-                });
-              }
+    final studentClass = data['student_class'];
+    final rawWeek = data['week_items'];
+    final items = <dynamic>[];
+    if (rawWeek is List) {
+      items.addAll(rawWeek);
+    } else if (rawWeek is Map && rawWeek['days'] is List) {
+      for (final day in rawWeek['days'] as List) {
+        if (day is Map && day['items'] is List) {
+          final dayId =
+              day['day_id'] ?? day['id'] ?? day['id_hari'] ?? day['day'];
+          for (final item in day['items'] as List) {
+            if (item is Map) {
+              items.add({
+                ...Map<String, dynamic>.from(item),
+                'day_id': item['day_id'] ?? item['id_hari'] ?? dayId
+              });
             }
           }
         }
-      } else if (rawWeek is Map) {
-        rawWeek.forEach((k, v) {
-          if (v is List) {
-            for (final item in v) {
-              if (item is Map) {
-                items.add({
-                  ...Map<String, dynamic>.from(item),
-                  'day_id': item['day_id'] ??
-                      item['id_hari'] ??
-                      item['day'] ??
-                      int.tryParse(k.toString()),
-                });
-              }
+      }
+    } else if (rawWeek is Map) {
+      rawWeek.forEach((k, v) {
+        if (v is List) {
+          for (final item in v) {
+            if (item is Map) {
+              items.add({
+                ...Map<String, dynamic>.from(item),
+                'day_id': item['day_id'] ??
+                    item['id_hari'] ??
+                    item['day'] ??
+                    int.tryParse(k.toString()),
+              });
             }
           }
-        });
-      }
-      if (items.isEmpty && data['items'] is List) {
-        // items = jadwal hari ini dari server; beri day_id hari ini
-        // agar tidak terbuang filter hari.
-        for (final item in data['items'] as List) {
-          if (item is Map) {
-            items.add({
-              ...Map<String, dynamic>.from(item),
-              'day_id': item['day_id'] ??
-                  item['id_hari'] ??
-                  item['day'] ??
-                  DateTime.now().weekday,
-            });
-          }
         }
-      }
-      setState(() {
-        _weekItems = items;
-        _offline = offline;
-        _savedAt = savedAt;
-        _className = studentClass is Map &&
-                (studentClass['nama_kelas'] ?? '').toString().isNotEmpty
-            ? studentClass['nama_kelas'].toString()
-            : (items.isNotEmpty && items.first is Map
-                ? (items.first['class_name'] ?? items.first['nama_kelas'])
-                    ?.toString()
-                : null);
-        _loading = false;
       });
+    }
+    if (items.isEmpty && data['items'] is List) {
+      // items = jadwal hari ini dari server; beri day_id hari ini
+      // agar tidak terbuang filter hari.
+      for (final item in data['items'] as List) {
+        if (item is Map) {
+          items.add({
+            ...Map<String, dynamic>.from(item),
+            'day_id': item['day_id'] ??
+                item['id_hari'] ??
+                item['day'] ??
+                DateTime.now().weekday,
+          });
+        }
+      }
+    }
+    setState(() {
+      _weekItems = items;
+      _offline = offline;
+      _savedAt = savedAt;
+      _className = studentClass is Map &&
+              (studentClass['nama_kelas'] ?? '').toString().isNotEmpty
+          ? studentClass['nama_kelas'].toString()
+          : (items.isNotEmpty && items.first is Map
+              ? (items.first['class_name'] ?? items.first['nama_kelas'])
+                  ?.toString()
+              : null);
+      _loading = false;
+    });
   }
 
   bool get _isTeacher => ApiClient.instance.currentRole == 'guru';
@@ -168,7 +169,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .where((raw) =>
-            int.tryParse((raw['id_hari'] ?? raw['day_id'] ?? raw['day'] ?? '').toString()) ==
+            int.tryParse((raw['id_hari'] ?? raw['day_id'] ?? raw['day'] ?? '')
+                .toString()) ==
             _selectedDayId)
         .toList();
     List<Map<String, dynamic>> result = dayItems;
@@ -374,9 +376,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _isTeacher
-                                ? 'Jadwal Mengajar 1 Minggu'
-                                : 'Jadwal KBM 1 Minggu',
+                            _isTeacher ? 'Jadwal Mengajar' : 'Jadwal KBM',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -450,17 +450,30 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ],
                 ),
                 const SizedBox(height: 9),
-                Row(
-                  children: [
-                    _summaryChip(
-                        Icons.menu_book_rounded, '$lessonCount pelajaran'),
-                    const SizedBox(width: 7),
-                    _summaryChip(Icons.play_circle_fill_rounded,
-                        '${_countStatus(_StatusFilter.berlangsung)} berlangsung'),
-                    const SizedBox(width: 7),
-                    _summaryChip(Icons.schedule_rounded,
-                        '${_countStatus(_StatusFilter.akanDatang)} akan datang'),
-                  ],
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: AppColors.goldLight.withValues(alpha: 0.30)),
+                  ),
+                  child: Row(
+                    children: [
+                      _summaryItem(
+                          Icons.menu_book_rounded, '$lessonCount', 'Pelajaran'),
+                      _summaryDivider(),
+                      _summaryItem(
+                          Icons.play_circle_fill_rounded,
+                          '${_countStatus(_StatusFilter.berlangsung)}',
+                          'Berlangsung'),
+                      _summaryDivider(),
+                      _summaryItem(
+                          Icons.schedule_rounded,
+                          '${_countStatus(_StatusFilter.akanDatang)}',
+                          'Akan Datang'),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -481,16 +494,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         onTap: () => setState(() => _selectedDayId = id),
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 40),
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
           decoration: BoxDecoration(
             gradient: active
                 ? const LinearGradient(
                     colors: [AppColors.goldLight, AppColors.goldMain])
                 : null,
             color: active ? null : Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: active
                   ? AppColors.goldLight
@@ -521,38 +534,35 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  Widget _summaryChip(IconData icon, String label) {
-    return Flexible(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(14),
-          border:
-              Border.all(color: AppColors.goldLight.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: AppColors.goldLight),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10.3,
-                  fontWeight: FontWeight.w800,
-                ),
+  Widget _summaryItem(IconData icon, String value, String label) {
+    return Expanded(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 15, color: AppColors.goldLight),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              '$value $label',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10.3,
+                fontWeight: FontWeight.w800,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _summaryDivider() => Container(
+        width: 1,
+        height: 18,
+        color: Colors.white.withValues(alpha: 0.22),
+      );
 
   Widget _searchAndFilter() {
     final filters = <(_StatusFilter, String)>[
