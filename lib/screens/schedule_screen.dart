@@ -315,17 +315,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                   ),
                                 ],
                               )
-                            : ListView.builder(
-                                padding: EdgeInsets.fromLTRB(
-                                  AppResponsive.horizontalPadding(context),
-                                  10,
-                                  AppResponsive.horizontalPadding(context),
-                                  96,
-                                ),
-                                itemCount: items.length,
-                                itemBuilder: (_, i) => _timelineRow(
-                                    items[i], i == items.length - 1),
-                              ),
+                            : _groupedSchedule(items),
               ),
             ),
           ),
@@ -668,6 +658,183 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             color: active ? Colors.white : AppColors.textSecondary,
           ),
         ),
+      ),
+    );
+  }
+
+  /// Jadwal per jam ke: 3 kelas menyamping dalam satu baris
+  /// (keputusan Sandi 2026-12-21, daftar ke bawah terlalu panjang).
+  Widget _groupedSchedule(List<Map<String, dynamic>> items) {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final item in items) {
+      final key = _isBreak(item)
+          ? 'break-${_startOf(item)}'
+          : '${item['jam_ke'] ?? _startOf(item)}';
+      groups.putIfAbsent(key, () => []).add(item);
+    }
+    final keys = groups.keys.toList();
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(
+        AppResponsive.horizontalPadding(context),
+        10,
+        AppResponsive.horizontalPadding(context),
+        96,
+      ),
+      itemCount: keys.length,
+      itemBuilder: (_, i) {
+        final group = groups[keys[i]]!;
+        if (_isBreak(group.first)) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _breakCard(group.first),
+          );
+        }
+        final first = group.first;
+        final status = _statusOf(first);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: status == _StatusFilter.berlangsung
+                    ? AppColors.goldMain
+                    : AppColors.borderLight,
+                width: status == _StatusFilter.berlangsung ? 1.4 : 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.emeraldDark.withValues(alpha: 0.05),
+                  blurRadius: 9,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.emeraldSoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'Jam ke-${first['jam_ke'] ?? '-'}',
+                        style: const TextStyle(
+                          fontSize: 10.3,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.emeraldDeep,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      '${_startOf(first)} - ${_endOf(first)} WIB',
+                      style: const TextStyle(
+                        fontSize: 10.3,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.emeraldMain,
+                      ),
+                    ),
+                    const Spacer(),
+                    _statusPill(status),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var c = 0; c < group.length; c++) ...[
+                      if (c > 0) const SizedBox(width: 7),
+                      Expanded(child: _classMiniCard(group[c])),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _classMiniCard(Map<String, dynamic> item) {
+    final mine = _isMine(item);
+    final kelas = (item['nama_kelas'] ?? item['class_name'] ?? '').toString();
+    final mapel =
+        (item['nama_mapel'] ?? item['subject_name'] ?? 'Mata Pelajaran')
+            .toString();
+    final guru = (item['nama_guru'] ?? item['teacher_name'] ?? '').toString();
+    return Container(
+      constraints: const BoxConstraints(minHeight: 74),
+      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+      decoration: BoxDecoration(
+        gradient: mine
+            ? const LinearGradient(
+                colors: [Color(0xFFFFF3C4), AppColors.goldSoft])
+            : null,
+        color: mine ? null : AppColors.emeraldSoft.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: mine ? AppColors.goldMain : AppColors.borderLight,
+          width: mine ? 1.4 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            kelas.isEmpty ? '-' : kelas,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              color: mine ? AppColors.goldDark : AppColors.emeraldMain,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            mapel,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10.8,
+              fontWeight: FontWeight.w900,
+              color: AppColors.textPrimary,
+              height: 1.25,
+            ),
+          ),
+          if (mine) ...[
+            const SizedBox(height: 3),
+            const Text(
+              'Jadwal Anda',
+              style: TextStyle(
+                fontSize: 9.3,
+                fontWeight: FontWeight.w900,
+                color: AppColors.goldDark,
+              ),
+            ),
+          ] else if (guru.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              guru,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 9.3,
+                color: AppColors.textSecondary,
+                height: 1.25,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
