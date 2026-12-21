@@ -15,6 +15,7 @@ import 'insights_screen.dart';
 import 'school_calendar_screen.dart';
 import 'suggestion_box_screen.dart';
 import 'learning_report_screen.dart';
+import 'modul_ajar_screen.dart';
 import 'notifications_screen.dart';
 import 'osis_screen.dart';
 import 'parent_dashboard_screen.dart';
@@ -108,6 +109,9 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
       const _Item(
           Icons.folder_rounded, 'Dokumen', 'dokumen sekolah', DocumentsScreen(),
           roles: {'siswa', 'guru'}),
+      const _Item(Icons.auto_stories_rounded, 'Modul Ajar',
+          'buat modul ajar, cetak PDF, pantauan kepsek', ModulAjarScreen(),
+          roles: {'guru', 'admin', 'kepala_sekolah'}),
       const _Item(
           Icons.cast_for_education_rounded,
           'Ruang Mengajar',

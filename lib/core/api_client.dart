@@ -542,6 +542,35 @@ class ApiClient {
     return _listOf(data);
   }
 
+  /// Modul Ajar guru (keputusan Sandi 2026-12-21).
+  Future<Map<String, dynamic>> getModulAjar() async {
+    final data = await _request('GET', '/modul-ajar');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<int> saveModulAjar(Map<String, dynamic> body) async {
+    final data = await _request('POST', '/modul-ajar', body: body);
+    return int.tryParse('${(data as Map)['id']}') ?? 0;
+  }
+
+  Future<void> deleteModulAjar(int id) async {
+    await _request('POST', '/modul-ajar/$id/hapus', body: const {});
+  }
+
+  /// HTML cetak modul (sampul buku) diambil dengan token login,
+  /// lalu dibagikan/disimpan sebagai berkas HTML siap cetak PDF.
+  Future<String> getModulAjarPrintHtml(int id) async {
+    final res = await http
+        .get(Uri.parse('$baseUrl/modul-ajar/$id/cetak'),
+            headers: _headers(auth: true))
+        .timeout(const Duration(seconds: 25));
+    if (res.statusCode >= 300) {
+      throw ApiException('Gagal mengambil berkas cetak modul',
+          statusCode: res.statusCode);
+    }
+    return res.body;
+  }
+
   Future<Map<String, dynamic>> getSchoolSchedule({String? date}) async {
     final data = await _request(
       'GET',
