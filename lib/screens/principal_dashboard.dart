@@ -77,7 +77,6 @@ extension _PrincipalView on _HomeDashboardScreenState {
             todayStr: todayStr,
             tp: tp,
             smt: smt,
-            journals: '${counts['journals'] ?? '-'}',
             roleLabel:
                 code.isEmpty ? 'Kepala Sekolah' : 'Kepala Sekolah • Kode $code',
           ),
@@ -441,10 +440,18 @@ extension _PrincipalView on _HomeDashboardScreenState {
                 Icons.event_note_rounded,
                 principalUpcoming.isEmpty
                     ? 'Belum ada agenda mendatang'
-                    : 'Agenda terdekat: ${cleanField(principalUpcoming.first, ['title','judul'], '-')}',
+                    : 'Agenda terdekat: ${cleanField(principalUpcoming.first, [
+                          'title',
+                          'judul'
+                        ], '-')}',
                 principalUpcoming.isEmpty
                     ? 'Agenda terakhir sudah lewat, ketuk untuk melihat'
-                    : [formatDateId(dateOfFields(principalUpcoming.first, agendaDateKeys)), cleanField(principalUpcoming.first, ['location', 'tempat'])].where((e) => e.isNotEmpty).join(' • '),
+                    : [
+                        formatDateId(dateOfFields(
+                            principalUpcoming.first, agendaDateKeys)),
+                        cleanField(
+                            principalUpcoming.first, ['location', 'tempat'])
+                      ].where((e) => e.isNotEmpty).join(' • '),
                 () => _openModule(AcademicModuleType.agenda, 'Agenda Sekolah'),
               ),
               const Divider(height: 18),
@@ -627,7 +634,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                  cleanField(a, ['title', 'judul'], 'Pengumuman'),
+                                  cleanField(
+                                      a, ['title', 'judul'], 'Pengumuman'),
                                   style: const TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w800,
