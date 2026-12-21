@@ -23,6 +23,7 @@ import 'admin_tools_screen.dart';
 import 'api_features_screen.dart';
 import 'documents_screen.dart';
 import 'learning_report_screen.dart';
+import 'modul_ajar_screen.dart';
 import 'osis_expansion_screen.dart';
 import 'osis_screen.dart';
 import 'principal_recap_screen.dart';

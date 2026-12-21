@@ -529,6 +529,12 @@ extension _PrincipalView on _HomeDashboardScreenState {
                         AcademicModuleType.materials, 'Materi Ajar'),
                     badge: _materials.isEmpty ? null : '${_materials.length}'),
                 _quickMenuTile(
+                    'Modul Ajar',
+                    Icons.auto_stories_rounded,
+                    const Color(0xFFB45309),
+                    () => open(const ModulAjarScreen()),
+                    badge: 'AI'),
+                _quickMenuTile(
                     'Izin Siswa',
                     Icons.event_busy_rounded,
                     const Color(0xFF0891B2),

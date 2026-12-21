@@ -603,6 +603,12 @@ extension _AdminView on _HomeDashboardScreenState {
                 Icons.bug_report_rounded,
                 const Color(0xFFDC2626),
                 () => open(const AdminCrashReportsScreen())),
+            _quickMenuTile(
+                'Modul Ajar',
+                Icons.auto_stories_rounded,
+                const Color(0xFFB45309),
+                () => open(const ModulAjarScreen()),
+                badge: 'AI'),
             _quickMenuTile('AI Admin', Icons.auto_awesome,
                 const Color(0xFF0B5D47), () => AiAssistantSheet.show(context),
                 badge: 'PRO'),

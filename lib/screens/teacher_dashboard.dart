@@ -347,6 +347,13 @@ extension _TeacherView on _HomeDashboardScreenState {
                         AcademicModuleType.materials, 'Materi Ajar'),
                     badge: _materials.isEmpty ? null : '${_materials.length}'),
                 _quickMenuTile(
+                    'Modul Ajar',
+                    Icons.auto_stories_rounded,
+                    const Color(0xFFB45309),
+                    () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const ModulAjarScreen())),
+                    badge: 'AI'),
+                _quickMenuTile(
                     'Bank Soal CBT',
                     Icons.quiz_rounded,
                     const Color(0xFF0F766E),
