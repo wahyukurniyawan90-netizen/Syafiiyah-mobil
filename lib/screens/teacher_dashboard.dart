@@ -854,6 +854,7 @@ extension _TeacherView on _HomeDashboardScreenState {
       ],
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.35),
+      animate: false,
       child: Stack(
         children: [
           // Ornamen premium senada header siswa: garis lengkung emas,
@@ -1417,6 +1418,7 @@ extension _TeacherView on _HomeDashboardScreenState {
         ],
         borderRadius: BorderRadius.circular(20),
         shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.30),
+        animate: false,
         child: Stack(
           children: [
             const Positioned.fill(

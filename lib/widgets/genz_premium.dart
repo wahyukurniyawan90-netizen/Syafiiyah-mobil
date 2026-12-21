@@ -681,6 +681,10 @@ class LivingGradient extends StatefulWidget {
   final Color blobColor2;
   final bool goldBottomLine;
 
+  /// false = gradasi diam tenang (header guru, keputusan Sandi
+  /// 2026-12-21: gerak terus-menerus menghilangkan fokus mata).
+  final bool animate;
+
   /// Isi statis (pilihan utama, audit kecepatan 2026-12-20):
   /// dibangun sekali, hanya lapisan dekorasi yang beranimasi.
   /// Dulu isi dibangun ulang 61x/detik mengikuti animasi.
@@ -701,6 +705,7 @@ class LivingGradient extends StatefulWidget {
     this.blobColor = AppColors.goldMain,
     this.blobColor2 = const Color(0xFF2DD4BF),
     this.goldBottomLine = false,
+    this.animate = true,
   });
 
   @override
@@ -720,7 +725,7 @@ class _LivingGradientState extends State<LivingGradient>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (AppMotion.reduced(context)) {
+    if (!widget.animate || AppMotion.reduced(context)) {
       _c.stop();
       _c.value = 0.35;
     } else if (!_c.isAnimating) {
