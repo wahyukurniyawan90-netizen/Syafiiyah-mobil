@@ -5,6 +5,7 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
 import '../widgets/offline_banner.dart';
+import '../widgets/premium_motion.dart';
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -994,7 +995,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: fg),
+          if (status == _StatusFilter.berlangsung)
+            const _LiveDot()
+          else
+            Icon(icon, size: 13, color: fg),
           const SizedBox(width: 4),
           Text(
             label,
@@ -1293,4 +1297,73 @@ class _ScheduleOrnamentPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Titik LIVE berdenyut untuk pelajaran yang sedang berlangsung.
+/// Tenang, bukan gerak ramai; berhenti bila kurangi-animasi HP aktif.
+class _LiveDot extends StatefulWidget {
+  const _LiveDot();
+
+  @override
+  State<_LiveDot> createState() => _LiveDotState();
+}
+
+class _LiveDotState extends State<_LiveDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1100));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduced(context)) {
+      _c.stop();
+      _c.value = 0.5;
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final t = _c.value;
+        return Container(
+          width: 13,
+          height: 13,
+          alignment: Alignment.center,
+          child: Container(
+            width: 7 + t * 3,
+            height: 7 + t * 3,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.emeraldMain.withValues(alpha: 0.55 + t * 0.45),
+              boxShadow: [
+                BoxShadow(
+                  color:
+                      AppColors.emeraldLight.withValues(alpha: 0.35 + t * 0.4),
+                  blurRadius: 4 + t * 6,
+                  spreadRadius: t * 2,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
