@@ -162,8 +162,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   String _endOf(Map raw) =>
       (raw['end_time'] ?? raw['jam_selesai'] ?? '').toString();
 
-  /// Item hari terpilih (termasuk istirahat), terurut jam mulai.
-  /// Guru hanya jadwal mengajarnya sendiri + istirahat.
+  /// Item hari terpilih: SEMUA kelas tampil (keputusan Sandi
+  /// 2026-12-21), jadwal guru sendiri ditandai warna khusus.
+  /// Istirahat yang sama dari 3 kelas ditampilkan sekali.
   List<Map<String, dynamic>> get _dayItems {
     final dayItems = _weekItems
         .whereType<Map>()
@@ -173,31 +174,30 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 .toString()) ==
             _selectedDayId)
         .toList();
-    List<Map<String, dynamic>> result = dayItems;
-    if (_isTeacher) {
-      final myName =
-          _normName((ApiClient.instance.currentUser?['name'] ?? '').toString());
-      if (myName.isNotEmpty) {
-        bool mine(Map raw) {
-          final guru = _normName(
-              (raw['nama_guru'] ?? raw['teacher_name'] ?? '').toString());
-          return guru.isNotEmpty &&
-              (guru == myName ||
-                  guru.contains(myName) ||
-                  myName.contains(guru));
-        }
-
-        final anyMineInWeek = _weekItems.whereType<Map>().any((raw) =>
-            _normName(
-                (raw['nama_guru'] ?? raw['teacher_name'] ?? '').toString()) ==
-            myName);
-        if (anyMineInWeek) {
-          result = dayItems.where((raw) => _isBreak(raw) || mine(raw)).toList();
-        }
-      }
-    }
-    result.sort((a, b) => _startOf(a).compareTo(_startOf(b)));
+    final seenBreaks = <String>{};
+    final result = dayItems.where((raw) {
+      if (!_isBreak(raw)) return true;
+      return seenBreaks.add('${_startOf(raw)}-${_endOf(raw)}');
+    }).toList();
+    result.sort((a, b) {
+      final byTime = _startOf(a).compareTo(_startOf(b));
+      if (byTime != 0) return byTime;
+      return (a['nama_kelas'] ?? a['class_name'] ?? '')
+          .toString()
+          .compareTo((b['nama_kelas'] ?? b['class_name'] ?? '').toString());
+    });
     return result;
+  }
+
+  bool _isMine(Map raw) {
+    if (!_isTeacher || _isBreak(raw)) return false;
+    final myName =
+        _normName((ApiClient.instance.currentUser?['name'] ?? '').toString());
+    final guru =
+        _normName((raw['nama_guru'] ?? raw['teacher_name'] ?? '').toString());
+    return myName.isNotEmpty &&
+        guru.isNotEmpty &&
+        (guru == myName || guru.contains(myName) || myName.contains(guru));
   }
 
   DateTime get _selectedDate {
@@ -390,7 +390,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           Text(
                             [
                               if (_isTeacher)
-                                'Jadwal pribadi Anda'
+                                'Semua kelas • jadwal Anda emas'
                               else if (_className != null &&
                                   _className!.isNotEmpty)
                                 'Kelas $_className',
@@ -822,14 +822,21 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final guru = (item['nama_guru'] ?? item['teacher_name'] ?? '').toString();
     final kelas = (item['nama_kelas'] ?? item['class_name'] ?? '').toString();
     final active = status == _StatusFilter.berlangsung;
+    final mine = _isMine(item);
     return Container(
       padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: mine
+            ? const LinearGradient(colors: [
+                Color(0xFFFFF3C4),
+                AppColors.goldSoft,
+              ])
+            : null,
+        color: mine ? null : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: active ? AppColors.goldMain : AppColors.borderLight,
-          width: active ? 1.4 : 1,
+          color: mine || active ? AppColors.goldMain : AppColors.borderLight,
+          width: mine || active ? 1.4 : 1,
         ),
         boxShadow: [
           BoxShadow(
@@ -905,6 +912,28 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       ),
                     ),
                     const SizedBox(width: 7),
+                    if (mine) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [
+                            AppColors.goldLight,
+                            AppColors.goldMain,
+                          ]),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          'Jadwal Anda',
+                          style: TextStyle(
+                            fontSize: 9.8,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.emeraldDark,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                    ],
                     _statusPill(status),
                   ],
                 ),
