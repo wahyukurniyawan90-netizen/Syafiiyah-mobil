@@ -475,7 +475,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
     }
   }
 
-  Widget _field(String key, String label, {int lines = 3}) {
+  Widget _field(String key, String label, {int lines = 3, String? hint}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TextField(
@@ -484,6 +484,8 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         style: const TextStyle(fontSize: 12.5),
         decoration: InputDecoration(
           labelText: label,
+          helperText: hint,
+          helperStyle: const TextStyle(fontSize: 10),
           labelStyle: const TextStyle(fontSize: 12),
           filled: true,
           fillColor: Colors.white,
@@ -559,7 +561,10 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
             (v) => setState(() => _mapelId = v)),
         _dropdown('Kelas', _kelasId, kelasOptions,
             (v) => setState(() => _kelasId = v)),
-        _field('title', 'Judul / Topik Modul Ajar', lines: 2),
+        _field('title', 'Judul / Topik Modul Ajar',
+            lines: 2,
+            hint:
+                'Contoh: Pengalamatan IP Address. Sesudah ini ketuk Buatkan Draf Otomatis.'),
         PremiumPrimaryButton(
           label: 'Buatkan Draf Otomatis',
           icon: Icons.auto_awesome_rounded,
@@ -571,10 +576,16 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
             style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
       ]),
       Column(children: [
-        _field('learning_objectives', 'Tujuan Pembelajaran'),
-        _field('learning_outcomes', 'Capaian Pembelajaran (CP)'),
-        _field('meaningful_understanding', 'Pemahaman Bermakna'),
-        _field('trigger_questions', 'Pertanyaan Pemantik'),
+        _field('learning_objectives', 'Tujuan Pembelajaran',
+            hint:
+                'Sesudah belajar, siswa bisa apa? Sudah terisi draf, boleh diubah.'),
+        _field('learning_outcomes', 'Capaian Pembelajaran (CP)',
+            hint:
+                'Boleh dikosongkan bila belum tahu, isi dari dokumen CP mapel Anda.'),
+        _field('meaningful_understanding', 'Pemahaman Bermakna',
+            hint: 'Manfaat materi ini untuk hidup dan dunia kerja siswa.'),
+        _field('trigger_questions', 'Pertanyaan Pemantik',
+            hint: 'Pertanyaan pembuka yang membuat siswa penasaran.'),
         _field('initial_competency', 'Kompetensi Awal'),
         _field('facilities', 'Sarana dan Prasarana'),
         _field('media', 'Media Pembelajaran', lines: 2),
@@ -587,11 +598,17 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         _field('closing_activity', 'Kegiatan Penutup', lines: 4),
       ]),
       Column(children: [
-        _field('diagnostic_assessment', 'Asesmen Diagnostik'),
-        _field('formative_assessment', 'Asesmen Formatif'),
-        _field('summative_assessment', 'Asesmen Sumatif'),
-        _field('student_worksheet', 'LKPD', lines: 4),
-        _field('assessment_rubric', 'Rubrik Penilaian', lines: 4),
+        _field('diagnostic_assessment', 'Asesmen Diagnostik',
+            hint: 'Cek kemampuan awal siswa sebelum belajar.'),
+        _field('formative_assessment', 'Asesmen Formatif',
+            hint: 'Penilaian selama proses belajar berlangsung.'),
+        _field('summative_assessment', 'Asesmen Sumatif',
+            hint: 'Penilaian akhir, misalnya ulangan atau unjuk kerja.'),
+        _field('student_worksheet', 'LKPD',
+            lines: 4, hint: 'Lembar kerja yang dikerjakan siswa.'),
+        _field('assessment_rubric', 'Rubrik Penilaian',
+            lines: 4,
+            hint: 'Patokan skor, misalnya skor 4 sangat baik sampai 1 kurang.'),
         _field('references_text', 'Bahan Bacaan / Referensi'),
         _field('glossary', 'Glosarium'),
         _field('enrichment', 'Pengayaan', lines: 2),
