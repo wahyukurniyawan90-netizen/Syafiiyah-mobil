@@ -376,7 +376,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _isTeacher ? 'Jadwal Mengajar' : 'Jadwal KBM',
+                            _isTeacher ? 'Jadwal Sekolah' : 'Jadwal KBM',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -390,7 +390,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           Text(
                             [
                               if (_isTeacher)
-                                'Semua kelas • jadwal Anda emas'
+                                'Semua kelas'
                               else if (_className != null &&
                                   _className!.isNotEmpty)
                                 'Kelas $_className',
