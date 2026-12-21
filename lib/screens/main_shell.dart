@@ -666,6 +666,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 AnimatedDefaultTextStyle(
                   duration: AppMotion.normal,
                   style: TextStyle(
+                    fontFamily: 'PlusJakartaSans',
                     fontSize: 10.5,
                     height: 1.15,
                     fontWeight: active ? FontWeight.w800 : FontWeight.w600,

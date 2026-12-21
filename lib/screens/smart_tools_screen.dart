@@ -713,7 +713,7 @@ class _TeachingTimerCardState extends State<TeachingTimerCard> {
       sub = widget.sessions.isEmpty
           ? 'Timer muncul saat ada sesi mengajar.'
           : 'Terima kasih, Bapak/Ibu. Jurnal jangan lupa dilengkapi.';
-      big = '--:--';
+      big = '';
     }
 
     return InkWell(
@@ -777,19 +777,24 @@ class _TeachingTimerCardState extends State<TeachingTimerCard> {
               ),
             ),
             const SizedBox(width: 12),
-            Column(
-              children: [
-                const Icon(Icons.timer_rounded,
-                    color: AppColors.goldLight, size: 20),
-                const SizedBox(height: 3),
-                Text(big,
-                    style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        fontFeatures: [FontFeature.tabularFigures()])),
-              ],
-            ),
+            // Tanpa sesi: cukup ikon, jangan "--:--" besar kosong.
+            if (big.isEmpty)
+              const Icon(Icons.timer_off_rounded,
+                  color: AppColors.goldLight, size: 22)
+            else
+              Column(
+                children: [
+                  const Icon(Icons.timer_rounded,
+                      color: AppColors.goldLight, size: 20),
+                  const SizedBox(height: 3),
+                  Text(big,
+                      style: const TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          fontFeatures: [FontFeature.tabularFigures()])),
+                ],
+              ),
           ],
         ),
       ),

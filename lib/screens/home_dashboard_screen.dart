@@ -1171,19 +1171,21 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     offset: Offset(0, 3)),
               ],
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 18, color: AppColors.emeraldMain),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(label,
+            // Label alat pintar selalu utuh (Pengingat tidak jadi
+            // "Pengin..." di 412/360/320): ikon+label mengecil bersama.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 18, color: AppColors.emeraldMain),
+                  const SizedBox(width: 6),
+                  Text(label,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontSize: 11, fontWeight: FontWeight.w900)),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

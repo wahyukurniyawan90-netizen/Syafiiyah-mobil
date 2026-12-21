@@ -126,12 +126,16 @@ extension _TeacherView on _HomeDashboardScreenState {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TeachingTimerCard(
-                  sessions: sessions,
-                  onTap: () => _openModule(
-                      AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
-                ),
-                const SizedBox(height: 9),
+                // Timer hanya bila ada sesi hari ini; tanpa sesi
+                // kartu kosongnya mengulang info Live/Mengajar.
+                if (sessions.isNotEmpty) ...[
+                  TeachingTimerCard(
+                    sessions: sessions,
+                    onTap: () => _openModule(
+                        AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
+                  ),
+                  const SizedBox(height: 9),
+                ],
                 _smartToolsRow(),
               ],
             ),
@@ -237,12 +241,22 @@ extension _TeacherView on _HomeDashboardScreenState {
             Column(children: [
               _attentionRow(
                 Icons.edit_note_rounded,
-                journalPending > 0
-                    ? '$journalPending jurnal sesi hari ini belum diisi'
-                    : 'Jurnal sesi hari ini sudah lengkap',
-                'Ketuk untuk membuka Ruang Mengajar',
+                sessions.isEmpty
+                    ? (_teacherTomorrowSessions.isEmpty
+                        ? 'Tidak ada sesi mengajar hari ini'
+                        : 'Besok mengajar ${_teacherTomorrowSessions.length} sesi')
+                    : journalPending > 0
+                        ? '$journalPending jurnal sesi hari ini belum diisi'
+                        : 'Jurnal sesi hari ini sudah lengkap',
+                sessions.isEmpty
+                    ? (_teacherTomorrowSessions.isEmpty
+                        ? 'Jurnal tidak perlu diisi hari ini'
+                        : 'Siapkan materi dan modul ajar untuk besok')
+                    : 'Ketuk untuk membuka Ruang Mengajar',
                 () => _openModule(
                     AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
+                colors: const [Color(0xFF10B981), AppColors.emeraldDeep],
+                iconColor: Colors.white,
               ),
               const Divider(height: 18),
               _attentionRow(
@@ -254,6 +268,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                     ? 'Tim piket hari ini belum ada data'
                     : 'Piket: ${dutyTeam.map((d) => d['teacher_name']).join(', ')}',
                 () => _openModule(AcademicModuleType.teacherDuty, 'Piket Guru'),
+                colors: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
+                iconColor: Colors.white,
               ),
               const Divider(height: 18),
               _attentionRow(
@@ -917,16 +933,21 @@ extension _TeacherView on _HomeDashboardScreenState {
                                 height: 1.1,
                               ),
                             ),
-                            Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w900,
-                                height: 1.15,
-                                letterSpacing: 0.2,
+                            // Nama panjang selalu utuh, mengecil di HP
+                            // sempit (320/360) bukan terpotong "...".
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.15,
+                                  letterSpacing: 0.2,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -966,18 +987,6 @@ extension _TeacherView on _HomeDashboardScreenState {
                                         letterSpacing: 0.3,
                                       ),
                                     ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  width: 34,
-                                  height: 3,
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(colors: [
-                                      AppColors.goldMain,
-                                      AppColors.goldLight,
-                                    ]),
-                                    borderRadius: BorderRadius.circular(3),
                                   ),
                                 ),
                               ],
@@ -1261,7 +1270,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               offset: Offset(0, 12 * (1 - v)), child: child),
         ),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(7, 8, 7, 8),
+          padding: const EdgeInsets.fromLTRB(7, 7, 7, 7),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -1311,7 +1320,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               ),
               const SizedBox(height: 5),
               ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 31),
+                constraints: const BoxConstraints(minHeight: 24),
                 child: Text(
                   shortSubject(r.item),
                   textAlign: TextAlign.center,
@@ -1325,7 +1334,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                 ),
               ),
               ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 24),
+                constraints: const BoxConstraints(minHeight: 20),
                 child: Text(
                   shortTeacher(r.item),
                   textAlign: TextAlign.center,
@@ -1598,7 +1607,9 @@ extension _TeacherView on _HomeDashboardScreenState {
   }
 
   Widget _attentionRow(
-      IconData icon, String title, String subtitle, VoidCallback onTap) {
+      IconData icon, String title, String subtitle, VoidCallback onTap,
+      {List<Color> colors = const [AppColors.goldLight, AppColors.goldMain],
+      Color iconColor = AppColors.emeraldDark}) {
     return InkWell(
       onTap: onTap,
       child: Row(
@@ -1607,19 +1618,19 @@ extension _TeacherView on _HomeDashboardScreenState {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [AppColors.goldLight, AppColors.goldMain]),
+                  colors: colors),
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
-                    color: AppColors.goldMain.withValues(alpha: 0.30),
+                    color: colors.last.withValues(alpha: 0.30),
                     blurRadius: 7,
                     offset: const Offset(0, 3)),
               ],
             ),
-            child: Icon(icon, size: 19, color: AppColors.emeraldDark),
+            child: Icon(icon, size: 19, color: iconColor),
           ),
           const SizedBox(width: 10),
           Expanded(
