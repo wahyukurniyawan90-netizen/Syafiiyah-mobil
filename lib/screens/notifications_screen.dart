@@ -350,7 +350,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
             borderRadius: BorderRadius.circular(20),
             onTap: () => _detail(m, agenda),
             child: Container(
-              padding: const EdgeInsets.all(11),
+              padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.borderLight),
@@ -371,8 +371,8 @@ class NotificationsScreenState extends State<NotificationsScreen>
                       child: Image.network(image,
                           cacheWidth: 156,
                           cacheHeight: 156,
-                          width: 52,
-                          height: 52,
+                          width: 44,
+                          height: 44,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Container(
                                 width: 40,
@@ -427,13 +427,13 @@ class NotificationsScreenState extends State<NotificationsScreen>
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontWeight: FontWeight.w900,
-                                fontSize: 13,
-                                height: 1.25,
+                                fontSize: 12.3,
+                                height: 1.22,
                                 color: AppColors.textPrimary)),
                         if (desc.isNotEmpty) ...[
                           const SizedBox(height: 3),
                           Text(desc,
-                              maxLines: 2,
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                   fontSize: 11.1,
@@ -549,12 +549,12 @@ class NotificationsScreenState extends State<NotificationsScreen>
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
       ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          padding: const EdgeInsets.fromLTRB(14, 6, 8, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -568,32 +568,32 @@ class NotificationsScreenState extends State<NotificationsScreen>
                     visualDensity: VisualDensity.compact,
                   ),
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppColors.goldLight),
                   ),
                   child: const Icon(Icons.notifications_active_rounded,
-                      color: AppColors.goldLight, size: 21),
+                      color: AppColors.goldLight, size: 18),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Notifikasi & Pengumuman',
+                      const Text('Notifikasi',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: Colors.white,
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.w900)),
                       Text(
                         _loading
                             ? 'Memuat kabar sekolah…'
-                            : '$total kabar • berita, pengumuman & agenda',
+                            : '$total kabar sekolah',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -608,7 +608,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
                   tooltip: 'Muat ulang',
                 ),
               ]),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               TextField(
                 onChanged: (v) => setState(() => _query = v.trim()),
                 style: const TextStyle(fontSize: 12.5),
@@ -636,9 +636,9 @@ class NotificationsScreenState extends State<NotificationsScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(16),
@@ -661,8 +661,8 @@ class NotificationsScreenState extends State<NotificationsScreen>
                   unselectedLabelStyle: const TextStyle(
                       fontSize: 12, fontWeight: FontWeight.w700),
                   tabs: const [
-                    Tab(height: 38, text: 'Pengumuman'),
-                    Tab(height: 38, text: 'Agenda Sekolah'),
+                    Tab(height: 32, text: 'Pengumuman'),
+                    Tab(height: 32, text: 'Agenda'),
                   ],
                 ),
               ),
