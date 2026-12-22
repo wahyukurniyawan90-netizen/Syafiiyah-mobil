@@ -172,11 +172,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                 // Timer hanya bila ada sesi hari ini; tanpa sesi
                 // kartu kosongnya mengulang info Live/Mengajar.
                 if (sessions.isNotEmpty) ...[
-                  TeachingTimerCard(
-                    sessions: sessions,
-                    onTap: () => _openModule(
-                        AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
-                  ),
+                  _teacherTimerCard(sessions),
                   const SizedBox(height: 9),
                 ],
                 _smartToolsRow(),
@@ -193,10 +189,11 @@ extension _TeacherView on _HomeDashboardScreenState {
                         fontWeight: FontWeight.w800,
                         color: AppColors.emeraldMain))),
             _tCard(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               Column(
                 children: [
                   for (var i = 0; i < sessions.length; i++) ...[
-                    if (i > 0) const Divider(height: 18),
+                    if (i > 0) const Divider(height: 13),
                     InkWell(
                       onTap: () => _openModule(
                           AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
@@ -205,7 +202,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 6),
+                                horizontal: 7, vertical: 5),
                             decoration: BoxDecoration(
                               color: AppColors.emeraldSoft,
                               borderRadius: BorderRadius.circular(10),
@@ -214,13 +211,13 @@ extension _TeacherView on _HomeDashboardScreenState {
                               '${sessions[i]['start_time'] ?? ''}\n${sessions[i]['end_time'] ?? ''}',
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                  fontSize: 9.8,
-                                  height: 1.25,
+                                  fontSize: 9.2,
+                                  height: 1.2,
                                   fontWeight: FontWeight.w900,
                                   color: AppColors.emeraldDeep),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 9),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,21 +227,25 @@ extension _TeacherView on _HomeDashboardScreenState {
                                             sessions[i]['nama_mapel'] ??
                                             '-')
                                         .toString(),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 11.3,
+                                        height: 1.2,
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.textPrimary)),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${sessions[i]['class_name'] ?? sessions[i]['nama_kelas'] ?? ''} • Jam ke-${(sessions[i]['periods'] as List?)?.join('-') ?? ''}',
                                   style: const TextStyle(
-                                      fontSize: 10.8,
+                                      fontSize: 9.9,
+                                      fontWeight: FontWeight.w700,
                                       color: AppColors.textSecondary),
                                 ),
-                                const SizedBox(height: 5),
+                                const SizedBox(height: 4),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2.5),
+                                      horizontal: 7, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: !_journalFilled(sessions[i])
                                         ? const Color(0xFFFEF3C7)
@@ -256,7 +257,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                         ? 'Jurnal belum diisi'
                                         : 'Jurnal sudah diisi',
                                     style: TextStyle(
-                                        fontSize: 9.5,
+                                        fontSize: 8.8,
                                         fontWeight: FontWeight.w800,
                                         color: !_journalFilled(sessions[i])
                                             ? AppColors.goldDark
@@ -267,7 +268,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                             ),
                           ),
                           const Icon(Icons.chevron_right_rounded,
-                              color: AppColors.textSecondary),
+                              size: 18, color: AppColors.textMuted),
                         ],
                       ),
                     ),
@@ -1243,6 +1244,268 @@ extension _TeacherView on _HomeDashboardScreenState {
         ),
             ),
           ],
+      ),
+    );
+  }
+
+
+  /// Kartu Timer Mengajar premium soft hijau-emas.
+  /// Logika memakai jam lokal HP yang sama dengan kartu LIVE
+  /// (kartu lama membandingkan jam dinding WIB dengan jam lokal
+  /// sehingga sesi yang sedang berjalan terbaca sudah selesai).
+  /// Berlangsung -> mapel/kelas/sisa waktu/progres; belum mulai ->
+  /// sesi berikutnya; sesudah semua sesi baru tampil selesai.
+  /// Diperbarui timer 30 detik dashboard, teks sisa per menit.
+  Widget _teacherTimerCard(List<Map<String, dynamic>> sessions) {
+    final now = DateTime.now();
+    final parsed = <({Map<String, dynamic> s, DateTime start, DateTime end})>[];
+    for (final s in sessions) {
+      final start = _parseTimeToday(s['start_time'] ?? s['jam_mulai']);
+      final end = _parseTimeToday(s['end_time'] ?? s['jam_selesai']);
+      if (start != null && end != null && end.isAfter(start)) {
+        parsed.add((s: s, start: start, end: end));
+      }
+    }
+    parsed.sort((a, b) => a.start.compareTo(b.start));
+    ({Map<String, dynamic> s, DateTime start, DateTime end})? current;
+    ({Map<String, dynamic> s, DateTime start, DateTime end})? next;
+    for (final e in parsed) {
+      if (!now.isBefore(e.start) && now.isBefore(e.end)) {
+        current ??= e;
+      } else if (now.isBefore(e.start)) {
+        next ??= e;
+      }
+    }
+    final active = current ?? next;
+    final running = current != null;
+    final done = active == null;
+
+    String subjectOf(Map<String, dynamic> s) =>
+        (s['subject_name'] ?? s['nama_mapel'] ?? s['mapel'] ?? '-')
+            .toString()
+            .trim();
+    String classOf(Map<String, dynamic> s) =>
+        (s['class_name'] ?? s['nama_kelas'] ?? s['kelas'] ?? '')
+            .toString()
+            .trim();
+    String hhmm(DateTime t) =>
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    String remainText(Duration d) {
+      final mins = d.inMinutes + (d.inSeconds % 60 > 0 ? 1 : 0);
+      if (mins >= 60) return '${mins ~/ 60}j ${mins % 60}m';
+      return '$mins mnt';
+    }
+
+    final double? progress = running
+        ? (now.difference(current.start).inSeconds /
+                current.end.difference(current.start).inSeconds)
+            .clamp(0.0, 1.0)
+        : null;
+    final journalDone = active != null && _journalFilled(active.s);
+    final periods = active == null
+        ? ''
+        : ((active.s['periods'] as List?)?.join('-') ?? '');
+
+    return InkWell(
+      onTap: () =>
+          _openModule(AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFFEF9), Color(0xFFEFF7F1), Color(0xFFFFF7E0)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border:
+              Border.all(color: AppColors.goldMain.withValues(alpha: 0.55)),
+          boxShadow: [
+            BoxShadow(
+                color: AppColors.emeraldDeep.withValues(alpha: 0.08),
+                blurRadius: 12,
+                offset: const Offset(0, 4)),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: running
+                            ? const Color(0xFFFEE2E2)
+                            : AppColors.emeraldSoft,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                            color: (running
+                                    ? const Color(0xFFDC2626)
+                                    : AppColors.emeraldMain)
+                                .withValues(alpha: 0.35)),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: running
+                                ? const Color(0xFFDC2626)
+                                : AppColors.emeraldMain,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          running
+                              ? 'SEDANG MENGAJAR'
+                              : done
+                                  ? 'TIMER MENGAJAR'
+                                  : 'SESI BERIKUTNYA',
+                          style: TextStyle(
+                              fontSize: 8.6,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.7,
+                              color: running
+                                  ? const Color(0xFFB91C1C)
+                                  : AppColors.emeraldDeep),
+                        ),
+                      ]),
+                    ),
+                    if (active != null && classOf(active.s).isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: AppColors.goldMain.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                              color:
+                                  AppColors.goldMain.withValues(alpha: 0.4)),
+                        ),
+                        child: Text(classOf(active.s),
+                            style: const TextStyle(
+                                fontSize: 8.6,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.goldDark)),
+                      ),
+                    ],
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(
+                    done
+                        ? 'Semua sesi hari ini selesai'
+                        : subjectOf(active.s),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 12.6,
+                        height: 1.2,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    done
+                        ? 'Terima kasih, Bapak/Ibu. Jurnal jangan lupa dilengkapi.'
+                        : '${hhmm(active.start)}–${hhmm(active.end)}'
+                            '${periods.isEmpty ? '' : ' • Jam ke-$periods'}'
+                            ' • ${journalDone ? 'Jurnal sudah diisi' : 'Jurnal belum diisi'}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 9.8,
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary),
+                  ),
+                  if (progress != null) ...[
+                    const SizedBox(height: 7),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Stack(children: [
+                        Container(
+                            height: 5,
+                            color: AppColors.emeraldMain
+                                .withValues(alpha: 0.14)),
+                        FractionallySizedBox(
+                          widthFactor: progress,
+                          child: Container(
+                            height: 5,
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(colors: [
+                                AppColors.emeraldMain,
+                                AppColors.goldMain,
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            if (done)
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldSoft,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                      color: AppColors.goldMain.withValues(alpha: 0.5),
+                      width: 1.4),
+                ),
+                child: const Icon(Icons.check_rounded,
+                    color: AppColors.emeraldMain, size: 26),
+              )
+            else
+              SizedBox(
+                width: 62,
+                height: 62,
+                child: Stack(alignment: Alignment.center, children: [
+                  SizedBox(
+                    width: 62,
+                    height: 62,
+                    child: CircularProgressIndicator(
+                      value: progress ?? 1,
+                      strokeWidth: 5,
+                      backgroundColor:
+                          AppColors.emeraldMain.withValues(alpha: 0.13),
+                      valueColor: const AlwaysStoppedAnimation(
+                          AppColors.goldMain),
+                    ),
+                  ),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(
+                      remainText(running
+                          ? current.end.difference(now)
+                          : next!.start.difference(now)),
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          height: 1.05,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.emeraldDeep,
+                          fontFeatures: [FontFeature.tabularFigures()]),
+                    ),
+                    Text(running ? 'tersisa' : 'lagi mulai',
+                        style: const TextStyle(
+                            fontSize: 7.8,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textSecondary)),
+                  ]),
+                ]),
+              ),
+          ],
+        ),
       ),
     );
   }
