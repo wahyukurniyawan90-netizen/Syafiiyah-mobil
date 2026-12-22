@@ -427,11 +427,15 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                               ),
                             ],
                             const SizedBox(height: 8),
-                            Text('${_shown.length} data',
-                                style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textMuted)),
+                            if (widget.type ==
+                                AcademicModuleType.teacherSessions)
+                              _sessionSummary()
+                            else
+                              Text('${_shown.length} data',
+                                  style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textMuted)),
                             const SizedBox(height: 6),
                             if (_shown.isEmpty)
                               const Padding(
@@ -704,6 +708,55 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     );
   }
 
+  void _openTeacherWork() {
+    Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const TeacherWorkScreen()));
+  }
+
+  Widget _sessionSummary() {
+    final total = _shown.length;
+    final belum = _shown.where((raw) {
+      final it =
+          raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      return !teacherJournalFilled(it);
+    }).length;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            colors: [AppColors.emeraldDeep, Color(0xFF0B7A55)]),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.goldLight),
+      ),
+      child: Row(children: [
+        const Icon(Icons.cast_for_education_rounded,
+            size: 16, color: Color(0xFFFDE68A)),
+        const SizedBox(width: 7),
+        Text('$total sesi hari ini',
+            style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                color: Colors.white)),
+        const Spacer(),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+              color: belum == 0
+                  ? const Color(0xFFD1FAE5)
+                  : const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(999)),
+          child: Text(
+              belum == 0 ? 'Semua jurnal terisi' : '$belum jurnal belum diisi',
+              style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  color:
+                      belum == 0 ? AppColors.emeraldDeep : AppColors.goldDark)),
+        ),
+      ]),
+    );
+  }
+
   Widget _buildSessionCard(Map<String, dynamic> item) {
     final subject = cleanField(
         item, ['subject_name', 'nama_mapel', 'title', 'materi'], 'Pelajaran');
@@ -740,7 +793,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     } else if (attFlag != null) {
       presensi = 'Presensi belum diisi';
     } else {
-      presensi = 'Presensi: cek jurnal';
+      presensi = 'Presensi belum dicek';
     }
     final timeLabel =
         [_hm(start), _hm(end)].where((e) => e.isNotEmpty).join('–');
@@ -748,8 +801,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       if (cls.isNotEmpty) cls,
       if (timeLabel.isNotEmpty) timeLabel,
     ].join('  •  ');
-    return Container(
-      padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _openTeacherWork,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
             colors: [Color(0xFFFFFFFF), Color(0xFFF2FAF5), Color(0xFFFFFBEB)]),
@@ -765,14 +823,14 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 30,
+            height: 30,
             decoration: BoxDecoration(
                 color: AppColors.emeraldSoft,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.goldLight)),
             child: const Icon(Icons.cast_for_education_rounded,
-                color: AppColors.emeraldDeep, size: 18),
+                color: AppColors.emeraldDeep, size: 16),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -783,7 +841,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       fontWeight: FontWeight.w900,
-                      fontSize: 12.4,
+                      fontSize: 12,
                       height: 1.15,
                       color: AppColors.textPrimary)),
               if (subtitle.isNotEmpty) ...[
@@ -830,18 +888,17 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
           ),
           const SizedBox(width: 8),
           ElevatedButton.icon(
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const TeacherWorkScreen())),
-            icon: const Icon(Icons.edit_note_rounded, size: 15),
+            onPressed: _openTeacherWork,
+            icon: const Icon(Icons.edit_note_rounded, size: 14),
             label: Text(filled ? 'Lihat Jurnal' : 'Isi Jurnal',
                 style: const TextStyle(
-                    fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    fontSize: 11, fontWeight: FontWeight.w900)),
             style: ElevatedButton.styleFrom(
               backgroundColor:
                   needsAction ? const Color(0xFFB45309) : AppColors.emeraldDeep,
               foregroundColor: Colors.white,
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 11),
+              minimumSize: const Size(0, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 9),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(11)),
@@ -849,6 +906,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
           ),
         ]),
       ]),
+        ),
+      ),
     );
   }
 

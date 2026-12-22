@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +10,8 @@ import 'package:safiyah_mobile/screens/academic_module_screen.dart';
 void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
   setUpAll(() async {
-    const dir = '/home/hatch/workspace/tools/flutter/bin/cache/artifacts/material_fonts';
+    const dir =
+        '/home/hatch/workspace/tools/flutter/bin/cache/artifacts/material_fonts';
     for (final (family, file) in [
       ('Roboto', 'Roboto-Regular.ttf'),
       ('Roboto', 'Roboto-Bold.ttf'),
@@ -18,7 +20,8 @@ void main() {
       ('MaterialIcons', 'MaterialIcons-Regular.otf'),
     ]) {
       final loader = FontLoader(family)
-        ..addFont(Future.value(ByteData.sublistView(File('$dir/$file').readAsBytesSync())));
+        ..addFont(Future.value(
+            ByteData.sublistView(File('$dir/$file').readAsBytesSync())));
       await loader.load();
     }
   });
@@ -33,7 +36,11 @@ void main() {
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'Roboto',
-        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.emeraldDeep, primary: AppColors.emeraldDeep, secondary: AppColors.goldMain, surface: AppColors.cardWhite),
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: AppColors.emeraldDeep,
+            primary: AppColors.emeraldDeep,
+            secondary: AppColors.goldMain,
+            surface: AppColors.cardWhite),
         scaffoldBackgroundColor: AppColors.surfaceBg,
       ),
       home: AcademicModuleScreen(
@@ -52,18 +59,20 @@ void main() {
             'class_name': 'TKJ XII',
             'start_time': hm(now.subtract(const Duration(hours: 3))),
             'end_time': hm(now.subtract(const Duration(hours: 2))),
-            'journal_filled': true,
-            'attendance_count': 16,
-            'total_students': 16,
+            'journal_filled': false,
           },
         ],
       ),
     ));
-    await tester.pump(); await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Isi Jurnal'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Isi Jurnal'), findsNWidgets(2));
+    expect(find.text('2 sesi hari ini'), findsOneWidget);
+    expect(find.text('2 jurnal belum diisi'), findsOneWidget);
+    expect(find.text('Presensi belum dicek'), findsNWidgets(2));
     expect(find.text('Berlangsung'), findsOneWidget);
     expect(find.text('Selesai'), findsOneWidget);
-    expect(find.text('Jurnal belum diisi'), findsOneWidget);
+    expect(find.text('Jurnal belum diisi'), findsNWidgets(2));
     await expectLater(find.byType(AcademicModuleScreen),
         matchesGoldenFile('goldens/ruang-mengajar-premium.png'));
   });
