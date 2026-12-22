@@ -71,6 +71,9 @@ class CalendarEvent {
 }
 
 /// Satu hasil pencarian cepat (mapel/guru/materi/menu).
+/// Entri menu berasal dari registri satu sumber
+/// (menu_registry.dart); entri data (mapel/guru/materi/
+/// ujian/tugas) ditambahkan dashboard dari data asli.
 class SearchEntry {
   const SearchEntry({
     required this.title,
@@ -78,6 +81,9 @@ class SearchEntry {
     required this.category,
     required this.icon,
     required this.onTap,
+    this.group = '',
+    this.keywords = '',
+    this.featuredOrder = 0,
   });
 
   final String title;
@@ -87,6 +93,29 @@ class SearchEntry {
   final String category;
   final IconData icon;
   final VoidCallback onTap;
+
+  /// Kelompok tampil entri menu (Menu Utama, Layanan Guru, ...).
+  final String group;
+
+  /// Kata kunci sinonim dari registri menu.
+  final String keywords;
+
+  /// Urutan menu penting per peran (1..6) yang tampil di awal
+  /// pencarian sebelum mengetik; 0 = bukan menu penting.
+  /// Dari MenuRegistry.featuredFor.
+  final int featuredOrder;
+
+  /// Semua kata pencarian harus cocok.
+  bool matches(String query) {
+    final haystack =
+        '$title $subtitle $category $group $keywords'.toLowerCase();
+    return query
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .every(haystack.contains);
+  }
 }
 
 PreferredSizeWidget _toolsAppBar(String title) => premiumAppBar(title: title);
@@ -569,6 +598,14 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
 
 // ============================ PENCARIAN CEPAT ============================
 
+/// Pencarian Cepat: semua menu dari registri satu sumber
+/// (menu_registry.dart) + data asli (mapel/guru/materi/ujian/
+/// tugas). Di awal hanya tampil beberapa menu penting per peran
+/// (keputusan Sandi 2026-12-22: daftar penuh seakan penuh,
+/// kosong sama sekali juga tidak enak) — menu lain baru muncul
+/// saat mengetik. Semua menu tetap bisa dipanggil, termasuk
+/// kata kunci sinonim (mis. "wa", "rpp", "jurnal"), dan menu
+/// yang bukan hak peran itu tidak tampil.
 class QuickSearchScreen extends StatefulWidget {
   const QuickSearchScreen({super.key, required this.entries});
 
@@ -579,20 +616,53 @@ class QuickSearchScreen extends StatefulWidget {
 }
 
 class _QuickSearchScreenState extends State<QuickSearchScreen> {
+  final _controller = TextEditingController();
   String _query = '';
+  String _filter = 'Semua';
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _setQuery(String v) {
+    _controller.value = TextEditingValue(
+      text: v,
+      selection: TextSelection.collapsed(offset: v.length),
+    );
+    setState(() => _query = v);
+  }
+
+  static const _filters = [
+    'Semua',
+    'Menu',
+    'Mapel',
+    'Guru',
+    'Materi',
+    'Ujian',
+    'Tugas'
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final q = _query.trim().toLowerCase();
-    final results = q.isEmpty
-        ? widget.entries.where((e) => e.category == 'Menu').toList()
-        : widget.entries
-            .where((e) =>
-                e.title.toLowerCase().contains(q) ||
-                e.subtitle.toLowerCase().contains(q) ||
-                e.category.toLowerCase().contains(q))
-            .take(40)
-            .toList();
+    final q = _query.trim();
+    final menuCount =
+        widget.entries.where((e) => e.category == 'Menu').length;
+    var results = q.isEmpty
+        ? <SearchEntry>[]
+        : widget.entries.where((e) => e.matches(q)).take(60).toList();
+    if (_filter != 'Semua') {
+      results = results.where((e) => e.category == _filter).toList();
+    }
+    // Kelompokkan: menu per kelompok registri, data per kategori.
+    final groups = <String, List<SearchEntry>>{};
+    for (final e in results) {
+      final key = e.category == 'Menu'
+          ? (e.group.isEmpty ? 'Menu' : e.group)
+          : e.category;
+      groups.putIfAbsent(key, () => []).add(e);
+    }
     return Scaffold(
       appBar: _toolsAppBar('Pencarian Cepat'),
       body: ResponsiveContent(
@@ -600,74 +670,349 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
             TextField(
+              controller: _controller,
               autofocus: true,
+              textInputAction: TextInputAction.search,
               onChanged: (v) => setState(() => _query = v),
               decoration: premiumFieldDecoration(
                 label: 'Cari',
-                hint: 'Mapel, guru, materi, menu...',
+                hint: 'Ketik menu, fitur, mapel, guru, materi...',
                 icon: Icons.search_rounded,
+                suffixIcon: q.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        color: AppColors.emeraldDeep,
+                        onPressed: () => _setQuery(''),
+                      ),
               ),
             ),
-            const SizedBox(height: AppCompact.sectionGap),
-            Text(q.isEmpty ? 'Menu utama' : '${results.length} hasil',
-                style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 7),
-            if (results.isEmpty)
-              _toolsCard(const Text('Tidak ditemukan. Coba kata lain.',
+            if (q.isEmpty) ...[
+              const SizedBox(height: 14),
+              _featuredSection(menuCount),
+            ] else ...[
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final f in _filters) ...[
+                    _filterChip(f),
+                    const SizedBox(width: 6),
+                  ],
+                ]),
+              ),
+              const SizedBox(height: 10),
+              Text('${results.length} hasil untuk "$q"',
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.emeraldDeep)),
+              const SizedBox(height: 7),
+            ],
+            if (q.isNotEmpty && results.isEmpty)
+              _toolsCard(const Text(
+                  'Tidak ditemukan. Coba kata lain, mis. jurnal, WA, RPP, izin.',
                   style: TextStyle(
                       fontSize: 11.5, color: AppColors.textSecondary)))
             else
-              for (final e in results) ...[
-                _toolsCard(InkWell(
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    e.onTap();
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: AppColors.emeraldSoft,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(e.icon,
-                            color: AppColors.emeraldDeep, size: 19),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(e.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.w800)),
-                            Text('${e.category} • ${e.subtitle}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 10.6,
-                                    color: AppColors.textSecondary)),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right_rounded,
-                          color: AppColors.textSecondary),
+              for (final group in groups.entries) ...[
+                _groupHeader(group.key, group.value.length),
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFFFFFFFF),
+                        Color(0xFFF0F9F4),
+                        Color(0xFFFFF8E1)
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: AppColors.goldMain.withValues(alpha: 0.45)),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Color(0x14053D2E),
+                          blurRadius: 10,
+                          offset: Offset(0, 3)),
                     ],
                   ),
-                )),
-                const SizedBox(height: 7),
+                  child: Column(children: [
+                    for (var i = 0; i < group.value.length; i++) ...[
+                      if (i > 0)
+                        const Divider(
+                            height: 1,
+                            indent: 52,
+                            color: AppColors.borderLight),
+                      _resultRow(group.value[i]),
+                    ],
+                  ]),
+                ),
+                const SizedBox(height: 10),
               ],
           ],
         ),
       ),
     );
   }
+
+  /// Awal pencarian: beberapa menu penting per peran saja
+  /// (maksimal 6 kartu ringkas), sisanya ketik baru muncul.
+  Widget _featuredSection(int menuCount) {
+    final featured = widget.entries
+        .where((e) => e.featuredOrder > 0)
+        .toList()
+      ..sort((a, b) => a.featuredOrder.compareTo(b.featuredOrder));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [
+                AppColors.emeraldDeep,
+                AppColors.emeraldLight
+              ]),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(
+                  color: AppColors.goldMain.withValues(alpha: 0.6)),
+            ),
+            child: const Icon(Icons.star_rounded,
+                color: Color(0xFFFFD54F), size: 14),
+          ),
+          const SizedBox(width: 7),
+          const Expanded(
+            child: Text('Menu Penting',
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.emeraldDeep)),
+          ),
+          Text('$menuCount menu',
+              style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.goldDark)),
+        ]),
+        const SizedBox(height: 4),
+        const Text('Yang paling penting & sering dipakai untuk peranmu.',
+            style: TextStyle(
+                fontSize: 11, color: AppColors.textSecondary)),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: featured.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            mainAxisExtent: 66,
+          ),
+          itemBuilder: (_, i) => _featuredCard(featured[i]),
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: Text(
+              'Menu lain? Ketik namanya di atas — semua $menuCount menu '
+              'peranmu bisa dipanggil dari sini.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.4,
+                  color: AppColors.textSecondary)),
+        ),
+      ],
+    );
+  }
+
+  Widget _featuredCard(SearchEntry e) => InkWell(
+        onTap: () {
+          Navigator.of(context).pop();
+          e.onTap();
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFFFFF), Color(0xFFF0F9F4), Color(0xFFFFF8E1)],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color: AppColors.goldMain.withValues(alpha: 0.5)),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x12053D2E),
+                  blurRadius: 8,
+                  offset: Offset(0, 3)),
+            ],
+          ),
+          child: Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
+                ),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                    color: AppColors.goldMain.withValues(alpha: 0.55)),
+              ),
+              child: Icon(e.icon, color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(e.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          height: 1.15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.emeraldDeep)),
+                  const SizedBox(height: 2),
+                  Text(e.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 9.6, color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _filterChip(String label) {
+    final selected = _filter == label;
+    return InkWell(
+      onTap: () => setState(() => _filter = label),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          gradient: selected
+              ? const LinearGradient(colors: [
+                  AppColors.emeraldDeep,
+                  AppColors.emeraldLight
+                ])
+              : null,
+          color: selected ? null : AppColors.emeraldSoft,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+              color: selected
+                  ? AppColors.goldMain
+                  : AppColors.goldMain.withValues(alpha: 0.35)),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 10.8,
+                fontWeight: FontWeight.w800,
+                color: selected ? Colors.white : AppColors.emeraldDeep)),
+      ),
+    );
+  }
+
+  Widget _groupHeader(String title, int count) => Padding(
+        padding: const EdgeInsets.only(bottom: 5, top: 2),
+        child: Row(children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [
+                AppColors.emeraldDeep,
+                AppColors.emeraldLight
+              ]),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(
+                  color: AppColors.goldMain.withValues(alpha: 0.6)),
+            ),
+            child: const Icon(Icons.apps_rounded,
+                color: Colors.white, size: 13),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.emeraldDeep)),
+          ),
+          Text('$count',
+              style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.goldDark)),
+        ]),
+      );
+
+  Widget _resultRow(SearchEntry e) => InkWell(
+        onTap: () {
+          Navigator.of(context).pop();
+          e.onTap();
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          child: Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
+                ),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                    color: AppColors.goldMain.withValues(alpha: 0.55)),
+              ),
+              child: Icon(e.icon, color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(e.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w800)),
+                  Text(
+                      e.category == 'Menu'
+                          ? e.subtitle
+                          : '${e.category} • ${e.subtitle}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10.4, color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded,
+                size: 18, color: AppColors.textSecondary),
+          ]),
+        ),
+      );
 }
 
 // ============================ PENGATURAN PENGINGAT ============================

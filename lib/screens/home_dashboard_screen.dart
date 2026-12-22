@@ -27,6 +27,7 @@ import 'admin_tools_screen.dart';
 import 'api_features_screen.dart';
 import 'documents_screen.dart';
 import 'learning_report_screen.dart';
+import 'menu_registry.dart';
 import 'modul_ajar_screen.dart';
 import 'osis_expansion_screen.dart';
 import 'osis_screen.dart';
@@ -464,8 +465,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               if (day == null) continue;
               final row = byDate.putIfAbsent(
                   fmt(day), () => {'date': day, 'present': 0, 'total': 0});
-              row['present'] = (row['present'] as int) + numOf(c['hadir']);
-              row['total'] = (row['total'] as int) + numOf(c['total']);
+              row['present'] = numOf(row['present']) + numOf(c['hadir']);
+              row['total'] = numOf(row['total']) + numOf(c['total']);
             }
             final weekRows = byDate.values.toList()
               ..sort((a, b) =>
@@ -737,62 +738,36 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   List<SearchEntry> _searchEntries() {
     final entries = <SearchEntry>[];
-    void menu(String title, String sub, IconData icon, VoidCallback onTap) {
+    // SEMUA menu dari registri satu sumber (menu_registry.dart):
+    // fitur baru cukup didaftarkan di sana, otomatis masuk sini
+    // dan ke Cari Menu Cepat di Profil. Aksi khusus Beranda
+    // (kalender gabungan, pengingat berdata, tab, bagikan)
+    // diserahkan lewat MenuActions.
+    final actions = MenuActions(
+      openCalendar: _openCalendar,
+      openReminders: () => _openReminders(),
+      openScheduleTab: widget.onOpenScheduleTab,
+      openNotificationsTab: widget.onOpenNotificationsTab,
+      shareToday: _shareTodaySummary,
+    );
+    final access = MenuAccess.fromApi();
+    final featuredList =
+        MenuRegistry.featuredFor(access, actions: actions);
+    final featuredOrder = {
+      for (var i = 0; i < featuredList.length; i++) featuredList[i].id: i + 1
+    };
+    for (final f in MenuRegistry.entriesFor(access, actions: actions)) {
       entries.add(SearchEntry(
-          title: title,
-          subtitle: sub,
-          category: 'Menu',
-          icon: icon,
-          onTap: onTap));
+        title: f.title,
+        subtitle: f.subtitle,
+        category: 'Menu',
+        icon: f.icon,
+        group: f.group,
+        keywords: f.keywords,
+        featuredOrder: featuredOrder[f.id] ?? 0,
+        onTap: () => f.open(context, actions),
+      ));
     }
-
-    menu('Kalender Sekolah', 'jadwal, ujian, tugas, agenda',
-        Icons.calendar_month_rounded, _openCalendar);
-    menu('Pengingat', 'pengingat pelajaran dan ujian di HP',
-        Icons.alarm_rounded, _openReminders);
-    menu('Jadwal Pelajaran', 'jadwal KBM seminggu', Icons.schedule_rounded,
-        widget.onOpenScheduleTab);
-    menu('Materi Ajar', 'materi dari guru', Icons.menu_book_rounded,
-        () => _openModule(AcademicModuleType.materials, 'Materi Ajar'));
-    menu('Tugas & PR', 'tugas dan tenggatnya', Icons.assignment_rounded,
-        () => _openModule(AcademicModuleType.tasks, 'Tugas & PR'));
-    if (_isGuru) {
-      menu(
-          'Ruang Mengajar',
-          'sesi dan jurnal mengajar',
-          Icons.cast_for_education_rounded,
-          () => _openModule(
-              AcademicModuleType.teacherSessions, 'Ruang Mengajar'));
-      menu('Piket Guru', 'jadwal dan tim piket', Icons.shield_rounded,
-          () => _openModule(AcademicModuleType.teacherDuty, 'Piket Guru'));
-      menu('Titip KBM', 'delegasi mengajar', Icons.forward_to_inbox_rounded,
-          () => _openModule(AcademicModuleType.kbmDelegations, 'Titip KBM'));
-      menu('Bank Soal CBT', 'bank soal ujian', Icons.quiz_rounded,
-          () => _openModule(AcademicModuleType.exams, 'Bank Soal CBT'));
-    } else {
-      menu('Ujian CBT', 'ujian yang tersedia', Icons.computer_rounded,
-          () => _openModule(AcademicModuleType.exams, 'Ujian CBT'));
-      menu('Nilai Raport', 'nilai mata pelajaran', Icons.stars_rounded,
-          () => _openModule(AcademicModuleType.grades, 'Nilai Raport'));
-      menu('Presensi', 'rekap kehadiran', Icons.fact_check_rounded,
-          () => _openModule(AcademicModuleType.attendance, 'Kehadiran Saya'));
-      menu('Kartu Pelajar', 'kartu pelajar digital CR80', Icons.badge_rounded,
-          () => DigitalCardModal.show(context));
-      menu(
-          'Dokumen',
-          'berkas siswa',
-          Icons.folder_open_rounded,
-          () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const DocumentsScreen())));
-      menu(
-          'Laporan Pembelajaran',
-          'grafik kehadiran dan nilai',
-          Icons.bar_chart_rounded,
-          () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const LearningReportScreen())));
-    }
-    menu('AI Asisten', 'tanya AI sekolah', Icons.auto_awesome,
-        () => AiAssistantSheet.show(context));
 
     // Mapel + guru dari jadwal asli.
     final seenSubjects = <String>{};
