@@ -4,6 +4,11 @@ extension _TeacherView on _HomeDashboardScreenState {
   Map<String, dynamic> _tMap(dynamic v) =>
       v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
+  String _shortSubjectName(String name) {
+    final m = RegExp(r'\(([^)]+)\)\s*$').firstMatch(name.trim());
+    return m != null ? m.group(1)! : name.trim();
+  }
+
   Widget _tSection(String title, IconData icon, {Widget? trailing}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 7),
@@ -553,101 +558,117 @@ extension _TeacherView on _HomeDashboardScreenState {
               ],
             ),
           ),
-          // Mengajar hari ini: hanya bila ada sesi. Kartu kosong
-          // "tidak ada jadwal" mengulang Live/Perlu Perhatian.
+          // Mengajar hari ini versi ringkas: satu kartu ramping,
+          // satu baris per sesi (jam, mapel singkat, kelas, status
+          // jurnal). Ketuk membuka Ruang Mengajar. Detail lengkap
+          // ada di sana, Beranda tidak ramai.
           if (sessions.isNotEmpty) ...[
-            _tSection('Mengajar Hari Ini', Icons.cast_for_education_rounded,
-                trailing: Text('${sessions.length} sesi',
-                    style: const TextStyle(
-                        fontSize: 10.8,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.emeraldMain))),
-            _tCard(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-              Column(
-                children: [
-                  for (var i = 0; i < sessions.length; i++) ...[
-                    if (i > 0) const Divider(height: 13),
-                    InkWell(
-                      onTap: () => _openModule(
-                          AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: AppColors.emeraldSoft,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '${sessions[i]['start_time'] ?? ''}\n${sessions[i]['end_time'] ?? ''}',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  fontSize: 9.2,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.emeraldDeep),
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                    (sessions[i]['subject_name'] ??
-                                            sessions[i]['nama_mapel'] ??
-                                            '-')
-                                        .toString(),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 11.3,
-                                        height: 1.2,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.textPrimary)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${sessions[i]['class_name'] ?? sessions[i]['nama_kelas'] ?? ''} • Jam ke-${(sessions[i]['periods'] as List?)?.join('-') ?? ''}',
-                                  style: const TextStyle(
-                                      fontSize: 9.9,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textSecondary),
-                                ),
-                                const SizedBox(height: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: !_journalFilled(sessions[i])
-                                        ? const Color(0xFFFEF3C7)
-                                        : AppColors.emeraldSoft,
-                                    borderRadius: BorderRadius.circular(18),
-                                  ),
-                                  child: Text(
-                                    !_journalFilled(sessions[i])
-                                        ? 'Jurnal belum diisi'
-                                        : 'Jurnal sudah diisi',
-                                    style: TextStyle(
-                                        fontSize: 8.8,
-                                        fontWeight: FontWeight.w800,
-                                        color: !_journalFilled(sessions[i])
-                                            ? AppColors.goldDark
-                                            : AppColors.emeraldDeep),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right_rounded,
-                              size: 18, color: AppColors.textMuted),
+            const SizedBox(height: 9),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => _openModule(
+                      AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFFFFFEF9),
+                          Color(0xFFEFF7F1),
+                          Color(0xFFFFF7E0)
                         ],
                       ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                          color: AppColors.goldMain.withOpacity(.45)),
+                      boxShadow: [
+                        BoxShadow(
+                            color: AppColors.emeraldDeep.withOpacity(.06),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3)),
+                      ],
                     ),
-                  ],
-                ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          const Icon(Icons.cast_for_education_rounded,
+                              size: 14, color: AppColors.emeraldMain),
+                          const SizedBox(width: 5),
+                          const Text('Mengajar Hari Ini',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.textPrimary)),
+                          const SizedBox(width: 5),
+                          Text('${sessions.length} sesi',
+                              style: const TextStyle(
+                                  fontSize: 9.3,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.emeraldMain)),
+                          const Spacer(),
+                          const Icon(Icons.chevron_right_rounded,
+                              size: 16, color: AppColors.textMuted),
+                        ]),
+                        const SizedBox(height: 5),
+                        for (var i = 0; i < sessions.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                                height: 9,
+                                color:
+                                    AppColors.goldMain.withOpacity(.25)),
+                          Row(children: [
+                            Text(
+                                '${sessions[i]['start_time'] ?? ''}–${sessions[i]['end_time'] ?? ''}',
+                                style: const TextStyle(
+                                    fontSize: 9.3,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.emeraldDeep)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${_shortSubjectName((sessions[i]['subject_name'] ?? sessions[i]['nama_mapel'] ?? '-').toString())} • ${sessions[i]['class_name'] ?? sessions[i]['nama_kelas'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 10.3,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                                _journalFilled(sessions[i])
+                                    ? Icons.check_circle_rounded
+                                    : Icons.edit_note_rounded,
+                                size: 12,
+                                color: _journalFilled(sessions[i])
+                                    ? AppColors.emeraldMain
+                                    : AppColors.goldDark),
+                            const SizedBox(width: 3),
+                            Text(
+                                _journalFilled(sessions[i])
+                                    ? 'Jurnal terisi'
+                                    : 'Jurnal belum',
+                                style: TextStyle(
+                                    fontSize: 8.8,
+                                    fontWeight: FontWeight.w800,
+                                    color: _journalFilled(sessions[i])
+                                        ? AppColors.emeraldDeep
+                                        : AppColors.goldDark)),
+                          ]),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
