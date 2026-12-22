@@ -844,10 +844,11 @@ extension _TeacherView on _HomeDashboardScreenState {
     );
   }
 
-  /// Header guru sepremium header siswa: gradasi hijau, lengkung bawah
-  /// bergaris emas, garis lengkung diagonal, pola geometri Islami halus,
-  /// titik emas, cahaya radial, foto berbingkai emas, chip peran emas,
-  /// panel info kaca bertepi emas. Ringkas, tidak memanjang.
+  /// Header guru premium rapi (2026-12-22, dari kode utama GitHub):
+  /// gradasi hijau dalam + cahaya emas sangat samar di pojok,
+  /// foto cincin emas tipis, chip peran emas, panel tanggal kaca.
+  /// Tanpa bintang, tanpa corak ramai, tanpa animasi terus:
+  /// tenang, tidak polos, tidak norak, enak dilihat.
   Widget _teacherHeader({
     required String name,
     required String code,
@@ -857,34 +858,125 @@ extension _TeacherView on _HomeDashboardScreenState {
     required String smt,
     String? roleLabel,
   }) {
-    // Header tenang premium: gradasi hijau polos, tanpa cincin/
-    // titik bintang/garis yang bertabrakan dengan teks
-    // (kritik Sandi 2026-12-21, loop dashboard guru).
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.emeraldDark,
-            AppColors.emeraldDeep,
-            AppColors.emeraldMain,
-          ],
-        ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-        border: Border(
-            bottom: BorderSide(
-                color: AppColors.goldMain.withValues(alpha: 0.55), width: 1.2)),
-        boxShadow: [
-          BoxShadow(
-              color: AppColors.emeraldDeep.withValues(alpha: 0.28),
-              blurRadius: 14,
-              offset: const Offset(0, 5)),
-        ],
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-            14, MediaQuery.of(context).padding.top + 10, 14, 6),
+    // Tepi bawah lengkung kubah masjid: menonjol halus di
+    // tengah, simetris, tidak kaku, elegan tidak norak.
+    // Bayangan mengikuti bentuk kubah lewat PhysicalShape.
+    return PhysicalShape(
+      clipper: const _HeaderDomeClipper(),
+      elevation: 7,
+      color: AppColors.emeraldDeep,
+      shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.38),
+      child: Stack(
+          children: [
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: [0, 0.45, 0.78, 1],
+                    colors: [
+                      Color(0xFF042E22),
+                      AppColors.emeraldDark,
+                      AppColors.emeraldDeep,
+                      Color(0xFF0A6B4F),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Cahaya emas sangat samar pojok kanan atas: memberi
+            // kedalaman premium tanpa corak yang ramai/norak.
+            Positioned(
+              top: -70,
+              right: -50,
+              child: Container(
+                width: 190,
+                height: 190,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [
+                    AppColors.goldMain.withValues(alpha: 0.16),
+                    AppColors.goldMain.withValues(alpha: 0),
+                  ]),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -90,
+              left: -60,
+              child: Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [
+                    AppColors.emeraldLight.withValues(alpha: 0.14),
+                    AppColors.emeraldLight.withValues(alpha: 0),
+                  ]),
+                ),
+              ),
+            ),
+            // Garis cahaya diagonal sangat samar: aksen modern
+            // premium, statis, tidak ramai/norak.
+            Positioned(
+              top: -40,
+              right: 54,
+              child: Transform.rotate(
+                angle: 0.62,
+                child: Container(
+                  width: 1.4,
+                  height: 230,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        AppColors.goldLight.withValues(alpha: 0),
+                        AppColors.goldLight.withValues(alpha: 0.34),
+                        AppColors.goldLight.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: -40,
+              right: 42,
+              child: Transform.rotate(
+                angle: 0.62,
+                child: Container(
+                  width: 3.2,
+                  height: 230,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        AppColors.goldMain.withValues(alpha: 0),
+                        AppColors.goldMain.withValues(alpha: 0.10),
+                        AppColors.goldMain.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // Garis geometri Islami (khatam/girih) sangat tipis
+            // dan samar di background hijau: elegan, teratur,
+            // tidak ramai, teks tetap jelas. Tanpa medali bintang.
+            const Positioned.fill(
+              child: CustomPaint(painter: _HeaderIslamicLinesPainter()),
+            ),
+            // Garis emas ganda melengkung halus mengikuti sudut
+            // bawah header: tanda premium paling jelas, tetap rapi.
+            const Positioned.fill(
+              child: CustomPaint(painter: _HeaderGoldCurvePainter()),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                  16, MediaQuery.of(context).padding.top + 12, 16, 14),
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
           duration: const Duration(milliseconds: 650),
@@ -902,7 +994,28 @@ extension _TeacherView on _HomeDashboardScreenState {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  PersonAvatar(name: name, photo: photoUrl, size: 50),
+                  Container(
+                    padding: const EdgeInsets.all(2.4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [AppColors.goldLight, AppColors.goldMain],
+                      ),
+                      border: Border.all(
+                          color: AppColors.goldLight.withValues(alpha: 0.75),
+                          width: 1),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.25),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: PersonAvatar(name: name, photo: photoUrl, size: 50),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -913,9 +1026,11 @@ extension _TeacherView on _HomeDashboardScreenState {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.85),
-                            fontSize: 10.6,
+                            color: AppColors.goldLight.withValues(alpha: 0.92),
+                            fontSize: 10.8,
                             height: 1.1,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.4,
                           ),
                         ),
                         // Nama panjang selalu utuh, mengecil di HP
@@ -928,14 +1043,42 @@ extension _TeacherView on _HomeDashboardScreenState {
                             maxLines: 1,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 15.5,
+                              fontSize: 16,
                               fontWeight: FontWeight.w900,
                               height: 1.15,
                               letterSpacing: 0.2,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 5),
+                        // Garis aksen emas pendek di bawah nama +
+                        // titik emas: detail premium modern.
+                        Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 2.4,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(3),
+                                gradient: const LinearGradient(colors: [
+                                  AppColors.goldLight,
+                                  AppColors.goldMain,
+                                  Color(0x00C9A227),
+                                ]),
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Container(
+                              width: 4.5,
+                              height: 4.5,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.goldLight,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
                         Row(
                           children: [
                             Flexible(
@@ -1026,16 +1169,41 @@ extension _TeacherView on _HomeDashboardScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.19),
+                      AppColors.goldMain.withValues(alpha: 0.07),
+                    ],
+                  ),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                      color: AppColors.goldLight.withValues(alpha: 0.45)),
+                      color: AppColors.goldLight.withValues(alpha: 0.48),
+                      width: 0.9),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.14),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.calendar_month_rounded,
-                        size: 15, color: AppColors.goldLight),
-                    const SizedBox(width: 6),
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: AppColors.goldMain.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                            color: AppColors.goldLight.withValues(alpha: 0.35)),
+                      ),
+                      child: const Icon(Icons.calendar_month_rounded,
+                          size: 16, color: AppColors.goldLight),
+                    ),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1066,9 +1234,15 @@ extension _TeacherView on _HomeDashboardScreenState {
                   ],
                 ),
               ),
+              // Ruang kubah: sisi header tetap di level lama,
+              // hanya tengahnya menonjol turun membentuk kubah,
+              // isi di bawah tidak tertutup.
+              const SizedBox(height: 24),
             ],
           ),
         ),
+            ),
+          ],
       ),
     );
   }
@@ -1196,13 +1370,10 @@ extension _TeacherView on _HomeDashboardScreenState {
       return words.take(2).join(' ');
     }
 
-    // Satu keluarga warna: teal-emas saja, bukan pelangi per kelas.
-    const accents = [Color(0xFF2DD4BF), AppColors.goldMain];
     Widget liveColumn(
         ({Map<String, dynamic> item, String status, Color color}) r,
         int index) {
       final mine = isMine(r.item);
-      final accent = mine ? AppColors.goldMain : accents[0];
       final periods = (r.item['periods'] as List?)?.join('-') ?? '';
       final st = _parseTimeToday(r.item['start_time']);
       final en = _parseTimeToday(r.item['end_time']);
@@ -1224,125 +1395,176 @@ extension _TeacherView on _HomeDashboardScreenState {
               offset: Offset(0, 12 * (1 - v)), child: child),
         ),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(7, 7, 7, 7),
+          padding: const EdgeInsets.fromLTRB(8, 9, 8, 9),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withValues(alpha: 0.16),
-                accent.withValues(alpha: 0.20),
-              ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: mine
+                  ? const [Color(0xFFFFFBEB), Color(0xFFFEF3C7)]
+                  : const [Colors.white, Color(0xFFF0F7F2)],
             ),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
-                color:
-                    mine ? AppColors.goldMain : accent.withValues(alpha: 0.55),
-                width: mine ? 1.6 : 1),
+                color: mine
+                    ? AppColors.goldMain.withValues(alpha: 0.85)
+                    : AppColors.emeraldMain.withValues(alpha: 0.16),
+                width: mine ? 1.4 : 1),
+            boxShadow: [
+              BoxShadow(
+                  color: AppColors.emeraldDeep.withValues(alpha: 0.07),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4)),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [
-                    accent,
-                    Color.alphaBlend(
-                        Colors.black.withValues(alpha: 0.22), accent)
-                  ]),
+                  color: mine
+                      ? AppColors.goldMain.withValues(alpha: 0.18)
+                      : AppColors.emeraldSoft,
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                        color: accent.withValues(alpha: 0.45),
-                        blurRadius: 7,
-                        offset: const Offset(0, 3)),
-                  ],
+                  border: Border.all(
+                      color: (mine ? AppColors.goldMain : AppColors.emeraldMain)
+                          .withValues(alpha: 0.35)),
                 ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     classOf(r.item),
                     maxLines: 1,
-                    style: const TextStyle(
-                        color: Colors.white,
+                    style: TextStyle(
+                        color: mine
+                            ? AppColors.goldDark
+                            : AppColors.emeraldDeep,
                         fontSize: 9.5,
-                        fontWeight: FontWeight.w900),
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5),
                   ),
                 ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 7),
               ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 24),
+                constraints: const BoxConstraints(minHeight: 27),
                 child: Text(
                   shortSubject(r.item),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10.3,
+                      color: AppColors.textPrimary,
+                      fontSize: 11.6,
                       fontWeight: FontWeight.w900,
                       height: 1.15),
                 ),
               ),
               ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 20),
+                constraints: const BoxConstraints(minHeight: 22),
                 child: Text(
                   mine ? 'Anda mengajar' : shortTeacher(r.item),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.88),
-                      fontSize: 8.6,
+                  style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 9.2,
                       fontWeight: FontWeight.w700,
                       height: 1.15),
                 ),
               ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Jam ke-$periods • ${r.item['start_time'] ?? ''}–${r.item['end_time'] ?? ''}',
-                  maxLines: 1,
-                  style: TextStyle(
-                      color: accent == AppColors.goldMain
-                          ? AppColors.goldLight
-                          : accent,
-                      fontSize: 8.4,
-                      fontWeight: FontWeight.w900),
+              const SizedBox(height: 5),
+              Container(
+                width: 24,
+                height: 2,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [
+                    Color(0x00F59E0B),
+                    AppColors.goldMain,
+                    Color(0x00F59E0B),
+                  ]),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
               const SizedBox(height: 6),
-              if (progress != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 5,
-                    backgroundColor: Colors.white.withValues(alpha: 0.22),
-                    valueColor: AlwaysStoppedAnimation<Color>(accent),
-                  ),
-                ),
-              if (progress != null) const SizedBox(height: 6),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (r.status == 'Berlangsung')
-                    const _PulseDot()
-                  else
-                    Icon(Icons.circle, size: 6, color: r.color),
-                  const SizedBox(width: 4),
+                  const Icon(Icons.schedule_rounded,
+                      size: 11, color: AppColors.goldDark),
+                  const SizedBox(width: 3),
                   Text(
-                    r.status,
+                    'Jam ke-$periods • ${r.item['start_time'] ?? ''}–${r.item['end_time'] ?? ''}',
                     maxLines: 1,
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.95),
-                        fontSize: 8.8,
+                    style: const TextStyle(
+                        color: AppColors.emeraldDeep,
+                        fontSize: 8.9,
                         fontWeight: FontWeight.w900),
                   ),
+                ]),
+              ),
+              const SizedBox(height: 7),
+              if (progress != null)
+                Stack(children: [
+                  Container(
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: AppColors.emeraldSoft,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  FractionallySizedBox(
+                    widthFactor: progress,
+                    child: Container(
+                      height: 5,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [
+                          AppColors.emeraldMain,
+                          Color(0xFF34D399),
+                          AppColors.goldMain,
+                        ]),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ]),
+              if (progress != null) const SizedBox(height: 7),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: r.status == 'Berlangsung'
+                      ? const Color(0xFFFEF2F2)
+                      : AppColors.goldSoft,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                      color: (r.status == 'Berlangsung'
+                              ? const Color(0xFFF87171)
+                              : AppColors.goldMain)
+                          .withValues(alpha: 0.35)),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (r.status == 'Berlangsung')
+                      const _PulseDot()
+                    else
+                      const Icon(Icons.circle,
+                          size: 6, color: AppColors.goldDark),
+                    const SizedBox(width: 4),
+                    Text(
+                      r.status,
+                      maxLines: 1,
+                      style: TextStyle(
+                          color: r.status == 'Berlangsung'
+                              ? const Color(0xFFB91C1C)
+                              : AppColors.goldDark,
+                          fontSize: 8.8,
+                          fontWeight: FontWeight.w900),
+                    ),
                   if (mine) ...[
                     const SizedBox(width: 5),
                     Container(
@@ -1359,8 +1581,9 @@ extension _TeacherView on _HomeDashboardScreenState {
                               fontSize: 8,
                               fontWeight: FontWeight.w900)),
                     ),
-                  ],
-                ]),
+                    ],
+                  ]),
+                ),
               ),
             ],
           ),
@@ -1370,77 +1593,113 @@ extension _TeacherView on _HomeDashboardScreenState {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      // Live Jadwal tenang: gradasi polos, titik LIVE berdenyut
-      // hanya saat pelajaran benar-benar berlangsung.
+      // Live Jadwal soft premium: mint-krem terang, aksen emas
+      // tipis, titik LIVE berdenyut tenang hanya saat pelajaran
+      // benar-benar berlangsung. Teks gelap jelas, tidak norak.
       child: Container(
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFF022C22),
-              AppColors.emeraldDeep,
-              AppColors.emeraldMain,
+              Color(0xFFFFFEF9),
+              Color(0xFFEFF7F1),
+              Color(0xFFFFF7E0),
             ],
           ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.goldMain.withValues(alpha: 0.45)),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.goldMain.withValues(alpha: 0.5)),
           boxShadow: [
             BoxShadow(
-                color: AppColors.emeraldDeep.withValues(alpha: 0.25),
-                blurRadius: 12,
-                offset: const Offset(0, 4)),
+                color: AppColors.emeraldDeep.withValues(alpha: 0.13),
+                blurRadius: 18,
+                offset: const Offset(0, 6)),
           ],
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
+          padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   if (anyCurrent) ...[
-                    const _PulseDot(),
-                    const SizedBox(width: 5),
-                    const Text(
-                      'LIVE',
-                      style: TextStyle(
-                          color: Color(0xFFF87171),
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                            color: const Color(0xFFF87171)
+                                .withValues(alpha: 0.45)),
+                      ),
+                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                        _PulseDot(),
+                        SizedBox(width: 5),
+                        Text(
+                          'LIVE',
+                          style: TextStyle(
+                              color: Color(0xFFB91C1C),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.8),
+                        ),
+                      ]),
                     ),
-                    const SizedBox(width: 7),
+                    const SizedBox(width: 8),
                   ],
                   Expanded(
-                    child: Text(
-                      summary,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.8,
-                          fontWeight: FontWeight.w900),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        summary,
+                        maxLines: 1,
+                        style: const TextStyle(
+                            color: AppColors.emeraldDark,
+                            fontSize: 11.2,
+                            fontWeight: FontWeight.w900),
+                      ),
                     ),
                   ),
-                  const Icon(Icons.schedule_rounded,
-                      size: 12, color: AppColors.goldLight),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Sekarang $clock',
-                    style: const TextStyle(
-                        color: AppColors.goldLight,
-                        fontSize: 10.3,
-                        fontWeight: FontWeight.w900),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3.5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                          color: AppColors.goldMain.withValues(alpha: 0.45)),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.schedule_rounded,
+                          size: 12, color: AppColors.goldDark),
+                      const SizedBox(width: 4),
+                      Text(
+                        clock,
+                        style: const TextStyle(
+                            color: AppColors.emeraldDeep,
+                            fontSize: 10.3,
+                            fontWeight: FontWeight.w900),
+                      ),
+                    ]),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 9),
               Container(
-                height: 1,
-                color: AppColors.goldLight.withValues(alpha: 0.35),
+                height: 1.2,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: [
+                    Color(0x00F59E0B),
+                    AppColors.goldMain,
+                    Color(0x00F59E0B),
+                  ]),
+                ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 9),
               if (!_liveLoaded)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
@@ -1449,7 +1708,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2.4, color: AppColors.goldLight),
+                          strokeWidth: 2.4, color: AppColors.emeraldMain),
                     ),
                   ),
                 )
@@ -1460,8 +1719,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                     _liveFailed
                         ? 'Live Jadwal gagal dimuat. Tarik untuk mencoba lagi.'
                         : 'Belum ada jadwal pelajaran dari server untuk hari ini.',
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
+                    style: const TextStyle(
+                        color: AppColors.textSecondary,
                         fontSize: 10.8,
                         fontWeight: FontWeight.w700),
                   ),
@@ -1476,7 +1735,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (var r = 0; r < rows.length; r++) ...[
-                          if (r > 0) const SizedBox(width: 7),
+                          if (r > 0) const SizedBox(width: 8),
                           SizedBox(width: 118, child: liveColumn(rows[r], r)),
                         ],
                       ],
@@ -1489,7 +1748,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (var r = 0; r < rows.length; r++) ...[
-                        if (r > 0) const SizedBox(width: 7),
+                        if (r > 0) const SizedBox(width: 8),
                         Expanded(child: liveColumn(rows[r], r)),
                       ],
                     ],
@@ -1621,21 +1880,187 @@ class _PulseDotState extends State<_PulseDot>
       builder: (context, _) {
         final v = Curves.easeInOut.transform(_c.value);
         return Container(
-          width: 8,
-          height: 8,
+          width: 7,
+          height: 7,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFFF87171),
+            color: const Color(0xFFEF4444),
             boxShadow: [
               BoxShadow(
-                  color: const Color(0xFFF87171)
-                      .withValues(alpha: 0.25 + 0.55 * v),
-                  blurRadius: 4 + 7 * v,
-                  spreadRadius: 1 + 2.5 * v),
+                  color: const Color(0xFFEF4444)
+                      .withValues(alpha: 0.15 + 0.30 * v),
+                  blurRadius: 3 + 4 * v,
+                  spreadRadius: 0.5 + 1.2 * v),
             ],
           ),
         );
       },
     );
   }
+}
+
+/// Pola garis geometri Islami di background header guru:
+/// ubin khatam (segi delapan + dua persegi bersilang) digambar
+/// garis saja, sangat tipis dan samar, berskala besar dan
+/// teratur agar elegan premium, tidak norak, teks tetap jelas.
+class _HeaderIslamicLinesPainter extends CustomPainter {
+  const _HeaderIslamicLinesPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tile = 88.0;
+    const rOuter = 31.0; // segi delapan luar
+    const rStar = 21.0; // dua persegi bersilang di dalam
+    const diag = 0.7071;
+
+    // Memudar halus ke kiri agar area foto/nama tetap tenang,
+    // sedikit lebih terlihat di kanan sebagai aksen elegan.
+    Paint linePaint(double width) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..shader = LinearGradient(colors: [
+        AppColors.goldLight.withValues(alpha: 0.06),
+        AppColors.goldLight.withValues(alpha: 0.13),
+        AppColors.goldLight.withValues(alpha: 0.19),
+      ]).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+
+    final outerPaint = linePaint(1.0);
+    final innerPaint = linePaint(0.7);
+
+    Path polygon(Offset c, double r, List<Offset> unit) {
+      final path = Path();
+      for (var i = 0; i < unit.length; i++) {
+        final p = Offset(c.dx + unit[i].dx * r, c.dy + unit[i].dy * r);
+        if (i == 0) {
+          path.moveTo(p.dx, p.dy);
+        } else {
+          path.lineTo(p.dx, p.dy);
+        }
+      }
+      return path..close();
+    }
+
+    const octagon = [
+      Offset(1, 0),
+      Offset(diag, diag),
+      Offset(0, 1),
+      Offset(-diag, diag),
+      Offset(-1, 0),
+      Offset(-diag, -diag),
+      Offset(0, -1),
+      Offset(diag, -diag),
+    ];
+    const squareA = [
+      Offset(diag, diag),
+      Offset(-diag, diag),
+      Offset(-diag, -diag),
+      Offset(diag, -diag),
+    ];
+    const squareB = [
+      Offset(1, 0),
+      Offset(0, 1),
+      Offset(-1, 0),
+      Offset(0, -1),
+    ];
+
+    var row = 0;
+    for (var y = -tile / 2; y < size.height + tile; y += tile, row++) {
+      final xOffset = row.isOdd ? tile / 2 : 0.0;
+      for (var x = -tile / 2 + xOffset; x < size.width + tile; x += tile) {
+        final c = Offset(x, y);
+        canvas.drawPath(polygon(c, rOuter, octagon), outerPaint);
+        canvas.drawPath(polygon(c, rStar, squareA), innerPaint);
+        canvas.drawPath(polygon(c, rStar, squareB), innerPaint);
+        // Garis penghubung tipis antar-ubin: kesan girih teratur.
+        canvas.drawLine(Offset(x + rOuter, y),
+            Offset(x + tile - rOuter, y), innerPaint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Jalur tepi bawah header berbentuk kubah masjid:
+/// sisi kiri/kanan lebih tinggi, tengah menonjol turun halus
+/// dengan puncak kubah yang lembut di tengah. Simetris,
+/// elegan, tidak kaku. [inset] menggeser jalur ke atas
+/// untuk garis emas pendamping; [closeTop] menutup jalur
+/// menjadi bentuk penuh untuk clip header.
+Path _headerDomePath(Size size,
+    {double inset = 0, bool closeTop = false}) {
+  const dome = 24.0;
+  final w = size.width;
+  final sideY = size.height - dome - inset;
+  final centerY = size.height - inset;
+  final path = Path();
+  if (closeTop) {
+    path
+      ..moveTo(0, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w, sideY);
+  } else {
+    path.moveTo(0, sideY);
+  }
+  if (closeTop) {
+    // Dari kanan menuju tengah lalu kiri (arah berlawanan).
+    path
+      ..cubicTo(w * 0.90, centerY - 4, w * 0.66, centerY, w / 2, centerY)
+      ..cubicTo(w * 0.34, centerY, w * 0.10, centerY - 4, 0, sideY)
+      ..close();
+  } else {
+    path
+      ..cubicTo(w * 0.10, centerY - 4, w * 0.34, centerY, w / 2, centerY)
+      ..cubicTo(w * 0.66, centerY, w * 0.90, centerY - 4, w, sideY);
+  }
+  return path;
+}
+
+/// Clip header guru mengikuti lengkung kubah masjid.
+class _HeaderDomeClipper extends CustomClipper<Path> {
+  const _HeaderDomeClipper();
+
+  @override
+  Path getClip(Size size) => _headerDomePath(size, closeTop: true);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+/// Garis emas ganda mengikuti lengkung kubah persis:
+/// garis utama di tepi kubah, garis pendamping tipis samar
+/// di atasnya. Statis, rapi, premium modern.
+class _HeaderGoldCurvePainter extends CustomPainter {
+  const _HeaderGoldCurvePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final mainPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..shader = const LinearGradient(colors: [
+        Color(0x00C9A227),
+        AppColors.goldMain,
+        AppColors.goldLight,
+        AppColors.goldMain,
+        Color(0x00C9A227),
+      ]).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+    canvas.drawPath(_headerDomePath(size, inset: 1.4), mainPaint);
+
+    final thinPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9
+      ..strokeCap = StrokeCap.round
+      ..shader = LinearGradient(colors: [
+        AppColors.goldLight.withValues(alpha: 0),
+        AppColors.goldLight.withValues(alpha: 0.55),
+        AppColors.goldLight.withValues(alpha: 0),
+      ]).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+    canvas.drawPath(_headerDomePath(size, inset: 6.5), thinPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
