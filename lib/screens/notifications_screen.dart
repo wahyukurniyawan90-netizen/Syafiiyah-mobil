@@ -5,6 +5,7 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
 import '../core/text_clean.dart';
+import '../widgets/genz_premium.dart';
 import '../widgets/offline_banner.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
@@ -265,7 +266,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
                         const SizedBox(height: 10),
                       ],
                       Text(body.isEmpty ? 'Tidak ada isi tambahan.' : body,
-                          style: const TextStyle(fontSize: 12.5, height: 1.55)),
+                          style: const TextStyle(fontSize: 12, height: 1.55)),
                     ]),
               ),
             ),
@@ -291,44 +292,207 @@ class NotificationsScreenState extends State<NotificationsScreen>
     );
   }
 
-  Widget _chips(List<String> opts, String cur, ValueChanged<String> on) {
+  Widget _chips(Map<String, int> opts, String cur, ValueChanged<String> on) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(children: [
-        for (final o in opts) ...[
-          ChoiceChip(
-            label: Text(o, style: const TextStyle(fontSize: 11)),
-            selected: cur == o,
-            onSelected: (_) => on(o),
-            selectedColor: AppColors.emeraldDeep,
-            backgroundColor: Colors.white,
-            labelStyle: TextStyle(
-                color: cur == o ? Colors.white : AppColors.textSecondary,
-                fontWeight: FontWeight.w800),
-            side: BorderSide(
-                color: cur == o ? AppColors.goldLight : AppColors.borderLight),
-            visualDensity: VisualDensity.compact,
+        for (final e in opts.entries) ...[
+          PressableScale(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: () => on(e.key),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      gradient: cur == e.key
+                          ? const LinearGradient(
+                              colors: [
+                                  AppColors.emeraldDeep,
+                                  Color(0xFF0B7A5C),
+                                ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight)
+                          : null,
+                      color: cur == e.key ? null : Colors.white,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                          color: cur == e.key
+                              ? AppColors.goldLight
+                              : AppColors.borderLight),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.emeraldDeep
+                              .withValues(alpha: cur == e.key ? 0.22 : 0.05),
+                          blurRadius: cur == e.key ? 12 : 6,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (cur == e.key) ...[
+                        const Icon(Icons.check_rounded,
+                            size: 11, color: AppColors.goldLight),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(e.key,
+                          style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: cur == e.key
+                                  ? Colors.white
+                                  : AppColors.textSecondary)),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: cur == e.key
+                              ? AppColors.goldLight
+                              : AppColors.emeraldSoft,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text('${e.value}',
+                            style: TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w900,
+                                color: cur == e.key
+                                    ? AppColors.emeraldDark
+                                    : AppColors.emeraldMain)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
         ],
+      ]),
+    );
+  }
+
+  String _groupLabel(DateTime? d, bool agenda) {
+    if (d == null) return 'Tanpa tanggal';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+    final diff = day.difference(today).inDays;
+    if (diff == 0) return 'Hari ini';
+    if (diff == -1) return 'Kemarin';
+    if (diff == 1) return 'Besok';
+    if (agenda) return diff > 1 ? 'Mendatang' : 'Lampau';
+    return diff > 0 ? 'Mendatang' : 'Lebih lama';
+  }
+
+  Widget _groupHeader(String label) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 6, 2, 4),
+      child: Row(children: [
+        Container(
+          width: 5,
+          height: 5,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+                colors: [AppColors.goldDark, AppColors.goldLight]),
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(label.toUpperCase(),
+            style: const TextStyle(
+                fontSize: 8.5,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.0,
+                color: AppColors.emeraldMain)),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Container(
+            height: 1.2,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [
+                AppColors.goldMain.withValues(alpha: 0.55),
+                AppColors.emeraldLight.withValues(alpha: 0.0),
+              ]),
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _iconTile(_Kind kind) {
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: kind.gradient,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.goldLight, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: kind.deep.withValues(alpha: 0.35),
+            blurRadius: 6,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Stack(children: [
+        Positioned(
+          top: -6,
+          left: -5,
+          child: Container(
+            width: 17,
+            height: 17,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.28),
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        Center(child: Icon(kind.icon, color: Colors.white, size: 15)),
+        Positioned(
+          right: 3.5,
+          bottom: 3.5,
+          child: Container(
+            width: 3,
+            height: 3,
+            decoration: const BoxDecoration(
+                color: AppColors.goldLight, shape: BoxShape.circle),
+          ),
+        ),
       ]),
     );
   }
 
   Widget _kindChip(_Kind kind) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
       decoration: BoxDecoration(
         color: kind.soft,
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: kind.deep.withValues(alpha: 0.25)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(kind.icon, size: 11, color: kind.deep),
+        Icon(kind.icon, size: 8.5, color: kind.deep),
         const SizedBox(width: 4),
         Text(kind.label,
             style: TextStyle(
-                fontSize: 9.5, fontWeight: FontWeight.w900, color: kind.deep)),
+                fontSize: 8,
+                fontWeight: FontWeight.w900,
+                color: kind.deep,
+                letterSpacing: 0.2)),
       ]),
     );
   }
@@ -340,130 +504,136 @@ class NotificationsScreenState extends State<NotificationsScreen>
     final image = _imageOf(m);
     final date = _dateOf(m, agenda);
     final loc = cleanField(m, ['location', 'tempat']);
-    return MotionEntrance(
-      fromOffset: Offset(0, 10 + (index % 4) * 3),
+    return GenZEntrance(
+      index: index,
       child: PressableScale(
         child: Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(14),
             onTap: () => _detail(m, agenda),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+              padding: const EdgeInsets.fromLTRB(8, 3.5, 7, 3.5),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.borderLight),
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white,
+                    kind.soft.withValues(alpha: 0.55),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: AppColors.goldLight.withValues(alpha: 0.75)),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.emeraldDeep.withValues(alpha: 0.06),
-                    blurRadius: 10,
+                    color: AppColors.emeraldDeep.withValues(alpha: 0.11),
+                    blurRadius: 9,
                     offset: const Offset(0, 4),
+                  ),
+                  BoxShadow(
+                    color: AppColors.goldMain.withValues(alpha: 0.08),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    width: 3,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          colors: [...kind.gradient, AppColors.goldLight],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                  const SizedBox(width: 7),
                   if (image.isNotEmpty)
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(10),
                       child: Image.network(image,
-                          cacheWidth: 156,
-                          cacheHeight: 156,
-                          width: 44,
-                          height: 44,
+                          cacheWidth: 120,
+                          cacheHeight: 120,
+                          width: 30,
+                          height: 30,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  gradient:
-                                      LinearGradient(colors: kind.gradient),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Icon(kind.icon,
-                                    color: Colors.white, size: 20),
-                              )),
+                          errorBuilder: (_, __, ___) => _iconTile(kind)),
                     )
                   else
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: kind.gradient,
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.goldLight),
-                      ),
-                      child: Icon(kind.icon, color: Colors.white, size: 20),
-                    ),
-                  const SizedBox(width: 10),
+                    _iconTile(kind),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
                           _kindChip(kind),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              date == null ? '' : formatDateId(date),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 9.8,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textMuted),
-                            ),
-                          ),
-                        ]),
-                        const SizedBox(height: 5),
-                        Text(title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 12.3,
-                                height: 1.22,
-                                color: AppColors.textPrimary)),
-                        if (desc.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Text(desc,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 11.1,
-                                  color: AppColors.textSecondary,
-                                  height: 1.4)),
-                        ],
-                        if (loc.isNotEmpty) ...[
-                          const SizedBox(height: 5),
-                          Row(children: [
-                            const Icon(Icons.place_rounded,
-                                size: 13, color: AppColors.emeraldMain),
+                          if (date != null) ...[
+                            const SizedBox(width: 5),
+                            const Icon(Icons.schedule_rounded,
+                                size: 9.5, color: AppColors.goldDark),
                             const SizedBox(width: 3),
                             Expanded(
-                              child: Text(loc,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontSize: 10.3,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.emeraldMain)),
+                              child: Text(
+                                formatDateId(date),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 8.3,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textMuted),
+                              ),
                             ),
-                          ]),
+                          ],
+                        ]),
+                        const SizedBox(height: 2.5),
+                        Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 10.8,
+                                height: 1.2,
+                                color: AppColors.textPrimary)),
+                        if (desc.isNotEmpty || loc.isNotEmpty) ...[
+                          const SizedBox(height: 1.5),
+                          Text(
+                              [
+                                if (loc.isNotEmpty) loc,
+                                if (desc.isNotEmpty) desc,
+                              ].join(' • '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 9.5,
+                                  color: AppColors.textSecondary,
+                                  height: 1.25)),
                         ],
                       ],
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10),
+                  const SizedBox(width: 4),
+                  Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [
+                        kind.soft,
+                        Colors.white,
+                      ], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                      shape: BoxShape.circle,
+                      border:
+                          Border.all(color: kind.deep.withValues(alpha: 0.3)),
+                    ),
                     child: Icon(Icons.chevron_right_rounded,
-                        size: 18, color: AppColors.textMuted),
+                        size: 12, color: kind.deep),
                   ),
                 ],
               ),
@@ -474,87 +644,307 @@ class NotificationsScreenState extends State<NotificationsScreen>
     );
   }
 
+  Map<String, int> _counts(bool agenda) {
+    final src = (agenda ? _agenda : _ann)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where(_match)
+        .toList();
+    if (!agenda) {
+      return {
+        'Semua': src.length,
+        'Berita': src.where((m) => _kindOf(m, false) == _Kind.berita).length,
+        'Pengumuman':
+            src.where((m) => _kindOf(m, false) == _Kind.pengumuman).length,
+      };
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    bool upcoming(Map m) {
+      final d = _dateOf(m, true);
+      if (d == null) return true;
+      return !DateTime(d.year, d.month, d.day).isBefore(today);
+    }
+
+    return {
+      'Mendatang': src.where(upcoming).length,
+      'Lampau': src.where((m) => !upcoming(m)).length,
+      'Semua': src.length,
+    };
+  }
+
+  Widget _emptyState(bool agenda) {
+    final title = _query.isNotEmpty
+        ? 'Tidak ada hasil'
+        : agenda
+            ? 'Belum ada agenda ${_filterAgenda.toLowerCase()}'
+            : _filterAnn == 'Semua'
+                ? 'Belum ada pengumuman terbaru'
+                : 'Belum ada ${_filterAnn.toLowerCase()} terbaru';
+    return GenZEntrance(
+      index: 0,
+      child: Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 168),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [
+              AppColors.emeraldDark,
+              AppColors.emeraldDeep,
+              Color(0xFF0B7A5C),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.goldLight, width: 1.1),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.emeraldDeep.withValues(alpha: 0.18),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Stack(children: [
+          Positioned(
+            top: -46,
+            right: -34,
+            child: Container(
+              width: 132,
+              height: 132,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                    color: AppColors.goldLight.withValues(alpha: 0.35),
+                    width: 1.2),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -22,
+            right: -10,
+            child: Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -52,
+            left: -40,
+            child: Container(
+              width: 128,
+              height: 128,
+              decoration: BoxDecoration(
+                color: AppColors.goldMain.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: Stack(alignment: Alignment.center, children: [
+                      Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color:
+                                  AppColors.goldLight.withValues(alpha: 0.45)),
+                        ),
+                      ),
+                      Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.09),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.22)),
+                        ),
+                      ),
+                      for (final o in const [
+                        Offset(0, -32),
+                        Offset(28, 15),
+                        Offset(-28, 15),
+                      ])
+                        Transform.translate(
+                          offset: o,
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(colors: [
+                                AppColors.goldDark,
+                                AppColors.goldLight
+                              ]),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      Container(
+                        width: 38,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              AppColors.goldDark,
+                              AppColors.goldMain,
+                              AppColors.goldLight
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.65),
+                              width: 1.4),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.goldMain.withValues(alpha: 0.45),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(Icons.notifications_none_rounded,
+                            size: 19, color: AppColors.emeraldDark),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.2,
+                          color: Colors.white)),
+                  const SizedBox(height: 5),
+                  Text(
+                    _query.isNotEmpty
+                        ? 'Tidak ada kabar untuk "$_query". Coba kata lain.'
+                        : 'Kabar sekolah terbaru akan tampil di sini\nbegitu diterbitkan.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 9.5,
+                        height: 1.35,
+                        color: Colors.white.withValues(alpha: 0.78)),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: [
+                      _glassChip(
+                          Icons.campaign_rounded, '${_ann.length} Pengumuman'),
+                      _glassChip(
+                          Icons.event_rounded, '${_agenda.length} Agenda'),
+                    ],
+                  ),
+                ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _glassChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.55)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 10, color: AppColors.goldLight),
+        const SizedBox(width: 5),
+        Text(label,
+            style: const TextStyle(
+                fontSize: 8.8,
+                fontWeight: FontWeight.w800,
+                color: Colors.white)),
+      ]),
+    );
+  }
+
   Widget _list(bool agenda) {
     final err = agenda ? _errAgenda : _errAnn;
     final items = _filtered(agenda);
+    final children = <Widget>[
+      if (err != null)
+        const OfflineBanner(
+            label: 'Bagian ini gagal dimuat. Tarik ke bawah untuk coba lagi.'),
+      _chips(_counts(agenda), agenda ? _filterAgenda : _filterAnn,
+          (v) => setState(() => agenda ? _filterAgenda = v : _filterAnn = v)),
+      const SizedBox(height: 0),
+    ];
+    if (items.isEmpty) {
+      children.add(const SizedBox(height: 6));
+      children.add(_emptyState(agenda));
+    } else {
+      String? lastGroup;
+      for (var i = 0; i < items.length; i++) {
+        final g = _groupLabel(_dateOf(items[i], agenda), agenda);
+        if (g != lastGroup) {
+          children.add(_groupHeader(g));
+          lastGroup = g;
+        }
+        children.add(_card(items[i], agenda, i));
+        children.add(const SizedBox(height: 5));
+      }
+    }
     return RefreshIndicator(
       onRefresh: _load,
       color: AppColors.emeraldDeep,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: AppResponsive.pagePadding(context, top: 8, bottom: 28),
-        children: [
-          if (err != null)
-            const OfflineBanner(
-                label:
-                    'Bagian ini gagal dimuat. Tarik ke bawah untuk coba lagi.'),
-          agenda
-              ? _chips(['Mendatang', 'Lampau', 'Semua'], _filterAgenda,
-                  (v) => setState(() => _filterAgenda = v))
-              : _chips(['Semua', 'Berita', 'Pengumuman'], _filterAnn,
-                  (v) => setState(() => _filterAnn = v)),
-          const SizedBox(height: 9),
-          if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 52),
-              child: Column(children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(colors: [
-                      AppColors.emeraldDeep,
-                      AppColors.emeraldLight
-                    ]),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.notifications_off_outlined,
-                      size: 30, color: Colors.white),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  _query.isNotEmpty
-                      ? 'Tidak ada hasil untuk "$_query".'
-                      : agenda
-                          ? 'Belum ada agenda ${_filterAgenda.toLowerCase()}.'
-                          : _filterAnn == 'Semua'
-                              ? 'Belum ada pengumuman terbaru.'
-                              : 'Belum ada ${_filterAnn.toLowerCase()} terbaru.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary),
-                ),
-              ]),
-            )
-          else
-            for (var i = 0; i < items.length; i++) ...[
-              _card(items[i], agenda, i),
-              const SizedBox(height: 8),
-            ],
-        ],
+        padding: AppResponsive.pagePadding(context, top: 4, bottom: 20),
+        children: children,
       ),
     );
   }
 
   Widget _header() {
     final total = _ann.length + _agenda.length;
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.emeraldDark,
-            AppColors.emeraldDeep,
-            Color(0xFF0B7A5C)
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
-      ),
+    final berita = _ann
+        .whereType<Map>()
+        .where(
+            (m) => _kindOf(Map<String, dynamic>.from(m), false) == _Kind.berita)
+        .length;
+    final pengumuman = _ann.length - berita;
+    // Header ringkas ~setengah tinggi sebelumnya (perintah Khalisa
+    // 2026-12-22): 2 baris saja — judul+ringkasan, lalu cari+tab
+    // sejajar. Visual tipis, area sentuh tetap 48dp.
+    return LivingGradient(
+      colors: const [
+        AppColors.emeraldDark,
+        AppColors.emeraldDeep,
+        Color(0xFF0B7A5C),
+      ],
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
+      borderColor: AppColors.goldLight.withValues(alpha: 0.65),
+      shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.35),
+      goldBottomLine: true,
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 8, 10),
+          padding: const EdgeInsets.fromLTRB(12, 2, 6, 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -563,109 +953,192 @@ class NotificationsScreenState extends State<NotificationsScreen>
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.arrow_back_rounded,
-                        color: Colors.white),
+                        color: Colors.white, size: 18),
                     tooltip: 'Kembali',
                     visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
                   ),
                 Container(
-                  width: 34,
-                  height: 34,
+                  width: 27,
+                  height: 27,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.goldLight),
+                    gradient: const LinearGradient(
+                      colors: [
+                        AppColors.goldDark,
+                        AppColors.goldMain,
+                        AppColors.goldLight
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(9),
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: 0.6)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.goldMain.withValues(alpha: 0.4),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
                   child: const Icon(Icons.notifications_active_rounded,
-                      color: AppColors.goldLight, size: 18),
+                      color: AppColors.emeraldDark, size: 14),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Text('Notifikasi',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900)),
+                              fontSize: 13,
+                              height: 1.15,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.2)),
                       Text(
                         _loading
                             ? 'Memuat kabar sekolah…'
-                            : '$total kabar sekolah',
+                            : '$total kabar • $pengumuman pengumuman • '
+                                '$berita berita • ${_agenda.length} agenda',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 11),
+                        style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            fontSize: 8.5,
+                            height: 1.2),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
                   onPressed: _seeded ? null : _load,
-                  icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+                  icon: const Icon(Icons.refresh_rounded,
+                      color: AppColors.goldLight, size: 17),
                   tooltip: 'Muat ulang',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
                 ),
               ]),
-              const SizedBox(height: 8),
-              TextField(
-                onChanged: (v) => setState(() => _query = v.trim()),
-                style: const TextStyle(fontSize: 12.5),
-                decoration: InputDecoration(
-                  hintText: 'Cari berita, pengumuman, agenda…',
-                  hintStyle: const TextStyle(fontSize: 12),
-                  prefixIcon: const Icon(Icons.search_rounded,
-                      size: 19, color: AppColors.emeraldMain),
-                  isDense: true,
-                  filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.96),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: const BorderSide(
-                        color: AppColors.goldLight, width: 0.8),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide:
-                        const BorderSide(color: AppColors.goldMain, width: 1.4),
+              Row(children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: Center(
+                      child: TextField(
+                        onChanged: (v) => setState(() => _query = v.trim()),
+                        style: const TextStyle(
+                            fontSize: 10.5, color: AppColors.textPrimary),
+                        decoration: InputDecoration(
+                          hintText: 'Cari kabar…',
+                          hintStyle: const TextStyle(
+                              fontSize: 10, color: AppColors.textMuted),
+                          prefixIcon: const Icon(Icons.search_rounded,
+                              size: 15, color: AppColors.emeraldMain),
+                          prefixIconConstraints:
+                              const BoxConstraints(minWidth: 32, minHeight: 32),
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 9),
+                          filled: true,
+                          fillColor: Colors.white.withValues(alpha: 0.97),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                                color: AppColors.goldLight, width: 0.9),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                                color: AppColors.goldMain, width: 1.4),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(16),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                ),
-                child: TabBar(
-                  controller: _tab,
-                  indicator: BoxDecoration(
-                    gradient: const LinearGradient(
-                        colors: [AppColors.goldMain, AppColors.goldLight]),
-                    borderRadius: BorderRadius.circular(13),
+                const SizedBox(width: 7),
+                SizedBox(
+                  width: 172,
+                  height: 48,
+                  child: Center(
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: BoxDecoration(
+                        color: AppColors.emeraldDark.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: AppColors.goldLight.withValues(alpha: 0.4)),
+                      ),
+                      child: TabBar(
+                        controller: _tab,
+                        indicator: BoxDecoration(
+                          gradient: const LinearGradient(colors: [
+                            AppColors.goldDark,
+                            AppColors.goldMain,
+                            AppColors.goldLight,
+                          ]),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        dividerColor: Colors.transparent,
+                        labelColor: AppColors.emeraldDark,
+                        unselectedLabelColor: Colors.white,
+                        labelStyle: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(
+                                fontSize: 9.5, fontWeight: FontWeight.w900),
+                        labelPadding: EdgeInsets.zero,
+                        unselectedLabelStyle: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(
+                                fontSize: 9.5, fontWeight: FontWeight.w700),
+                        tabs: const [
+                          Tab(
+                              height: 31,
+                              child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.campaign_rounded, size: 12),
+                                    SizedBox(width: 3),
+                                    Flexible(
+                                        child: Text('Pengumuman',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis)),
+                                  ])),
+                          Tab(
+                              height: 31,
+                              child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.event_rounded, size: 12),
+                                    SizedBox(width: 3),
+                                    Flexible(
+                                        child: Text('Agenda',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis)),
+                                  ])),
+                        ],
+                      ),
+                    ),
                   ),
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  dividerColor: Colors.transparent,
-                  labelColor: AppColors.emeraldDark,
-                  unselectedLabelColor: Colors.white,
-                  labelStyle: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w900),
-                  unselectedLabelStyle: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w700),
-                  tabs: const [
-                    Tab(height: 32, text: 'Pengumuman'),
-                    Tab(height: 32, text: 'Agenda'),
-                  ],
                 ),
-              ),
+              ]),
             ],
           ),
         ),
@@ -676,24 +1149,65 @@ class NotificationsScreenState extends State<NotificationsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: ResponsiveContent(
-        child: Column(children: [
-          _header(),
-          if (_offline)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-              child: OfflineBanner(savedAt: _savedAt, onRetry: _load),
+      backgroundColor: const Color(0xFFEDF5F0),
+      body: Stack(children: [
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFFE3F0E8),
+                  Color(0xFFF7FAF7),
+                  Color(0xFFFFF8E8),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
             ),
-          Expanded(
-            child: _loading
-                ? const Center(
-                    child:
-                        CircularProgressIndicator(color: AppColors.emeraldDeep))
-                : TabBarView(
-                    controller: _tab, children: [_list(false), _list(true)]),
           ),
-        ]),
-      ),
+        ),
+        const Positioned.fill(child: CustomPaint(painter: _DotPainter())),
+        ResponsiveContent(
+          child: Column(children: [
+            _header(),
+            if (_offline)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                child: OfflineBanner(savedAt: _savedAt, onRetry: _load),
+              ),
+            Expanded(
+              child: _loading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                          color: AppColors.emeraldDeep))
+                  : TabBarView(
+                      controller: _tab, children: [_list(false), _list(true)]),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
+}
+
+/// Titik geometri sangat samar di latar halaman.
+class _DotPainter extends CustomPainter {
+  const _DotPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gold = Paint()..color = AppColors.goldMain.withValues(alpha: 0.10);
+    final green = Paint()
+      ..color = AppColors.emeraldMain.withValues(alpha: 0.07);
+    const step = 26.0;
+    var row = 0;
+    for (var y = 14.0; y < size.height; y += step, row++) {
+      for (var x = (row.isEven ? 14.0 : 27.0); x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), 1.4, row.isEven ? green : gold);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
