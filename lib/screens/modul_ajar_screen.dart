@@ -85,6 +85,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
           assignments: _assignments,
           mapels: _mapels,
           classes: _classes,
+          canMonitor: _canMonitor,
           seedMode: widget.seedData != null,
         ),
       ),
@@ -304,6 +305,7 @@ class _ModulWizardScreen extends StatefulWidget {
     required this.assignments,
     required this.mapels,
     required this.classes,
+    this.canMonitor = false,
     this.existing,
     this.seedMode = false,
   });
@@ -311,6 +313,12 @@ class _ModulWizardScreen extends StatefulWidget {
   final List<Map<String, dynamic>> assignments;
   final List<Map<String, dynamic>> mapels;
   final List<Map<String, dynamic>> classes;
+
+  /// Admin/kepala sekolah boleh semua mapel/kelas. Guru biasa
+  /// hanya mapel+kelas yang diampu di sistem (penugasan),
+  /// walau server lama mengirim daftar semua mapel/kelas.
+  /// (Koreksi Sandi 2026-12-22.)
+  final bool canMonitor;
   final bool seedMode;
 
   @override
@@ -621,25 +629,84 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
       'Asesmen & Lampiran',
       'Pratinjau & Simpan',
     ];
-    // Satu id satu opsi: penugasan + daftar bisa dobel id yang
-    // sama, dropdown meledak bila value dobel.
+    // Satu id satu opsi (dropdown meledak bila value dobel).
+    // Guru biasa: HANYA penugasan yang diampu, daftar semua
+    // mapel/kelas dari server tidak ikut ditampilkan.
+    // Admin/kepala sekolah: semua. Modul lama yang sedang
+    // diubah tetap ditampilkan agar tidak hilang dari pilihan.
     final mapelById = <int, String>{};
-    for (final a in [...widget.assignments, ...widget.mapels]) {
+    final mapelSumber = widget.canMonitor
+        ? [...widget.assignments, ...widget.mapels]
+        : widget.assignments;
+    for (final a in mapelSumber) {
       final id = modulIdDari(a['id_mapel']);
       if (id != null) mapelById.putIfAbsent(id, () => '${a['nama_mapel']}');
     }
-    final mapelOptions = mapelById.entries.map((e) => (e.key, e.value)).toList();
-    final kelasById = <int, String>{};
-    for (final a in [...widget.assignments, ...widget.classes]) {
-      final id = modulIdDari(a['id_kelas']);
-      if (id != null) kelasById.putIfAbsent(id, () => '${a['nama_kelas']}');
+    final existingMapelId = modulIdDari(widget.existing?['id_mapel']);
+    if (existingMapelId != null && !mapelById.containsKey(existingMapelId)) {
+      for (final m in widget.mapels) {
+        if (modulIdDari(m['id_mapel']) == existingMapelId) {
+          mapelById[existingMapelId] = '${m['nama_mapel']}';
+        }
+      }
     }
-    final kelasOptions = kelasById.entries.map((e) => (e.key, e.value)).toList();
+    final mapelOptions =
+        mapelById.entries.map((e) => (e.key, e.value)).toList();
+    final kelasById = <int, String>{};
+    if (widget.canMonitor) {
+      for (final a in [...widget.assignments, ...widget.classes]) {
+        final id = modulIdDari(a['id_kelas']);
+        if (id != null) kelasById.putIfAbsent(id, () => '${a['nama_kelas']}');
+      }
+    } else {
+      // Kelas mengikuti mapel terpilih sesuai pasangan penugasan.
+      for (final a in widget.assignments) {
+        if (_mapelId != null && modulIdDari(a['id_mapel']) != _mapelId) {
+          continue;
+        }
+        final id = modulIdDari(a['id_kelas']);
+        if (id != null) kelasById.putIfAbsent(id, () => '${a['nama_kelas']}');
+      }
+      final existingKelasId = modulIdDari(widget.existing?['id_kelas']);
+      if (existingKelasId != null &&
+          existingMapelId == _mapelId &&
+          !kelasById.containsKey(existingKelasId)) {
+        for (final k in widget.classes) {
+          if (modulIdDari(k['id_kelas']) == existingKelasId) {
+            kelasById[existingKelasId] = '${k['nama_kelas']}';
+          }
+        }
+      }
+    }
+    final kelasOptions =
+        kelasById.entries.map((e) => (e.key, e.value)).toList();
 
     final pages = <Widget>[
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _dropdown('Mata Pelajaran', _mapelId, mapelOptions,
-            (v) => setState(() => _mapelId = v)),
+        _dropdown('Mata Pelajaran', _mapelId, mapelOptions, (v) {
+          setState(() {
+            _mapelId = v;
+            if (!widget.canMonitor) {
+              final valid = widget.assignments
+                  .where((a) => modulIdDari(a['id_mapel']) == v)
+                  .map((a) => modulIdDari(a['id_kelas']))
+                  .toList();
+              if (!valid.contains(_kelasId)) {
+                _kelasId = valid.isNotEmpty ? valid.first : null;
+              }
+            }
+          });
+        }),
+        if (!widget.canMonitor && widget.assignments.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+                'Penugasan mata pelajaran Anda belum ada di sistem. Hubungi admin agar mapel dan kelas yang Anda ampu diisi dulu.',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF92400E))),
+          ),
         _dropdown('Kelas', _kelasId, kelasOptions,
             (v) => setState(() => _kelasId = v)),
         _field('title', 'Judul / Topik Modul Ajar',
