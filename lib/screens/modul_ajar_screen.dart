@@ -12,6 +12,15 @@ import '../widgets/premium_form.dart';
 /// Guru membuat langkah demi langkah, draf dibantu template,
 /// hasil cetak seperti buku. Kepala sekolah/admin memantau
 /// kelengkapan per guru.
+
+/// Id dari server bisa datang sebagai angka atau teks angka
+/// (mis. "12"). Jangan cast paksa: itu layar merah
+/// "String is not a subtype of num" di HP Sandi 2026-12-22.
+int? modulIdDari(dynamic v) {
+  if (v is num) return v.toInt();
+  return int.tryParse('${v ?? ''}'.trim());
+}
+
 class ModulAjarScreen extends StatefulWidget {
   const ModulAjarScreen({super.key, this.seedData});
 
@@ -86,7 +95,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
   Future<void> _print(Map<String, dynamic> m) async {
     try {
       final html = await ApiClient.instance
-          .getModulAjarPrintHtml((m['id'] as num).toInt());
+          .getModulAjarPrintHtml(modulIdDari(m['id']) ?? 0);
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/modul-ajar-${m['id']}.html');
       await file.writeAsString(html);
@@ -115,7 +124,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
     );
     if (ok != true) return;
     try {
-      await ApiClient.instance.deleteModulAjar((m['id'] as num).toInt());
+      await ApiClient.instance.deleteModulAjar(modulIdDari(m['id']) ?? 0);
       _load();
     } catch (e) {
       if (!mounted) return;
@@ -349,13 +358,13 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
     for (final f in _fields) {
       _c[f] = TextEditingController(text: e?[f]?.toString() ?? '');
     }
-    _mapelId = (e?['id_mapel'] as num?)?.toInt() ??
+    _mapelId = modulIdDari(e?['id_mapel']) ??
         (widget.assignments.isNotEmpty
-            ? (widget.assignments.first['id_mapel'] as num).toInt()
+            ? modulIdDari(widget.assignments.first['id_mapel'])
             : null);
-    _kelasId = (e?['id_kelas'] as num?)?.toInt() ??
+    _kelasId = modulIdDari(e?['id_kelas']) ??
         (widget.assignments.isNotEmpty
-            ? (widget.assignments.first['id_kelas'] as num).toInt()
+            ? modulIdDari(widget.assignments.first['id_kelas'])
             : null);
     _status = e?['status']?.toString() == 'published' ? 'published' : 'draft';
   }
@@ -370,12 +379,12 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
 
   String get _mapelName {
     for (final a in widget.assignments) {
-      if ((a['id_mapel'] as num).toInt() == _mapelId) {
+      if (modulIdDari(a['id_mapel']) == _mapelId) {
         return '${a['nama_mapel']}';
       }
     }
     for (final m in widget.mapels) {
-      if ((m['id_mapel'] as num).toInt() == _mapelId)
+      if (modulIdDari(m['id_mapel']) == _mapelId)
         return '${m['nama_mapel']}';
     }
     return 'mata pelajaran ini';
@@ -383,11 +392,11 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
 
   String get _kelasName {
     for (final a in widget.assignments) {
-      if ((a['id_kelas'] as num).toInt() == _kelasId)
+      if (modulIdDari(a['id_kelas']) == _kelasId)
         return '${a['nama_kelas']}';
     }
     for (final k in widget.classes) {
-      if ((k['id_kelas'] as num).toInt() == _kelasId)
+      if (modulIdDari(k['id_kelas']) == _kelasId)
         return '${k['nama_kelas']}';
     }
     return '';
@@ -593,18 +602,20 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
       'Asesmen & Lampiran',
       'Pratinjau & Simpan',
     ];
-    final mapelOptions = <(int, String)>{
-      for (final a in widget.assignments)
-        ((a['id_mapel'] as num).toInt(), '${a['nama_mapel']}'),
-      for (final m in widget.mapels)
-        ((m['id_mapel'] as num).toInt(), '${m['nama_mapel']}'),
-    }.toList();
-    final kelasOptions = <(int, String)>{
-      for (final a in widget.assignments)
-        ((a['id_kelas'] as num).toInt(), '${a['nama_kelas']}'),
-      for (final k in widget.classes)
-        ((k['id_kelas'] as num).toInt(), '${k['nama_kelas']}'),
-    }.toList();
+    // Satu id satu opsi: penugasan + daftar bisa dobel id yang
+    // sama, dropdown meledak bila value dobel.
+    final mapelById = <int, String>{};
+    for (final a in [...widget.assignments, ...widget.mapels]) {
+      final id = modulIdDari(a['id_mapel']);
+      if (id != null) mapelById.putIfAbsent(id, () => '${a['nama_mapel']}');
+    }
+    final mapelOptions = mapelById.entries.map((e) => (e.key, e.value)).toList();
+    final kelasById = <int, String>{};
+    for (final a in [...widget.assignments, ...widget.classes]) {
+      final id = modulIdDari(a['id_kelas']);
+      if (id != null) kelasById.putIfAbsent(id, () => '${a['nama_kelas']}');
+    }
+    final kelasOptions = kelasById.entries.map((e) => (e.key, e.value)).toList();
 
     final pages = <Widget>[
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -1,5 +1,9 @@
 part of 'home_dashboard_screen.dart';
 
+/// Angka dari server bisa teks; jangan cast paksa (layar merah).
+double _principalNumDari(dynamic v) =>
+    v is num ? v.toDouble() : double.tryParse('${v ?? ''}'.trim()) ?? 0;
+
 /// Dashboard Kepala Sekolah: terdeteksi dari teacher.school_role ==
 /// 'kepala_sekolah' pada /auth/me. Pantau jurnal semua guru +
 /// kehadiran semua kelas dari /principal/* (hidup 2026-12-18),
@@ -267,12 +271,10 @@ extension _PrincipalView on _HomeDashboardScreenState {
                                       as Map)['total_sessions'] ??
                                   0) !=
                               0
-                      ? (((_principalSummary['journals'] as Map)['filled'] ?? 0)
-                                  as num)
-                              .toDouble() /
-                          (((_principalSummary['journals']
-                                  as Map)['total_sessions']) as num)
-                              .toDouble()
+                      ? _principalNumDari(
+                              (_principalSummary['journals'] as Map)['filled']) /
+                          _principalNumDari((_principalSummary['journals']
+                              as Map)['total_sessions'])
                       : (sessions.isEmpty
                           ? 0
                           : (sessions.length - journalPending) /
@@ -363,9 +365,9 @@ extension _PrincipalView on _HomeDashboardScreenState {
                         child: Column(
                           children: [
                             Text(
-                              (d['total'] ?? 0) == 0
+                              _principalNumDari(d['total']) == 0
                                   ? '—'
-                                  : '${(((d['present'] ?? 0) / d['total']) * 100).round()}%',
+                                  : '${((_principalNumDari(d['present']) / _principalNumDari(d['total'])) * 100).round()}%',
                               style: const TextStyle(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w900,
@@ -375,11 +377,10 @@ extension _PrincipalView on _HomeDashboardScreenState {
                             Container(
                               height: 8 +
                                   44.0 *
-                                      ((d['total'] ?? 0) == 0
+                                      (_principalNumDari(d['total']) == 0
                                           ? 0.0
-                                          : ((d['present'] ?? 0) as num)
-                                                  .toDouble() /
-                                              (d['total'] as num).toDouble()),
+                                          : _principalNumDari(d['present']) /
+                                              _principalNumDari(d['total'])),
                               margin: const EdgeInsets.symmetric(horizontal: 7),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
