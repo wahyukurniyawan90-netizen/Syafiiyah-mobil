@@ -30,11 +30,15 @@ class AcademicModuleScreen extends StatefulWidget {
   /// Data contoh hanya untuk screenshot/tes, berlabel di layar.
   final List<dynamic>? previewItems;
 
+  /// Pasangan kelas-mapel contoh (screenshot/tes form guru).
+  final List<dynamic>? previewContexts;
+
   const AcademicModuleScreen({
     super.key,
     required this.type,
     required this.title,
     this.previewItems,
+    this.previewContexts,
   });
 
   @override
@@ -47,6 +51,12 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   List<dynamic> _items = [];
   String _query = '';
   String _filter = 'Semua';
+  List<Map<String, dynamic>> _materialContexts = [];
+
+  bool get _isTeacherMaterials =>
+      widget.type == AcademicModuleType.materials &&
+      (widget.previewContexts != null ||
+          ApiClient.instance.currentRole == 'guru');
 
   @override
   void initState() {
@@ -58,6 +68,10 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     if (widget.previewItems != null) {
       setState(() {
         _items = widget.previewItems!;
+        _materialContexts = (widget.previewContexts ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         _loading = false;
         _error = null;
       });
@@ -105,6 +119,21 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         _items = normalized;
         _loading = false;
       });
+      if (_isTeacherMaterials) {
+        try {
+          final ws = await ApiClient.instance.getTeacherMaterialWorkspace();
+          final ctx = ws['contexts'];
+          if (mounted && ctx is List) {
+            setState(() => _materialContexts = ctx
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList());
+          }
+        } catch (_) {
+          // Daftar tetap tampil; tombol tambah menjelaskan bila
+          // pasangan kelas-mapel belum termuat.
+        }
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -329,6 +358,16 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             ),
         ],
       ),
+      floatingActionButton: _isTeacherMaterials
+          ? FloatingActionButton.extended(
+              onPressed: () => _openMaterialForm(),
+              backgroundColor: AppColors.emeraldDeep,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Buat Materi',
+                  style: TextStyle(fontWeight: FontWeight.w900)),
+            )
+          : null,
       body: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,
@@ -368,6 +407,16 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                               style: const TextStyle(
                                   color: AppColors.textSecondary, fontSize: 13),
                             ),
+                            if (_isTeacherMaterials) ...[
+                              const SizedBox(height: 14),
+                              Center(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => _openMaterialForm(),
+                                  icon: const Icon(Icons.add_rounded),
+                                  label: const Text('Buat Materi Pertama'),
+                                ),
+                              ),
+                            ],
                             if (widget.type == AcademicModuleType.exams) ...[
                               const SizedBox(height: 14),
                               Center(
@@ -430,6 +479,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                             if (widget.type ==
                                 AcademicModuleType.teacherSessions)
                               _sessionSummary()
+                            else if (widget.type ==
+                                AcademicModuleType.materials)
+                              _materialSummary()
                             else
                               Text('${_shown.length} data',
                                   style: const TextStyle(
@@ -466,6 +518,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
     if (widget.type == AcademicModuleType.teacherSessions) {
       return _buildSessionCard(item);
+    }
+    if (widget.type == AcademicModuleType.materials) {
+      return _buildMaterialCard(item);
     }
 
     final title = cleanField(
@@ -673,6 +728,230 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+
+  // ---- Materi Ajar: bahan belajar guru untuk siswa (isi teks,
+  // file, tautan, atau video). Kartu selalu bisa diketuk membuka
+  // detail; sebelumnya isi materi dari server tidak ditampilkan
+  // sama sekali sehingga materi teks terasa tidak bisa dibuka.
+  List<Map<String, String>> _materialAttachments(Map<String, dynamic> item) {
+    final out = <Map<String, String>>[];
+    void add(String label, dynamic raw, IconData icon) {
+      final v = (raw ?? '').toString().trim();
+      if (v.isEmpty || v == 'null') return;
+      out.add({'label': label, 'url': ApiClient.resolveMediaUrl(v),
+        'icon': icon.codePoint.toString()});
+    }
+    add('Tonton Video', item['youtube'], Icons.play_circle_fill_rounded);
+    add('Buka Tautan Materi', item['link_file'] ?? item['link'],
+        Icons.link_rounded);
+    add('Buka Berkas Materi', item['file_url'], Icons.attach_file_rounded);
+    // Field file server berupa serialize PHP berisi src/nama berkas.
+    final fileRaw = (item['file'] ?? '').toString();
+    for (final m in RegExp(r'"src";s:\d+:"([^"]+)"').allMatches(fileRaw)) {
+      add('Buka Berkas Materi', m.group(1), Icons.attach_file_rounded);
+    }
+    return out;
+  }
+
+  String _materialBody(Map<String, dynamic> item) =>
+      stripHtml(item['description'] ?? item['isi_materi'] ??
+          item['body'] ?? item['isi'] ?? item['content']);
+
+  void _openMaterial(Map<String, dynamic> item) {
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => MaterialDetailScreen(item: item)));
+  }
+
+  Future<void> _openMaterialForm([Map<String, dynamic>? item]) async {
+    if (_materialContexts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Pasangan kelas-mapel yang Anda ampu belum termuat. Tarik untuk memuat ulang.')));
+      return;
+    }
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => MaterialFormScreen(
+              contexts: _materialContexts,
+              item: item,
+              preview: widget.previewItems != null,
+            )));
+    if (saved == true && mounted && widget.previewItems == null) _load();
+  }
+
+  Widget _materialSummary() {
+    final total = _shown.length;
+    final withBody = _shown.where((raw) {
+      final it =
+          raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      return _materialBody(it).isNotEmpty ||
+          _materialAttachments(it).isNotEmpty;
+    }).length;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            colors: [AppColors.emeraldDeep, Color(0xFF0B7A55)]),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.goldLight),
+      ),
+      child: Row(children: [
+        const Icon(Icons.menu_book_rounded,
+            size: 16, color: Color(0xFFFDE68A)),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text('$total materi • ketuk kartu untuk membaca',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white)),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+              color: const Color(0xFFD1FAE5),
+              borderRadius: BorderRadius.circular(999)),
+          child: Text('$withBody siap dibuka',
+              style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.emeraldDeep)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _buildMaterialCard(Map<String, dynamic> item) {
+    final title = cleanField(item,
+        ['title', 'judul_materi', 'nama_mapel', 'subject_name', 'materi'],
+        'Materi');
+    final subject = cleanField(item, ['nama_mapel', 'subject_name'], '');
+    final cls = cleanField(item, ['nama_kelas', 'class_name', 'kelas'], '');
+    final teacher = cleanField(item, ['teacher_name', 'nama_guru'], '');
+    final body = _materialBody(item);
+    final attachments = _materialAttachments(item);
+    final hasVideo = attachments.any((a) => a['label'] == 'Tonton Video');
+    final hasFile = attachments.any((a) => a['label'] != 'Tonton Video');
+    final minutes = body.isEmpty
+        ? 0
+        : (body.split(RegExp(r'\s+')).length / 180).ceil().clamp(1, 99);
+    final subtitle = [
+      if (subject.isNotEmpty) subject,
+      if (cls.isNotEmpty) cls,
+    ].join('  •  ');
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _openMaterial(item),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [
+              Color(0xFFFFFFFF),
+              Color(0xFFF2FAF5),
+              Color(0xFFFFFBEB)
+            ]),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.goldLight),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x0F065F46),
+                  blurRadius: 7,
+                  offset: Offset(0, 3))
+            ],
+          ),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                        color: AppColors.emeraldSoft,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: AppColors.goldLight)),
+                    child: Icon(
+                        hasVideo
+                            ? Icons.play_circle_fill_rounded
+                            : Icons.menu_book_rounded,
+                        color: AppColors.emeraldDeep,
+                        size: 18),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12.5,
+                                  height: 1.18,
+                                  color: AppColors.textPrimary)),
+                          if (subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 10.4,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textSecondary)),
+                          ],
+                        ]),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.chevron_right_rounded,
+                      size: 20, color: AppColors.goldDark),
+                ]),
+                if (body.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(body.replaceAll('\n', ' '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10.8,
+                          height: 1.3,
+                          color: AppColors.textSecondary)),
+                ],
+                const SizedBox(height: 7),
+                Wrap(spacing: 5, runSpacing: 5, children: [
+                  if (body.isNotEmpty)
+                    _chip(Icons.article_rounded, 'Isi materi',
+                        AppColors.emeraldSoft, AppColors.emeraldDeep),
+                  if (hasVideo)
+                    _chip(Icons.play_circle_fill_rounded, 'Video',
+                        const Color(0xFFFEE2E2), const Color(0xFFB91C1C)),
+                  if (hasFile)
+                    _chip(Icons.attach_file_rounded, 'Berkas/tautan',
+                        const Color(0xFFFEF3C7), AppColors.goldDark),
+                  if (minutes > 0)
+                    _chip(Icons.schedule_rounded, '±$minutes menit baca',
+                        Colors.white, AppColors.textSecondary),
+                  if (teacher.isNotEmpty)
+                    _chip(Icons.person_rounded, teacher, Colors.white,
+                        AppColors.textSecondary),
+                  _chip(Icons.touch_app_rounded, 'Ketuk untuk membuka',
+                      const Color(0xFFFEF3C7), AppColors.goldDark),
+                  if (_isTeacherMaterials)
+                    InkWell(
+                      onTap: () => _openMaterialForm(item),
+                      borderRadius: BorderRadius.circular(999),
+                      child: _chip(Icons.edit_rounded, 'Edit',
+                          AppColors.emeraldDeep, Colors.white),
+                    ),
+                ]),
+              ]),
+        ),
       ),
     );
   }
@@ -932,6 +1211,469 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       case AcademicModuleType.agenda:
         return Icons.event_note_rounded;
     }
+  }
+}
+
+
+/// Detail Materi Ajar: isi teks materi dari server ditampilkan
+/// rapi, berkas/tautan/video dibuka dari tombolnya.
+class MaterialDetailScreen extends StatelessWidget {
+  final Map<String, dynamic> item;
+  const MaterialDetailScreen({super.key, required this.item});
+
+  List<Map<String, String>> get _attachments {
+    final out = <Map<String, String>>[];
+    void add(String label, dynamic raw) {
+      final v = (raw ?? '').toString().trim();
+      if (v.isEmpty || v == 'null') return;
+      out.add({'label': label, 'url': ApiClient.resolveMediaUrl(v)});
+    }
+    add('Tonton Video', item['youtube']);
+    add('Buka Tautan Materi', item['link_file'] ?? item['link']);
+    add('Buka Berkas Materi', item['file_url']);
+    final fileRaw = (item['file'] ?? '').toString();
+    for (final m in RegExp(r'"src";s:\d+:"([^"]+)"').allMatches(fileRaw)) {
+      add('Buka Berkas Materi', m.group(1));
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = cleanField(item,
+        ['title', 'judul_materi', 'nama_mapel', 'subject_name', 'materi'],
+        'Materi Ajar');
+    final subject = cleanField(item, ['nama_mapel', 'subject_name'], '');
+    final cls = cleanField(item, ['nama_kelas', 'class_name', 'kelas'], '');
+    final teacher = cleanField(item, ['teacher_name', 'nama_guru'], '');
+    final body = stripHtml(item['description'] ?? item['isi_materi'] ??
+        item['body'] ?? item['isi'] ?? item['content']);
+    final meta = [
+      if (subject.isNotEmpty) subject,
+      if (cls.isNotEmpty) cls,
+      if (teacher.isNotEmpty) teacher,
+    ].join('  •  ');
+    // Paragraf dipisah; baris judul bernomor dibuat menonjol.
+    final paragraphs =
+        body.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty);
+    return Scaffold(
+      appBar: premiumAppBar(title: 'Materi Ajar'),
+      body: ResponsiveContent(
+        child: ListView(
+          padding: AppResponsive.pagePadding(context, bottom: 32),
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [
+                  AppColors.emeraldDeep,
+                  Color(0xFF0B7A55),
+                  Color(0xFF065F46)
+                ]),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.goldLight),
+              ),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                            color: const Color(0x33FDE68A),
+                            borderRadius: BorderRadius.circular(11),
+                            border:
+                                Border.all(color: const Color(0xFFFDE68A))),
+                        child: const Icon(Icons.menu_book_rounded,
+                            color: Color(0xFFFDE68A), size: 18),
+                      ),
+                      const SizedBox(width: 9),
+                      const Expanded(
+                        child: Text('Bahan belajar untuk siswa',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFFFDE68A))),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 16,
+                            height: 1.25,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white)),
+                    if (meta.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(meta,
+                          style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFD1FAE5))),
+                    ],
+                  ]),
+            ),
+            if (_attachments.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              for (final a in _attachments) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: PremiumPrimaryButton(
+                    label: a['label']!,
+                    icon: a['label'] == 'Tonton Video'
+                        ? Icons.play_circle_fill_rounded
+                        : Icons.open_in_new_rounded,
+                    onPressed: () async {
+                      final ok = await launchUrl(Uri.parse(a['url']!),
+                          mode: LaunchMode.externalApplication);
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content:
+                                    Text('Tidak bisa membuka tautan.')));
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 7),
+              ],
+            ],
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.goldLight),
+              ),
+              child: body.isEmpty
+                  ? const Text(
+                      'Isi teks materi belum ada di server. '
+                      'Buka berkas/tautan/video di atas bila tersedia, '
+                      'atau tanyakan ke guru pengampu.',
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary))
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final para in paragraphs) ...[
+                          Text(para,
+                              style: TextStyle(
+                                  fontSize: RegExp(r'^\d+[.)]\s')
+                                          .hasMatch(para)
+                                      ? 13.5
+                                      : 12.5,
+                                  height: 1.45,
+                                  fontWeight:
+                                      RegExp(r'^\d+[.)]\s').hasMatch(para)
+                                          ? FontWeight.w900
+                                          : FontWeight.w500,
+                                  color: RegExp(r'^\d+[.)]\s')
+                                          .hasMatch(para)
+                                      ? AppColors.emeraldDeep
+                                      : AppColors.textPrimary)),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Form Buat/Edit Materi Ajar guru, premium kompak.
+/// Cara buatnya sederhana: 1 pilih kelas-mapel yang diampu,
+/// 2 judul + isi materi, 3 tautan/video bila ada, lalu
+/// Bagikan ke siswa atau simpan Draf.
+class MaterialFormScreen extends StatefulWidget {
+  final List<Map<String, dynamic>> contexts;
+  final Map<String, dynamic>? item;
+  final bool preview;
+  const MaterialFormScreen({
+    super.key,
+    required this.contexts,
+    this.item,
+    this.preview = false,
+  });
+  @override
+  State<MaterialFormScreen> createState() => _MaterialFormScreenState();
+}
+
+class _MaterialFormScreenState extends State<MaterialFormScreen> {
+  late final TextEditingController _title;
+  late final TextEditingController _content;
+  late final TextEditingController _link;
+  late final TextEditingController _youtube;
+  int _contextIndex = 0;
+  String _state = 'shared';
+  bool _saving = false;
+
+  int _intOf(dynamic v) => int.tryParse('${v ?? ''}') ?? 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final it = widget.item ?? const <String, dynamic>{};
+    _title = TextEditingController(
+        text: cleanField(it, ['title', 'judul_materi'], ''));
+    _content = TextEditingController(
+        text: stripHtml(it['description'] ?? it['isi_materi'] ??
+            it['content'] ?? it['isi'] ?? ''));
+    _link = TextEditingController(
+        text: (it['link_file'] ?? it['link'] ?? '').toString());
+    _youtube =
+        TextEditingController(text: (it['youtube'] ?? '').toString());
+    if ((it['state'] ?? '').toString() == 'draft' ||
+        '${it['status'] ?? ''}' == '0') {
+      _state = 'draft';
+    }
+    // Cocokkan pasangan kelas-mapel materi lama.
+    final cid = _intOf(it['class_id'] ?? it['id_kelas']);
+    final sid = _intOf(it['subject_id'] ?? it['id_mapel']);
+    final cls = cleanField(it, ['nama_kelas', 'class_name'], '');
+    final subj = cleanField(it, ['nama_mapel', 'subject_name'], '');
+    for (var i = 0; i < widget.contexts.length; i++) {
+      final c = widget.contexts[i];
+      final byId = cid > 0 &&
+          sid > 0 &&
+          _intOf(c['class_id']) == cid &&
+          _intOf(c['subject_id']) == sid;
+      final byName = cls.isNotEmpty &&
+          subj.isNotEmpty &&
+          (c['class_name'] ?? '').toString() == cls &&
+          ((c['subject_name'] ?? '').toString() == subj ||
+              subj.contains((c['subject_name'] ?? '').toString()));
+      if (byId || byName) {
+        _contextIndex = i;
+        break;
+      }
+    }
+    for (final c in [_title, _content, _link, _youtube]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_title, _content, _link, _youtube]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  List<String> get _missing => [
+        if (_title.text.trim().isEmpty) 'Judul materi',
+        if (_content.text.trim().isEmpty &&
+            _link.text.trim().isEmpty &&
+            _youtube.text.trim().isEmpty)
+          'Isi materi atau tautan/video',
+      ];
+
+  Future<void> _save() async {
+    if (_missing.isNotEmpty || _saving) return;
+    final ctx = widget.contexts[_contextIndex];
+    final body = <String, dynamic>{
+      'class_id': _intOf(ctx['class_id']),
+      'subject_id': _intOf(ctx['subject_id']),
+      'title': _title.text.trim(),
+      'content': _content.text.trim(),
+      'link': _link.text.trim(),
+      'youtube': _youtube.text.trim(),
+      'state': _state,
+    };
+    if (widget.preview) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('PRATINJAU: materi contoh tidak dikirim.')));
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final id = _intOf(widget.item?['id'] ?? widget.item?['id_materi']);
+      if (id > 0) {
+        await ApiClient.instance.updateTeacherMaterial(id, body);
+      } else {
+        await ApiClient.instance.createTeacherMaterial(body);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_state == 'draft'
+              ? 'Materi tersimpan sebagai draf.'
+              : 'Materi dibagikan ke siswa kelas ini.')));
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 5, top: 2),
+        child: Text(text,
+            style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                color: AppColors.emeraldDeep)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.item != null;
+    return Scaffold(
+      appBar: premiumAppBar(title: editing ? 'Edit Materi' : 'Buat Materi'),
+      body: ResponsiveContent(
+        child: ListView(
+          padding: AppResponsive.pagePadding(context, bottom: 32),
+          children: [
+            if (widget.preview) ...[
+              const Text('PRATINJAU DATA CONTOH',
+                  style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.goldDark)),
+              const SizedBox(height: 6),
+            ],
+            PremiumSheetHeader(
+              icon: Icons.menu_book_rounded,
+              title: editing ? 'Edit Materi Ajar' : 'Buat Materi Ajar',
+              subtitle:
+                  'Pilih kelas-mapel yang Anda ampu, isi judul dan materi, lalu bagikan ke siswa.',
+            ),
+            const SizedBox(height: 12),
+            _label('1 • Kelas dan mata pelajaran yang Anda ampu'),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (var i = 0; i < widget.contexts.length; i++)
+                ChoiceChip(
+                  label: Text(
+                      '${widget.contexts[i]['subject_name'] ?? 'Mapel'} • ${widget.contexts[i]['class_name'] ?? 'Kelas'}',
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w800)),
+                  selected: _contextIndex == i,
+                  onSelected: (_) => setState(() => _contextIndex = i),
+                  selectedColor: AppColors.emeraldDeep,
+                  labelStyle: TextStyle(
+                      color: _contextIndex == i
+                          ? Colors.white
+                          : AppColors.textSecondary),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ]),
+            const SizedBox(height: 12),
+            _label('2 • Judul dan isi materi'),
+            TextField(
+              controller: _title,
+              maxLength: 200,
+              decoration: premiumFieldDecoration(
+                label: 'Judul materi *',
+                hint: 'Contoh: Pengkabelan UTP dan RJ-45',
+                icon: Icons.title_rounded,
+              ).copyWith(
+                  floatingLabelBehavior: FloatingLabelBehavior.always),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _content,
+              minLines: 5,
+              maxLines: 10,
+              decoration: premiumFieldDecoration(
+                label: 'Isi materi *',
+                hint: 'Tulis materi di sini. Siswa membacanya di aplikasi.',
+                icon: Icons.article_rounded,
+              ).copyWith(
+                  floatingLabelBehavior: FloatingLabelBehavior.always),
+            ),
+            const SizedBox(height: 12),
+            _label('3 • Tautan atau video (boleh kosong)'),
+            TextField(
+              controller: _link,
+              keyboardType: TextInputType.url,
+              decoration: premiumFieldDecoration(
+                label: 'Tautan berkas / Drive',
+                hint: 'https://…',
+                icon: Icons.link_rounded,
+              ).copyWith(
+                  floatingLabelBehavior: FloatingLabelBehavior.always),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _youtube,
+              keyboardType: TextInputType.url,
+              decoration: premiumFieldDecoration(
+                label: 'Tautan YouTube',
+                hint: 'https://youtube.com/…',
+                icon: Icons.play_circle_fill_rounded,
+              ).copyWith(
+                  floatingLabelBehavior: FloatingLabelBehavior.always),
+            ),
+            const SizedBox(height: 12),
+            _label('4 • Simpan sebagai'),
+            Row(children: [
+              Expanded(
+                child: ChoiceChip(
+                  label: const Text('Bagikan ke siswa',
+                      style: TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  selected: _state == 'shared',
+                  onSelected: (_) => setState(() => _state = 'shared'),
+                  selectedColor: AppColors.emeraldDeep,
+                  labelStyle: TextStyle(
+                      color: _state == 'shared'
+                          ? Colors.white
+                          : AppColors.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ChoiceChip(
+                  label: const Text('Draf dulu',
+                      style: TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  selected: _state == 'draft',
+                  onSelected: (_) => setState(() => _state = 'draft'),
+                  selectedColor: AppColors.goldDark,
+                  labelStyle: TextStyle(
+                      color: _state == 'draft'
+                          ? Colors.white
+                          : AppColors.textSecondary),
+                ),
+              ),
+            ]),
+            if (_missing.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.goldLight)),
+                child: Text('Belum diisi: ${_missing.join(', ')}',
+                    style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.goldDark)),
+              ),
+            ],
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: PremiumPrimaryButton(
+                label: editing ? 'Simpan Perubahan' : 'Simpan Materi',
+                icon: Icons.send_rounded,
+                loading: _saving,
+                onPressed: _missing.isEmpty ? _save : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

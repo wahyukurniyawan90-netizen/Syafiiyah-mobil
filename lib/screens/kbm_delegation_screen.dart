@@ -6,6 +6,7 @@ import '../core/app_theme.dart';
 import '../core/text_clean.dart';
 import 'academic_module_screen.dart' show academicItems;
 import 'api_features_screen.dart' show fmtDateId;
+import 'material_picker_screen.dart';
 import '../widgets/premium_form.dart';
 
 /// Titip KBM: guru menitipkan jam mengajarnya ke guru pengganti.
@@ -691,6 +692,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
   String _type = 'guru_pengganti';
   String? _fileName;
   List<int>? _fileBytes;
+  int? _materialId;
+  String? _materialTitle;
   String? _fileError;
 
   static const _types = <(String, String, IconData)>[
@@ -754,6 +757,28 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     }
   }
 
+  Future<void> _pickMaterial() async {
+    final s = _sessionIndex == null ? null : widget.sessions[_sessionIndex!];
+    final picked = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => MaterialPickerScreen(
+          subjectName:
+              (s?['subject_name'] ?? s?['nama_mapel'])?.toString(),
+          className: (s?['class_name'] ?? s?['nama_kelas'])?.toString(),
+        ),
+      ),
+    );
+    if (!mounted || picked == null) return;
+    if (picked['source'] == 'upload') {
+      await _pickFile();
+      return;
+    }
+    setState(() {
+      _materialId = int.tryParse('${picked['material_id']}');
+      _materialTitle = picked['title']?.toString();
+    });
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_sessionIndex == null) {
@@ -790,6 +815,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
       'task_for_students': _taskCtrl.text.trim(),
       'message': _taskCtrl.text.trim(),
       if (link.isNotEmpty) 'attachment_link': link,
+      if (_materialId != null) 'material_id': _materialId,
       'notify_students': _notifyStudents,
     }..removeWhere((_, v) => v == null || (v is String && v.isEmpty));
     setState(() {
@@ -883,7 +909,11 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => setState(() => _sessionIndex = i),
+          onTap: () => setState(() {
+            _sessionIndex = i;
+            _materialId = null;
+            _materialTitle = null;
+          }),
           child: Container(
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -1172,7 +1202,9 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                         ? 'Isi pesan/instruksi KBM'
                         : null,
                   ),
-                  _stepTitle(isSubstitute ? 5 : 4, 'Lampiran Berkas / Tautan'),
+                  _stepTitle(isSubstitute ? 5 : 4, 'Materi Ajar / Lampiran'),
+                  _materialBox(),
+                  const SizedBox(height: 8),
                   _attachmentBox(),
                   const SizedBox(height: 8),
                   TextFormField(
@@ -1322,6 +1354,69 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
           ]),
         ),
       ),
+    );
+  }
+
+  Widget _materialBox() {
+    if (_materialId == null) {
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            backgroundColor: AppColors.emeraldSoft,
+            foregroundColor: AppColors.emeraldDeep,
+            side: const BorderSide(color: AppColors.emeraldLight),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+          ),
+          onPressed: _pickMaterial,
+          icon: const Icon(Icons.menu_book_rounded, size: 19),
+          label: const Text('Pilih dari Materi Ajar saya',
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+        ),
+      );
+    }
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.emeraldSoft,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AppColors.emeraldLight),
+      ),
+      child: Row(children: [
+        const Icon(Icons.menu_book_rounded,
+            size: 20, color: AppColors.emeraldDeep),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(_materialTitle ?? 'Materi Ajar terpilih',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style:
+                  const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+        ),
+        IconButton(
+          tooltip: 'Ganti materi',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: _pickMaterial,
+          icon: const Icon(Icons.swap_horiz_rounded,
+              size: 20, color: AppColors.emeraldDeep),
+        ),
+        IconButton(
+          tooltip: 'Hapus materi',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: () => setState(() {
+            _materialId = null;
+            _materialTitle = null;
+          }),
+          icon: const Icon(Icons.delete_outline_rounded,
+              size: 20, color: Color(0xFFB91C1C)),
+        ),
+      ]),
     );
   }
 

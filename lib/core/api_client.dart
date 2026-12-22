@@ -645,6 +645,25 @@ class ApiClient {
     return _listOf(data);
   }
 
+  /// Ruang kerja Materi Ajar guru: pasangan kelas-mapel yang
+  /// diampu + materi milik guru (GET /teacher/material-workspace).
+  Future<Map<String, dynamic>> getTeacherMaterialWorkspace() async {
+    final data = await _request('GET', '/teacher/material-workspace');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  /// Buat materi baru (POST /teacher/materials).
+  Future<int> createTeacherMaterial(Map<String, dynamic> body) async {
+    final data = await _request('POST', '/teacher/materials', body: body);
+    return int.tryParse('${(data as Map)['id']}') ?? 0;
+  }
+
+  /// Edit materi milik sendiri (POST /teacher/materials/{id}).
+  Future<void> updateTeacherMaterial(
+      int id, Map<String, dynamic> body) async {
+    await _request('POST', '/teacher/materials/$id', body: body);
+  }
+
   Future<List<dynamic>> getTasks() async {
     final data = await _request('GET', '/tasks');
     return _listOf(data);
