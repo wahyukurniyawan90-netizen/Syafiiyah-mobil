@@ -1433,7 +1433,7 @@ extension _TeacherView on _HomeDashboardScreenState {
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                  16, MediaQuery.of(context).padding.top + 9, 16, 10),
+                  16, MediaQuery.of(context).padding.top + 5, 16, 6),
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
           duration: const Duration(milliseconds: 650),
@@ -1452,7 +1452,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(2.4),
+                    padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: const LinearGradient(
@@ -1471,9 +1471,9 @@ extension _TeacherView on _HomeDashboardScreenState {
                         ),
                       ],
                     ),
-                    child: PersonAvatar(name: name, photo: photoUrl, size: 46),
+                    child: PersonAvatar(name: name, photo: photoUrl, size: 40),
                   ),
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1484,7 +1484,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.goldLight.withValues(alpha: 0.92),
-                            fontSize: 10.3,
+                            fontSize: 9.6,
                             height: 1.1,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.4,
@@ -1500,20 +1500,20 @@ extension _TeacherView on _HomeDashboardScreenState {
                             maxLines: 1,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 15.2,
+                              fontSize: 14.2,
                               fontWeight: FontWeight.w900,
                               height: 1.15,
                               letterSpacing: 0.2,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         // Garis aksen emas pendek di bawah nama +
                         // titik emas: detail premium modern.
                         Row(
                           children: [
                             Container(
-                              width: 34,
+                              width: 28,
                               height: 2.4,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(3),
@@ -1535,13 +1535,13 @@ extension _TeacherView on _HomeDashboardScreenState {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Row(
                           children: [
                             Flexible(
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2.5),
+                                    horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(colors: [
                                     AppColors.goldLight,
@@ -1566,7 +1566,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: AppColors.emeraldDark,
-                                    fontSize: 9,
+                                    fontSize: 8.6,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: 0.3,
                                   ),
@@ -1585,10 +1585,16 @@ extension _TeacherView on _HomeDashboardScreenState {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        _glassIconButton(
-                          Icons.notifications_none_rounded,
-                          Colors.white,
-                          widget.onOpenNotificationsTab,
+                        SizedBox(
+                          width: 42,
+                          height: 42,
+                          child: FittedBox(
+                            child: _glassIconButton(
+                              Icons.notifications_none_rounded,
+                              Colors.white,
+                              widget.onOpenNotificationsTab,
+                            ),
+                          ),
                         ),
                         if (_announcements.isNotEmpty || _agenda.isNotEmpty)
                           Positioned(
@@ -1596,7 +1602,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                             top: 2,
                             child: Container(
                               constraints: const BoxConstraints(
-                                  minWidth: 18, minHeight: 18),
+                                  minWidth: 16, minHeight: 16),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 5, vertical: 2),
                               decoration: BoxDecoration(
@@ -1621,10 +1627,10 @@ extension _TeacherView on _HomeDashboardScreenState {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
@@ -1649,8 +1655,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                 child: Row(
                   children: [
                     Container(
-                      width: 27,
-                      height: 27,
+                      width: 24,
+                      height: 24,
                       decoration: BoxDecoration(
                         color: AppColors.goldMain.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(9),
@@ -1658,9 +1664,9 @@ extension _TeacherView on _HomeDashboardScreenState {
                             color: AppColors.goldLight.withValues(alpha: 0.35)),
                       ),
                       child: const Icon(Icons.calendar_month_rounded,
-                          size: 15, color: AppColors.goldLight),
+                          size: 13.5, color: AppColors.goldLight),
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1671,7 +1677,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 9.9,
+                                fontSize: 9.4,
                                 height: 1.15,
                                 fontWeight: FontWeight.w800),
                           ),
@@ -1681,7 +1687,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 9.4,
+                                fontSize: 8.9,
                                 height: 1.15,
                                 fontWeight: FontWeight.w700),
                           ),
@@ -1694,7 +1700,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               // Ruang kubah: sisi header tetap di level lama,
               // hanya tengahnya menonjol turun membentuk kubah,
               // isi di bawah tidak tertutup.
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
             ],
           ),
         ),
@@ -2709,7 +2715,7 @@ class _HeaderIslamicLinesPainter extends CustomPainter {
 /// menjadi bentuk penuh untuk clip header.
 Path _headerDomePath(Size size,
     {double inset = 0, bool closeTop = false}) {
-  const dome = 24.0;
+  const dome = 20.0;
   final w = size.width;
   final sideY = size.height - dome - inset;
   final centerY = size.height - inset;
