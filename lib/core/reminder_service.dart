@@ -276,15 +276,19 @@ class ReminderService {
 
   /// Tampilkan satu notifikasi sekarang (tombol Tes Bunyi di Profil).
   /// Mengembalikan false di web (tidak ada notifikasi HP).
-  static Future<bool> showTest() async {
+  static Future<bool> showTest() => showTestKind('pelajaran', 'Pelajaran');
+
+  /// Tes bunyi satu jenis pengingat dari halaman Pengingat, memakai
+  /// kanal + jingle vokal jenis itu persis seperti pengingat aslinya.
+  static Future<bool> showTestKind(String kind, String label) async {
     if (kIsWeb) return false;
     await requestPermission();
     await _init();
     await _plugin.show(
       999001,
-      'Tes Bunyi Syafiiyah Mobile',
-      'Kalau bunyi ini terdengar, pengingat pelajaran/ujian/jurnal juga akan berbunyi seperti ini.',
-      _detailsFor('pelajaran', await soundEnabled()),
+      'Tes Bunyi: $label',
+      'Begini bunyi pengingat $label di HP Anda.',
+      _detailsFor(kind, true),
     );
     return true;
   }

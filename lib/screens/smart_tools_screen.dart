@@ -672,6 +672,60 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
 
 // ============================ PENGATURAN PENGINGAT ============================
 
+/// Meta tampilan per jenis pengingat: label, ikon, warna.
+(String, IconData, Color) _reminderMeta(String kind) => switch (kind) {
+      'siap_mengajar' => (
+          'Siap Mengajar',
+          Icons.hourglass_top_rounded,
+          AppColors.emeraldMain
+        ),
+      'saatnya_mengajar' || 'mengajar' => (
+          'Saatnya Mengajar',
+          Icons.school_rounded,
+          AppColors.emeraldDeep
+        ),
+      'selesai_mengajar' => (
+          'Selesai',
+          Icons.check_circle_rounded,
+          const Color(0xFF0F766E)
+        ),
+      'jurnal' => (
+          'Jurnal',
+          Icons.edit_note_rounded,
+          const Color(0xFFD97706)
+        ),
+      'ujian' => ('Kalender/Ujian', Icons.event_rounded, const Color(0xFF7C3AED)),
+      'tugas' => ('Tugas', Icons.assignment_rounded, const Color(0xFFEA580C)),
+      'istirahat' => (
+          'Istirahat',
+          Icons.free_breakfast_rounded,
+          const Color(0xFFB45309)
+        ),
+      'masuk_lagi' => (
+          'Masuk Lagi',
+          Icons.login_rounded,
+          const Color(0xFF0284C7)
+        ),
+      'wali' => ('Wali Kelas', Icons.groups_rounded, const Color(0xFFBE185D)),
+      _ => ('Pelajaran', Icons.menu_book_rounded, AppColors.emeraldMain),
+    };
+
+bool _isKalenderItem(ReminderItem i) =>
+    i.title.startsWith('Besok:') || i.title.startsWith('Hari ini:');
+
+String _relativeLabel(DateTime when, DateTime now) {
+  final d = when.difference(now);
+  if (d.isNegative) return 'sudah lewat';
+  if (d.inMinutes < 1) return 'sebentar lagi';
+  if (d.inMinutes < 60) return '${d.inMinutes} mnt lagi';
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(when.year, when.month, when.day);
+  final jam = DateFormat('HH:mm').format(when);
+  if (day == today) return '${d.inHours} jam ${d.inMinutes % 60} mnt lagi';
+  if (day == today.add(const Duration(days: 1))) return 'Besok $jam';
+  return DateFormat('EEE d MMM HH:mm', 'id_ID').format(when);
+}
+
 class ReminderSettingsScreen extends StatefulWidget {
   const ReminderSettingsScreen({
     super.key,
@@ -691,22 +745,37 @@ class ReminderSettingsScreen extends StatefulWidget {
 
 class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
   bool _enabled = true;
+  bool _sound = true;
   int _minutes = 15;
   bool _busy = false;
+  String _filter = 'Semua';
+  Timer? _tick;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // Hitung mundur pengingat terdekat bergerak hidup.
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
     final enabled = await ReminderService.isEnabled();
     final minutes = await ReminderService.minutesBefore();
+    final sound = await ReminderService.soundEnabled();
     if (mounted) {
       setState(() {
         _enabled = enabled;
         _minutes = minutes;
+        _sound = sound;
       });
     }
   }
@@ -727,41 +796,491 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
     ));
   }
 
+  Future<void> _testSound(String kind, String label) async {
+    final ok = await ReminderService.showTestKind(kind, label);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok
+          ? 'Memutar bunyi $label… dengarkan ya.'
+          : 'Tes bunyi hanya bisa di HP, bukan di pratinjau ini.'),
+    ));
+  }
+
+
+  Widget _switchRow(String title, String sub, bool value,
+          ValueChanged<bool> onChanged) =>
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 2),
+                Text(sub,
+                    style: const TextStyle(
+                        fontSize: 10.4, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+          Switch(
+            value: value,
+            activeColor: AppColors.emeraldMain,
+            onChanged: onChanged,
+          ),
+        ],
+      );
+
+  Widget _sectionTitle(IconData icon, String title, [String? badge]) => Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 7),
+        child: Row(
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [
+                  AppColors.emeraldMain,
+                  AppColors.emeraldLight
+                ]),
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(
+                    color: AppColors.goldMain.withOpacity(0.6), width: 0.8),
+              ),
+              child: Icon(icon, size: 13, color: Colors.white),
+            ),
+            const SizedBox(width: 7),
+            Text(title,
+                style:
+                    const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+            if (badge != null) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.goldSoft,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                      color: AppColors.goldMain.withOpacity(0.55)),
+                ),
+                child: Text(badge,
+                    style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.goldDark)),
+              ),
+            ],
+          ],
+        ),
+      );
+
+  Widget _itemRow(ReminderItem item, DateTime now) {
+    final (label, icon, color) = _reminderMeta(item.kind);
+    final kalender = _isKalenderItem(item);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, Color(0xFFF2FAF5), Color(0xFFFFFBEB)],
+        ),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AppColors.goldMain.withOpacity(0.35)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [
+                color.withOpacity(0.85),
+                color,
+              ]),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                  color: AppColors.goldMain.withOpacity(0.5), width: 0.8),
+            ),
+            child: Icon(icon, color: Colors.white, size: 16),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w800)),
+                Text(
+                  '${DateFormat('EEE d MMM HH:mm', 'id_ID').format(item.when)} • ${item.body}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 9.6, color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  kalender
+                      ? (item.title.startsWith('Besok:')
+                          ? 'H-1 19.00'
+                          : 'Hari H 06.00')
+                      : label,
+                  style: TextStyle(
+                      fontSize: 8.4, fontWeight: FontWeight.w900, color: color),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(_relativeLabel(item.when, now),
+                  style: const TextStyle(
+                      fontSize: 8.8,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.goldDark)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final upcoming = [...widget.items]
+    final now = DateTime.now();
+    final upcoming = widget.items.where((i) => i.when.isAfter(now)).toList()
       ..sort((a, b) => a.when.compareTo(b.when));
+    final next = upcoming.isEmpty ? null : upcoming.first;
+    final jurnal = upcoming.where((i) => i.kind == 'jurnal').toList();
+    final kalender = upcoming.where(_isKalenderItem).toList();
+    final counts = <String, int>{};
+    for (final i in upcoming) {
+      final label = _isKalenderItem(i) ? 'Kalender' : _reminderMeta(i.kind).$1;
+      counts[label] = (counts[label] ?? 0) + 1;
+    }
+    bool matches(ReminderItem i) {
+      if (_filter == 'Semua') return true;
+      if (_filter == 'Kalender') return _isKalenderItem(i);
+      if (_filter == 'Mengajar') {
+        return i.kind.contains('mengajar') || i.kind == 'pelajaran';
+      }
+      if (_filter == 'Jurnal') return i.kind == 'jurnal';
+      if (_filter == 'Istirahat') {
+        return i.kind == 'istirahat' || i.kind == 'masuk_lagi';
+      }
+      return true;
+    }
+
+    final shown = upcoming.where(matches).take(15).toList();
+
     return Scaffold(
       appBar: _toolsAppBar('Pengingat'),
       body: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
+            // ---- Ringkasan aktif + hitung mundur terdekat ----
+            Container(
+              padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppColors.emeraldDark,
+                    AppColors.emeraldDeep,
+                    AppColors.emeraldMain
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(17),
+                border: Border.all(
+                    color: AppColors.goldMain.withOpacity(0.65), width: 1),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Color(0x33053D2E),
+                      blurRadius: 12,
+                      offset: Offset(0, 4)),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: _enabled
+                                    ? const Color(0xFF4ADE80)
+                                    : const Color(0xFFF87171),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: Colors.white, width: 1.2),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              _enabled
+                                  ? 'PENGINGAT AKTIF • ${upcoming.length} TERPASANG'
+                                  : 'PENGINGAT MATI',
+                              style: const TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.7,
+                                  color: AppColors.goldLight),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          next == null
+                              ? 'Belum ada pengingat mendatang'
+                              : next.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white),
+                        ),
+                        if (next != null)
+                          Text(
+                            '${DateFormat('EEEE d MMM HH:mm', 'id_ID').format(next.when)} • ${next.body}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 9.8, color: Color(0xFFD1FAE5)),
+                          ),
+                        if (counts.isNotEmpty) ...[
+                          const SizedBox(height: 7),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              for (final e in counts.entries)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.14),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                        color: AppColors.goldMain
+                                            .withOpacity(0.45)),
+                                  ),
+                                  child: Text('${e.key} ${e.value}',
+                                      style: const TextStyle(
+                                          fontSize: 8.6,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white)),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (next != null) ...[
+                    const SizedBox(width: 10),
+                    Column(
+                      children: [
+                        const Icon(Icons.timer_rounded,
+                            color: AppColors.goldLight, size: 18),
+                        const SizedBox(height: 2),
+                        Text(_relativeLabel(next.when, now),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white)),
+                        const Text('lagi berbunyi',
+                            style: TextStyle(
+                                fontSize: 8.4, color: Color(0xFFD1FAE5))),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            // ---- Perlu tindakan: jurnal belum diisi ----
+            if (jurnal.isNotEmpty) ...[
+              _sectionTitle(Icons.edit_note_rounded, 'Perlu Tindakan',
+                  '${jurnal.length} jurnal'),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [
+                    Color(0xFFFFFBEB),
+                    Color(0xFFFEF3C7),
+                  ]),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                      color: AppColors.goldMain.withOpacity(0.6)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded,
+                        color: AppColors.goldDark, size: 19),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${jurnal.length} jurnal belum diisi. Pengingat berbunyi 10 menit sesudah sesi selesai: ${jurnal.first.title.replaceFirst('Jurnal belum diisi: ', '')}.',
+                        style: const TextStyle(
+                            fontSize: 10.4,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF92400E)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // ---- Acara kalender H-1 / hari H ----
+            if (kalender.isNotEmpty) ...[
+              _sectionTitle(
+                  Icons.event_rounded, 'Acara Kalender', 'H-1 & hari H'),
+              for (final item in kalender.take(4)) _itemRow(item, now),
+            ],
+
+            // ---- Daftar berikutnya + saringan ----
+            _sectionTitle(Icons.alarm_rounded, 'Pengingat Berikutnya',
+                '${upcoming.length} aktif'),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final f in [
+                    'Semua',
+                    'Mengajar',
+                    'Jurnal',
+                    'Kalender',
+                    'Istirahat'
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 5),
+                      child: ChoiceChip(
+                        label: Text(f, style: const TextStyle(fontSize: 10)),
+                        selected: _filter == f,
+                        selectedColor: AppColors.emeraldMain,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                            color: AppColors.goldMain.withOpacity(0.45)),
+                        labelStyle: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: _filter == f
+                                ? Colors.white
+                                : AppColors.emeraldDeep),
+                        showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) => setState(() => _filter = f),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 7),
+            if (shown.isEmpty)
+              _toolsCard(const Text(
+                  'Belum ada pengingat jenis ini. Jadwal, ujian, tugas, dan acara kalender mendatang akan muncul di sini.',
+                  style: TextStyle(
+                      fontSize: 11, color: AppColors.textSecondary)))
+            else
+              for (final item in shown) _itemRow(item, now),
+
+            // ---- Pengaturan + bunyi ----
+            _sectionTitle(Icons.tune_rounded, 'Pengaturan & Bunyi'),
             _toolsCard(Column(
               children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Pengingat di HP',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-                  subtitle: const Text(
-                      'Guru: 15 menit sebelum, tepat mulai, istirahat, masuk lagi & selesai. Siswa: sebelum (pilihan menit), tepat mulai & selesai. Juga ujian/tugas, walau internet mati.',
-                      style: TextStyle(fontSize: 11)),
-                  value: _enabled,
-                  activeColor: AppColors.emeraldMain,
-                  onChanged: (v) async {
+                _switchRow(
+                  'Pengingat di HP',
+                  'Guru: 15 menit sebelum, tepat mulai, istirahat, masuk lagi & selesai. Siswa: sebelum (pilihan menit), tepat mulai & selesai. Juga ujian/tugas & acara kalender, walau internet mati.',
+                  _enabled,
+                  (v) async {
                     setState(() => _enabled = v);
                     await ReminderService.setEnabled(v);
                     await _apply();
                   },
                 ),
-                const Divider(height: 18),
+                const Divider(height: 14),
+                _switchRow(
+                  'Bunyi jingle vokal',
+                  'Tiap jenis beda nada dan suara. Matikan bila hanya ingin getar.',
+                  _sound,
+                  (v) async {
+                    setState(() => _sound = v);
+                    await ReminderService.setSoundEnabled(v);
+                    if (_enabled) await _apply();
+                  },
+                ),
+                const SizedBox(height: 4),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Tes bunyi tiap jenis (ketuk untuk dengar):',
+                      style:
+                          TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: [
+                      for (final (kind, label) in [
+                        ('siap_mengajar', 'Siap Mengajar'),
+                        ('saatnya_mengajar', 'Saatnya Mengajar'),
+                        ('selesai_mengajar', 'Selesai'),
+                        ('jurnal', 'Jurnal'),
+                        ('ujian', 'Kalender/Ujian'),
+                        ('istirahat', 'Istirahat'),
+                        ('masuk_lagi', 'Masuk Lagi'),
+                        ('tugas', 'Tugas'),
+                      ])
+                        ActionChip(
+                          avatar: const Icon(Icons.play_arrow_rounded,
+                              size: 14, color: AppColors.emeraldMain),
+                          label:
+                              Text(label, style: const TextStyle(fontSize: 9.8)),
+                          backgroundColor: AppColors.emeraldSoft,
+                          side: BorderSide(
+                              color: AppColors.goldMain.withOpacity(0.45)),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _testSound(kind, label),
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 16),
                 const Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
                       'Siswa/ujian/tugas: ingatkan berapa menit sebelumnya? (guru selalu 15 menit)',
                       style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                          TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(height: 7),
                 Wrap(
@@ -770,9 +1289,18 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                     for (final m in [5, 10, 15, 30])
                       ChoiceChip(
                         label: Text('$m menit',
-                            style: const TextStyle(fontSize: 11)),
+                            style: const TextStyle(fontSize: 10.5)),
                         selected: _minutes == m,
-                        selectedColor: AppColors.emeraldSoft,
+                        selectedColor: AppColors.emeraldMain,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                            color: AppColors.goldMain.withOpacity(0.45)),
+                        labelStyle: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: _minutes == m
+                                ? Colors.white
+                                : AppColors.emeraldDeep),
+                        showCheckmark: false,
                         onSelected: (_) async {
                           setState(() => _minutes = m);
                           await ReminderService.setMinutesBefore(m);
@@ -786,66 +1314,29 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                   width: double.infinity,
                   child: FilledButton.icon(
                     onPressed: _busy ? null : _apply,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.emeraldDeep,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          side: BorderSide(
+                              color: AppColors.goldMain.withOpacity(0.6))),
+                    ),
                     icon: const Icon(Icons.notifications_active_rounded,
-                        size: 18),
-                    label: Text(_busy ? 'Memasang...' : 'Pasang Pengingat'),
+                        size: 17),
+                    label: Text(_busy ? 'Memasang...' : 'Pasang Ulang Pengingat'),
                   ),
                 ),
               ],
             )),
-            const SizedBox(height: AppCompact.sectionGap),
-            const Text('Pengingat berikutnya',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 7),
-            if (upcoming.isEmpty)
-              _toolsCard(const Text(
-                  'Belum ada jadwal mendatang untuk diingatkan.',
-                  style: TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary)))
-            else
-              for (final item in upcoming.take(12)) ...[
-                _toolsCard(Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: AppColors.goldSoft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.alarm_rounded,
-                          color: AppColors.goldDark, size: 19),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(item.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w800)),
-                          Text(
-                            '${DateFormat('EEE, d MMM HH:mm', 'id_ID').format(item.when)} • ${item.body}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 10.6, color: AppColors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                )),
-                const SizedBox(height: 7),
-              ],
           ],
         ),
       ),
     );
   }
 }
+
 
 // ============================ TIMER MENGAJAR GURU ============================
 
