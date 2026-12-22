@@ -334,8 +334,8 @@ class AppTour {
               TourTarget.jadwal),
           TourStep(
               'tengah_ai',
-              'Tombol Tengah: AI',
-              'Tanya AI sekolah untuk membantu pekerjaan pengelolaan.',
+              'AI Sekolah',
+              'Tab tengah menu bawah: tanya AI sekolah untuk bantu pengelolaan.',
               Icons.auto_awesome_rounded,
               TourTarget.tengah),
         ]);
@@ -356,8 +356,8 @@ class AppTour {
               TourTarget.jadwal),
           TourStep(
               'tengah_anak',
-              'Tombol Tengah',
-              'Jalan pintas langsung ke halaman Anak Saya.',
+              'Menu Bawah Rata',
+              'Lima tab sama rata, tab aktif melayang. Jadwal anak ada di tab tengah.',
               Icons.favorite_rounded,
               TourTarget.tengah),
         ]);
@@ -378,8 +378,8 @@ class AppTour {
               TourTarget.jadwal),
           TourStep(
               'tengah_ppl',
-              'Tombol Tengah: AI',
-              'Tanya AI sekolah bila butuh bantuan materi atau administrasi.',
+              'AI Sekolah',
+              'Tab tengah menu bawah: tanya AI sekolah bila butuh bantuan materi atau administrasi.',
               Icons.auto_awesome_rounded,
               TourTarget.tengah),
         ]);
@@ -417,8 +417,8 @@ class AppTour {
               TourTarget.jadwal),
           TourStep(
               'ruang_mengajar',
-              'Tombol Tengah: Ruang Mengajar',
-              'Jalan pintas ke sesi mengajar dan isi jurnal. Jurnal selesai, hati tenang.',
+              'Ruang Mengajar',
+              'Tab tengah menu bawah: sesi mengajar dan isi jurnal. Jurnal selesai, hati tenang.',
               Icons.school_rounded,
               TourTarget.tengah),
         ]);
@@ -439,8 +439,8 @@ class AppTour {
               TourTarget.jadwal),
           TourStep(
               'scan_qr',
-              'Tombol Tengah: Scan QR',
-              'Presensi kehadiran cukup pindai QR di sekolah.',
+              'Scan QR Presensi',
+              'Tab tengah menu bawah: presensi cukup pindai QR di sekolah.',
               Icons.qr_code_scanner_rounded,
               TourTarget.tengah),
         ]);
@@ -977,7 +977,7 @@ class AppTour {
             function: 'Mencatat kehadiran dengan memindai QR di sekolah.',
             icon: Icons.qr_code_scanner_rounded,
             steps: [
-              'Ketuk tombol tengah Scan QR di menu bawah.',
+              'Buka Scan QR Presensi dari Layanan Akademik atau Profil.',
               'Izinkan kamera bila diminta HP.',
               'Arahkan kamera ke QR presensi di sekolah sampai terbaca.',
               'Tunggu tanda berhasil. Bila kamera bermasalah, ada pilihan kode manual di layar yang sama.',

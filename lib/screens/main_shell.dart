@@ -70,37 +70,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       case TourTarget.jadwal:
         _selectTab(1);
         break;
-      case TourTarget.notifikasi:
+      case TourTarget.tengah:
         _selectTab(2);
         break;
-      case TourTarget.profil:
+      case TourTarget.notifikasi:
         _selectTab(3);
         break;
-      case TourTarget.tengah:
-        _selectTab(0);
+      case TourTarget.profil:
+        _selectTab(4);
         break;
     }
   }
 
   void _checklistTarget(TourTarget t) {
-    if (t == TourTarget.tengah) {
-      // Butir tengah membuka menu tengah aslinya.
-      if (_isStudent) {
-        Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const QrAttendanceScreen()));
-      } else if (_isTeacher) {
-        Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => const AcademicModuleScreen(
-                  type: AcademicModuleType.teacherSessions,
-                  title: 'Ruang Mengajar',
-                )));
-      } else if (_isParent) {
-        _selectTab(1);
-      } else {
-        AiAssistantSheet.show(context);
-      }
-      return;
-    }
+    // Butir tengah membuka tab tengah (tab ke-3 dari 5).
     _tourTarget(t);
   }
 
@@ -200,11 +183,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void _selectTab(int i) {
     final revisit = _visited.contains(i) && i != _index;
     setState(() => _index = i);
-    if (revisit && i == 2) _notifKey.currentState?.refreshInBackground();
-    if (revisit && i == 3) _profileKey.currentState?.refreshInBackground();
+    if (revisit && i == 3) _notifKey.currentState?.refreshInBackground();
+    if (revisit && i == 4) _profileKey.currentState?.refreshInBackground();
   }
 
-  bool get _isTeacher => ApiClient.instance.currentRole == 'guru';
+  bool get _isTeacher =>
+      ApiClient.instance.currentRole == 'guru' ||
+      ApiClient.instance.currentRole == 'kepala_sekolah';
   bool get _isStudent => ApiClient.instance.currentRole == 'siswa';
   bool get _isAdmin => ApiClient.instance.currentRole == 'admin';
   bool get _isParent => ApiClient.instance.isParent;
@@ -229,7 +214,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _centerPressed.dispose();
     super.dispose();
   }
 
@@ -318,7 +302,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   /// Halaman tab dibangun SEKALI (audit kecepatan 2026-12-20):
   /// widget identik membuat Flutter melewati rebuild dashboard
-  /// saat pindah tab / menekan tombol tengah. Peran tetap selama
+  /// saat pindah tab. Peran tetap selama
   /// sesi shell ini (ganti akun = shell baru sesudah login).
   late final List<Widget> _pages = _buildPages();
 
@@ -326,7 +310,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return [
       HomeDashboardScreen(
         onOpenScheduleTab: () => _selectTab(1),
-        onOpenNotificationsTab: () => _selectTab(2),
+        onOpenNotificationsTab: () => _selectTab(3),
       ),
       // Admin fokus pengelolaan (Sandi 2026-12-18): tab kedua bukan
       // Jadwal, melainkan Pengguna. Peran lain tetap Jadwal.
@@ -335,6 +319,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           : _isParent
               ? const ParentDashboardScreen()
               : const ScheduleScreen(),
+      // Tab tengah (ke-3 dari 5): fungsi tombol hijau lama,
+      // kini sama rata soft seperti contoh Pinterest Sandi.
+      if (_isTeacher)
+        const AcademicModuleScreen(
+          type: AcademicModuleType.teacherSessions,
+          title: 'Ruang Mengajar',
+        )
+      else if (_isStudent)
+        const QrAttendanceScreen()
+      else if (_isParent)
+        const ScheduleScreen()
+      else
+        const Scaffold(body: SafeArea(child: AiAssistantSheet())),
       NotificationsScreen(key: _notifKey),
       ProfileScreen(
         key: _profileKey,
@@ -367,132 +364,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     : const SizedBox.shrink(),
             ],
           ),
-          bottomNavigationBar: SafeArea(
-            child: ResponsiveContent(
-              maxWidth: 640,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppResponsive.isCompact(context) ? 10 : 16,
-                  22,
-                  AppResponsive.isCompact(context) ? 10 : 16,
-                  12,
-                ),
-                child: Stack(
-                  alignment: Alignment.topCenter,
-                  clipBehavior: Clip.none,
-                  children: [
-                    // Pilihan C Sandi 2026-12-18: bar melengkung memeluk
-                    // tombol tengah (cekungan lengkung), cincin emas,
-                    // pill aktif emas lembut. Label semua tetap terlihat.
-                    // minHeight: tumbuh mengikuti skala huruf, anti-overflow.
-                    CustomPaint(
-                      painter: _CurvedNavPainter(),
-                      child: ClipPath(
-                        clipper: _CurvedNavClipper(),
-                        child: BackdropFilter(
-                          filter: ui.ImageFilter.blur(
-                            sigmaX: AppMotion.reduced(context) ? 0 : 8,
-                            sigmaY: AppMotion.reduced(context) ? 0 : 8,
-                          ),
-                          child: Container(
-                            color: Colors.white.withValues(alpha: 0.80),
-                            constraints: const BoxConstraints(minHeight: 72),
-                            padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
-                            child: LayoutBuilder(
-                              builder: (context, c) {
-                                final itemW = (c.maxWidth - 68) / 4;
-                                final pillLeft = _index < 2
-                                    ? _index * itemW
-                                    : _index * itemW + 68;
-                                return Stack(
-                                  children: [
-                                    AnimatedPositioned(
-                                      duration: AppMotion.duration(
-                                          context, AppMotion.normal),
-                                      curve: Curves.easeOutBack,
-                                      left: pillLeft + 2,
-                                      top: 0,
-                                      bottom: 0,
-                                      width: itemW - 4,
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                            colors: [
-                                              AppColors.goldSoft,
-                                              Color(0xFFFFECB3)
-                                            ],
-                                          ),
-                                          borderRadius:
-                                              BorderRadius.circular(22),
-                                        ),
-                                      ),
-                                    ),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                            child: _navItem(
-                                                0,
-                                                Icons.home_outlined,
-                                                Icons.home_rounded,
-                                                'Beranda')),
-                                        Expanded(
-                                            child: _isAdmin
-                                                ? _navItem(
-                                                    1,
-                                                    Icons
-                                                        .people_outline_rounded,
-                                                    Icons.people_rounded,
-                                                    'Pengguna')
-                                                : _isParent
-                                                    ? _navItem(
-                                                        1,
-                                                        Icons
-                                                            .family_restroom_rounded,
-                                                        Icons
-                                                            .family_restroom_rounded,
-                                                        'Anak Saya')
-                                                    : _navItem(
-                                                        1,
-                                                        Icons
-                                                            .calendar_month_outlined,
-                                                        Icons
-                                                            .calendar_month_rounded,
-                                                        'Jadwal')),
-                                        const SizedBox(width: 68),
-                                        Expanded(
-                                            child: _navItem(
-                                                2,
-                                                Icons
-                                                    .notifications_none_rounded,
-                                                Icons.notifications_rounded,
-                                                'Notifikasi')),
-                                        Expanded(
-                                            child: _navItem(
-                                                3,
-                                                Icons.person_outline_rounded,
-                                                Icons.person_rounded,
-                                                'Profil')),
-                                      ],
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: -22,
-                      child: _centerButton(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          bottomNavigationBar: _bottomNav(),
         ),
         if (_tourSteps != null)
           Positioned.fill(
@@ -508,6 +380,200 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
           ),
       ],
+    );
+  }
+
+
+  // Menu bawah gaya contoh Pinterest pilihan Sandi 2026-12-22,
+  // versi tema sekolah hijau-emas soft dan RAMPING (contohnya
+  // kebesaran, punya kita tidak membesar dari ukuran sekarang):
+  // ikon tab aktif melayang dalam lingkaran gradasi di cekungan
+  // lengkung bar, cekungan berpindah cair mengikuti tab aktif,
+  // label semua tetap terlihat, LIMA tab sama rata (koreksi
+  // Sandi 2026-12-22): tab tengah fungsi tombol hijau lama
+  // (guru Mengajar, siswa Scan QR, orang tua Jadwal, lain AI)
+  // tampil soft sama rata, bukan lingkaran hijau tetap besar.
+  // Animasi hanya saat pindah tab.
+  Widget _bottomNav() {
+    final tabs = <(IconData, IconData, String)>[
+      (Icons.home_outlined, Icons.home_rounded, 'Beranda'),
+      _isAdmin
+          ? (Icons.people_outline_rounded, Icons.people_rounded, 'Pengguna')
+          : _isParent
+              ? (
+                  Icons.family_restroom_rounded,
+                  Icons.family_restroom_rounded,
+                  'Anak Saya'
+                )
+              : (
+                  Icons.calendar_month_outlined,
+                  Icons.calendar_month_rounded,
+                  'Jadwal'
+                ),
+      if (_isTeacher)
+        (Icons.school_outlined, Icons.school_rounded, 'Mengajar')
+      else if (_isStudent)
+        (Icons.qr_code_scanner_rounded, Icons.qr_code_scanner_rounded,
+            'Scan QR')
+      else if (_isParent)
+        (Icons.calendar_month_outlined, Icons.calendar_month_rounded,
+            'Jadwal')
+      else
+        (Icons.auto_awesome_outlined, Icons.auto_awesome_rounded, 'AI'),
+      (Icons.notifications_none_rounded, Icons.notifications_rounded,
+          'Notifikasi'),
+      (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
+    ];
+    const barH = 66.0;
+    const floatTop = 20.0; // ruang lingkaran melayang di atas bar
+    return SafeArea(
+      child: ResponsiveContent(
+        maxWidth: 640,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppResponsive.isCompact(context) ? 10 : 16,
+            2,
+            AppResponsive.isCompact(context) ? 10 : 16,
+            10,
+          ),
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final w = c.maxWidth;
+              final itemW = w / 5;
+              double tabCenter(int i) => itemW * i + itemW / 2;
+              final activeX = tabCenter(_index);
+              return TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: activeX),
+                duration: AppMotion.duration(
+                    context, const Duration(milliseconds: 520)),
+                // Kurva spring iOS: meluncur cair, sedikit
+                // melewati titik lalu menetap lembut.
+                curve: const Cubic(0.22, 1.28, 0.36, 1),
+                builder: (context, notchX, _) {
+                  return SizedBox(
+                    height: floatTop + barH,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: floatTop,
+                          height: barH,
+                          child: CustomPaint(
+                            painter: _CurvedNavPainter(
+                                activeX: notchX),
+                            child: ClipPath(
+                              clipper: _CurvedNavClipper(
+                                  activeX: notchX),
+                              child: BackdropFilter(
+                                filter: ui.ImageFilter.blur(
+                                  sigmaX:
+                                      AppMotion.reduced(context) ? 0 : 14,
+                                  sigmaY:
+                                      AppMotion.reduced(context) ? 0 : 14,
+                                ),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [
+                                        Colors.white.withValues(alpha: 0.78),
+                                        AppColors.emeraldSoft
+                                            .withValues(alpha: 0.72),
+                                      ],
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding:
+                                        const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                                    child: Row(
+                                      children: [
+                                        for (var i = 0; i < 5; i++)
+                                          Expanded(
+                                              child: _navItem(i, tabs[i].$1,
+                                                  tabs[i].$2, tabs[i].$3)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Lingkaran ikon aktif melayang di cekungan.
+                        Positioned(
+                          left: notchX - 22,
+                          top: 0,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Colors.white,
+                                    AppColors.goldSoft,
+                                    AppColors.emeraldSoft,
+                                  ],
+                                ),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: AppColors.goldMain, width: 2),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.emeraldMain
+                                        .withValues(alpha: 0.28),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                  BoxShadow(
+                                    color: AppColors.goldMain
+                                        .withValues(alpha: 0.22),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: AnimatedSwitcher(
+                                duration: AppMotion.duration(
+                                    context, AppMotion.fast),
+                                transitionBuilder: (child, anim) =>
+                                    SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: const Offset(0, 0.45),
+                                        end: Offset.zero,
+                                      ).animate(CurvedAnimation(
+                                          parent: anim,
+                                          curve: Curves.easeOutBack)),
+                                      child: FadeTransition(
+                                        opacity: anim,
+                                        child: ScaleTransition(
+                                            scale: anim, child: child),
+                                      ),
+                                    ),
+                                child: Icon(
+                                  tabs[_index].$2,
+                                  key: ValueKey(_index),
+                                  color: AppColors.emeraldDeep,
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 
@@ -544,91 +610,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  /// Status tekan tombol tengah terisolasi: setState di sini dulu
-  /// membangun ulang seluruh shell + dashboard tiap sentuhan.
-  final _centerPressed = ValueNotifier<bool>(false);
-
-  Widget _centerButton() {
-    final label = _isStudent
-        ? 'Scan QR presensi'
-        : _isTeacher
-            ? 'Ruang Mengajar'
-            : _isParent
-                ? 'Anak Saya'
-                : 'Tanya Safiyah AI';
-    final icon = _isStudent
-        ? Icons.qr_code_scanner_rounded
-        : _isTeacher
-            ? Icons.school_rounded
-            : _isParent
-                ? Icons.family_restroom_rounded
-                : Icons.auto_awesome_rounded;
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        onTapDown: (_) => _centerPressed.value = true,
-        onTapCancel: () => _centerPressed.value = false,
-        onTapUp: (_) => _centerPressed.value = false,
-        onTap: () {
-          if (_isStudent) {
-            Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const QrAttendanceScreen()));
-          } else if (_isParent) {
-            _selectTab(1);
-          } else if (_isTeacher) {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const AcademicModuleScreen(
-                      type: AcademicModuleType.teacherSessions,
-                      title: 'Ruang Mengajar',
-                    )));
-          } else {
-            AiAssistantSheet.show(context);
-          }
-        },
-        child: ValueListenableBuilder<bool>(
-          valueListenable: _centerPressed,
-          builder: (context, pressed, child) => AnimatedScale(
-            scale: pressed ? 0.92 : 1.0,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutBack,
-            child: Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppColors.emeraldLight,
-                    AppColors.emeraldMain,
-                    AppColors.emeraldDeep,
-                  ],
-                ),
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.goldMain, width: 3.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.emeraldMain.withValues(alpha: 0.35),
-                    blurRadius: 18,
-                    spreadRadius: 1,
-                    offset: const Offset(0, 7),
-                  ),
-                  BoxShadow(
-                    color: AppColors.goldMain.withValues(alpha: 0.25),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Icon(icon, color: Colors.white, size: 28),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _navItem(int i, IconData icon, IconData activeIcon, String label) {
     final active = _index == i;
     return Semantics(
@@ -639,55 +620,45 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         pressedScale: 0.92,
         child: InkWell(
           onTap: () => _selectTab(i),
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           splashColor: AppColors.emeraldSoft,
           highlightColor: Colors.transparent,
-          child: AnimatedContainer(
-            duration: AppMotion.normal,
-            curve: Curves.easeOutCubic,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 56),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            decoration: const BoxDecoration(),
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AnimatedScale(
-                  scale: active ? 1.08 : 1.0,
-                  duration: AppMotion.normal,
-                  curve: Curves.easeOutBack,
-                  child: Icon(
-                    active ? activeIcon : icon,
-                    size: 22,
-                    color: active ? AppColors.emeraldDeep : AppColors.textMuted,
+                // Ikon aktif pindah ke lingkaran melayang di atas;
+                // ruangnya dipertahankan agar label tidak melompat.
+                AnimatedSlide(
+                  offset: active ? const Offset(0, -0.35) : Offset.zero,
+                  duration: AppMotion.duration(
+                      context, const Duration(milliseconds: 420)),
+                  curve: const Cubic(0.22, 1.28, 0.36, 1),
+                  child: AnimatedOpacity(
+                    opacity: active ? 0 : 1,
+                    duration: AppMotion.duration(context, AppMotion.fast),
+                    child: Icon(icon, size: 21, color: AppColors.textMuted),
                   ),
                 ),
                 const SizedBox(height: 3),
                 AnimatedDefaultTextStyle(
-                  duration: AppMotion.normal,
+                  duration: AppMotion.duration(context, AppMotion.fast),
                   style: TextStyle(
                     fontFamily: 'PlusJakartaSans',
-                    fontSize: 10.5,
+                    fontSize: 10,
                     height: 1.15,
                     fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                    color: active ? AppColors.emeraldDeep : AppColors.textMuted,
+                    color:
+                        active ? AppColors.emeraldDeep : AppColors.textMuted,
                   ),
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                AnimatedContainer(
-                  duration: AppMotion.normal,
-                  curve: Curves.easeOutCubic,
-                  width: active ? 14 : 0,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: AppColors.goldMain,
-                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
               ],
@@ -699,67 +670,84 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 }
 
-// Bentuk bar pilihan C: sudut atas membulat + cekungan lengkung
-// di tengah yang memeluk tombol tengah, bayangan halus di bawah.
+// Bentuk bar: sudut membulat + satu cekungan lengkung halus
+// mengikuti tab aktif (berpindah cair). Kurva disampel dari
+// fungsi cosinus agar bahu cekungan landai premium.
+double _navTopY(double x, double activeX) {
+  double dip(double cx, double halfW, double depth) {
+    final d = (x - cx).abs() / halfW;
+    if (d >= 1) return 0;
+    final t = 0.5 + 0.5 * _cosPi(d);
+    return depth * t * t;
+  }
+
+  return dip(activeX, 38, 21);
+}
+
+double _cosPi(double d) {
+  // cos(pi*d) tanpa import dart:math di berkas ini.
+  const pi = 3.141592653589793;
+  var x = pi * d;
+  var term = 1.0;
+  var sum = 1.0;
+  for (var n = 1; n <= 8; n++) {
+    term *= -x * x / ((2 * n - 1) * (2 * n));
+    sum += term;
+  }
+  return sum;
+}
+
+Path _curvedNavPath(Size size, double activeX) {
+  const r = 32.0;
+  final w = size.width;
+  final h = size.height;
+  final path = Path()..moveTo(0, r);
+  path.quadraticBezierTo(
+      0, _navTopY(0, activeX), r, _navTopY(r, activeX));
+  for (var x = r; x <= w - r; x += 4) {
+    path.lineTo(x, _navTopY(x, activeX));
+  }
+  path.lineTo(w - r, _navTopY(w - r, activeX));
+  path.quadraticBezierTo(w, _navTopY(w, activeX), w, r);
+  path.lineTo(w, h - r);
+  path.quadraticBezierTo(w, h, w - r, h);
+  path.lineTo(r, h);
+  path.quadraticBezierTo(0, h, 0, h - r);
+  path.close();
+  return path;
+}
+
 class _CurvedNavPainter extends CustomPainter {
+  const _CurvedNavPainter({required this.activeX});
+  final double activeX;
+
   @override
   void paint(Canvas canvas, Size size) {
-    const r = 32.0;
-    const notchR = 40.0;
-    final cx = size.width / 2;
-    final path = Path()
-      ..moveTo(0, r)
-      ..quadraticBezierTo(0, 0, r, 0)
-      ..lineTo(cx - notchR - 14, 0)
-      ..cubicTo(cx - notchR + 6, 0, cx - notchR + 4, 26, cx, 26)
-      ..cubicTo(cx + notchR - 4, 26, cx + notchR - 6, 0, cx + notchR + 14, 0)
-      ..lineTo(size.width - r, 0)
-      ..quadraticBezierTo(size.width, 0, size.width, r)
-      ..lineTo(size.width, size.height - r)
-      ..quadraticBezierTo(size.width, size.height, size.width - r, size.height)
-      ..lineTo(r, size.height)
-      ..quadraticBezierTo(0, size.height, 0, size.height - r)
-      ..close();
+    final path = _curvedNavPath(size, activeX);
     canvas.drawShadow(
-        path, AppColors.emeraldDeep.withValues(alpha: 0.35), 14, false);
-    canvas.drawPath(
-        path, Paint()..color = Colors.white.withValues(alpha: 0.38));
+        path, AppColors.emeraldDeep.withValues(alpha: 0.30), 12, false);
     canvas.drawPath(
       path,
       Paint()
-        ..color = Colors.white.withValues(alpha: 0.75)
+        ..color = AppColors.goldMain.withValues(alpha: 0.35)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.1,
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-Path _curvedNavPath(Size size) {
-  const r = 32.0;
-  const notchR = 40.0;
-  final cx = size.width / 2;
-  return Path()
-    ..moveTo(0, r)
-    ..quadraticBezierTo(0, 0, r, 0)
-    ..lineTo(cx - notchR - 14, 0)
-    ..cubicTo(cx - notchR + 6, 0, cx - notchR + 4, 26, cx, 26)
-    ..cubicTo(cx + notchR - 4, 26, cx + notchR - 6, 0, cx + notchR + 14, 0)
-    ..lineTo(size.width - r, 0)
-    ..quadraticBezierTo(size.width, 0, size.width, r)
-    ..lineTo(size.width, size.height - r)
-    ..quadraticBezierTo(size.width, size.height, size.width - r, size.height)
-    ..lineTo(r, size.height)
-    ..quadraticBezierTo(0, size.height, 0, size.height - r)
-    ..close();
+  bool shouldRepaint(covariant _CurvedNavPainter old) =>
+      old.activeX != activeX;
 }
 
 class _CurvedNavClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) => _curvedNavPath(size);
+  const _CurvedNavClipper({required this.activeX});
+  final double activeX;
 
   @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+  Path getClip(Size size) => _curvedNavPath(size, activeX);
+
+  @override
+  bool shouldReclip(covariant _CurvedNavClipper old) =>
+      old.activeX != activeX;
 }
