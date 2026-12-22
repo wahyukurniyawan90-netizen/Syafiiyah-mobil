@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../core/api_client.dart';
+import '../core/kalender_acara.dart';
 import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
 import '../core/text_clean.dart';
+import '../widgets/kalender_acara_form.dart';
 import '../widgets/offline_banner.dart';
 import '../widgets/premium_form.dart';
 
@@ -12,13 +14,19 @@ enum _Kind { agenda, pengumuman, ujian }
 
 class _Event {
   const _Event(this.kind, this.title, this.body, this.date, this.meta,
-      {this.endDate});
+      {this.endDate, this.eventCategory, this.agendaId, this.location = ''});
   final _Kind kind;
   final String title;
   final String body;
   final DateTime date;
   final DateTime? endDate;
   final String meta;
+  final String? eventCategory;
+  final int? agendaId;
+  final String location;
+
+  KalenderKategori? get kategori =>
+      eventCategory == null ? null : KalenderKategori.dari(eventCategory);
 
   bool get multiDay =>
       endDate != null &&
@@ -41,17 +49,20 @@ class _Event {
     }
     return '$start – ${DateFormat('EEE, d MMM yyyy', 'id_ID').format(endDate!)}';
   }
-  String get kindLabel => switch (kind) {
+  String get kindLabel => kategori?.label ??
+      switch (kind) {
         _Kind.agenda => 'Agenda',
         _Kind.pengumuman => 'Pengumuman',
         _Kind.ujian => 'Ujian',
       };
-  IconData get icon => switch (kind) {
+  IconData get icon => kategori?.icon ??
+      switch (kind) {
         _Kind.agenda => Icons.event_rounded,
         _Kind.pengumuman => Icons.campaign_rounded,
         _Kind.ujian => Icons.quiz_rounded,
       };
-  Color get color => switch (kind) {
+  Color get color => kategori?.color ??
+      switch (kind) {
         _Kind.agenda => AppColors.emeraldMain,
         _Kind.pengumuman => AppColors.goldDark,
         _Kind.ujian => const Color(0xFF7C3AED),
@@ -144,6 +155,14 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
         _s(raw, ['category']),
       ].where((e) => e.isNotEmpty).join(' • '),
       endDate: _dateOf(raw, agendaEndKeys),
+      eventCategory: kind == _Kind.agenda
+          ? _s(raw, ['event_category']).isEmpty
+              ? 'kegiatan'
+              : _s(raw, ['event_category'])
+          : null,
+      agendaId: (raw['id'] as num?)?.toInt() ??
+          int.tryParse('${raw['id'] ?? ''}'),
+      location: cleanField(raw, ['location', 'room']),
     );
   }
 
@@ -211,7 +230,9 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
   }
 
   bool _match(_Event e) =>
-      _filter == 'Semua' || e.kindLabel == _filter;
+      _filter == 'Semua' ||
+      e.kindLabel == _filter ||
+      (_filter == 'Agenda' && e.kind == _Kind.agenda);
 
   List<_Event> get _monthEvents {
     final first = DateTime(_month.year, _month.month, 1);
@@ -420,8 +441,8 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-                colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
+            gradient: LinearGradient(
+                colors: [e.color, AppColors.emeraldDeep]),
             borderRadius: BorderRadius.circular(11),
             border: Border.all(color: AppColors.goldLight),
           ),
@@ -442,7 +463,25 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
           style: const TextStyle(fontSize: 10.5),
         ),
         trailing: const Icon(Icons.chevron_right_rounded, size: 18),
-        onTap: () => _detail(e),
+        onTap: () async {
+          if (ApiClient.instance.isAdminOrPrincipal &&
+              e.kind == _Kind.agenda &&
+              e.agendaId != null) {
+            final changed = await showKalenderAcaraForm(
+              context,
+              id: e.agendaId,
+              title: e.title,
+              eventCategory: e.eventCategory ?? 'kegiatan',
+              start: e.date,
+              end: e.endDate ?? e.date,
+              location: e.location,
+              description: e.body,
+            );
+            if (changed && mounted) _load();
+          } else {
+            _detail(e);
+          }
+        },
       ),
     );
   }
@@ -455,6 +494,16 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
       appBar: premiumAppBar(
         title: 'Kalender Sekolah',
         actions: [
+          if (ApiClient.instance.isAdminOrPrincipal)
+            IconButton(
+              onPressed: () async {
+                final changed = await showKalenderAcaraForm(context,
+                    start: _selected, end: _selected);
+                if (changed && mounted) _load();
+              },
+              icon: const Icon(Icons.bookmark_added_rounded),
+              tooltip: 'Tandai Tanggal',
+            ),
           IconButton(
             onPressed: widget.seedEvents == null ? _load : null,
             icon: const Icon(Icons.refresh_rounded),

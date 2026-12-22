@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/kalender_acara.dart';
+import '../widgets/kalender_acara_form.dart';
 import '../widgets/premium_form.dart';
 import '../core/reminder_service.dart';
 
@@ -15,9 +18,15 @@ class CalendarEvent {
     required this.subtitle,
     required this.kind,
     this.onTap,
+    this.endDate,
+    this.eventCategory,
+    this.agendaId,
+    this.location = '',
+    this.description = '',
   });
 
   final DateTime date;
+  final DateTime? endDate;
   final String title;
   final String subtitle;
 
@@ -25,14 +34,35 @@ class CalendarEvent {
   final String kind;
   final VoidCallback? onTap;
 
-  IconData get icon => switch (kind) {
+  /// Kategori acara bertanda admin/kepsek (ujian/ulangan/rekreasi/
+  /// religi/libur/kegiatan), hanya untuk kind Agenda.
+  final String? eventCategory;
+  final int? agendaId;
+  final String location;
+  final String description;
+
+  KalenderKategori? get kategori =>
+      eventCategory == null ? null : KalenderKategori.dari(eventCategory);
+
+  bool coversDay(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    final start = DateTime(date.year, date.month, date.day);
+    final end = endDate == null
+        ? start
+        : DateTime(endDate!.year, endDate!.month, endDate!.day);
+    return !d.isBefore(start) && !d.isAfter(end);
+  }
+
+  IconData get icon => kategori?.icon ??
+      switch (kind) {
         'Ujian' => Icons.computer_rounded,
         'Tugas' => Icons.assignment_rounded,
         'Agenda' => Icons.event_note_rounded,
         _ => Icons.schedule_rounded,
       };
 
-  Color get color => switch (kind) {
+  Color get color => kategori?.color ??
+      switch (kind) {
         'Ujian' => const Color(0xFF2563EB),
         'Tugas' => const Color(0xFFD97706),
         'Agenda' => const Color(0xFFBE185D),
@@ -78,9 +108,16 @@ Widget _toolsCard(Widget child) => Container(
 // ============================ KALENDER GABUNGAN ============================
 
 class CombinedCalendarScreen extends StatefulWidget {
-  const CombinedCalendarScreen({super.key, required this.events});
+  const CombinedCalendarScreen({
+    super.key,
+    required this.events,
+    this.canManage = false,
+  });
 
   final List<CalendarEvent> events;
+
+  /// Admin/kepala sekolah: boleh tandai/ubah/hapus tanggal.
+  final bool canManage;
 
   @override
   State<CombinedCalendarScreen> createState() => _CombinedCalendarScreenState();
@@ -90,6 +127,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
   late DateTime _month;
   late DateTime _selected;
   String _filter = 'Semua';
+  late List<CalendarEvent> _events = List.of(widget.events);
 
   static const _filters = ['Semua', 'Jadwal', 'Ujian', 'Tugas', 'Agenda'];
 
@@ -101,7 +139,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
     _selected = DateTime(now.year, now.month, now.day);
   }
 
-  List<CalendarEvent> get _filtered => widget.events
+  List<CalendarEvent> get _filtered => _events
       .where((e) => _filter == 'Semua' || e.kind == _filter)
       .toList()
     ..sort((a, b) => a.date.compareTo(b.date));
@@ -117,13 +155,19 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
     final cells = lead + daysInMonth;
     final rows = (cells / 7).ceil();
     final today = DateTime.now();
-    final dayEvents =
-        _filtered.where((e) => _sameDay(e.date, _selected)).toList();
+    final dayEvents = _filtered.where((e) => e.coversDay(_selected)).toList();
     final upcoming = _filtered
-        .where((e) =>
-            !e.date.isBefore(DateTime(today.year, today.month, today.day)))
+        .where((e) => !(e.endDate ?? e.date)
+            .isBefore(DateTime(today.year, today.month, today.day)))
         .take(8)
         .toList();
+    final penting = _events
+        .where((e) =>
+            e.kategori?.penting == true &&
+            !(e.endDate ?? e.date)
+                .isBefore(DateTime(today.year, today.month, today.day)))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
 
     return Scaffold(
       appBar: _toolsAppBar('Kalender Sekolah'),
@@ -131,6 +175,10 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
+            if (penting.isNotEmpty) ...[
+              _countdownCard(penting.first),
+              const SizedBox(height: AppCompact.sectionGap),
+            ],
             _toolsCard(Column(
               children: [
                 Row(
@@ -195,11 +243,45 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                       ChoiceChip(
                         label: Text(f, style: const TextStyle(fontSize: 11)),
                         selected: _filter == f,
-                        selectedColor: AppColors.emeraldSoft,
+                        selectedColor: AppColors.emeraldDeep,
+                        backgroundColor: AppColors.emeraldSoft,
+                        labelStyle: TextStyle(
+                            color: _filter == f
+                                ? Colors.white
+                                : AppColors.emeraldDeep,
+                            fontWeight: FontWeight.w800),
                         onSelected: (_) => setState(() => _filter = f),
                       ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  children: [
+                    for (final k in KalenderKategori.semua)
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                              color: k.color, shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(k.label,
+                            style: const TextStyle(
+                                fontSize: 10, fontWeight: FontWeight.w700)),
+                      ]),
+                  ],
+                ),
+                if (widget.canManage) ...[
+                  const SizedBox(height: 10),
+                  PremiumPrimaryButton(
+                    label: 'Tandai Tanggal',
+                    icon: Icons.bookmark_added_rounded,
+                    onPressed: () => _tandai(),
+                  ),
+                ],
               ],
             )),
             const SizedBox(height: AppCompact.sectionGap),
@@ -237,11 +319,105 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
     );
   }
 
+  Widget _countdownCard(CalendarEvent e) {
+    final k = e.kategori!;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [k.color, AppColors.emeraldDeep]),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.goldLight),
+      ),
+      child: Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(k.icon, color: Colors.white, size: 24),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${k.label} • ${kalenderHitungMundur(e.date)}',
+                  style: const TextStyle(
+                      color: AppColors.goldLight,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900)),
+              Text(e.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900)),
+              Text(
+                DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(e.date),
+                style: const TextStyle(color: Colors.white70, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _tandai([CalendarEvent? e]) async {
+    final changed = await showKalenderAcaraForm(
+      context,
+      id: e?.agendaId,
+      title: e?.title ?? '',
+      eventCategory: e?.eventCategory ?? 'kegiatan',
+      start: e?.date ?? _selected,
+      end: e?.endDate ?? e?.date ?? _selected,
+      location: e?.location ?? '',
+      description: e?.description ?? '',
+    );
+    if (!changed || !mounted) return;
+    await _reloadAgenda();
+  }
+
+  Future<void> _reloadAgenda() async {
+    try {
+      final rows = await ApiClient.instance.getAgenda();
+      final agenda = <CalendarEvent>[];
+      for (final raw in rows.whereType<Map>()) {
+        final start = DateTime.tryParse('${raw['start_at'] ?? ''}');
+        if (start == null) continue;
+        agenda.add(CalendarEvent(
+          date: start,
+          endDate: DateTime.tryParse('${raw['end_at'] ?? ''}'),
+          title: '${raw['title'] ?? 'Agenda Sekolah'}',
+          subtitle: '${raw['location'] ?? ''}',
+          kind: 'Agenda',
+          eventCategory: '${raw['event_category'] ?? 'kegiatan'}',
+          agendaId: (raw['id'] as num?)?.toInt(),
+          location: '${raw['location'] ?? ''}',
+          description: '${raw['description'] ?? ''}',
+        ));
+      }
+      if (!mounted) return;
+      setState(() {
+        _events = [
+          ..._events.where((e) => e.kind != 'Agenda'),
+          ...agenda,
+        ];
+      });
+    } catch (_) {
+      // Gagal muat ulang: tanda lama tetap tampil, jujur tidak dikarang.
+    }
+  }
+
   Widget _dayCell(int day, DateTime today) {
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
     if (day < 1 || day > daysInMonth) return const SizedBox(height: 48);
     final date = DateTime(_month.year, _month.month, day);
-    final has = _filtered.any((e) => _sameDay(e.date, date));
+    final dayEvents = _filtered.where((e) => e.coversDay(date)).toList();
+    final libur = dayEvents.any((e) => e.eventCategory == 'libur');
     final selected = _sameDay(date, _selected);
     final isToday = _sameDay(date, today);
     return InkWell(
@@ -251,7 +427,9 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
         constraints: const BoxConstraints(minHeight: 48),
         margin: const EdgeInsets.all(1.5),
         decoration: BoxDecoration(
-          color: selected ? AppColors.emeraldDeep : null,
+          color: selected
+              ? AppColors.emeraldDeep
+              : (libur ? const Color(0xFFFEE2E2) : null),
           borderRadius: BorderRadius.circular(12),
           border: isToday && !selected
               ? Border.all(color: AppColors.goldMain, width: 1.4)
@@ -265,14 +443,22 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     color: selected ? Colors.white : AppColors.textPrimary)),
-            Container(
-              width: 5,
-              height: 5,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: has
-                    ? (selected ? AppColors.goldLight : AppColors.goldMain)
-                    : Colors.transparent,
+            SizedBox(
+              height: 6,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final e in dayEvents.take(3))
+                    Container(
+                      width: 5,
+                      height: 5,
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: selected ? AppColors.goldLight : e.color,
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -285,7 +471,9 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
     final time = DateFormat('HH:mm').format(e.date);
     final dateText = DateFormat('EEE, d MMM', 'id_ID').format(e.date);
     return _toolsCard(InkWell(
-      onTap: e.onTap,
+      onTap: (widget.canManage && e.kind == 'Agenda' && e.agendaId != null)
+          ? () => _tandai(e)
+          : e.onTap,
       borderRadius: BorderRadius.circular(12),
       child: Row(
         children: [
@@ -309,7 +497,15 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                     style: const TextStyle(
                         fontSize: 12, fontWeight: FontWeight.w800)),
                 Text(
-                  [e.kind, if (showDate) dateText, time, e.subtitle]
+                  [
+                    e.kategori?.label ?? e.kind,
+                    if (showDate) dateText,
+                    time,
+                    if (e.endDate != null &&
+                        !_sameDay(e.date, e.endDate!))
+                      's.d. ${DateFormat('d MMM', 'id_ID').format(e.endDate!)}',
+                    e.subtitle,
+                  ]
                       .where((s) => s.isNotEmpty)
                       .join(' • '),
                   maxLines: 2,
@@ -320,7 +516,10 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
               ],
             ),
           ),
-          if (e.onTap != null)
+          if (widget.canManage && e.kind == 'Agenda' && e.agendaId != null)
+            const Icon(Icons.edit_calendar_rounded,
+                color: AppColors.emeraldMain, size: 19)
+          else if (e.onTap != null)
             const Icon(Icons.chevron_right_rounded,
                 color: AppColors.textSecondary),
         ],

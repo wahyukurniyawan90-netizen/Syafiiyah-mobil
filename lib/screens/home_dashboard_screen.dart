@@ -9,6 +9,7 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
 import '../core/parent_contact_policy.dart';
+import '../core/kalender_acara.dart';
 import '../core/reminder_service.dart';
 import '../core/semangat_motivasi.dart';
 import '../core/text_clean.dart';
@@ -717,9 +718,16 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       if (date == null) continue;
       events.add(CalendarEvent(
         date: date,
+        endDate: _dateOf(m, ['end_at', 'tanggal_selesai', 'end_date']),
         title: _textOf(m, ['title', 'name', 'judul'], 'Agenda Sekolah'),
-        subtitle: _textOf(m, ['location', 'tempat', 'description']),
+        subtitle: _textOf(m, ['location', 'tempat']),
         kind: 'Agenda',
+        eventCategory:
+            _textOf(m, ['event_category'], 'kegiatan'),
+        agendaId: (m['id'] as num?)?.toInt() ??
+            int.tryParse('${m['id'] ?? ''}'),
+        location: _textOf(m, ['location', 'tempat']),
+        description: _textOf(m, ['description', 'isi']),
         onTap: () => _openModule(AcademicModuleType.agenda, 'Agenda Sekolah'),
       ));
     }
@@ -978,6 +986,23 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         );
       }
     }
+    // Acara bertanda kalender (ujian/ulangan/rekreasi/religi/libur/
+    // kegiatan): pengingat H-1 jam 19.00 dan hari H jam 06.00.
+    for (final raw in _agenda) {
+      final m = _mapOf(raw);
+      final date = _dateOf(m, ['start_at', 'tanggal', 'date', 'event_date']);
+      if (date == null) continue;
+      final kategori =
+          KalenderKategori.dari(_textOf(m, ['event_category'], 'kegiatan'));
+      items.addAll(kalenderReminderItems(
+        idStart: id,
+        title: _textOf(m, ['title', 'name', 'judul'], 'Agenda Sekolah'),
+        categoryLabel: kategori.label,
+        start: date,
+        location: _textOf(m, ['location', 'tempat']),
+      ));
+      id += 2;
+    }
     items.sort((a, b) => a.when.compareTo(b.when));
     return items;
   }
@@ -992,7 +1017,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   void _openCalendar() {
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => CombinedCalendarScreen(events: _calendarEvents()),
+      builder: (_) => CombinedCalendarScreen(
+        events: _calendarEvents(),
+        canManage: ApiClient.instance.isAdminOrPrincipal,
+      ),
     ));
   }
 
@@ -1572,12 +1600,22 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: color,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color.lerp(color, Colors.white, 0.22)!,
+                          color,
+                          Color.lerp(color, Colors.black, 0.14)!,
+                        ],
+                      ),
                       borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.35)),
                       boxShadow: [
                         BoxShadow(
-                          color: color.withValues(alpha: 0.25),
-                          blurRadius: 8,
+                          color: color.withValues(alpha: 0.32),
+                          blurRadius: 9,
                           offset: const Offset(0, 4),
                         ),
                       ],

@@ -542,6 +542,36 @@ class ApiClient {
     return _listOf(data);
   }
 
+  /// Tandai tanggal Kalender Sekolah (admin/kepala sekolah saja,
+  /// server penegak 403). Kategori: ujian, ulangan, rekreasi,
+  /// religi, libur, kegiatan. Rentang tanggal didukung.
+  Future<void> saveKalenderAcara({
+    int? id,
+    required String title,
+    required String eventCategory,
+    required DateTime startAt,
+    required DateTime endAt,
+    String location = '',
+    String description = '',
+  }) async {
+    String fmt(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}:00';
+    await _request('POST', '/kalender-acara', body: {
+      if (id != null) 'id': id,
+      'title': title,
+      'event_category': eventCategory,
+      'start_at': fmt(startAt),
+      'end_at': fmt(endAt),
+      'location': location,
+      'description': description,
+    });
+  }
+
+  Future<void> deleteKalenderAcara(int id) async {
+    await _request('POST', '/kalender-acara/$id/hapus');
+  }
+
   /// Modul Ajar guru (keputusan Sandi 2026-12-21).
   Future<Map<String, dynamic>> getModulAjar() async {
     final data = await _request('GET', '/modul-ajar');
