@@ -367,10 +367,29 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
             ? modulIdDari(widget.assignments.first['id_kelas'])
             : null);
     _status = e?['status']?.toString() == 'published' ? 'published' : 'draft';
+    // Keterangan + tombol Lanjut/AI mengikuti isian judul
+    // secara langsung, tanpa menunggu ketukan tombol.
+    _c['title']!.addListener(_onTitleChanged);
   }
+
+  void _onTitleChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Yang masih wajib diisi di Langkah 1, bahasa sederhana.
+  /// Kosong = boleh lanjut. (Koreksi Sandi 2026-12-22: tombol
+  /// Lanjut tidak boleh bisa sebelum mapel/kelas/judul diisi.)
+  List<String> get _belumDiisi => [
+        if (_mapelId == null) 'Mata Pelajaran',
+        if (_kelasId == null) 'Kelas',
+        if (_c['title']!.text.trim().isEmpty) 'Judul / Topik Modul Ajar',
+      ];
+
+  bool get _langkah1Lengkap => _belumDiisi.isEmpty;
 
   @override
   void dispose() {
+    _c['title']?.removeListener(_onTitleChanged);
     for (final c in _c.values) {
       c.dispose();
     }
@@ -627,11 +646,42 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
             lines: 2,
             hint:
                 'Contoh: Pengalamatan IP Address. Sesudah ini ketuk Buatkan Draf dengan AI.'),
+        if (!_langkah1Lengkap) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7E0),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.goldLight),
+            ),
+            child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline_rounded,
+                      size: 18, color: Color(0xFFB45309)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Isi dulu: ${_belumDiisi.join(', ')}. '
+                      'Sesudah lengkap, tombol Buatkan Draf dengan AI '
+                      'dan Lanjut bisa diketuk.',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          height: 1.35,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF92400E)),
+                    ),
+                  ),
+                ]),
+          ),
+          const SizedBox(height: 10),
+        ],
         PremiumPrimaryButton(
           label:
               _aiLoading ? 'AI sedang membuat draf…' : 'Buatkan Draf dengan AI',
           icon: Icons.auto_awesome_rounded,
-          onPressed: _aiLoading ? null : _buatDrafAi,
+          onPressed:
+              (_aiLoading || !_langkah1Lengkap) ? null : _buatDrafAi,
         ),
         const SizedBox(height: 6),
         const Text(
@@ -769,7 +819,12 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                 child: PremiumPrimaryButton(
                   label: 'Lanjut',
                   icon: Icons.arrow_forward_rounded,
-                  onPressed: () => setState(() => _step++),
+                  // Langkah 1 terkunci sampai mapel, kelas, dan
+                  // judul terisi; keterangan di atas tombol AI
+                  // menyebut persis yang belum diisi.
+                  onPressed: (_step == 0 && !_langkah1Lengkap)
+                      ? null
+                      : () => setState(() => _step++),
                 ),
               ),
           ]),

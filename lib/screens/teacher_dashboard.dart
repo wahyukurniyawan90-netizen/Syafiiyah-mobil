@@ -756,8 +756,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                   Icons.menu_book_rounded,
                   'Besok mengajar ${_teacherTomorrowSessions.length} sesi',
                   'Siapkan materi dan modul ajar untuk besok',
-                  () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const ModulAjarScreen())),
+                  () => _openMenuTour(
+                      'modul_ajar', 'Modul Ajar', const ModulAjarScreen()),
                   colors: const [AppColors.goldLight, AppColors.goldMain],
                 ),
               if (onDuty) ...[
@@ -834,8 +834,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                       'Kelas Saya',
                       Icons.groups_rounded,
                       const Color(0xFF0E7A5F),
-                      () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => const HomeroomScreen())),
+                      () => _openMenuTour(
+                          'kelas_saya', 'Kelas Saya', const HomeroomScreen()),
                       badge: _homeroomStudents.isEmpty
                           ? null
                           : '${_homeroomStudents.length}'),
@@ -850,8 +850,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                     'Jurnal & Presensi',
                     Icons.edit_note_rounded,
                     const Color(0xFF2563EB),
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const TeacherWorkScreen()))),
+                    () => _openMenuTour('jurnal_presensi',
+                        'Jurnal & Presensi', const TeacherWorkScreen())),
                 _teacherServiceTile(
                     'Piket Guru',
                     Icons.shield_rounded,
@@ -901,19 +901,25 @@ extension _TeacherView on _HomeDashboardScreenState {
                     'Izin Siswa',
                     Icons.event_busy_rounded,
                     const Color(0xFFDB2777),
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const TeacherPermissionsScreen()))),
+                    () => _openMenuTour('izin_siswa', 'Izin Siswa',
+                        const TeacherPermissionsScreen())),
                 _teacherServiceTile(
                     'Laporan Kelas',
                     Icons.groups_rounded,
                     const Color(0xFF4F46E5),
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const TeacherClassReportScreen()))),
+                    () => _openMenuTour('laporan_kelas', 'Laporan Kelas',
+                        const TeacherClassReportScreen())),
                 _teacherServiceTile(
                   'AI Guru',
                   Icons.auto_awesome,
                   const Color(0xFFB8860B),
-                  () => AiAssistantSheet.show(context),
+                  () async {
+                    await MenuTour.showIfFirst(context,
+                        menuId: 'ai_guru',
+                        title: 'AI Guru',
+                        account: AppTour.accountKey(_user));
+                    if (mounted) AiAssistantSheet.show(context);
+                  },
                 ),
               ]),
               padding:

@@ -16,7 +16,9 @@ import '../core/text_clean.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import '../widgets/genz_premium.dart';
+import '../core/app_tour.dart';
 import '../widgets/icons3d_assets.dart';
+import '../widgets/menu_tour.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
 import '../widgets/role_menu_cards.dart';
@@ -1301,7 +1303,28 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   void _openModule(AcademicModuleType type, String title) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => AcademicModuleScreen(type: type, title: title),
+        // Tour mini sekali tampil saat menu pertama dibuka
+        // (permintaan Sandi 2026-12-22), penanda per akun.
+        builder: (_) => MenuTourGate(
+          menuId: type.name,
+          title: title,
+          account: AppTour.accountKey(_user),
+          child: AcademicModuleScreen(type: type, title: title),
+        ),
+      ),
+    );
+  }
+
+  /// Buka layar menu langsung dengan tour mini sekali tampil.
+  void _openMenuTour(String menuId, String title, Widget screen) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MenuTourGate(
+          menuId: menuId,
+          title: title,
+          account: AppTour.accountKey(_user),
+          child: screen,
+        ),
       ),
     );
   }
