@@ -355,10 +355,14 @@ extension _TeacherView on _HomeDashboardScreenState {
     });
   }
 
-  /// Ubin Layanan Guru hidup bergairah tapi premium: warna
-  /// permata satu keluarga per menu, latar ubin lembut sewarna,
-  /// ikon gradasi bercahaya, badge hidup, masuk berurutan halus
-  /// sekali saja (tidak bergerak terus), tekan membal lembut.
+  /// Ubin Layanan Guru hidup bergairah dan terasa 3D premium:
+  /// warna permata satu keluarga per menu, ubin kaca berlapis
+  /// (kilau cahaya di atas, teduh lembut di bawah, bayangan
+  /// sewarna), lencana ikon timbul dengan pelat kedalaman gelap
+  /// di bawahnya, sorotan kaca miring, ikon berukir bayangan,
+  /// badge hidup, masuk berurutan halus sekali saja (tidak
+  /// bergerak terus), tekan membal lembut. Semua dari gradasi
+  /// dan bayangan Flutter, tanpa aset gambar luar.
   Widget _teacherServiceTile(
     String label,
     IconData icon,
@@ -367,52 +371,176 @@ extension _TeacherView on _HomeDashboardScreenState {
     String? badge,
   }) {
     final labelHeight = MediaQuery.textScalerOf(context).scale(8.8) * 1.12 * 2;
+    final deep = Color.lerp(color, Colors.black, 0.30)!;
     return PressableScale(
       pressedScale: 0.90,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
               colors: [
-                Color.lerp(color, Colors.white, 0.90)!,
-                Color.lerp(color, Colors.white, 0.82)!,
+                Color.lerp(color, Colors.white, 0.93)!,
+                Color.lerp(color, Colors.white, 0.84)!,
+                Color.lerp(color, Colors.white, 0.74)!,
               ],
+              stops: const [0, 0.55, 1],
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: color.withValues(alpha: 0.22)),
+            border: Border.all(color: color.withValues(alpha: 0.26)),
+            boxShadow: [
+              // Bayangan jatuh sewarna: ubin terangkat dari kartu.
+              BoxShadow(
+                color: color.withValues(alpha: 0.20),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+              // Garis cahaya tepi atas ubin kaca.
+              const BoxShadow(
+                color: Colors.white,
+                blurRadius: 0,
+                offset: Offset(0, -1),
+                spreadRadius: -1,
+              ),
+            ],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Stack(clipBehavior: Clip.none, children: [
+              // Pelat kedalaman: sisi bawah lencana yang gelap,
+              // memberi kesan tebal/timbul 3D.
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 3.5,
+                child: Container(
+                  height: 41,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color.lerp(color, Colors.black, 0.16)!,
+                        deep,
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              // Muka lencana: gradasi diagonal terang ke gelap,
+              // sorotan kaca di separuh atas, ikon berukir.
               Container(
-                width: 38,
-                height: 38,
+                width: 41,
+                height: 41,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color.lerp(color, Colors.white, 0.34)!,
+                      Color.lerp(color, Colors.white, 0.42)!,
                       color,
-                      Color.lerp(color, Colors.black, 0.14)!,
+                      Color.lerp(color, Colors.black, 0.18)!,
                     ],
+                    stops: const [0, 0.52, 1],
                   ),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.65)),
+                      color: Colors.white.withValues(alpha: 0.75)),
                   boxShadow: [
                     BoxShadow(
-                      color: color.withValues(alpha: 0.42),
-                      blurRadius: 9,
-                      offset: const Offset(0, 4),
+                      color: color.withValues(alpha: 0.45),
+                      blurRadius: 10,
+                      offset: const Offset(0, 5),
                     ),
                   ],
                 ),
-                child: Icon(icon, color: Colors.white, size: 20),
+                child: Stack(children: [
+                  // Kilau kaca: cahaya lembut separuh atas lencana.
+                  Positioned(
+                    left: 2,
+                    right: 2,
+                    top: 2,
+                    height: 18,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.55),
+                            Colors.white.withValues(alpha: 0.06),
+                          ],
+                        ),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(12),
+                          bottom: Radius.elliptical(18, 7),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Teduh dalam di tepi bawah muka lencana.
+                  Positioned(
+                    left: 2,
+                    right: 2,
+                    bottom: 1,
+                    height: 10,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: 0),
+                            Colors.black.withValues(alpha: 0.16),
+                          ],
+                        ),
+                        borderRadius: const BorderRadius.vertical(
+                          bottom: Radius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Ikon timbul 3D: dua lapisan ekstrusi gelap di
+                  // bawah glif putih memberi ketebalan, lalu muka
+                  // putih berukir bayangan + sorotan tipis di atas.
+                  Center(
+                    child: Stack(children: [
+                      Transform.translate(
+                        offset: const Offset(0, 2.4),
+                        child: Icon(icon, color: deep, size: 22),
+                      ),
+                      Transform.translate(
+                        offset: const Offset(0, 1.2),
+                        child: Icon(
+                          icon,
+                          color: Color.lerp(color, Colors.black, 0.18),
+                          size: 22,
+                        ),
+                      ),
+                      Icon(
+                        icon,
+                        color: Colors.white,
+                        size: 22,
+                        shadows: [
+                          Shadow(
+                            color: Colors.black.withValues(alpha: 0.30),
+                            offset: const Offset(0, 2),
+                            blurRadius: 3,
+                          ),
+                          Shadow(
+                            color: Colors.white.withValues(alpha: 0.40),
+                            offset: const Offset(0, -0.8),
+                            blurRadius: 1,
+                          ),
+                        ],
+                      ),
+                    ]),
+                  ),
+                ]),
               ),
               if (badge != null)
                 Positioned(
@@ -422,12 +550,25 @@ extension _TeacherView on _HomeDashboardScreenState {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [
-                        Color(0xFFFF7A59),
-                        Color(0xFFE63E62),
-                      ]),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0xFFFF9A6B),
+                          Color(0xFFF4536B),
+                          Color(0xFFD92B4F),
+                        ],
+                      ),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.white, width: 1.2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFE63E62)
+                              .withValues(alpha: 0.45),
+                          blurRadius: 5,
+                          offset: const Offset(0, 2.5),
+                        ),
+                      ],
                     ),
                     child: Text(badge,
                         style: const TextStyle(
@@ -437,7 +578,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                   ),
                 ),
             ]),
-            const SizedBox(height: 3),
+            const SizedBox(height: 5),
             SizedBox(
               height: labelHeight,
               child: Text(
