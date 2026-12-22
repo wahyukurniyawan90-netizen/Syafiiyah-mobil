@@ -15,6 +15,7 @@ import '../core/text_clean.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import '../widgets/genz_premium.dart';
+import '../widgets/icons3d_assets.dart';
 import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
 import '../widgets/role_menu_cards.dart';
