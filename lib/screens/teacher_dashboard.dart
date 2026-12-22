@@ -339,14 +339,14 @@ extension _TeacherView on _HomeDashboardScreenState {
     );
   }
 
-  /// Grid Layanan Guru kompak: 4 kolom, jarak rapat.
+  /// Grid Layanan Guru kompak: 4 kolom, jarak seragam rapi.
   Widget _teacherMenuGrid(List<Widget> children) {
     return LayoutBuilder(builder: (context, constraints) {
       final cols = constraints.maxWidth < 260 ? 3 : 4;
-      final w = (constraints.maxWidth - 6 * (cols - 1)) / cols;
+      final w = (constraints.maxWidth - 8 * (cols - 1)) / cols;
       return Wrap(
-        spacing: 6,
-        runSpacing: 7,
+        spacing: 8,
+        runSpacing: 8,
         children: [
           for (var i = 0; i < children.length; i++)
             SizedBox(width: w, child: _livelyEntrance(i, children[i])),
@@ -356,10 +356,15 @@ extension _TeacherView on _HomeDashboardScreenState {
   }
 
   /// Ubin Layanan Guru dengan aset gambar ikon 3D asli yang
-  /// disematkan base64 di kode (Icons3dAssets, Image.memory),
-  /// ubin kaca tenang sewarna menu, ikon kecil tidak mencolok,
-  /// badge hidup, masuk berurutan halus sekali saja (tidak
+  /// disematkan base64 di kode (Icons3dAssets, Image.memory).
+  /// Semua ubin SERAGAM satu warna tenang mint-krem bertepi
+  /// emas tipis (keputusan Sandi 2026-12-22: warna per menu
+  /// membuat bingung/ramai), cukup gambar ikon 3D-nya yang
+  /// beda-beda jadi titik warna. Jarak, label, dan badge
+  /// seragam; masuk berurutan halus sekali saja (tidak
   /// bergerak terus), tekan membal lembut.
+  /// [color] dipertahankan di tanda tangan agar pemanggil
+  /// tidak berubah, tetapi sengaja tidak dipakai lagi.
   Widget _teacherServiceTile(
     String label,
     IconData icon,
@@ -373,27 +378,30 @@ extension _TeacherView on _HomeDashboardScreenState {
       pressedScale: 0.92,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 3),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
+            // Seragam semua menu: putih -> mint sangat lembut
+            // -> krem hangat, sama persis di tiap ubin.
+            gradient: const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color.lerp(color, Colors.white, 0.96)!,
-                Color.lerp(color, Colors.white, 0.92)!,
-                Color.lerp(color, Colors.white, 0.88)!,
+                Color(0xFFFFFFFF),
+                Color(0xFFF3F8F3),
+                Color(0xFFFFFBF0),
               ],
-              stops: const [0, 0.55, 1],
+              stops: [0, 0.55, 1],
             ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: color.withValues(alpha: 0.16)),
-            boxShadow: [
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color: AppColors.goldMain.withValues(alpha: 0.35)),
+            boxShadow: const [
               BoxShadow(
-                color: color.withValues(alpha: 0.10),
-                blurRadius: 6,
-                offset: const Offset(0, 3),
+                color: Color(0x0F053D2E),
+                blurRadius: 7,
+                offset: Offset(0, 3),
               ),
             ],
           ),
@@ -414,13 +422,16 @@ extension _TeacherView on _HomeDashboardScreenState {
                         filterQuality: FilterQuality.high,
                         gaplessPlayback: true,
                       )
-                    : Icon(icon, color: color, size: 26),
+                    : Icon(icon, color: AppColors.emeraldMain, size: 28),
               ),
               if (badge != null)
                 Positioned(
-                  right: -5,
-                  top: -5,
+                  right: -6,
+                  top: -6,
                   child: Container(
+                    constraints:
+                        const BoxConstraints(minWidth: 16, minHeight: 16),
+                    alignment: Alignment.center,
                     padding:
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                     decoration: BoxDecoration(
@@ -906,7 +917,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                 ),
               ]),
               padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 10)),
           if (_weekJournalLoaded && _weekJournalTotal > 0) ...[
             _tSection('Jurnal Minggu Ini', Icons.fact_check_rounded),
             _tCard(InkWell(
