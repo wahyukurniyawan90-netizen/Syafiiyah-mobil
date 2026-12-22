@@ -45,6 +45,380 @@ extension _TeacherView on _HomeDashboardScreenState {
         ),
       );
 
+
+  /// Judul bagian premium (Perlu Perhatian & Layanan Guru):
+  /// ikon gradasi emerald dalam chip lembut + aksen emas pendek.
+  Widget _tPremiumSection(String title, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 9, 16, 5),
+      child: Row(children: [
+        Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF12805F), AppColors.emeraldDeep],
+            ),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+                color: AppColors.goldMain.withValues(alpha: 0.55)),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x33064E3B),
+                  blurRadius: 6,
+                  offset: Offset(0, 3)),
+            ],
+          ),
+          child: Icon(icon, size: 13, color: Colors.white),
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.textPrimary)),
+        ),
+      ]),
+    );
+  }
+
+  /// Kartu premium soft mint-krem bertepi emas, sekeluarga
+  /// dengan kartu LIVE/timer yang sudah disetujui Sandi.
+  Widget _tPremiumCard(Widget child,
+      {EdgeInsets padding = const EdgeInsets.all(9)}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFFEF9), Color(0xFFEFF7F1), Color(0xFFFFFAEC)],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border:
+              Border.all(color: AppColors.goldMain.withValues(alpha: 0.45)),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x14053D2E),
+                blurRadius: 12,
+                offset: Offset(0, 4)),
+          ],
+        ),
+        child: child,
+      ),
+    );
+  }
+
+  /// Baris 4 tombol guru (Cari/Kalender/Pengingat/Bagikan):
+  /// satu strip premium kompak, ikon gradasi emerald satu
+  /// keluarga bercincin emas tipis, label utuh di bawah ikon.
+  /// Fungsi sama persis dengan _smartToolsRow bersama.
+  Widget _teacherSmartToolsRow() {
+    Widget tile(IconData icon, String label, VoidCallback onTap) {
+      return Expanded(
+        child: _PressScale(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 29,
+                height: 29,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF14936C), AppColors.emeraldDeep],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: AppColors.goldMain.withValues(alpha: 0.6)),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x33064E3B),
+                        blurRadius: 7,
+                        offset: Offset(0, 3)),
+                  ],
+                ),
+                child: Icon(icon, size: 15, color: Colors.white),
+              ),
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    style: const TextStyle(
+                        fontSize: 9.3,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.emeraldDeep)),
+              ),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    Widget divider() => Container(
+          width: 1,
+          height: 32,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                AppColors.goldMain.withValues(alpha: 0),
+                AppColors.goldMain.withValues(alpha: 0.45),
+                AppColors.goldMain.withValues(alpha: 0),
+              ],
+            ),
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_offline) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.goldMain),
+            ),
+            child: Row(children: [
+              const Icon(Icons.cloud_off_rounded,
+                  size: 16, color: AppColors.goldDark),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  _cachedAt == null
+                      ? 'Offline • menampilkan data terakhir'
+                      : 'Offline • data terakhir ${DateFormat('d MMM HH:mm', 'id_ID').format(_cachedAt!)}',
+                  style: const TextStyle(
+                      fontSize: 10.8,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.goldDark),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFFEF9), Color(0xFFEFF7F1), Color(0xFFFFFAEC)],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border:
+                Border.all(color: AppColors.goldMain.withValues(alpha: 0.45)),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x14053D2E),
+                  blurRadius: 12,
+                  offset: Offset(0, 4)),
+            ],
+          ),
+          child: Row(children: [
+            tile(Icons.search_rounded, 'Cari', _openSearch),
+            divider(),
+            tile(Icons.calendar_month_rounded, 'Kalender', _openCalendar),
+            divider(),
+            tile(Icons.alarm_rounded, 'Pengingat', () => _openReminders()),
+            divider(),
+            tile(Icons.share_rounded, 'Bagikan', _shareTodaySummary),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  /// Baris Perlu Perhatian premium kompak: ikon gradasi
+  /// bercincin emas, chevron dalam lingkaran mint.
+  Widget _teacherAttentionRow(
+      IconData icon, String title, String subtitle, VoidCallback onTap,
+      {List<Color> colors = const [AppColors.goldLight, AppColors.goldMain],
+      Color iconColor = AppColors.emeraldDark}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1),
+        child: Row(children: [
+          Container(
+            width: 31,
+            height: 31,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colors),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: AppColors.goldMain.withValues(alpha: 0.55)),
+              boxShadow: [
+                BoxShadow(
+                    color: colors.last.withValues(alpha: 0.28),
+                    blurRadius: 7,
+                    offset: const Offset(0, 3)),
+              ],
+            ),
+            child: Icon(icon, size: 16, color: iconColor),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 10.8,
+                        height: 1.2,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.textPrimary)),
+                const SizedBox(height: 1),
+                Text(subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 9.5,
+                        height: 1.2,
+                        color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            width: 21,
+            height: 21,
+            decoration: BoxDecoration(
+              color: AppColors.emeraldSoft,
+              shape: BoxShape.circle,
+              border: Border.all(
+                  color: AppColors.goldMain.withValues(alpha: 0.4)),
+            ),
+            child: const Icon(Icons.chevron_right_rounded,
+                size: 13, color: AppColors.emeraldDeep),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// Grid Layanan Guru kompak: 4 kolom, jarak rapat.
+  Widget _teacherMenuGrid(List<Widget> children) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final cols = constraints.maxWidth < 260 ? 3 : 4;
+      final w = (constraints.maxWidth - 5 * (cols - 1)) / cols;
+      return Wrap(
+        spacing: 5,
+        runSpacing: 6,
+        children: [
+          for (final c in children) SizedBox(width: w, child: c),
+        ],
+      );
+    });
+  }
+
+  /// Ubin Layanan Guru premium kompak: ikon gradasi satu
+  /// keluarga (emerald, emas untuk Modul/AI), cincin emas
+  /// tipis, badge emas, label 2 baris sejajar.
+  Widget _teacherServiceTile(
+    String label,
+    IconData icon,
+    Color color,
+    VoidCallback onTap, {
+    String? badge,
+  }) {
+    final labelHeight = MediaQuery.textScalerOf(context).scale(8.8) * 1.12 * 2;
+    return PressableScale(
+      pressedScale: 0.92,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 1),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: 35,
+                height: 35,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(color, Colors.white, 0.24)!,
+                      color,
+                      Color.lerp(color, Colors.black, 0.16)!,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                      color: AppColors.goldMain.withValues(alpha: 0.55)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.30),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Icon(icon, color: Colors.white, size: 18),
+              ),
+              if (badge != null)
+                Positioned(
+                  right: -6,
+                  top: -6,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [
+                        AppColors.goldLight,
+                        AppColors.goldMain,
+                      ]),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white, width: 1.2),
+                    ),
+                    child: Text(badge,
+                        style: const TextStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.emeraldDark)),
+                  ),
+                ),
+            ]),
+            const SizedBox(height: 3),
+            SizedBox(
+              height: labelHeight,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 9.3,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    height: 1.12),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   /// Strip semangat guru versi terang: header + Live sudah hijau
   /// gelap, strip gelap ketiga membuat atas layar terlalu berat.
   Widget _teacherSemangatStrip() {
@@ -175,7 +549,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                   _teacherTimerCard(sessions),
                   const SizedBox(height: 9),
                 ],
-                _smartToolsRow(),
+                _teacherSmartToolsRow(),
               ],
             ),
           ),
@@ -284,10 +658,10 @@ extension _TeacherView on _HomeDashboardScreenState {
               _delegationsFailed ||
               requests.isNotEmpty ||
               (sessions.isEmpty && _teacherTomorrowSessions.isNotEmpty)) ...[
-            _tSection('Perlu Perhatian', Icons.priority_high_rounded),
-            _tCard(Column(children: [
+            _tPremiumSection('Perlu Perhatian', Icons.priority_high_rounded),
+            _tPremiumCard(Column(children: [
               if (journalPending > 0)
-                _attentionRow(
+                _teacherAttentionRow(
                   Icons.edit_note_rounded,
                   '$journalPending jurnal sesi hari ini belum diisi',
                   'Ketuk untuk membuka Ruang Mengajar',
@@ -297,7 +671,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                   iconColor: Colors.white,
                 ),
               if (sessions.isEmpty && _teacherTomorrowSessions.isNotEmpty)
-                _attentionRow(
+                _teacherAttentionRow(
                   Icons.menu_book_rounded,
                   'Besok mengajar ${_teacherTomorrowSessions.length} sesi',
                   'Siapkan materi dan modul ajar untuk besok',
@@ -308,8 +682,8 @@ extension _TeacherView on _HomeDashboardScreenState {
               if (onDuty) ...[
                 if (journalPending > 0 ||
                     (sessions.isEmpty && _teacherTomorrowSessions.isNotEmpty))
-                  const Divider(height: 18),
-                _attentionRow(
+                  const Divider(height: 11, indent: 39),
+                _teacherAttentionRow(
                   Icons.shield_rounded,
                   'Hari ini Anda bertugas piket',
                   dutyTeam.isEmpty
@@ -325,8 +699,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                 if (journalPending > 0 ||
                     onDuty ||
                     (sessions.isEmpty && _teacherTomorrowSessions.isNotEmpty))
-                  const Divider(height: 18),
-                _attentionRow(
+                  const Divider(height: 11, indent: 39),
+                _teacherAttentionRow(
                   Icons.forward_to_inbox_rounded,
                   _delegationsFailed
                       ? 'Titip KBM gagal dimuat'
@@ -369,12 +743,13 @@ extension _TeacherView on _HomeDashboardScreenState {
             ),
           ],
           // Layanan guru
-          _tSection(_isWaliKelas ? 'Layanan Guru & Wali Kelas' : 'Layanan Guru',
+          _tPremiumSection(
+              _isWaliKelas ? 'Layanan Guru & Wali Kelas' : 'Layanan Guru',
               Icons.apps_rounded),
-          _tCard(
-              _menuGrid([
+          _tPremiumCard(
+              _teacherMenuGrid([
                 if (_isWaliKelas)
-                  _quickMenuTile(
+                  _teacherServiceTile(
                       'Kelas Saya',
                       Icons.groups_rounded,
                       const Color(0xFF0B5D47),
@@ -383,77 +758,77 @@ extension _TeacherView on _HomeDashboardScreenState {
                       badge: _homeroomStudents.isEmpty
                           ? null
                           : '${_homeroomStudents.length}'),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Ruang Mengajar',
                     Icons.cast_for_education_rounded,
                     const Color(0xFF0B5D47),
                     () => _openModule(
                         AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
                     badge: sessions.isEmpty ? null : '${sessions.length}'),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Jurnal & Presensi',
                     Icons.edit_note_rounded,
                     const Color(0xFF0B5D47),
                     () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const TeacherWorkScreen()))),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Piket Guru',
                     Icons.shield_rounded,
                     const Color(0xFF0B5D47),
                     () => _openModule(
                         AcademicModuleType.teacherDuty, 'Piket Guru')),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Titip KBM',
                     Icons.forward_to_inbox_rounded,
                     const Color(0xFF0B5D47),
                     () => _openModule(
                         AcademicModuleType.kbmDelegations, 'Titip KBM')),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Materi Ajar',
                     Icons.menu_book_rounded,
                     const Color(0xFF0B5D47),
                     () => _openModule(
                         AcademicModuleType.materials, 'Materi Ajar'),
                     badge: _materials.isEmpty ? null : '${_materials.length}'),
-                _quickMenuTile(
+                _teacherServiceTile(
                   'Modul Ajar',
                   Icons.auto_stories_rounded,
                   const Color(0xFFB8860B),
                   () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const ModulAjarScreen())),
                 ),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Bank Soal CBT',
                     Icons.quiz_rounded,
                     const Color(0xFF0B5D47),
                     () =>
                         _openModule(AcademicModuleType.exams, 'Bank Soal CBT'),
                     badge: _exams.isEmpty ? null : '${_exams.length}'),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Tugas',
                     Icons.assignment_rounded,
                     const Color(0xFF0B5D47),
                     () => _openModule(AcademicModuleType.tasks, 'Tugas'),
                     badge: _tasks.isEmpty ? null : '${_tasks.length}'),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Agenda',
                     Icons.event_note_rounded,
                     const Color(0xFF0B5D47),
                     () => _openModule(
                         AcademicModuleType.agenda, 'Agenda Sekolah')),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Izin Siswa',
                     Icons.event_busy_rounded,
                     const Color(0xFF0B5D47),
                     () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const TeacherPermissionsScreen()))),
-                _quickMenuTile(
+                _teacherServiceTile(
                     'Laporan Kelas',
                     Icons.groups_rounded,
                     const Color(0xFF0B5D47),
                     () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const TeacherClassReportScreen()))),
-                _quickMenuTile(
+                _teacherServiceTile(
                   'AI Guru',
                   Icons.auto_awesome,
                   const Color(0xFFB8860B),
@@ -461,7 +836,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                 ),
               ]),
               padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
           if (_weekJournalLoaded && _weekJournalTotal > 0) ...[
             _tSection('Jurnal Minggu Ini', Icons.fact_check_rounded),
             _tCard(InkWell(
@@ -1316,7 +1691,7 @@ extension _TeacherView on _HomeDashboardScreenState {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFFFFEF9), Color(0xFFEFF7F1), Color(0xFFFFF7E0)],
+            colors: [Color(0xFFFFFEF9), Color(0xFFEFF7F1), Color(0xFFFFFAEC)],
           ),
           borderRadius: BorderRadius.circular(18),
           border:
@@ -1867,7 +2242,7 @@ extension _TeacherView on _HomeDashboardScreenState {
             colors: [
               Color(0xFFFFFEF9),
               Color(0xFFEFF7F1),
-              Color(0xFFFFF7E0),
+              Color(0xFFFFFAEC),
             ],
           ),
           borderRadius: BorderRadius.circular(18),
