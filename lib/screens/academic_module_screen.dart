@@ -8,6 +8,7 @@ import '../core/text_clean.dart';
 import 'api_features_screen.dart' show fmtDateId;
 import 'cbt_webview_screen.dart';
 import 'kbm_delegation_screen.dart';
+import 'teacher_work_screen.dart';
 import '../widgets/premium_form.dart';
 
 enum AcademicModuleType {
@@ -26,10 +27,14 @@ class AcademicModuleScreen extends StatefulWidget {
   final AcademicModuleType type;
   final String title;
 
+  /// Data contoh hanya untuk screenshot/tes, berlabel di layar.
+  final List<dynamic>? previewItems;
+
   const AcademicModuleScreen({
     super.key,
     required this.type,
     required this.title,
+    this.previewItems,
   });
 
   @override
@@ -50,6 +55,14 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   }
 
   Future<void> _load() async {
+    if (widget.previewItems != null) {
+      setState(() {
+        _items = widget.previewItems!;
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -371,6 +384,14 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                           padding:
                               AppResponsive.pagePadding(context, bottom: 32),
                           children: [
+                            if (widget.previewItems != null) ...[
+                              const Text('PRATINJAU DATA CONTOH',
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.goldDark)),
+                              const SizedBox(height: 6),
+                            ],
                             TextField(
                               onChanged: (v) =>
                                   setState(() => _query = v.trim()),
@@ -423,7 +444,11 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                             else
                               for (final it in _shown) ...[
                                 _buildItemCard(it),
-                                const SizedBox(height: 8),
+                                SizedBox(
+                                    height: widget.type ==
+                                            AcademicModuleType.teacherSessions
+                                        ? 6
+                                        : 8),
                               ],
                           ],
                         ),
@@ -435,6 +460,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   Widget _buildItemCard(dynamic raw) {
     final item =
         raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    if (widget.type == AcademicModuleType.teacherSessions) {
+      return _buildSessionCard(item);
+    }
 
     final title = cleanField(
         item,
@@ -642,6 +670,185 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  DateTime? _todayAt(dynamic v) {
+    final t = (v ?? '').toString().trim();
+    final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(t);
+    if (m == null) return null;
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, int.parse(m.group(1)!),
+        int.parse(m.group(2)!));
+  }
+
+  String _hm(dynamic v) {
+    final t = (v ?? '').toString().trim();
+    return t.length >= 5 ? t.substring(0, 5) : t;
+  }
+
+  Widget _chip(IconData icon, String label, Color bg, Color fg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: fg.withValues(alpha: 0.28))),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 11, color: fg),
+        const SizedBox(width: 3),
+        Text(label,
+            style: TextStyle(
+                fontSize: 9.5, fontWeight: FontWeight.w800, color: fg)),
+      ]),
+    );
+  }
+
+  Widget _buildSessionCard(Map<String, dynamic> item) {
+    final subject = cleanField(
+        item, ['subject_name', 'nama_mapel', 'title', 'materi'], 'Pelajaran');
+    final cls = cleanField(item, ['class_name', 'nama_kelas', 'kelas'], '');
+    final start = item['start_time'] ?? item['jam_mulai'] ?? item['start'];
+    final end = item['end_time'] ?? item['jam_selesai'] ?? item['end'];
+    final st = _todayAt(start);
+    final en = _todayAt(end);
+    final now = DateTime.now();
+    final status = st == null
+        ? 'Jadwal hari ini'
+        : now.isBefore(st)
+            ? 'Belum mulai'
+            : (en != null && now.isAfter(en))
+                ? 'Selesai'
+                : 'Berlangsung';
+    final filled = teacherJournalFilled(item);
+    final needsAction = !filled && status != 'Belum mulai';
+    // Presensi: hanya tampilkan angka/status bila server mengirimnya.
+    final attFlag = item['attendance_filled'] ??
+        item['presensi_filled'] ??
+        item['has_attendance'];
+    final attCount = item['attendance_count'] ??
+        item['present_count'] ??
+        item['hadir_count'];
+    final total = item['total_students'] ?? item['students_total'];
+    final String presensi;
+    if (attCount != null) {
+      presensi = total != null
+          ? 'Presensi $attCount/$total'
+          : 'Presensi $attCount siswa';
+    } else if (attFlag == true || attFlag == 1 || attFlag == '1') {
+      presensi = 'Presensi terisi';
+    } else if (attFlag != null) {
+      presensi = 'Presensi belum diisi';
+    } else {
+      presensi = 'Presensi: cek jurnal';
+    }
+    final timeLabel =
+        [_hm(start), _hm(end)].where((e) => e.isNotEmpty).join('–');
+    final subtitle = [
+      if (cls.isNotEmpty) cls,
+      if (timeLabel.isNotEmpty) timeLabel,
+    ].join('  •  ');
+    return Container(
+      padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            colors: [Color(0xFFFFFFFF), Color(0xFFF2FAF5), Color(0xFFFFFBEB)]),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: needsAction ? const Color(0xFFF59E0B) : AppColors.goldLight,
+            width: needsAction ? 1.3 : 1),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x0F065F46), blurRadius: 7, offset: Offset(0, 3))
+        ],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+                color: AppColors.emeraldSoft,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.goldLight)),
+            child: const Icon(Icons.cast_for_education_rounded,
+                color: AppColors.emeraldDeep, size: 18),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(subject,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12.4,
+                      height: 1.15,
+                      color: AppColors.textPrimary)),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 10.4,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary)),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 6),
+          _chip(
+              status == 'Berlangsung'
+                  ? Icons.play_circle_fill_rounded
+                  : status == 'Selesai'
+                      ? Icons.check_circle_rounded
+                      : Icons.schedule_rounded,
+              status,
+              status == 'Berlangsung'
+                  ? const Color(0xFFFEE2E2)
+                  : AppColors.emeraldSoft,
+              status == 'Berlangsung'
+                  ? const Color(0xFFB91C1C)
+                  : AppColors.emeraldDeep),
+        ]),
+        const SizedBox(height: 7),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(
+            child: Wrap(spacing: 5, runSpacing: 5, children: [
+              _chip(
+                  filled
+                      ? Icons.check_circle_rounded
+                      : Icons.warning_amber_rounded,
+                  filled ? 'Jurnal sudah diisi' : 'Jurnal belum diisi',
+                  filled ? AppColors.emeraldSoft : const Color(0xFFFEF3C7),
+                  filled ? AppColors.emeraldDeep : AppColors.goldDark),
+              _chip(Icons.fact_check_rounded, presensi, Colors.white,
+                  AppColors.textSecondary),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const TeacherWorkScreen())),
+            icon: const Icon(Icons.edit_note_rounded, size: 15),
+            label: Text(filled ? 'Lihat Jurnal' : 'Isi Jurnal',
+                style: const TextStyle(
+                    fontSize: 11.5, fontWeight: FontWeight.w900)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor:
+                  needsAction ? const Color(0xFFB45309) : AppColors.emeraldDeep,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11)),
+            ),
+          ),
+        ]),
+      ]),
     );
   }
 
