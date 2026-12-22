@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
@@ -12,6 +13,7 @@ import '../widgets/premium_form.dart';
 import '../widgets/app_tour_overlay.dart';
 import '../widgets/notification_permission_dialog.dart';
 import '../widgets/premium_motion.dart';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'academic_module_screen.dart';
 import 'home_dashboard_screen.dart';
@@ -181,6 +183,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void _selectTab(int i) {
+    if (i != _index) HapticFeedback.selectionClick();
     final revisit = _visited.contains(i) && i != _index;
     setState(() => _index = i);
     if (revisit && i == 3) _notifKey.currentState?.refreshInBackground();
@@ -384,15 +387,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
 
-  // Menu bawah gaya contoh Pinterest pilihan Sandi 2026-12-22,
-  // versi tema sekolah hijau-emas soft dan RAMPING (contohnya
-  // kebesaran, punya kita tidak membesar dari ukuran sekarang):
-  // ikon tab aktif melayang dalam lingkaran gradasi di cekungan
-  // lengkung bar, cekungan berpindah cair mengikuti tab aktif,
-  // label semua tetap terlihat, LIMA tab sama rata (koreksi
-  // Sandi 2026-12-22): tab tengah fungsi tombol hijau lama
-  // (guru Mengajar, siswa Scan QR, orang tua Jadwal, lain AI)
-  // tampil soft sama rata, bukan lingkaran hijau tetap besar.
+  // Menu bawah sesuai referensi Sandi 2026-12-22 (contoh
+  // "Mobile Navigation Bar"): lingkaran aktif BESAR menonjol
+  // setengah di atas bar, cekungan DALAM membungkus lingkaran
+  // dengan celah cincin merata, label aktif di bawah cekungan,
+  // ikon lain garis tenang. Saat pindah, lingkaran BERGULIR
+  // halus soft mengikuti cekungan (bukan jelly meregang).
+  // Tema sekolah hijau-emas soft, LIMA tab sama rata: tab
+  // tengah fungsi tombol hijau lama (guru Mengajar, siswa
+  // Scan QR, orang tua Jadwal, lain AI) sama rata.
   // Animasi hanya saat pindah tab.
   Widget _bottomNav() {
     final tabs = <(IconData, IconData, String)>[
@@ -424,8 +427,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           'Notifikasi'),
       (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
     ];
-    const barH = 66.0;
-    const floatTop = 20.0; // ruang lingkaran melayang di atas bar
+    const barH = 70.0;
+    const floatTop = 30.0; // lingkaran menonjol di atas bar
+    const circleD = 58.0; // diameter lingkaran aktif besar
     return SafeArea(
       child: ResponsiveContent(
         maxWidth: 640,
@@ -445,11 +449,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               return TweenAnimationBuilder<double>(
                 tween: Tween<double>(end: activeX),
                 duration: AppMotion.duration(
-                    context, const Duration(milliseconds: 520)),
-                // Kurva spring iOS: meluncur cair, sedikit
-                // melewati titik lalu menetap lembut.
-                curve: const Cubic(0.22, 1.28, 0.36, 1),
+                    context, const Duration(milliseconds: 560)),
+                // Bergulir halus soft: cepat berangkat, lalu
+                // melambat panjang dan menetap nyaris tanpa
+                // pantulan, seperti bola menggelinding di
+                // alur cekungan lalu berhenti pas.
+                curve: const Cubic(0.20, 1.08, 0.30, 1),
                 builder: (context, notchX, _) {
+                  // Sisa jarak gulir: ikon di lingkaran miring
+                  // searah guliran (maks ~18 derajat) lalu
+                  // tegak lagi saat menetap, terasa bergulir
+                  // soft tanpa meregang jelly.
+                  final dx = activeX - notchX;
+                  final roll = (dx / itemW).clamp(-1.0, 1.0) * 0.22;
+                  // Ikon di lingkaran mengikuti tab terdekat
+                  // yang sedang dilewati, jadi berganti cair
+                  // di perjalanan, bukan ikon lama ikut meluncur.
+                  final nearest =
+                      (notchX / itemW - 0.5).round().clamp(0, 4);
                   return SizedBox(
                     height: floatTop + barH,
                     child: Stack(
@@ -487,13 +504,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                   ),
                                   child: Padding(
                                     padding:
-                                        const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                                        const EdgeInsets.fromLTRB(4, 12, 4, 6),
                                     child: Row(
                                       children: [
                                         for (var i = 0; i < 5; i++)
                                           Expanded(
-                                              child: _navItem(i, tabs[i].$1,
-                                                  tabs[i].$2, tabs[i].$3)),
+                                              child: _navItem(
+                                                  i,
+                                                  tabs[i].$1,
+                                                  tabs[i].$2,
+                                                  tabs[i].$3,
+                                                  closeness: (1 -
+                                                          (tabCenter(i) -
+                                                                      notchX)
+                                                                  .abs() /
+                                                              itemW)
+                                                      .clamp(0.0, 1.0))),
                                       ],
                                     ),
                                   ),
@@ -502,14 +528,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                        // Lingkaran ikon aktif melayang di cekungan.
+                        // Lingkaran aktif besar menonjol setengah
+                        // di atas bar, duduk di cekungan dalam.
                         Positioned(
-                          left: notchX - 22,
-                          top: 0,
+                          left: notchX - circleD / 2,
+                          top: floatTop + 1 - circleD / 2,
                           child: IgnorePointer(
-                            child: Container(
-                              width: 44,
-                              height: 44,
+                            child: Transform.rotate(
+                              angle: roll,
+                              child: Container(
+                              width: circleD,
+                              height: circleD,
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
                                   begin: Alignment.topLeft,
@@ -522,13 +551,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 ),
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                    color: AppColors.goldMain, width: 2),
+                                    color: AppColors.goldMain, width: 2.5),
                                 boxShadow: [
                                   BoxShadow(
                                     color: AppColors.emeraldMain
-                                        .withValues(alpha: 0.28),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 6),
+                                        .withValues(alpha: 0.26),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 7),
                                   ),
                                   BoxShadow(
                                     color: AppColors.goldMain
@@ -538,29 +567,27 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                   ),
                                 ],
                               ),
-                              child: AnimatedSwitcher(
-                                duration: AppMotion.duration(
-                                    context, AppMotion.fast),
-                                transitionBuilder: (child, anim) =>
-                                    SlideTransition(
-                                      position: Tween<Offset>(
-                                        begin: const Offset(0, 0.45),
-                                        end: Offset.zero,
-                                      ).animate(CurvedAnimation(
-                                          parent: anim,
-                                          curve: Curves.easeOutBack)),
-                                      child: FadeTransition(
-                                        opacity: anim,
-                                        child: ScaleTransition(
-                                            scale: anim, child: child),
-                                      ),
+                              // Ikon mengikuti tab terdekat yang
+                              // dilewati guliran, memudar halus
+                              // di tengah antar-tab.
+                              child: Builder(builder: (context) {
+                                final near = (1 -
+                                        (tabCenter(nearest) - notchX)
+                                                .abs() /
+                                            (itemW / 2))
+                                    .clamp(0.0, 1.0);
+                                return Transform.scale(
+                                  scale: 0.84 + 0.16 * near,
+                                  child: Opacity(
+                                    opacity: 0.55 + 0.45 * near,
+                                    child: Icon(
+                                      tabs[nearest].$2,
+                                      color: AppColors.emeraldDeep,
+                                      size: 27,
                                     ),
-                                child: Icon(
-                                  tabs[_index].$2,
-                                  key: ValueKey(_index),
-                                  color: AppColors.emeraldDeep,
-                                  size: 22,
-                                ),
+                                  ),
+                                );
+                              }),
                               ),
                             ),
                           ),
@@ -610,7 +637,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  Widget _navItem(int i, IconData icon, IconData activeIcon, String label) {
+  Widget _navItem(int i, IconData icon, IconData activeIcon, String label,
+      {double closeness = 0}) {
     final active = _index == i;
     return Semantics(
       button: true,
@@ -630,35 +658,46 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Ikon aktif pindah ke lingkaran melayang di atas;
-                // ruangnya dipertahankan agar label tidak melompat.
-                AnimatedSlide(
-                  offset: active ? const Offset(0, -0.35) : Offset.zero,
-                  duration: AppMotion.duration(
-                      context, const Duration(milliseconds: 420)),
-                  curve: const Cubic(0.22, 1.28, 0.36, 1),
-                  child: AnimatedOpacity(
-                    opacity: active ? 0 : 1,
-                    duration: AppMotion.duration(context, AppMotion.fast),
-                    child: Icon(icon, size: 21, color: AppColors.textMuted),
+                // Ikon aktif pindah ke lingkaran besar di atas;
+                // ruangnya dipertahankan agar label tidak
+                // melompat. Ikon yang dilewati guliran
+                // menghijau + membesar sedikit saja, soft.
+                Transform.translate(
+                  offset: Offset(
+                      0, active ? -10 : -2 * closeness),
+                  child: Transform.scale(
+                    scale: active ? 0.7 : 1 + 0.10 * closeness,
+                    child: AnimatedOpacity(
+                      opacity: active ? 0 : 1,
+                      duration: AppMotion.duration(
+                          context, const Duration(milliseconds: 260)),
+                      child: Icon(icon,
+                          size: 22,
+                          color: Color.lerp(const Color(0xFF64748B),
+                              AppColors.emeraldMain, closeness)),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 3),
-                AnimatedDefaultTextStyle(
+                Transform.scale(
+                  scale: 1 + 0.05 * closeness,
+                  child: AnimatedDefaultTextStyle(
                   duration: AppMotion.duration(context, AppMotion.fast),
                   style: TextStyle(
                     fontFamily: 'PlusJakartaSans',
-                    fontSize: 10,
+                    fontSize: 10.5,
                     height: 1.15,
                     fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                    color:
-                        active ? AppColors.emeraldDeep : AppColors.textMuted,
+                    color: active
+                        ? AppColors.emeraldDeep
+                        : const Color(0xFF64748B),
                   ),
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
+                  ),
                   ),
                 ),
               ],
@@ -670,31 +709,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 }
 
-// Bentuk bar: sudut membulat + satu cekungan lengkung halus
-// mengikuti tab aktif (berpindah cair). Kurva disampel dari
-// fungsi cosinus agar bahu cekungan landai premium.
+// Bentuk bar: sudut membulat + cekungan DALAM membungkus
+// lingkaran aktif (referensi Sandi): tepi cekungan mengikuti
+// busur lingkaran berjari-jari sedikit lebih besar dari
+// lingkaran aktif, jadi celah cincin di sekeliling bagian
+// bawah lingkaran merata, bahunya naik halus ke tepi bar.
 double _navTopY(double x, double activeX) {
-  double dip(double cx, double halfW, double depth) {
-    final d = (x - cx).abs() / halfW;
-    if (d >= 1) return 0;
-    final t = 0.5 + 0.5 * _cosPi(d);
-    return depth * t * t;
-  }
-
-  return dip(activeX, 38, 21);
-}
-
-double _cosPi(double d) {
-  // cos(pi*d) tanpa import dart:math di berkas ini.
-  const pi = 3.141592653589793;
-  var x = pi * d;
-  var term = 1.0;
-  var sum = 1.0;
-  for (var n = 1; n <= 8; n++) {
-    term *= -x * x / ((2 * n - 1) * (2 * n));
-    sum += term;
-  }
-  return sum;
+  const halfW = 46.0; // setengah lebar mulut cekungan lebar
+  const depth = 34.0; // kedalaman cekungan dari tepi bar
+  final a = (x - activeX).abs();
+  if (a >= halfW) return 0;
+  final u = a / halfW;
+  // Pangkat < 1: dasar cekungan mengikuti busur lingkaran,
+  // dindingnya menanjak curam halus di dekat bahu.
+  return depth * math.pow(1 - u * u, 0.80).toDouble();
 }
 
 Path _curvedNavPath(Size size, double activeX) {
@@ -704,7 +732,7 @@ Path _curvedNavPath(Size size, double activeX) {
   final path = Path()..moveTo(0, r);
   path.quadraticBezierTo(
       0, _navTopY(0, activeX), r, _navTopY(r, activeX));
-  for (var x = r; x <= w - r; x += 4) {
+  for (var x = r; x <= w - r; x += 2) {
     path.lineTo(x, _navTopY(x, activeX));
   }
   path.lineTo(w - r, _navTopY(w - r, activeX));
