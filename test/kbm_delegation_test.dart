@@ -33,7 +33,7 @@ Widget _form({List<Map<String, dynamic>> teachers = const []}) {
             },
           ],
           teachers: teachers,
-          onSubmit: (_) async {},
+          onSubmit: (_, {attachmentBytes, attachmentName}) async {},
         ),
       ),
     ),
@@ -66,8 +66,8 @@ void main() {
           ]),
         ));
         await tester.pump();
-        expect(find.text('Titip KBM'), findsOneWidget);
-        expect(find.text('Kirim Titip KBM'), findsOneWidget);
+        expect(find.text('Titip KBM & Guru Pengganti'), findsOneWidget);
+        expect(find.text('Kirim Permintaan Titip KBM'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

@@ -25,6 +25,9 @@ dependencies:
   mobile_scanner: ^6.0.2
   webview_flutter: ^4.10.0
   image_picker: ^1.1.2
+  # Pemilih berkas umum (PDF/gambar/dokumen) Titip KBM. Dipin era
+  # Dart 3.6/Flutter lama Sandi; jangan naikkan tanpa cek build.
+  file_picker: 8.1.7
   flutter_local_notifications: ^18.0.1
   timezone: ^0.9.4
   # Sidik jari/Face ID. Versi 2.3.0: cocok Flutter lama Sandi

@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
@@ -123,7 +124,10 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
         sessions: sessions,
         sessionsLoadFailed: sessionsFailed,
         teachers: _teachers,
-        onSubmit: (body) => ApiClient.instance.createKbmDelegation(body),
+        onSubmit: (body, {attachmentBytes, attachmentName}) =>
+            ApiClient.instance.createKbmDelegation(body,
+                attachmentBytes: attachmentBytes,
+                attachmentName: attachmentName),
       ),
     );
     if (sent == true) {
@@ -262,30 +266,30 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
                   child:
                       CircularProgressIndicator(color: AppColors.emeraldDeep))
               : _error != null
-                  ? ListView(padding: const EdgeInsets.all(24), children: [
-                      const SizedBox(height: 58),
+                  ? ListView(padding: const EdgeInsets.all(12), children: [
+                      const SizedBox(height: 24),
                       const Icon(Icons.cloud_off_rounded,
-                          size: 52, color: AppColors.textMuted),
-                      const SizedBox(height: 10),
+                          size: 36, color: AppColors.textMuted),
+                      const SizedBox(height: 9),
                       Text(_error!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 9),
                       Center(
                           child: ElevatedButton(
                               onPressed: _load,
                               child: const Text('Muat Ulang'))),
                     ])
                   : _items.isEmpty
-                      ? ListView(padding: const EdgeInsets.all(24), children: [
-                          const SizedBox(height: 64),
+                      ? ListView(padding: const EdgeInsets.all(12), children: [
+                          const SizedBox(height: 24),
                           const Icon(Icons.forward_to_inbox_rounded,
-                              size: 56, color: AppColors.textMuted),
-                          const SizedBox(height: 10),
+                              size: 36, color: AppColors.textMuted),
+                          const SizedBox(height: 9),
                           const Text(
                             'Belum ada titip KBM.\nTekan tombol Titip KBM di bawah untuk menitipkan jam mengajar ke guru pengganti.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 color: AppColors.textSecondary,
-                                fontSize: 12.5,
+                                fontSize: 11.5,
                                 height: 1.45),
                           ),
                         ])
@@ -446,17 +450,17 @@ Widget kbmDelegationCard(
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
-          width: 42,
-          height: 42,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
                 colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
             borderRadius: BorderRadius.circular(13),
           ),
           child: const Icon(Icons.forward_to_inbox_rounded,
-              color: Colors.white, size: 22),
+              color: Colors.white, size: 20),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 9),
         Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -604,15 +608,57 @@ String kbmSessionLabel(Map<String, dynamic> s) {
   ].join(' • ');
 }
 
+/// Ekstensi lampiran Titip KBM yang diterima pemilih berkas.
+/// Batas ukuran klien 30 MB; berkas lebih besar pakai tautan.
+const kbmAttachmentExtensions = <String>[
+  'pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif',
+  'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+  'txt', 'csv', 'odt', 'ods', 'odp', 'zip', 'mp3', 'mp4',
+];
+const kbmAttachmentMaxBytes = 30 * 1024 * 1024;
+
+String kbmFileSizeLabel(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
+IconData kbmFileIcon(String name) {
+  final ext = name.split('.').last.toLowerCase();
+  if (ext == 'pdf') return Icons.picture_as_pdf_rounded;
+  if (const {'jpg', 'jpeg', 'png', 'webp', 'gif'}.contains(ext)) {
+    return Icons.image_rounded;
+  }
+  if (const {'xls', 'xlsx', 'csv', 'ods'}.contains(ext)) {
+    return Icons.table_chart_rounded;
+  }
+  if (const {'ppt', 'pptx', 'odp'}.contains(ext)) {
+    return Icons.slideshow_rounded;
+  }
+  if (ext == 'zip') return Icons.folder_zip_rounded;
+  if (ext == 'mp3') return Icons.audiotrack_rounded;
+  if (ext == 'mp4') return Icons.movie_rounded;
+  return Icons.description_rounded;
+}
+
 /// Form Titip KBM (sheet bawah). Dipisah agar bisa dites tampilannya.
+/// Jenis titipan: guru_pengganti | titip_materi | titip_tugas.
+/// Bagian guru pengganti hanya tampil untuk guru_pengganti.
 class KbmDelegationForm extends StatefulWidget {
   final List<Map<String, dynamic>> sessions;
   final List<Map<String, dynamic>> teachers;
-  final Future<void> Function(Map<String, dynamic> body) onSubmit;
+  final Future<void> Function(Map<String, dynamic> body,
+      {List<int>? attachmentBytes, String? attachmentName}) onSubmit;
 
   /// True bila sebagian hari gagal dimuat: kosong belum tentu
   /// memang tidak ada jadwal.
   final bool sessionsLoadFailed;
+
+  /// Jenis titipan awal (pratinjau/tes).
+  final String initialType;
+
+  /// Label jujur pratinjau data contoh (screenshot/tes).
+  final bool previewLabel;
 
   const KbmDelegationForm({
     super.key,
@@ -620,6 +666,8 @@ class KbmDelegationForm extends StatefulWidget {
     required this.teachers,
     required this.onSubmit,
     this.sessionsLoadFailed = false,
+    this.initialType = 'guru_pengganti',
+    this.previewLabel = false,
   });
 
   @override
@@ -631,22 +679,89 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
   final _reasonCtrl = TextEditingController();
   final _taskCtrl = TextEditingController();
   final _substituteNameCtrl = TextEditingController();
+  final _companionNameCtrl = TextEditingController();
+  final _linkCtrl = TextEditingController();
   int? _sessionIndex;
   dynamic _teacherId;
+  dynamic _companionId;
+  bool _showCompanion = false;
+  bool _notifyStudents = true;
   bool _sending = false;
   String? _error;
+  String _type = 'guru_pengganti';
+  String? _fileName;
+  List<int>? _fileBytes;
+  String? _fileError;
+
+  static const _types = <(String, String, IconData)>[
+    ('guru_pengganti', 'Guru Pengganti', Icons.person_rounded),
+    ('titip_materi', 'Titip Materi', Icons.menu_book_rounded),
+    ('titip_tugas', 'Titip Tugas', Icons.assignment_turned_in_rounded),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _type = widget.initialType;
+    if (widget.sessions.isNotEmpty) _sessionIndex = 0;
+  }
 
   @override
   void dispose() {
     _reasonCtrl.dispose();
     _taskCtrl.dispose();
     _substituteNameCtrl.dispose();
+    _companionNameCtrl.dispose();
+    _linkCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickFile() async {
+    setState(() => _fileError = null);
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: kbmAttachmentExtensions,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final f = result.files.single;
+      final ext = (f.extension ?? f.name.split('.').last).toLowerCase();
+      if (!kbmAttachmentExtensions.contains(ext)) {
+        setState(() => _fileError =
+            'Jenis berkas .$ext belum didukung. Pakai PDF, gambar, Word, Excel, PowerPoint, teks, atau zip.');
+        return;
+      }
+      if (f.size > kbmAttachmentMaxBytes) {
+        setState(() => _fileError =
+            'Berkas ${kbmFileSizeLabel(f.size)} melebihi batas 30 MB. Kecilkan berkasnya atau pakai tautan Google Drive di bawah.');
+        return;
+      }
+      final bytes = f.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        setState(() => _fileError =
+            'Berkas tidak terbaca dari HP. Coba pilih berkas lain.');
+        return;
+      }
+      setState(() {
+        _fileName = f.name;
+        _fileBytes = bytes;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _fileError =
+          'Pemilih berkas gagal dibuka. Coba lagi, atau lampirkan lewat tautan.');
+    }
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_sessionIndex == null) {
+      setState(() => _error = 'Pilih jadwal yang dititipkan dulu.');
+      return;
+    }
     final s = widget.sessions[_sessionIndex!];
+    final link = _linkCtrl.text.trim();
     final body = <String, dynamic>{
       'schedule_id': s['schedule_id'] ?? s['id'],
       'session_id': s['id'],
@@ -659,36 +774,45 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
           (s['class_name'] ?? s['nama_kelas']) ?? _kbmNestedName(s['class']),
       'class_id': s['class_id'],
       'subject_id': s['subject_id'],
-      if (_teacherId != null) 'substitute_teacher_id': _teacherId,
-      if (_teacherId == null)
+      'delegation_type': _type,
+      'type': _type,
+      if (_type == 'guru_pengganti' && _teacherId != null)
+        'substitute_teacher_id': _teacherId,
+      if (_type == 'guru_pengganti' && _teacherId == null)
         'substitute_teacher_name': _substituteNameCtrl.text.trim(),
+      if (_showCompanion && _companionId != null)
+        'companion_teacher_id': _companionId,
+      if (_showCompanion &&
+          _companionId == null &&
+          _companionNameCtrl.text.trim().isNotEmpty)
+        'companion_teacher_name': _companionNameCtrl.text.trim(),
       'reason': _reasonCtrl.text.trim(),
       'task_for_students': _taskCtrl.text.trim(),
       'message': _taskCtrl.text.trim(),
+      if (link.isNotEmpty) 'attachment_link': link,
+      'notify_students': _notifyStudents,
     }..removeWhere((_, v) => v == null || (v is String && v.isEmpty));
     setState(() {
       _sending = true;
       _error = null;
     });
     try {
-      await widget.onSubmit(body);
+      await widget.onSubmit(body,
+          attachmentBytes: _fileBytes, attachmentName: _fileName);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _error = e.toString();
+        _error = _fileBytes != null
+            ? 'Permintaan dengan lampiran belum terkirim: $e\n'
+                'Bila server menolak lampirannya, hapus berkas lalu kirim lagi, atau pakai tautan Google Drive.'
+            : e.toString();
       });
     }
   }
 
-  InputDecoration _dec(String label, IconData icon, {String? hint}) {
-    return premiumFieldDecoration(label: label, icon: icon, hint: hint);
-  }
-
-  /// Guru pengganti unik ber-id (jaring aman walau pemanggil
-  /// mengirim daftar mentah ber-id null/sama).
   List<Map<String, dynamic>> get _uniqueTeachers {
     final seen = <String>{};
     return [
@@ -699,154 +823,604 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     ];
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(16, 10, 16, 16 + bottom),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const PremiumSheetHeader(
-                icon: Icons.forward_to_inbox_rounded,
-                title: 'Titip KBM',
-                subtitle:
-                    'Titipkan jam mengajar ke guru pengganti, lengkap dengan tugas untuk siswa. Guru pengganti menerima notifikasi.',
-              ),
-              const SizedBox(height: 14),
-              if (widget.sessionsLoadFailed && widget.sessions.isNotEmpty) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(
-                    color: AppColors.goldSoft,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.goldLight),
-                  ),
-                  child: const Text(
-                    'Sebagian hari gagal dimuat, daftar jadwal di bawah mungkin belum lengkap.',
-                    style: TextStyle(fontSize: 11.5, height: 1.4),
-                  ),
+  Widget _stepTitle(int n, String text) => Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 6),
+        child: Row(children: [
+          Container(
+            width: 18,
+            height: 18,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
+              shape: BoxShape.circle,
+            ),
+            child: Text('$n',
+                style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white)),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.textPrimary)),
+          ),
+        ]),
+      );
+
+  Widget _sessionCard(int i) {
+    final s = widget.sessions[i];
+    final selected = _sessionIndex == i;
+    final subject = [
+      s['subject_name'],
+      s['nama_mapel'],
+      _kbmNestedName(s['subject']),
+    ]
+        .map((e) => (e ?? '').toString().trim())
+        .firstWhere((e) => e.isNotEmpty, orElse: () => 'Pelajaran');
+    final cls = [
+      s['class_name'],
+      s['nama_kelas'],
+      _kbmNestedName(s['class']),
+    ]
+        .map((e) => (e ?? '').toString().trim())
+        .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+    final time = [
+      s['start_time'] ?? s['jam_mulai'],
+      s['end_time'] ?? s['jam_selesai']
+    ].where((v) => v != null && v.toString().isNotEmpty).join('–');
+    final date = fmtDateId(s['_date'] ?? s['date'] ?? s['tanggal']);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: selected ? AppColors.emeraldSoft : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() => _sessionIndex = i),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                  color: selected
+                      ? AppColors.emeraldMain
+                      : AppColors.borderLight,
+                  width: selected ? 1.6 : 1),
+            ),
+            child: Row(children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.emeraldMain
+                      : AppColors.emeraldSoft,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(height: 10),
-              ],
-              if (widget.sessions.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(
-                    color: AppColors.goldSoft,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.goldLight),
-                  ),
-                  child: Text(
-                    widget.sessionsLoadFailed
-                        ? 'Jadwal mengajar gagal dimuat dari server, jadi belum bisa dipastikan ada/tidak ada jadwal. Tutup lalu coba lagi; bila tetap gagal, hubungi admin.'
-                        : 'Jadwal mengajar 7 hari ke depan belum ditemukan. Coba lagi nanti, atau hubungi admin bila jadwalmu belum terdaftar.',
-                    style: const TextStyle(fontSize: 11.5, height: 1.4),
-                  ),
-                )
-              else
-                DropdownButtonFormField<int>(
-                  value: _sessionIndex,
-                  isExpanded: true,
-                  decoration:
-                      _dec('Jadwal mengajar saya', Icons.schedule_rounded),
-                  items: [
-                    for (var i = 0; i < widget.sessions.length; i++)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text(kbmSessionLabel(widget.sessions[i]),
-                            maxLines: 2, overflow: TextOverflow.ellipsis),
+                child: Icon(Icons.calendar_month_rounded,
+                    size: 17,
+                    color: selected ? Colors.white : AppColors.emeraldDeep),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        [date, if (cls.isNotEmpty) cls].join('  •  '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w900),
                       ),
-                  ],
-                  validator: (v) =>
-                      v == null ? 'Pilih jadwal yang dititipkan' : null,
-                  onChanged: (v) => setState(() => _sessionIndex = v),
-                ),
-              const SizedBox(height: 10),
-              if (_uniqueTeachers.isNotEmpty)
-                DropdownButtonFormField<dynamic>(
-                  value: _teacherId,
-                  isExpanded: true,
-                  decoration:
-                      _dec('Guru pengganti', Icons.person_search_rounded),
-                  items: [
-                    for (final t in _uniqueTeachers)
-                      DropdownMenuItem(
-                        value: t['id'] ?? t['teacher_id'],
-                        child: Text(
-                            (t['name'] ?? t['nama'] ?? 'Guru').toString(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 2),
+                      Text(
+                        [if (time.isNotEmpty) time, subject].join('  •  '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 10.5, color: AppColors.textSecondary),
                       ),
-                  ],
-                  validator: (v) => v == null ? 'Pilih guru pengganti' : null,
-                  onChanged: (v) => setState(() => _teacherId = v),
-                )
-              else
-                TextFormField(
-                  controller: _substituteNameCtrl,
-                  decoration: _dec(
-                      'Nama guru pengganti', Icons.person_search_rounded,
-                      hint: 'Contoh: Ust. Ahmad'),
-                  validator: (v) => (v ?? '').trim().isEmpty
-                      ? 'Isi nama guru pengganti'
-                      : null,
-                ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _reasonCtrl,
-                maxLines: 2,
-                maxLength: 300,
-                decoration: _dec('Alasan titip', Icons.info_outline_rounded,
-                    hint: 'Contoh: ada keperluan keluarga'),
-                validator: (v) =>
-                    (v ?? '').trim().isEmpty ? 'Isi alasan titip' : null,
+                    ]),
               ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _taskCtrl,
-                maxLines: 3,
-                maxLength: 1000,
-                decoration: _dec(
-                    'Tugas / pesan untuk siswa', Icons.assignment_rounded,
-                    hint: 'Contoh: kerjakan LKS halaman 12, dikumpul besok'),
-                validator: (v) => (v ?? '').trim().isEmpty
-                    ? 'Isi tugas/pesan untuk siswa'
-                    : null,
+              const SizedBox(width: 6),
+              Icon(
+                selected
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 20,
+                color: selected
+                    ? AppColors.emeraldMain
+                    : AppColors.borderLight,
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(_error!,
-                    style: const TextStyle(
-                        fontSize: 11.5, color: Color(0xFFB91C1C))),
-              ],
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: PremiumPrimaryButton(
-                  label: 'Kirim Titip KBM',
-                  icon: Icons.send_rounded,
-                  loading: _sending,
-                  onPressed:
-                      _sending || widget.sessions.isEmpty ? null : _submit,
-                ),
-              ),
-            ],
+            ]),
           ),
         ),
       ),
     );
+  }
+
+  Widget _teacherPicker({
+    required String label,
+    required dynamic value,
+    required ValueChanged<dynamic> onChanged,
+    required TextEditingController nameCtrl,
+    bool requiredField = true,
+  }) {
+    if (_uniqueTeachers.isNotEmpty) {
+      return DropdownButtonFormField<dynamic>(
+        value: value,
+        isExpanded: true,
+        decoration: premiumFieldDecoration(
+            label: label, icon: Icons.person_search_rounded),
+        items: [
+          for (final t in _uniqueTeachers)
+            DropdownMenuItem(
+              value: t['id'] ?? t['teacher_id'],
+              child: Text((t['name'] ?? t['nama'] ?? 'Guru').toString(),
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        validator:
+            requiredField ? (v) => v == null ? 'Pilih $label' : null : null,
+        onChanged: onChanged,
+      );
+    }
+    return TextFormField(
+      controller: nameCtrl,
+      decoration: premiumFieldDecoration(
+          label: label,
+          icon: Icons.person_search_rounded,
+          hint: 'Contoh: Ust. Ahmad'),
+      validator: requiredField
+          ? (v) => (v ?? '').trim().isEmpty ? 'Isi $label' : null
+          : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final isSubstitute = _type == 'guru_pengganti';
+    return Container(
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.96),
+      decoration: const BoxDecoration(
+        color: Color(0xFFF4F8F5),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: Column(children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                    color: AppColors.borderLight,
+                    borderRadius: BorderRadius.circular(4)),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [
+                    AppColors.emeraldDark,
+                    AppColors.emeraldDeep,
+                    AppColors.emeraldMain,
+                  ]),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                      color: AppColors.goldLight.withValues(alpha: 0.7)),
+                ),
+                child: Row(children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.goldSoft,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(Icons.handshake_rounded,
+                        size: 20, color: AppColors.goldDark),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Titip KBM & Guru Pengganti',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white)),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Delegasi Amanah KBM • ${widget.sessions.length} sesi aktif'
+                            '${widget.previewLabel ? ' • PRATINJAU DATA CONTOH' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 10, color: Color(0xFFD9EADF)),
+                          ),
+                        ]),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (widget.sessionsLoadFailed &&
+                      widget.sessions.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _notice(
+                        'Sebagian hari gagal dimuat, daftar jadwal mungkin belum lengkap.'),
+                  ],
+                  _stepTitle(1, 'Pilih Jadwal yang Dititipkan'),
+                  if (widget.sessions.isEmpty)
+                    _notice(widget.sessionsLoadFailed
+                        ? 'Jadwal mengajar gagal dimuat dari server. Tutup lalu coba lagi; bila tetap gagal, hubungi admin.'
+                        : 'Jadwal mengajar 7 hari ke depan belum ditemukan. Coba lagi nanti, atau hubungi admin bila jadwalmu belum terdaftar.')
+                  else
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 176),
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (var i = 0; i < widget.sessions.length; i++)
+                            _sessionCard(i),
+                        ],
+                      ),
+                    ),
+                  _stepTitle(2, 'Jenis Titipan KBM'),
+                  Row(children: [
+                    for (var i = 0; i < _types.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Expanded(child: _typeChip(_types[i])),
+                    ],
+                  ]),
+                  if (isSubstitute) ...[
+                    _stepTitle(3, 'Guru Pengganti Utama'),
+                    _teacherPicker(
+                      label: 'Pilih Guru Pengganti Utama',
+                      value: _teacherId,
+                      onChanged: (v) => setState(() => _teacherId = v),
+                      nameCtrl: _substituteNameCtrl,
+                    ),
+                    const SizedBox(height: 6),
+                    if (!_showCompanion)
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            foregroundColor: AppColors.emeraldDeep,
+                            side: const BorderSide(
+                                color: AppColors.emeraldLight),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(13)),
+                          ),
+                          onPressed: () =>
+                              setState(() => _showCompanion = true),
+                          icon: const Icon(Icons.add_circle_rounded, size: 18),
+                          label: const Text('Tambah Guru Pendamping (Opsional)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                      )
+                    else
+                      _teacherPicker(
+                        label: 'Guru Pendamping (Opsional)',
+                        value: _companionId,
+                        onChanged: (v) => setState(() => _companionId = v),
+                        nameCtrl: _companionNameCtrl,
+                        requiredField: false,
+                      ),
+                  ],
+                  _stepTitle(isSubstitute ? 4 : 3, 'Pesan & Instruksi KBM'),
+                  TextFormField(
+                    controller: _reasonCtrl,
+                    maxLength: 300,
+                    buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                    decoration: premiumFieldDecoration(
+                        label: 'Alasan titip',
+                        icon: Icons.info_outline_rounded,
+                        hint: 'Contoh: ada keperluan keluarga'),
+                    validator: (v) =>
+                        (v ?? '').trim().isEmpty ? 'Isi alasan titip' : null,
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _taskCtrl,
+                    maxLines: 3,
+                    minLines: 2,
+                    maxLength: 1000,
+                    buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                    decoration: premiumFieldDecoration(
+                        label: _type == 'titip_materi'
+                            ? 'Instruksi materi untuk santri'
+                            : _type == 'titip_tugas'
+                                ? 'Tugas untuk santri'
+                                : 'Pesan / tugas untuk santri',
+                        icon: Icons.assignment_rounded,
+                        hint:
+                            'Contoh: dampingi kelas, buka modul hal. 45, presensi santri'),
+                    validator: (v) => (v ?? '').trim().isEmpty
+                        ? 'Isi pesan/instruksi KBM'
+                        : null,
+                  ),
+                  _stepTitle(isSubstitute ? 5 : 4, 'Lampiran Berkas / Tautan'),
+                  _attachmentBox(),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _linkCtrl,
+                    keyboardType: TextInputType.url,
+                    decoration: premiumFieldDecoration(
+                        label: 'Tautan Google Drive / Cloud (Opsional)',
+                        icon: Icons.link_rounded,
+                        hint: 'Untuk berkas besar di atas 30 MB'),
+                    validator: (v) {
+                      final t = (v ?? '').trim();
+                      if (t.isEmpty) return null;
+                      final uri = Uri.tryParse(t);
+                      if (uri == null ||
+                          !(uri.scheme == 'http' || uri.scheme == 'https')) {
+                        return 'Tautan harus diawali http:// atau https://';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.borderLight),
+                    ),
+                    child: Row(children: [
+                      const Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text('Beri tahu santri setelah disetujui',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w900)),
+                              SizedBox(height: 2),
+                              Text(
+                                  'Notifikasi otomatis dikirim ke HP santri di kelas',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      color: AppColors.textSecondary)),
+                            ]),
+                      ),
+                      Switch(
+                        value: _notifyStudents,
+                        activeColor: AppColors.emeraldMain,
+                        onChanged: (v) =>
+                            setState(() => _notifyStudents = v),
+                      ),
+                    ]),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFDECEC),
+                        borderRadius: BorderRadius.circular(12),
+                        border:
+                            Border.all(color: const Color(0xFFF3B8B8)),
+                      ),
+                      child: Text(_error!,
+                          style: const TextStyle(
+                              fontSize: 11,
+                              height: 1.4,
+                              color: Color(0xFFB91C1C))),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          Container(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + bottom),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.borderLight)),
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              child: PremiumPrimaryButton(
+                label: 'Kirim Permintaan Titip KBM',
+                icon: Icons.send_rounded,
+                loading: _sending,
+                onPressed:
+                    _sending || widget.sessions.isEmpty ? null : _submit,
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _notice(String text) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: AppColors.goldSoft,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: AppColors.goldLight),
+        ),
+        child: Text(text,
+            style: const TextStyle(fontSize: 11, height: 1.4)),
+      );
+
+  Widget _typeChip((String, String, IconData) t) {
+    final selected = _type == t.$1;
+    return Material(
+      color: selected ? AppColors.emeraldDeep : Colors.white,
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: () => setState(() => _type = t.$1),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 54),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+                color:
+                    selected ? AppColors.goldLight : AppColors.borderLight),
+          ),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(t.$3,
+                size: 19,
+                color: selected ? AppColors.goldLight : AppColors.emeraldDeep),
+            const SizedBox(height: 3),
+            Text(t.$2,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    color: selected ? Colors.white : AppColors.textPrimary)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _attachmentBox() {
+    final hasFile = _fileName != null && _fileBytes != null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (!hasFile)
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              backgroundColor: Colors.white,
+              foregroundColor: AppColors.emeraldDeep,
+              side: const BorderSide(color: AppColors.emeraldLight),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13)),
+            ),
+            onPressed: _pickFile,
+            icon: const Icon(Icons.attach_file_rounded, size: 19),
+            label: const Text('Pilih Berkas Lampiran (PDF / Gambar / Doc)',
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+          ),
+        )
+      else
+        Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: AppColors.emeraldSoft,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: AppColors.emeraldLight),
+          ),
+          child: Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(kbmFileIcon(_fileName!),
+                  size: 20, color: AppColors.emeraldDeep),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(_fileName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 2),
+                    Text(
+                        '${_fileName!.split('.').last.toUpperCase()} • ${kbmFileSizeLabel(_fileBytes!.length)} • siap diunggah',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 10, color: AppColors.textSecondary)),
+                  ]),
+            ),
+            IconButton(
+              tooltip: 'Ganti berkas',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _pickFile,
+              icon: const Icon(Icons.swap_horiz_rounded,
+                  size: 20, color: AppColors.emeraldDeep),
+            ),
+            IconButton(
+              tooltip: 'Hapus berkas',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => setState(() {
+                _fileName = null;
+                _fileBytes = null;
+                _fileError = null;
+              }),
+              icon: const Icon(Icons.delete_outline_rounded,
+                  size: 20, color: Color(0xFFB91C1C)),
+            ),
+          ]),
+        ),
+      const SizedBox(height: 5),
+      Text(
+        _fileError ??
+            'PDF, gambar, Word, Excel, PowerPoint, teks, zip • maks 30 MB',
+        style: TextStyle(
+            fontSize: 10,
+            height: 1.35,
+            color:
+                _fileError != null ? const Color(0xFFB91C1C) : AppColors.textSecondary,
+            fontWeight: _fileError != null ? FontWeight.w800 : FontWeight.w500),
+      ),
+    ]);
   }
 }

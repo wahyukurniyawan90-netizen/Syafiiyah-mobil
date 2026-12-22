@@ -711,8 +711,24 @@ class ApiClient {
   /// 2026-12-18, 401 JSON tanpa token). Body: schedule_id/session_id,
   /// date, start/end, subject/class, substitute_teacher_id|name,
   /// reason, task_for_students.
-  Future<dynamic> createKbmDelegation(Map<String, dynamic> body) async {
-    return _request('POST', '/teacher/kbm-delegations', body: body);
+  /// Bila ada lampiran, kirim multipart field `attachment`
+  /// (PDF/gambar/dokumen); tanpa lampiran tetap JSON seperti lama.
+  /// Dukungan lampiran di server BELUM terbukti (spesifikasi lama
+  /// hanya field teks): balasan penolakan server diteruskan apa
+  /// adanya ke pemanggil, jangan pura-pura terkirim.
+  Future<dynamic> createKbmDelegation(Map<String, dynamic> body,
+      {List<int>? attachmentBytes, String? attachmentName}) async {
+    if (attachmentBytes == null) {
+      return _request('POST', '/teacher/kbm-delegations', body: body);
+    }
+    return _multipart('/teacher/kbm-delegations',
+        fields: {
+          for (final e in body.entries)
+            e.key: e.value is bool ? (e.value ? '1' : '0') : '${e.value}',
+        },
+        fileField: 'attachment',
+        fileBytes: attachmentBytes,
+        fileName: attachmentName);
   }
 
   /// Keputusan titip KBM MASUK (saya guru penggantinya):
