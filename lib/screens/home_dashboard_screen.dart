@@ -724,8 +724,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         kind: 'Agenda',
         eventCategory:
             _textOf(m, ['event_category'], 'kegiatan'),
-        agendaId: (m['id'] as num?)?.toInt() ??
-            int.tryParse('${m['id'] ?? ''}'),
+        agendaId: kalenderIdDari(m['id']),
         location: _textOf(m, ['location', 'tempat']),
         description: _textOf(m, ['description', 'isi']),
         onTap: () => _openModule(AcademicModuleType.agenda, 'Agenda Sekolah'),

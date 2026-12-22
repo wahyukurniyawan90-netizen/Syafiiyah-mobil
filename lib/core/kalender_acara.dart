@@ -38,6 +38,14 @@ class KalenderKategori {
   bool get penting => key != 'kegiatan';
 }
 
+/// Id agenda dari server bisa angka atau teks ("12") tergantung
+/// database/PHP; jangan pernah cast paksa `as num` karena layar merah.
+/// Mengembalikan null bila tidak terbaca sebagai bilangan bulat.
+int? kalenderIdDari(dynamic v) {
+  if (v is num) return v.toInt();
+  return int.tryParse('${v ?? ''}'.trim());
+}
+
 /// Label hitung mundur sederhana: Hari ini / Besok / 3 hari lagi.
 String kalenderHitungMundur(DateTime start, {DateTime? now}) {
   final n = now ?? DateTime.now();

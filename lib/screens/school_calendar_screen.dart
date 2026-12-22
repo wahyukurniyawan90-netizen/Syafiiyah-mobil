@@ -160,8 +160,7 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
               ? 'kegiatan'
               : _s(raw, ['event_category'])
           : null,
-      agendaId: (raw['id'] as num?)?.toInt() ??
-          int.tryParse('${raw['id'] ?? ''}'),
+      agendaId: kalenderIdDari(raw['id']),
       location: cleanField(raw, ['location', 'room']),
     );
   }

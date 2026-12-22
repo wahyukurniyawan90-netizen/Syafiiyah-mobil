@@ -235,12 +235,14 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                     ],
                   ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
                   children: [
                     for (final f in _filters)
-                      ChoiceChip(
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
                         label: Text(f, style: const TextStyle(fontSize: 11)),
                         selected: _filter == f,
                         selectedColor: AppColors.emeraldDeep,
@@ -251,8 +253,10 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                                 : AppColors.emeraldDeep,
                             fontWeight: FontWeight.w800),
                         onSelected: (_) => setState(() => _filter = f),
+                        ),
                       ),
                   ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -395,7 +399,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
           subtitle: '${raw['location'] ?? ''}',
           kind: 'Agenda',
           eventCategory: '${raw['event_category'] ?? 'kegiatan'}',
-          agendaId: (raw['id'] as num?)?.toInt(),
+          agendaId: kalenderIdDari(raw['id']),
           location: '${raw['location'] ?? ''}',
           description: '${raw['description'] ?? ''}',
         ));
@@ -414,7 +418,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
 
   Widget _dayCell(int day, DateTime today) {
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    if (day < 1 || day > daysInMonth) return const SizedBox(height: 48);
+    if (day < 1 || day > daysInMonth) return const SizedBox(height: 42);
     final date = DateTime(_month.year, _month.month, day);
     final dayEvents = _filtered.where((e) => e.coversDay(date)).toList();
     final libur = dayEvents.any((e) => e.eventCategory == 'libur');
@@ -424,7 +428,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
       onTap: () => setState(() => _selected = date),
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: 42),
         margin: const EdgeInsets.all(1.5),
         decoration: BoxDecoration(
           color: selected
