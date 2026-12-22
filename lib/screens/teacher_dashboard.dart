@@ -319,6 +319,26 @@ extension _TeacherView on _HomeDashboardScreenState {
     );
   }
 
+  /// Masuk berurutan sekali saja lalu diam: ubin naik +
+  /// membesar lembut bergiliran, hormati kurangi-animasi HP.
+  Widget _livelyEntrance(int index, Widget child) {
+    if (AppMotion.reduced(context)) return child;
+    final start = (index * 0.055).clamp(0.0, 0.62);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 720),
+      curve: Interval(start, 1, curve: Curves.easeOutBack),
+      builder: (context, t, c) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, 12 * (1 - t)),
+          child: Transform.scale(scale: 0.86 + 0.14 * t, child: c),
+        ),
+      ),
+      child: child,
+    );
+  }
+
   /// Grid Layanan Guru kompak: 4 kolom, jarak rapat.
   Widget _teacherMenuGrid(List<Widget> children) {
     return LayoutBuilder(builder: (context, constraints) {
@@ -328,15 +348,17 @@ extension _TeacherView on _HomeDashboardScreenState {
         spacing: 5,
         runSpacing: 6,
         children: [
-          for (final c in children) SizedBox(width: w, child: c),
+          for (var i = 0; i < children.length; i++)
+            SizedBox(width: w, child: _livelyEntrance(i, children[i])),
         ],
       );
     });
   }
 
-  /// Ubin Layanan Guru premium kompak: ikon gradasi satu
-  /// keluarga (emerald, emas untuk Modul/AI), cincin emas
-  /// tipis, badge emas, label 2 baris sejajar.
+  /// Ubin Layanan Guru hidup bergairah tapi premium: warna
+  /// permata satu keluarga per menu, latar ubin lembut sewarna,
+  /// ikon gradasi bercahaya, badge hidup, masuk berurutan halus
+  /// sekali saja (tidak bergerak terus), tekan membal lembut.
   Widget _teacherServiceTile(
     String label,
     IconData icon,
@@ -346,39 +368,51 @@ extension _TeacherView on _HomeDashboardScreenState {
   }) {
     final labelHeight = MediaQuery.textScalerOf(context).scale(8.8) * 1.12 * 2;
     return PressableScale(
-      pressedScale: 0.92,
+      pressedScale: 0.90,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(15),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 1),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(color, Colors.white, 0.90)!,
+                Color.lerp(color, Colors.white, 0.82)!,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withValues(alpha: 0.22)),
+          ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Stack(clipBehavior: Clip.none, children: [
               Container(
-                width: 35,
-                height: 35,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color.lerp(color, Colors.white, 0.24)!,
+                      Color.lerp(color, Colors.white, 0.34)!,
                       color,
-                      Color.lerp(color, Colors.black, 0.16)!,
+                      Color.lerp(color, Colors.black, 0.14)!,
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(13),
                   border: Border.all(
-                      color: AppColors.goldMain.withValues(alpha: 0.55)),
+                      color: Colors.white.withValues(alpha: 0.65)),
                   boxShadow: [
                     BoxShadow(
-                      color: color.withValues(alpha: 0.30),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
+                      color: color.withValues(alpha: 0.42),
+                      blurRadius: 9,
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
-                child: Icon(icon, color: Colors.white, size: 18),
+                child: Icon(icon, color: Colors.white, size: 20),
               ),
               if (badge != null)
                 Positioned(
@@ -389,8 +423,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                         const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(colors: [
-                        AppColors.goldLight,
-                        AppColors.goldMain,
+                        Color(0xFFFF7A59),
+                        Color(0xFFE63E62),
                       ]),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.white, width: 1.2),
@@ -399,7 +433,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         style: const TextStyle(
                             fontSize: 8,
                             fontWeight: FontWeight.w900,
-                            color: AppColors.emeraldDark)),
+                            color: Colors.white)),
                   ),
                 ),
             ]),
@@ -773,7 +807,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                   _teacherServiceTile(
                       'Kelas Saya',
                       Icons.groups_rounded,
-                      const Color(0xFF0B5D47),
+                      const Color(0xFF0E7A5F),
                       () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => const HomeroomScreen())),
                       badge: _homeroomStudents.isEmpty
@@ -782,71 +816,71 @@ extension _TeacherView on _HomeDashboardScreenState {
                 _teacherServiceTile(
                     'Ruang Mengajar',
                     Icons.cast_for_education_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFF0E9F6E),
                     () => _openModule(
                         AcademicModuleType.teacherSessions, 'Ruang Mengajar'),
                     badge: sessions.isEmpty ? null : '${sessions.length}'),
                 _teacherServiceTile(
                     'Jurnal & Presensi',
                     Icons.edit_note_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFF2563EB),
                     () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const TeacherWorkScreen()))),
                 _teacherServiceTile(
                     'Piket Guru',
                     Icons.shield_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFF0F766E),
                     () => _openModule(
                         AcademicModuleType.teacherDuty, 'Piket Guru')),
                 _teacherServiceTile(
                     'Titip KBM',
                     Icons.forward_to_inbox_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFF7C5CFC),
                     () => _openModule(
                         AcademicModuleType.kbmDelegations, 'Titip KBM')),
                 _teacherServiceTile(
                     'Materi Ajar',
                     Icons.menu_book_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFF0891B2),
                     () => _openModule(
                         AcademicModuleType.materials, 'Materi Ajar'),
                     badge: _materials.isEmpty ? null : '${_materials.length}'),
                 _teacherServiceTile(
                   'Modul Ajar',
                   Icons.auto_stories_rounded,
-                  const Color(0xFFB8860B),
+                  const Color(0xFFD97706),
                   () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const ModulAjarScreen())),
                 ),
                 _teacherServiceTile(
                     'Bank Soal CBT',
                     Icons.quiz_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFFDC4A6B),
                     () =>
                         _openModule(AcademicModuleType.exams, 'Bank Soal CBT'),
                     badge: _exams.isEmpty ? null : '${_exams.length}'),
                 _teacherServiceTile(
                     'Tugas',
                     Icons.assignment_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFFF97316),
                     () => _openModule(AcademicModuleType.tasks, 'Tugas'),
                     badge: _tasks.isEmpty ? null : '${_tasks.length}'),
                 _teacherServiceTile(
                     'Agenda',
                     Icons.event_note_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFF0284C7),
                     () => _openModule(
                         AcademicModuleType.agenda, 'Agenda Sekolah')),
                 _teacherServiceTile(
                     'Izin Siswa',
                     Icons.event_busy_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFFDB2777),
                     () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const TeacherPermissionsScreen()))),
                 _teacherServiceTile(
                     'Laporan Kelas',
                     Icons.groups_rounded,
-                    const Color(0xFF0B5D47),
+                    const Color(0xFF4F46E5),
                     () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const TeacherClassReportScreen()))),
                 _teacherServiceTile(
