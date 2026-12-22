@@ -1082,6 +1082,29 @@ class ApiClient {
     return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
+  /// Simpan nilai satu kelas+mapel yang diampu guru ini:
+  /// POST /teacher/classes/{id}/grades {subject_id, type, title,
+  /// date, records: [{student_id, score}]}. Jenis: harian, tugas,
+  /// praktik, uts, uas. Endpoint simpan BELUM terbukti di server
+  /// (yang terbukti GET nilai kelas); balasan penolakan diteruskan
+  /// apa adanya, pemanggil tidak boleh pura-pura berhasil.
+  Future<dynamic> saveTeacherClassGrades(
+    dynamic classId, {
+    required dynamic subjectId,
+    required String type,
+    required String title,
+    required String date,
+    required List<Map<String, dynamic>> records,
+  }) async {
+    return _request('POST', '/teacher/classes/$classId/grades', body: {
+      if (subjectId != null) 'subject_id': subjectId,
+      'type': type,
+      if (title.isNotEmpty) 'title': title,
+      'date': date,
+      'records': records,
+    });
+  }
+
   Future<Map<String, dynamic>> getTeacherClassAttendance(
       dynamic classId, String date) async {
     final data = await _request(

@@ -20,6 +20,7 @@ import 'notifications_screen.dart';
 import 'osis_expansion_screen.dart';
 import 'osis_screen.dart';
 import 'parent_dashboard_screen.dart';
+import 'penilaian_screen.dart';
 import 'ppl_screen.dart';
 import 'principal_recap_screen.dart';
 import 'profile_screen.dart';
@@ -431,6 +432,13 @@ class MenuRegistry {
             Icons.event_busy_rounded, 'Layanan Guru',
             (c, _) => _push(c, const TeacherPermissionsScreen()),
             keywords: 'izin siswa sakit setujui tolak perizinan',
+            visible: (x) => x.isTeacherLike),
+        _f('penilaian', 'Penilaian & Rapor',
+            'input nilai harian tugas praktik kelas Anda',
+            Icons.fact_check_rounded, 'Layanan Guru',
+            (c, _) => _push(c, const PenilaianScreen()),
+            keywords:
+                'penilaian rapor nilai harian tugas praktik uts uas input santri',
             visible: (x) => x.isTeacherLike),
         _f('laporan_kelas', 'Laporan Kelas', 'nilai & kehadiran per kelas',
             Icons.groups_rounded, 'Layanan Guru',
