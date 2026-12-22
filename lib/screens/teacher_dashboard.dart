@@ -484,48 +484,97 @@ extension _TeacherView on _HomeDashboardScreenState {
     );
   }
 
-  /// Strip semangat guru versi terang: header + Live sudah hijau
-  /// gelap, strip gelap ketiga membuat atas layar terlalu berat.
+  /// Kartu semangat gelap hijau-emas seperti acuan foto Sandi:
+  /// lingkaran emas kiri, kalimat putih, motto emas, geometri
+  /// emas samar kanan. Judul per peran tetap tampil kecil.
   Widget _teacherSemangatStrip() {
     final seed =
         (_user['id'] ?? _user['username'] ?? _user['name'] ?? '').toString();
-    return Container(
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.emeraldSoft,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.goldMain.withValues(alpha: 0.45)),
-      ),
-      child: Row(children: [
-        const Icon(Icons.auto_awesome_rounded,
-            size: 18, color: AppColors.goldDark),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(SemangatMotivasi.titleFor(_semangatRole),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: AppColors.emeraldDeep,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w900,
-                      height: 1.15)),
-              Text(SemangatMotivasi.quoteFor(_semangatRole, seed),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 10.3,
-                      fontStyle: FontStyle.italic,
-                      height: 1.25)),
-            ],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 58),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF06382A), AppColors.emeraldDark, Color(0xFF0A5C44)],
           ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: AppColors.goldMain.withValues(alpha: 0.55), width: 0.9),
+          boxShadow: [
+            BoxShadow(
+                color: AppColors.emeraldDeep.withValues(alpha: 0.22),
+                blurRadius: 10,
+                offset: const Offset(0, 4)),
+          ],
         ),
-      ]),
+        child: Stack(children: [
+          const Positioned(
+            right: -18,
+            top: -26,
+            bottom: -26,
+            width: 118,
+            child: CustomPaint(painter: _SemangatGeometryPainter()),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.goldMain.withValues(alpha: 0.14),
+                  border: Border.all(
+                      color: AppColors.goldLight.withValues(alpha: 0.85),
+                      width: 1.2),
+                ),
+                child: const Icon(Icons.menu_book_rounded,
+                    size: 19, color: AppColors.goldLight),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(SemangatMotivasi.titleFor(_semangatRole).toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: AppColors.goldLight.withValues(alpha: 0.9),
+                            fontSize: 8.2,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.1,
+                            height: 1.1)),
+                    const SizedBox(height: 2),
+                    Text(SemangatMotivasi.quoteFor(_semangatRole, seed),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.2,
+                            fontWeight: FontWeight.w700,
+                            height: 1.28)),
+                    const SizedBox(height: 3),
+                    const Text(
+                        'Sekolah Islam \u2022 Kompeten \u2022 Berakhlak Mulia',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: AppColors.goldLight,
+                            fontSize: 8.8,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1)),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 
@@ -1312,6 +1361,51 @@ extension _TeacherView on _HomeDashboardScreenState {
   /// foto cincin emas tipis, chip peran emas, panel tanggal kaca.
   /// Tanpa bintang, tanpa corak ramai, tanpa animasi terus:
   /// tenang, tidak polos, tidak norak, enak dilihat.
+
+  Widget _headerChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(9),
+        border:
+            Border.all(color: AppColors.goldLight.withValues(alpha: 0.55)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 12, color: AppColors.goldLight),
+        const SizedBox(width: 4),
+        Text(label,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9.3,
+                fontWeight: FontWeight.w800,
+                height: 1.1)),
+      ]),
+    );
+  }
+
+  Widget _headerSquareButton(IconData icon, VoidCallback onTap) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 39,
+          height: 39,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: AppColors.goldLight.withValues(alpha: 0.75),
+                width: 1.1),
+          ),
+          child: Icon(icon, size: 19, color: AppColors.goldLight),
+        ),
+      ),
+    );
+  }
+
   Widget _teacherHeader({
     required String name,
     required String code,
@@ -1321,15 +1415,22 @@ extension _TeacherView on _HomeDashboardScreenState {
     required String smt,
     String? roleLabel,
   }) {
-    // Tepi bawah lengkung kubah masjid: menonjol halus di
-    // tengah, simetris, tidak kaku, elegan tidak norak.
-    // Bayangan mengikuti bentuk kubah lewat PhysicalShape.
-    return PhysicalShape(
-      clipper: const _HeaderDomeClipper(),
-      elevation: 7,
-      color: AppColors.emeraldDeep,
-      shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.38),
-      child: Stack(
+    // Tepi bawah persis acuan foto Sandi: garis lurus,
+    // sudut melengkung, tengah naik kubah runcing dengan
+    // takik putih. Latar hijau WAJIB terpotong jalur itu
+    // (clipBehavior) agar hijau tidak lanjut di bawah
+    // garis emas; medali + isi di luar potongan.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: PhysicalShape(
+            clipper: const _HeaderDomeClipper(),
+            clipBehavior: Clip.antiAlias,
+            elevation: 7,
+            color: AppColors.emeraldDeep,
+            shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.38),
+            child: Stack(
           children: [
             const Positioned.fill(
               child: DecoratedBox(
@@ -1426,6 +1527,15 @@ extension _TeacherView on _HomeDashboardScreenState {
                 ),
               ),
             ),
+            // Siluet kubah masjid samar kanan bawah seperti
+            // acuan foto: statis, tidak mengganggu teks.
+            const Positioned(
+              right: 40,
+              bottom: 24,
+              width: 138,
+              height: 76,
+              child: CustomPaint(painter: _MosqueSilhouettePainter()),
+            ),
             // Garis geometri Islami (khatam/girih) sangat tipis
             // dan samar di background hijau: elegan, teratur,
             // tidak ramai, teks tetap jelas. Tanpa medali bintang.
@@ -1436,6 +1546,35 @@ extension _TeacherView on _HomeDashboardScreenState {
             // bawah header: tanda premium paling jelas, tetap rapi.
             const Positioned.fill(
               child: CustomPaint(painter: _HeaderGoldCurvePainter()),
+            ),
+          ],
+            ),
+          ),
+        ),
+        // Medali buku bintang delapan di puncak kubah
+        // tengah seperti acuan foto: putih-emas 52dp,
+        // pusatnya tepat di garis bawah header, separuh
+        // bawahnya di takik putih bawah garis.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Center(
+            child: SizedBox(
+              width: 52,
+              height: 52,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      const Positioned.fill(
+                        child: CustomPaint(painter: _BookMedallionPainter()),
+                      ),
+                      const Icon(Icons.menu_book_rounded,
+                          size: 22, color: AppColors.emeraldDeep),
+                    ],
+                  ),
+                ),
+              ),
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
@@ -1457,8 +1596,9 @@ extension _TeacherView on _HomeDashboardScreenState {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  Stack(clipBehavior: Clip.none, children: [
                   Container(
-                    padding: const EdgeInsets.all(2),
+                    padding: const EdgeInsets.all(2.2),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: const LinearGradient(
@@ -1477,25 +1617,44 @@ extension _TeacherView on _HomeDashboardScreenState {
                         ),
                       ],
                     ),
-                    child: PersonAvatar(name: name, photo: photoUrl, size: 40),
+                    child: PersonAvatar(name: name, photo: photoUrl, size: 50),
                   ),
+                  Positioned(
+                    right: 1,
+                    bottom: 2,
+                    child: Container(
+                      width: 13,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF22C55E),
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+                  ]),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        Row(children: [
+                        Flexible(child: Text(
                           "Assalamu'alaikum,",
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.goldLight.withValues(alpha: 0.92),
-                            fontSize: 9.6,
+                            fontSize: 10.6,
                             height: 1.1,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.4,
                           ),
-                        ),
+                        )),
+                        const SizedBox(width: 5),
+                        const Icon(Icons.auto_awesome_rounded,
+                            size: 12, color: AppColors.goldLight),
+                        ]),
                         // Nama panjang selalu utuh, mengecil di HP
                         // sempit (320/360) bukan terpotong "...".
                         FittedBox(
@@ -1506,213 +1665,117 @@ extension _TeacherView on _HomeDashboardScreenState {
                             maxLines: 1,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 14.2,
+                              fontSize: 15.2,
                               fontWeight: FontWeight.w900,
                               height: 1.15,
                               letterSpacing: 0.2,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        // Garis aksen emas pendek di bawah nama +
-                        // titik emas: detail premium modern.
-                        Row(
+                        const SizedBox(height: 2),
+                        Text(
+                          roleLabel ??
+                              'Pendidik \u2022 KG $code',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.goldLight,
+                            fontSize: 10.6,
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 5,
                           children: [
-                            Container(
-                              width: 28,
-                              height: 2.4,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(3),
-                                gradient: const LinearGradient(colors: [
-                                  AppColors.goldLight,
-                                  AppColors.goldMain,
-                                  Color(0x00C9A227),
-                                ]),
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Container(
-                              width: 4.5,
-                              height: 4.5,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.goldLight,
-                              ),
-                            ),
+                            _headerChip(Icons.calendar_month_rounded,
+                                'Tahun $tp'),
+                            _headerChip(
+                                Icons.verified_rounded, 'Aktif \u2022 Sem $smt'),
                           ],
                         ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(colors: [
-                                    AppColors.goldLight,
-                                    AppColors.goldMain,
-                                  ]),
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.55),
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: AppColors.goldMain
-                                          .withValues(alpha: 0.35),
-                                      blurRadius: 7,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Text(
-                                  roleLabel ?? 'Pendidik • Kode $code',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: AppColors.emeraldDark,
-                                    fontSize: 8.6,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                              ),
+                        const SizedBox(height: 6),
+                        Row(children: [
+                          const Icon(Icons.event_rounded,
+                              size: 13, color: AppColors.goldLight),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              todayStr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.92),
+                                  fontSize: 10,
+                                  height: 1.15,
+                                  fontWeight: FontWeight.w700),
                             ),
-                          ],
-                        ),
+                          ),
+                        ]),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Semantics(
-                    button: true,
-                    label: 'Notifikasi',
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        SizedBox(
-                          width: 42,
-                          height: 42,
-                          child: FittedBox(
-                            child: _glassIconButton(
-                              Icons.notifications_none_rounded,
-                              Colors.white,
-                              widget.onOpenNotificationsTab,
-                            ),
-                          ),
-                        ),
+                  const SizedBox(width: 7),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    Semantics(
+                      button: true,
+                      label: 'Notifikasi',
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        _headerSquareButton(
+                            Icons.notifications_none_rounded,
+                            widget.onOpenNotificationsTab),
                         if (_announcements.isNotEmpty || _agenda.isNotEmpty)
                           Positioned(
-                            right: 2,
-                            top: 2,
+                            right: -3,
+                            top: -3,
                             child: Container(
                               constraints: const BoxConstraints(
-                                  minWidth: 16, minHeight: 16),
+                                  minWidth: 15, minHeight: 15),
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 5, vertical: 2),
+                                  horizontal: 4, vertical: 1),
                               decoration: BoxDecoration(
                                 color: AppColors.goldMain,
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(9),
                                 border:
-                                    Border.all(color: Colors.white, width: 1.5),
+                                    Border.all(color: Colors.white, width: 1.3),
                               ),
                               child: Text(
                                 '${(_announcements.length + _agenda.length) > 9 ? '9+' : _announcements.length + _agenda.length}',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                     color: AppColors.emeraldDark,
-                                    fontSize: 9,
+                                    fontSize: 8.5,
                                     height: 1.1,
                                     fontWeight: FontWeight.w900),
                               ),
                             ),
                           ),
-                      ],
+                      ]),
                     ),
-                  ),
+                    const SizedBox(height: 7),
+                    Semantics(
+                      button: true,
+                      label: 'Ruang Mengajar',
+                      child: _headerSquareButton(
+                          Icons.work_outline_rounded,
+                          () => _openModule(
+                              AcademicModuleType.teacherSessions,
+                              'Ruang Mengajar')),
+                    ),
+                  ]),
                 ],
               ),
-              const SizedBox(height: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.19),
-                      AppColors.goldMain.withValues(alpha: 0.07),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                      color: AppColors.goldLight.withValues(alpha: 0.48),
-                      width: 0.9),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.14),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: AppColors.goldMain.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
-                            color: AppColors.goldLight.withValues(alpha: 0.35)),
-                      ),
-                      child: const Icon(Icons.calendar_month_rounded,
-                          size: 13.5, color: AppColors.goldLight),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            todayStr,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9.4,
-                                height: 1.15,
-                                fontWeight: FontWeight.w800),
-                          ),
-                          Text(
-                            'TA $tp • Semester $smt',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 8.9,
-                                height: 1.15,
-                                fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Ruang kubah: sisi header tetap di level lama,
-              // hanya tengahnya menonjol turun membentuk kubah,
-              // isi di bawah tidak tertutup.
-              const SizedBox(height: 16),
+              // Ruang kubah + medali tengah seperti foto:
+              // puncak kubah di bawah baris tanggal, garis
+              // bawahnya jauh di bawah tanggal.
+              const SizedBox(height: 64),
             ],
           ),
         ),
-            ),
-          ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -2713,39 +2776,107 @@ class _HeaderIslamicLinesPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Jalur tepi bawah header berbentuk kubah masjid:
-/// sisi kiri/kanan lebih tinggi, tengah menonjol turun halus
-/// dengan puncak kubah yang lembut di tengah. Simetris,
-/// elegan, tidak kaku. [inset] menggeser jalur ke atas
-/// untuk garis emas pendamping; [closeTop] menutup jalur
-/// menjadi bentuk penuh untuk clip header.
+/// Jalur tepi bawah header persis acuan foto Sandi:
+/// garis bawah lurus, sudut kiri/kanan melengkung besar,
+/// tengah naik membentuk kubah runcing (takik putih)
+/// dengan medali buku di puncaknya. [inset] menggeser
+/// jalur ke atas untuk garis emas; [closeTop] menutup
+/// jalur menjadi bentuk penuh untuk clip header.
 Path _headerDomePath(Size size,
     {double inset = 0, bool closeTop = false}) {
-  const dome = 20.0;
   final w = size.width;
-  final sideY = size.height - dome - inset;
-  final centerY = size.height - inset;
-  final path = Path();
-  if (closeTop) {
-    path
-      ..moveTo(0, 0)
-      ..lineTo(w, 0)
-      ..lineTo(w, sideY);
-  } else {
-    path.moveTo(0, sideY);
+  final cx = w / 2;
+  // Garis bawah lurus; ruang 26 di bawahnya untuk separuh
+  // bawah medali 52dp yang pusatnya di garis ini.
+  // Ukuran dari foto Sandi (720px -> 412dp): dasar kubah
+  // +-104dp, tinggi kubah +-34dp, sudut +-40dp.
+  final by = size.height - 26 - inset;
+  const corner = 40.0; // lengkung sudut kiri/kanan
+  const archHalf = 52.0; // separuh lebar dasar kubah tengah
+  final peakY = by - 34; // puncak kubah runcing
+
+  // Tepi bawah dari kiri ke kanan.
+  Path bottomEdge() {
+    final p = Path()..moveTo(0, by - corner);
+    // Sudut kiri melengkung besar.
+    p.quadraticBezierTo(0, by, corner, by);
+    // Garis lurus menuju dasar kubah.
+    p.lineTo(cx - archHalf, by);
+    // Sisi kiri kubah: menyapu naik, makin tegak ke puncak.
+    p.cubicTo(cx - 34, by, cx - 30, by - 14, cx - 16, by - 26);
+    p.quadraticBezierTo(cx - 7, by - 31, cx, peakY);
+    // Sisi kanan kubah (cermin).
+    p.quadraticBezierTo(cx + 7, by - 31, cx + 16, by - 26);
+    p.cubicTo(cx + 30, by - 14, cx + 34, by, cx + archHalf, by);
+    // Garis lurus + sudut kanan melengkung besar.
+    p.lineTo(w - corner, by);
+    p.quadraticBezierTo(w, by, w, by - corner);
+    return p;
   }
-  if (closeTop) {
-    // Dari kanan menuju tengah lalu kiri (arah berlawanan).
-    path
-      ..cubicTo(w * 0.90, centerY - 4, w * 0.66, centerY, w / 2, centerY)
-      ..cubicTo(w * 0.34, centerY, w * 0.10, centerY - 4, 0, sideY)
-      ..close();
-  } else {
-    path
-      ..cubicTo(w * 0.10, centerY - 4, w * 0.34, centerY, w / 2, centerY)
-      ..cubicTo(w * 0.66, centerY, w * 0.90, centerY - 4, w, sideY);
-  }
+
+  if (!closeTop) return bottomEdge();
+
+  // Bentuk penuh: atas + sisi, lalu tepi bawah terbalik.
+  final path = Path()
+    ..moveTo(0, 0)
+    ..lineTo(w, 0)
+    ..lineTo(w, by - corner)
+    ..quadraticBezierTo(w, by, w - corner, by)
+    ..lineTo(cx + archHalf, by)
+    ..cubicTo(cx + 34, by, cx + 30, by - 14, cx + 16, by - 26)
+    ..quadraticBezierTo(cx + 7, by - 31, cx, peakY)
+    ..quadraticBezierTo(cx - 7, by - 31, cx - 16, by - 26)
+    ..cubicTo(cx - 30, by - 14, cx - 34, by, cx - archHalf, by)
+    ..lineTo(corner, by)
+    ..quadraticBezierTo(0, by, 0, by - corner)
+    ..close();
   return path;
+}
+
+/// Medali bintang delapan (khatam) putih-emas untuk ikon
+/// buku di puncak kubah header, seperti acuan foto.
+class _BookMedallionPainter extends CustomPainter {
+  const _BookMedallionPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final rOut = size.width / 2 - 1;
+    final rIn = rOut * 0.80;
+    final path = Path();
+    for (var i = 0; i < 16; i++) {
+      final r = i.isEven ? rOut : rIn;
+      final a = -math.pi / 2 + i * math.pi / 8;
+      final x = cx + r * math.cos(a);
+      final y = cy + r * math.sin(a);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    path.close();
+    // Bayangan lembut mengikuti bentuk bintang.
+    canvas.drawPath(
+      path.shift(const Offset(0, 2.5)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.22)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    canvas.drawPath(path, Paint()..color = const Color(0xFFFFFBEB));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.7
+        ..strokeJoin = StrokeJoin.round
+        ..color = AppColors.goldMain,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Clip header guru mengikuti lengkung kubah masjid.
@@ -2767,31 +2898,122 @@ class _HeaderGoldCurvePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final mainPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..shader = const LinearGradient(colors: [
-        Color(0x00C9A227),
-        AppColors.goldMain,
-        AppColors.goldLight,
-        AppColors.goldMain,
-        Color(0x00C9A227),
-      ]).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-    canvas.drawPath(_headerDomePath(size, inset: 1.4), mainPaint);
-
-    final thinPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.9
-      ..strokeCap = StrokeCap.round
-      ..shader = LinearGradient(colors: [
-        AppColors.goldLight.withValues(alpha: 0),
-        AppColors.goldLight.withValues(alpha: 0.55),
-        AppColors.goldLight.withValues(alpha: 0),
-      ]).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-    canvas.drawPath(_headerDomePath(size, inset: 6.5), thinPaint);
+    // Cahaya emas lembut di belakang garis utama.
+    canvas.drawPath(
+      _headerDomePath(size, inset: 1.2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round
+        ..color = AppColors.goldMain.withValues(alpha: 0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    // Garis emas utama mengikuti lengkung kubah persis,
+    // terang merata seperti acuan foto.
+    canvas.drawPath(
+      _headerDomePath(size, inset: 1.2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.3
+        ..strokeCap = StrokeCap.round
+        ..shader = const LinearGradient(colors: [
+          AppColors.goldMain,
+          AppColors.goldLight,
+          AppColors.goldMain,
+        ]).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
+    );
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+/// Siluet kubah masjid samar untuk header guru.
+class _MosqueSilhouettePainter extends CustomPainter {
+  const _MosqueSilhouettePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()
+      ..color = Colors.black.withValues(alpha: 0.10)
+      ..style = PaintingStyle.fill;
+    final w = size.width;
+    final h = size.height;
+    // Kubah utama tengah-kanan.
+    final dome = Path()
+      ..moveTo(w * 0.34, h)
+      ..lineTo(w * 0.34, h * 0.62)
+      ..cubicTo(w * 0.34, h * 0.38, w * 0.46, h * 0.30, w * 0.56, h * 0.10)
+      ..cubicTo(w * 0.66, h * 0.30, w * 0.78, h * 0.38, w * 0.78, h * 0.62)
+      ..lineTo(w * 0.78, h)
+      ..close();
+    canvas.drawPath(dome, fill);
+    // Kubah kecil kiri & kanan.
+    for (final cx in [0.16, 0.90]) {
+      final small = Path()
+        ..moveTo(w * (cx - 0.13), h)
+        ..lineTo(w * (cx - 0.13), h * 0.72)
+        ..cubicTo(w * (cx - 0.13), h * 0.52, w * (cx - 0.05), h * 0.46,
+            w * cx, h * 0.30)
+        ..cubicTo(w * (cx + 0.05), h * 0.46, w * (cx + 0.13), h * 0.52,
+            w * (cx + 0.13), h * 0.72)
+        ..lineTo(w * (cx + 0.13), h)
+        ..close();
+      canvas.drawPath(small, fill);
+    }
+    // Bulan sabit kecil di puncak kubah utama.
+    final crescent = Paint()
+      ..color = AppColors.goldLight.withValues(alpha: 0.5)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(w * 0.56, h * 0.06), 4.2, crescent);
+    final cut = Paint()
+      ..color = AppColors.emeraldDeep.withValues(alpha: 0.55)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(w * 0.56 + 2.4, h * 0.06 - 1.2), 3.6, cut);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Geometri emas samar pojok kanan kartu semangat.
+class _SemangatGeometryPainter extends CustomPainter {
+  const _SemangatGeometryPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9
+      ..color = AppColors.goldLight.withValues(alpha: 0.17);
+    final c = Offset(size.width * 0.72, size.height / 2);
+    for (final r in [16.0, 30.0, 44.0, 58.0]) {
+      canvas.drawCircle(c, r, line);
+    }
+    for (var i = 0; i < 8; i++) {
+      final a = i * 3.14159265 / 4;
+      canvas.drawLine(
+        Offset(c.dx + 14 * _cos(a), c.dy + 14 * _sin(a)),
+        Offset(c.dx + 60 * _cos(a), c.dy + 60 * _sin(a)),
+        line,
+      );
+    }
+  }
+
+  double _cos(double a) {
+    // cos tanpa import dart:math di file part ini.
+    var x = a % (2 * 3.14159265);
+    if (x > 3.14159265) x -= 2 * 3.14159265;
+    return 1 - x * x / 2 + x * x * x * x / 24;
+  }
+
+  double _sin(double a) {
+    var x = a % (2 * 3.14159265);
+    if (x > 3.14159265) x -= 2 * 3.14159265;
+    return x - x * x * x / 6 + x * x * x * x * x / 120;
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+

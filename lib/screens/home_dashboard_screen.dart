@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -725,8 +726,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         title: _textOf(m, ['title', 'name', 'judul'], 'Agenda Sekolah'),
         subtitle: _textOf(m, ['location', 'tempat']),
         kind: 'Agenda',
-        eventCategory:
-            _textOf(m, ['event_category'], 'kegiatan'),
+        eventCategory: _textOf(m, ['event_category'], 'kegiatan'),
         agendaId: kalenderIdDari(m['id']),
         location: _textOf(m, ['location', 'tempat']),
         description: _textOf(m, ['description', 'isi']),
@@ -751,8 +751,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       shareToday: _shareTodaySummary,
     );
     final access = MenuAccess.fromApi();
-    final featuredList =
-        MenuRegistry.featuredFor(access, actions: actions);
+    final featuredList = MenuRegistry.featuredFor(access, actions: actions);
     final featuredOrder = {
       for (var i = 0; i < featuredList.length; i++) featuredList[i].id: i + 1
     };
