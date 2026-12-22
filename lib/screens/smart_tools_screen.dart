@@ -179,32 +179,47 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
               _countdownCard(penting.first),
               const SizedBox(height: AppCompact.sectionGap),
             ],
-            _toolsCard(Column(
+            KalenderKacaCard(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+              child: Column(
               children: [
                 Row(
                   children: [
-                    IconButton(
-                      tooltip: 'Bulan sebelumnya',
-                      onPressed: () => setState(() =>
-                          _month = DateTime(_month.year, _month.month - 1)),
-                      icon: const Icon(Icons.chevron_left_rounded),
-                    ),
+                    _navBulan(Icons.chevron_left_rounded, 'Bulan sebelumnya',
+                        () => setState(() =>
+                            _month = DateTime(_month.year, _month.month - 1))),
                     Expanded(
-                      child: Text(
-                        DateFormat('MMMM yyyy', 'id_ID').format(_month),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w900),
-                      ),
+                      child: Column(children: [
+                        Text(
+                          DateFormat('MMMM yyyy', 'id_ID').format(_month),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.emeraldDark),
+                        ),
+                        const SizedBox(height: 3),
+                        Container(
+                          width: 44,
+                          height: 3,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(colors: [
+                              AppColors.goldMain,
+                              AppColors.emeraldLight,
+                            ]),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ]),
                     ),
-                    IconButton(
-                      tooltip: 'Bulan berikutnya',
-                      onPressed: () => setState(() =>
-                          _month = DateTime(_month.year, _month.month + 1)),
-                      icon: const Icon(Icons.chevron_right_rounded),
-                    ),
+                    _navBulan(Icons.chevron_right_rounded, 'Bulan berikutnya',
+                        () => setState(() =>
+                            _month = DateTime(_month.year, _month.month + 1))),
                   ],
                 ),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     for (final d in [
@@ -219,10 +234,12 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                       Expanded(
                         child: Text(d,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textSecondary)),
+                                fontWeight: FontWeight.w900,
+                                color: d == 'Min'
+                                    ? AppColors.goldDark
+                                    : AppColors.emeraldMain)),
                       ),
                   ],
                 ),
@@ -238,46 +255,21 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                  children: [
-                    for (final f in _filters)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                        label: Text(f, style: const TextStyle(fontSize: 11)),
-                        selected: _filter == f,
-                        selectedColor: AppColors.emeraldDeep,
-                        backgroundColor: AppColors.emeraldSoft,
-                        labelStyle: TextStyle(
-                            color: _filter == f
-                                ? Colors.white
-                                : AppColors.emeraldDeep,
-                            fontWeight: FontWeight.w800),
-                        onSelected: (_) => setState(() => _filter = f),
+                    children: [
+                      for (final f in _filters)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: KalenderChipPremium(
+                            label: f,
+                            selected: _filter == f,
+                            onTap: () => setState(() => _filter = f),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
                   ),
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 4,
-                  children: [
-                    for (final k in KalenderKategori.semua)
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                              color: k.color, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(k.label,
-                            style: const TextStyle(
-                                fontSize: 10, fontWeight: FontWeight.w700)),
-                      ]),
-                  ],
-                ),
+                const KalenderLegenda(),
                 if (widget.canManage) ...[
                   const SizedBox(height: 10),
                   PremiumPrimaryButton(
@@ -287,31 +279,29 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                   ),
                 ],
               ],
-            )),
+              ),
+            ),
             const SizedBox(height: AppCompact.sectionGap),
-            Text(
-              DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_selected),
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+            KalenderJudulBagian(
+              title:
+                  DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_selected),
+              icon: Icons.today_rounded,
             ),
             const SizedBox(height: 7),
             if (dayEvents.isEmpty)
-              _toolsCard(const Text(
-                  'Tidak ada jadwal/ujian/tugas/agenda di hari ini.',
-                  style: TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary)))
+              _kosongKalender(
+                  'Tidak ada jadwal/ujian/tugas/agenda di hari ini.')
             else
               for (final e in dayEvents) ...[
                 _eventTile(e),
                 const SizedBox(height: 7),
               ],
             const SizedBox(height: 6),
-            const Text('Terdekat',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+            const KalenderJudulBagian(
+                title: 'Terdekat', icon: Icons.upcoming_rounded),
             const SizedBox(height: 7),
             if (upcoming.isEmpty)
-              _toolsCard(const Text('Belum ada kegiatan mendatang dari server.',
-                  style: TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary)))
+              _kosongKalender('Belum ada kegiatan mendatang dari server.')
             else
               for (final e in upcoming) ...[
                 _eventTile(e, showDate: true),
@@ -324,51 +314,58 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
   }
 
   Widget _countdownCard(CalendarEvent e) {
-    final k = e.kategori!;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [k.color, AppColors.emeraldDeep]),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.goldLight),
-      ),
-      child: Row(children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Icon(k.icon, color: Colors.white, size: 24),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${k.label} • ${kalenderHitungMundur(e.date)}',
-                  style: const TextStyle(
-                      color: AppColors.goldLight,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900)),
-              Text(e.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900)),
-              Text(
-                DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(e.date),
-                style: const TextStyle(color: Colors.white70, fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-      ]),
+    return KalenderHitungMundurCard(
+      kategori: e.kategori!,
+      title: e.title,
+      date: e.date,
+      dateLabel: DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(e.date),
     );
   }
+
+  Widget _navBulan(IconData icon, String tooltip, VoidCallback onTap) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Tooltip(
+          message: tooltip,
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                  colors: [Colors.white, AppColors.emeraldSoft]),
+              shape: BoxShape.circle,
+              border: Border.all(color: KalenderWarna.tepiEmas),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x14053D2E),
+                    blurRadius: 6,
+                    offset: Offset(0, 2)),
+              ],
+            ),
+            child: Icon(icon, color: AppColors.emeraldDeep, size: 20),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _kosongKalender(String teks) => KalenderKacaCard(
+        child: Row(children: [
+          const KalenderIkonGradasi(
+              icon: Icons.event_busy_rounded,
+              color: AppColors.emeraldMain,
+              size: 36),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(teks,
+                style: const TextStyle(
+                    fontSize: 11.5, color: AppColors.textSecondary)),
+          ),
+        ]),
+      );
 
   Future<void> _tandai([CalendarEvent? e]) async {
     final changed = await showKalenderAcaraForm(
@@ -418,50 +415,50 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
 
   Widget _dayCell(int day, DateTime today) {
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    if (day < 1 || day > daysInMonth) return const SizedBox(height: 42);
+    if (day < 1 || day > daysInMonth) return const SizedBox(height: 44);
     final date = DateTime(_month.year, _month.month, day);
     final dayEvents = _filtered.where((e) => e.coversDay(date)).toList();
+    // Warna titik unik per kategori/jenis, maks 3, tetap berwarna
+    // walau tanggal terpilih.
+    final dotColors = <Color>[];
+    for (final e in dayEvents) {
+      if (!dotColors.contains(e.color)) dotColors.add(e.color);
+      if (dotColors.length == 3) break;
+    }
     final libur = dayEvents.any((e) => e.eventCategory == 'libur');
     final selected = _sameDay(date, _selected);
     final isToday = _sameDay(date, today);
+    final minggu = date.weekday == DateTime.sunday;
     return InkWell(
       onTap: () => setState(() => _selected = date),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 42),
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        constraints: const BoxConstraints(minHeight: 44),
         margin: const EdgeInsets.all(1.5),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.emeraldDeep
-              : (libur ? const Color(0xFFFEE2E2) : null),
-          borderRadius: BorderRadius.circular(12),
-          border: isToday && !selected
-              ? Border.all(color: AppColors.goldMain, width: 1.4)
-              : null,
-        ),
+        decoration: kalenderSelDecoration(
+            selected: selected, isToday: isToday, libur: libur),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text('$day',
                 style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: selected ? Colors.white : AppColors.textPrimary)),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: selected
+                        ? Colors.white
+                        : (libur || minggu)
+                            ? const Color(0xFFDC2626)
+                            : AppColors.textPrimary)),
+            const SizedBox(height: 2),
             SizedBox(
-              height: 6,
+              height: 8,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (final e in dayEvents.take(3))
-                    Container(
-                      width: 5,
-                      height: 5,
-                      margin: const EdgeInsets.symmetric(horizontal: 1),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: selected ? AppColors.goldLight : e.color,
-                      ),
-                    ),
+                  for (final c in dotColors)
+                    kalenderTitikKategori(c, selected: selected),
                 ],
               ),
             ),
@@ -474,61 +471,99 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
   Widget _eventTile(CalendarEvent e, {bool showDate = false}) {
     final time = DateFormat('HH:mm').format(e.date);
     final dateText = DateFormat('EEE, d MMM', 'id_ID').format(e.date);
-    return _toolsCard(InkWell(
-      onTap: (widget.canManage && e.kind == 'Agenda' && e.agendaId != null)
-          ? () => _tandai(e)
-          : e.onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: e.color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(e.icon, color: e.color, size: 19),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(e.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w800)),
-                Text(
-                  [
-                    e.kategori?.label ?? e.kind,
-                    if (showDate) dateText,
-                    time,
-                    if (e.endDate != null &&
-                        !_sameDay(e.date, e.endDate!))
-                      's.d. ${DateFormat('d MMM', 'id_ID').format(e.endDate!)}',
-                    e.subtitle,
-                  ]
-                      .where((s) => s.isNotEmpty)
-                      .join(' • '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 10.6, color: AppColors.textSecondary),
+    final bisaEdit =
+        widget.canManage && e.kind == 'Agenda' && e.agendaId != null;
+    return KalenderKacaCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: bisaEdit ? () => _tandai(e) : e.onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(11),
+          child: Row(
+            children: [
+              Container(
+                width: 4,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [e.color, AppColors.goldMain],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 9),
+              KalenderIkonGradasi(icon: e.icon, color: e.color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      KalenderPilKategori(
+                          label: e.kategori?.label ?? e.kind, color: e.color),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          [
+                            if (showDate) dateText,
+                            time,
+                            if (e.endDate != null &&
+                                !_sameDay(e.date, e.endDate!))
+                              's.d. ${DateFormat('d MMM', 'id_ID').format(e.endDate!)}',
+                          ].join(' • '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 10.3,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.goldDark),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 3),
+                    Text(e.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.emeraldDark)),
+                    if (e.subtitle.isNotEmpty)
+                      Text(e.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 10.6,
+                              color: AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                      colors: [Colors.white, AppColors.emeraldSoft]),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: KalenderWarna.tepiEmas),
+                ),
+                child: Icon(
+                  bisaEdit
+                      ? Icons.edit_calendar_rounded
+                      : Icons.chevron_right_rounded,
+                  color: AppColors.emeraldDeep,
+                  size: 16,
+                ),
+              ),
+            ],
           ),
-          if (widget.canManage && e.kind == 'Agenda' && e.agendaId != null)
-            const Icon(Icons.edit_calendar_rounded,
-                color: AppColors.emeraldMain, size: 19)
-          else if (e.onTap != null)
-            const Icon(Icons.chevron_right_rounded,
-                color: AppColors.textSecondary),
-        ],
+        ),
       ),
-    ));
+    );
   }
 }
 
