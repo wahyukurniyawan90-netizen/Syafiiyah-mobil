@@ -234,7 +234,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppSizes.cardRadius),
         border: Border.all(
             color: selesai ? AppColors.goldMain : AppColors.borderLight),
         boxShadow: [
@@ -568,29 +568,29 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
   Widget _kartuSaranAi() {
     final bisaMinta = _mapelId != null && _kelasId != null;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      margin: const EdgeInsets.only(bottom: AppSizes.fieldGap),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFFE6F4EF), Color(0xFFFFF8E1)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppSizes.cardRadius),
         border: Border.all(color: AppColors.goldLight),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Container(
-            width: 30,
-            height: 30,
+            width: 26,
+            height: 26,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
               gradient: LinearGradient(
                   colors: [AppColors.emeraldMain, AppColors.emeraldLight]),
             ),
             child: const Icon(Icons.auto_awesome_rounded,
-                size: 16, color: Colors.white),
+                size: 14, color: Colors.white),
           ),
           const SizedBox(width: 8),
           const Expanded(
@@ -876,26 +876,28 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
 
   Widget _field(String key, String label, {int lines = 3, String? hint}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSizes.fieldGap),
       child: TextField(
         controller: _c[key],
         maxLines: lines,
-        style: const TextStyle(fontSize: 12.5),
+        style: const TextStyle(fontSize: AppSizes.inputFont),
         decoration: InputDecoration(
           labelText: label,
           helperText: hint,
           helperStyle: const TextStyle(fontSize: 10),
-          labelStyle: const TextStyle(fontSize: 12),
+          labelStyle: const TextStyle(fontSize: AppSizes.inputLabelFont),
+          contentPadding: AppSizes.inputPadding,
+          isDense: true,
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppSizes.inputRadius),
               borderSide: const BorderSide(color: AppColors.borderLight)),
           enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppSizes.inputRadius),
               borderSide: const BorderSide(color: AppColors.borderLight)),
           focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppSizes.inputRadius),
               borderSide:
                   const BorderSide(color: AppColors.goldMain, width: 1.4)),
         ),
@@ -906,18 +908,21 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
   Widget _dropdown(String label, int? value, List<(int, String)> options,
       ValueChanged<int?> onChanged) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSizes.fieldGap),
       child: DropdownButtonFormField<int>(
         value: options.any((o) => o.$1 == value) ? value : null,
         isExpanded: true,
-        style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+        style: const TextStyle(
+            fontSize: AppSizes.inputFont, color: AppColors.textPrimary),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(fontSize: 12),
+          labelStyle: const TextStyle(fontSize: AppSizes.inputLabelFont),
+          contentPadding: AppSizes.inputPadding,
+          isDense: true,
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppSizes.inputRadius),
               borderSide: const BorderSide(color: AppColors.borderLight)),
         ),
         items: [
@@ -926,6 +931,18 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                 value: o.$1,
                 child:
                     Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ],
+        selectedItemBuilder: (context) => [
+          for (final o in options)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(o.$2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: AppSizes.inputFont,
+                      color: AppColors.textPrimary)),
+            ),
         ],
         onChanged: onChanged,
       ),
@@ -1030,20 +1047,20 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         _field('title', 'Judul / Topik Modul Ajar',
             lines: 2,
             hint:
-                'Contoh: Pengalamatan IP Address. Sesudah ini ketuk Buatkan Draf dengan AI.'),
+                'Contoh: Pengalamatan IP Address.'),
         if (!_langkah1Lengkap) ...[
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: const Color(0xFFFFF7E0),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppSizes.inputRadius),
               border: Border.all(color: AppColors.goldLight),
             ),
             child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(Icons.info_outline_rounded,
-                      size: 18, color: Color(0xFFB45309)),
+                      size: 16, color: Color(0xFFB45309)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1154,7 +1171,8 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
               widget.existing == null ? 'Buat Modul Ajar' : 'Ubah Modul Ajar'),
       body: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          padding: const EdgeInsets.fromLTRB(
+              AppSizes.pagePaddingH, 10, AppSizes.pagePaddingH, 2),
           child: Row(children: [
             for (var i = 0; i < titles.length; i++) ...[
               if (i > 0) const SizedBox(width: 5),
@@ -1172,7 +1190,8 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
           ]),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+          padding: const EdgeInsets.fromLTRB(
+              AppSizes.pagePaddingH, 2, AppSizes.pagePaddingH, 6),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text('Langkah ${_step + 1} dari 5 • ${titles[_step]}',
@@ -1184,12 +1203,14 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+            padding: const EdgeInsets.fromLTRB(
+                AppSizes.pagePaddingH, 2, AppSizes.pagePaddingH, 12),
             children: [pages[_step]],
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+          padding: const EdgeInsets.fromLTRB(
+              AppSizes.pagePaddingH, 4, AppSizes.pagePaddingH, 10),
           child: Row(children: [
             if (_step > 0)
               Expanded(

@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+
+/// TEMA UKURAN TERPUSAT — "CSS"-nya aplikasi (perintah Sandi
+/// 2026-12-23: tombol/kotak kebesaran, kecilkan ±20%, seragam
+/// semua halaman, satu tempat ubah).
+///
+/// CARA UBAH: cukup ubah angka di file INI saja. Semua halaman
+/// yang memakai AppSizes / tema (app_theme.dart) / komponen
+/// premium (premium_form.dart) ikut berubah sendiri, tidak perlu
+/// mengedit halaman satu-satu.
+///
+/// Aturan untuk halaman baru / yang diubah:
+/// - JANGAN menulis angka ukuran sendiri untuk tombol, kotak
+///   isian, kartu, dan jarak. Pakai AppSizes.
+/// - Tombol utama pakai PremiumPrimaryButton, tombol batal
+///   PremiumCancelButton, isian premiumFieldDecoration atau
+///   tema isian bawaan — ukurannya sudah dari sini.
+/// - Halaman lama yang masih punya angka sendiri dikecilkan
+///   bertahap saat halaman itu disentuh (tahap 1: tema global,
+///   komponen premium, dan Buat Modul Ajar).
+class AppSizes {
+  AppSizes._();
+
+  /// Pengali utama. 0.8 = 20% lebih kecil dari ukuran lama.
+  /// Mau lebih kecil/besar lagi nanti: ubah angka ini saja,
+  /// lalu sesuaikan batas aman tombol di bawah bila perlu.
+  static const double skala = 0.8;
+
+  // ---- Tombol -------------------------------------------------
+  /// Tinggi tombol utama. Dulu 52, sekarang 44 (-15% tinggi,
+  /// padding/font/ikon -20%) supaya tetap enak diketuk jari;
+  /// tampilan keseluruhan terasa ±20% lebih kecil.
+  static const double buttonHeight = 44;
+  static const double buttonRadius = 13; // dulu 16
+  static const double buttonFont = 13; // dulu 13.5
+  static const double buttonIcon = 17; // dulu 19
+  static const EdgeInsets buttonPadding =
+      EdgeInsets.symmetric(horizontal: 14, vertical: 8); // dulu 16/12
+
+  /// Tombol batal / teks. Dulu minimum 48.
+  static const double cancelButtonHeight = 40;
+  static const double cancelButtonFont = 12.5; // dulu 13
+
+  // ---- Kotak isian (dropdown, judul, form) --------------------
+  static const double inputRadius = 12; // dulu 14
+  static const EdgeInsets inputPadding =
+      EdgeInsets.symmetric(horizontal: 12, vertical: 9); // dulu 14/12
+  static const double inputFont = 12.5;
+  static const double inputLabelFont = 12; // dulu 12.5
+  static const double inputIcon = 17; // dulu 19
+  static const double fieldGap = 8; // jarak antar isian, dulu 10
+
+  // ---- Kartu, dialog, lembar bawah ----------------------------
+  static const double cardRadius = 16; // dulu 20
+  static const double cardPadding = 10; // dulu 12
+  static const double dialogRadius = 22; // dulu 28
+  static const double sheetRadius = 22; // dulu 28
+  static const EdgeInsets dialogInset =
+      EdgeInsets.symmetric(horizontal: 16, vertical: 20); // dulu 20/24
+
+  // ---- Jarak & halaman ----------------------------------------
+  static const double sectionGap = 8; // dulu 9-10
+  static const double pagePaddingH = 12; // dulu 14
+  static const double tileIcon = 34; // dulu 38
+
+  // ---- Kepala form & app bar ----------------------------------
+  static const double formHeaderIconBox = 38; // dulu 44
+  static const double formHeaderIcon = 20; // dulu 23
+  static const double formHeaderTitle = 14.5; // dulu 15.5
+  static const double formHeaderSubtitle = 11; // dulu 11.5
+  static const double appBarTitle = 14.5; // dulu 15.5
+  static const double appBarRadius = 18; // dulu 22
+
+  // ---- Chip ----------------------------------------------------
+  static const double chipFont = 11.5; // dulu 12
+  static const EdgeInsets chipPadding =
+      EdgeInsets.symmetric(horizontal: 8, vertical: 2);
+
+  /// Gaya tombol Material bawaan (Elevated/Filled/Outlined/Text)
+  /// supaya tombol polos di halaman mana pun ikut ukuran yang
+  /// sama tanpa diubah satu-satu.
+  static ButtonStyle materialButtonStyle({
+    Color? background,
+    Color? foreground,
+  }) {
+    return ButtonStyle(
+      minimumSize:
+          MaterialStateProperty.all(Size(0, buttonHeight)),
+      padding: MaterialStateProperty.all(buttonPadding),
+      textStyle: MaterialStateProperty.all(
+        TextStyle(fontSize: buttonFont, fontWeight: FontWeight.w800),
+      ),
+      shape: MaterialStateProperty.all(
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+        ),
+      ),
+      backgroundColor: background == null
+          ? null
+          : MaterialStateProperty.resolveWith(
+              (states) => states.contains(MaterialState.disabled)
+                  ? background.withOpacity(0.45)
+                  : background),
+      foregroundColor: foreground == null
+          ? null
+          : MaterialStateProperty.resolveWith(
+              (states) => states.contains(MaterialState.disabled)
+                  ? foreground.withOpacity(0.6)
+                  : foreground),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}

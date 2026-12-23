@@ -28,15 +28,15 @@ class PremiumFormHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
-        width: 44,
-        height: 44,
+        width: AppSizes.formHeaderIconBox,
+        height: AppSizes.formHeaderIconBox,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.goldLight, width: 1.2),
           boxShadow: [
             BoxShadow(
@@ -46,16 +46,16 @@ class PremiumFormHeader extends StatelessWidget {
             ),
           ],
         ),
-        child: Icon(icon, color: Colors.white, size: 23),
+        child: Icon(icon, color: Colors.white, size: AppSizes.formHeaderIcon),
       ),
-      const SizedBox(width: 11),
+      const SizedBox(width: 9),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                  fontSize: 15.5,
+                  fontSize: AppSizes.formHeaderTitle,
                   fontWeight: FontWeight.w900,
                   color: AppColors.textPrimary)),
           if (subtitle != null && subtitle!.isNotEmpty) ...[
@@ -64,7 +64,7 @@ class PremiumFormHeader extends StatelessWidget {
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppSizes.formHeaderSubtitle,
                     height: 1.35,
                     color: AppColors.textSecondary)),
           ],
@@ -94,29 +94,30 @@ InputDecoration premiumFieldDecoration({
   return InputDecoration(
     labelText: label,
     hintText: hint,
-    prefixIcon: Icon(icon, size: 19, color: AppColors.emeraldMain),
+    prefixIcon: Icon(icon, size: AppSizes.inputIcon, color: AppColors.emeraldMain),
+    contentPadding: AppSizes.inputPadding,
     suffixIcon: suffixIcon,
     isDense: true,
     filled: true,
     fillColor: const Color(0xFFF8FAFC),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppSizes.inputRadius),
       borderSide: const BorderSide(color: AppColors.borderLight),
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppSizes.inputRadius),
       borderSide: const BorderSide(color: AppColors.borderLight),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppSizes.inputRadius),
       borderSide: const BorderSide(color: AppColors.emeraldDeep, width: 1.5),
     ),
     errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppSizes.inputRadius),
       borderSide: const BorderSide(color: Color(0xFFDC2626)),
     ),
     focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppSizes.inputRadius),
       borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
     ),
   );
@@ -154,7 +155,7 @@ class PremiumPrimaryButton extends StatelessWidget {
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
             ),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppSizes.buttonRadius),
             border: Border.all(
                 color: danger ? const Color(0xFFFCA5A5) : AppColors.goldLight,
                 width: 1),
@@ -172,12 +173,15 @@ class PremiumPrimaryButton extends StatelessWidget {
             color: Colors.transparent,
             child: InkWell(
               onTap: enabled ? onPressed : null,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppSizes.buttonRadius),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 52),
+                constraints:
+                    const BoxConstraints(
+                        // -2: garis tepi 1dp atas+bawah,
+                        // total persis AppSizes.buttonHeight.
+                        minHeight: AppSizes.buttonHeight - 2),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: AppSizes.buttonPadding,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
@@ -189,14 +193,14 @@ class PremiumPrimaryButton extends StatelessWidget {
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white))
                       else
-                        Icon(icon, size: 19, color: Colors.white),
+                        Icon(icon, size: AppSizes.buttonIcon, color: Colors.white),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: AppSizes.buttonFont,
                                 fontWeight: FontWeight.w900,
                                 color: Colors.white)),
                       ),
@@ -230,9 +234,13 @@ class PremiumCancelButton extends StatelessWidget {
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
-          minimumSize: const Size(0, 48),
+          minimumSize: const Size(0, AppSizes.cancelButtonHeight),
           foregroundColor: AppColors.textSecondary,
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+          textStyle: const TextStyle(
+              fontSize: AppSizes.cancelButtonFont, fontWeight: FontWeight.w800),
+          padding: AppSizes.buttonPadding,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
         ),
         child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
@@ -275,11 +283,12 @@ class PremiumDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return MotionEntrance(
       child: AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        titlePadding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
-        contentPadding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
-        actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSizes.dialogRadius)),
+        insetPadding: AppSizes.dialogInset,
+        titlePadding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+        contentPadding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+        actionsPadding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
         title: PremiumFormHeader(icon: icon, title: title, subtitle: subtitle),
         content: SingleChildScrollView(child: child),
         actions: [
@@ -336,7 +345,7 @@ class PremiumSheetHeader extends StatelessWidget {
                 borderRadius: BorderRadius.circular(99)),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         PremiumFormHeader(icon: icon, title: title, subtitle: subtitle),
       ]),
     );
@@ -358,7 +367,8 @@ PreferredSizeWidget premiumAppBar({
     title: Text(title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+        style: const TextStyle(
+            fontWeight: FontWeight.w800, fontSize: AppSizes.appBarTitle)),
     actions: actions,
     leading: leading,
     automaticallyImplyLeading: automaticallyImplyLeading,
@@ -366,7 +376,8 @@ PreferredSizeWidget premiumAppBar({
     foregroundColor: Colors.white,
     elevation: 0,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+      borderRadius:
+          BorderRadius.vertical(bottom: Radius.circular(AppSizes.appBarRadius)),
     ),
     flexibleSpace: LivingGradient(
       colors: colors ??
@@ -375,7 +386,8 @@ PreferredSizeWidget premiumAppBar({
             AppColors.emeraldDeep,
             AppColors.emeraldMain,
           ],
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+      borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(AppSizes.appBarRadius)),
       shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.35),
       goldBottomLine: true,
       child: const SizedBox.expand(),

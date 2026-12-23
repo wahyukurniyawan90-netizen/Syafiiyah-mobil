@@ -3,6 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../widgets/premium_motion.dart';
+import 'app_sizes.dart';
+
+export 'app_sizes.dart';
 
 class AppColors {
   static const Color emeraldDark = Color(0xFF053D2E);
@@ -90,7 +93,7 @@ class AppTheme {
         elevation: 2,
         shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.10),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppSizes.cardRadius),
           side: const BorderSide(color: AppColors.borderLight, width: 0.8),
         ),
       ),
@@ -98,26 +101,26 @@ class AppTheme {
         filled: true,
         fillColor: const Color(0xFFF8FAFC),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppSizes.inputRadius),
           borderSide: const BorderSide(color: AppColors.borderLight),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppSizes.inputRadius),
           borderSide: const BorderSide(color: AppColors.borderLight),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppSizes.inputRadius),
           borderSide:
               const BorderSide(color: AppColors.emeraldDeep, width: 1.5),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: AppSizes.inputPadding,
+        isDense: true,
         labelStyle: const TextStyle(
-            fontSize: 12.5,
+            fontSize: AppSizes.inputLabelFont,
             fontWeight: FontWeight.w700,
             color: AppColors.textSecondary),
         floatingLabelStyle: const TextStyle(
-            fontSize: 12.5,
+            fontSize: AppSizes.inputLabelFont,
             fontWeight: FontWeight.w900,
             color: AppColors.emeraldDeep),
         prefixIconColor: AppColors.emeraldMain,
@@ -128,27 +131,60 @@ class AppTheme {
         backgroundColor: Colors.white.withValues(alpha: 0.96),
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(AppSizes.dialogRadius),
           side: const BorderSide(color: AppColors.goldLight, width: 1),
         ),
         titleTextStyle: const TextStyle(
-            fontSize: 15.5,
+            fontSize: 14.5,
             fontWeight: FontWeight.w900,
             color: AppColors.textPrimary),
         contentTextStyle: const TextStyle(
-            fontSize: 12.5, height: 1.4, color: AppColors.textSecondary),
+            fontSize: 12, height: 1.35, color: AppColors.textSecondary),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: Colors.white.withValues(alpha: 0.97),
         elevation: 0,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppSizes.sheetRadius)),
         ),
+      ),
+      // Tombol Material bawaan ikut ukuran terpusat AppSizes:
+      // halaman mana pun yang memakai Elevated/Filled/Outlined/
+      // TextButton otomatis ±20% lebih kecil & seragam.
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: AppSizes.materialButtonStyle(
+          background: AppColors.emeraldDeep,
+          foreground: Colors.white,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: AppSizes.materialButtonStyle(
+          background: AppColors.emeraldDeep,
+          foreground: Colors.white,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: AppSizes.materialButtonStyle(
+          foreground: AppColors.emeraldDeep,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: AppSizes.materialButtonStyle(
+          foreground: AppColors.emeraldDeep,
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.emeraldSoft,
         selectedColor: AppColors.emeraldDeep,
-        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+        labelStyle: const TextStyle(
+            fontSize: AppSizes.chipFont, fontWeight: FontWeight.w800),
+        padding: AppSizes.chipPadding,
         side: const BorderSide(color: AppColors.borderLight),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
       ),
@@ -186,7 +222,7 @@ class AppTheme {
         elevation: 2,
         shadowColor: Colors.black.withValues(alpha: 0.35),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppSizes.cardRadius),
           side: const BorderSide(color: border, width: 0.8),
         ),
       ),
@@ -194,26 +230,26 @@ class AppTheme {
         filled: true,
         fillColor: const Color(0xFF122A21),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppSizes.inputRadius),
           borderSide: const BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppSizes.inputRadius),
           borderSide: const BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppSizes.inputRadius),
           borderSide:
               const BorderSide(color: AppColors.goldMain, width: 1.5),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: AppSizes.inputPadding,
+        isDense: true,
       ),
       dialogTheme: DialogTheme(
         backgroundColor: card,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(AppSizes.dialogRadius),
           side: const BorderSide(color: AppColors.goldDark, width: 1),
         ),
       ),
@@ -221,8 +257,36 @@ class AppTheme {
         backgroundColor: card,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppSizes.sheetRadius)),
         ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: AppSizes.materialButtonStyle(
+          background: const Color(0xFF0B5D47),
+          foreground: Colors.white,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: AppSizes.materialButtonStyle(
+          background: const Color(0xFF0B5D47),
+          foreground: Colors.white,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: AppSizes.materialButtonStyle(
+          foreground: const Color(0xFF34D399),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: AppSizes.materialButtonStyle(
+          foreground: const Color(0xFF34D399),
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       ),
       dividerColor: border,
     );
@@ -235,9 +299,10 @@ class AppTheme {
 /// jarak antarbagian 8-10, ubin layanan ramping. Target sentuh tetap
 /// minimal 48dp dan textScaler HP besar tetap dibatasi wajar.
 class AppCompact {
-  static const double cardPadding = 12;
-  static const double sectionGap = 9;
-  static const double tileIcon = 38;
+  // Nilai lama sekarang satu sumber di AppSizes (app_sizes.dart).
+  static const double cardPadding = AppSizes.cardPadding;
+  static const double sectionGap = AppSizes.sectionGap;
+  static const double tileIcon = AppSizes.tileIcon;
 }
 
 /// Pola responsif bersama semua halaman (lihat AGENTS.md).
