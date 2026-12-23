@@ -751,7 +751,7 @@ class MenuRegistry {
             (c, _) => _push(c, const BolosJamScreen()),
             keywords: 'bolos jam pantauan alfa per jam bk wali kelas '
                 'osis pembina kesiswaan kedisiplinan belum dicek',
-            visible: (x) => x.canBk || x.canOsis),
+            visible: (x) => x.role == 'guru' || x.canBk || x.canOsis),
 
         // ---------- PPL ----------
         _f('ppl', a.isPplMentor && !a.isPpl ? 'Guru Pamong PPL' : 'Peserta PPL',

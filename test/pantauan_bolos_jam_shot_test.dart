@@ -58,6 +58,45 @@ const data = {
   ],
 };
 
+const simpleData = {
+  'date': '2026-12-23',
+  'viewer': {'role': 'guru', 'simple_teacher': true},
+  'items': [],
+  'unchecked_sessions': [],
+  'my_sessions': [
+    {
+      'jam_ke': 3,
+      'class_name': 'TKJ XI',
+      'subject_name': 'Teknologi Jaringan Kabel dan Nirkabel',
+      'subject_code': 'TJKN',
+      'materi': 'Pengkabelan UTP dan crimping',
+      'checked': true,
+      'absent': [
+        {'student_name': 'Siswa Contoh A', 'status': 'Alfa'},
+        {'student_name': 'Siswa Contoh B', 'status': 'Izin'},
+      ],
+    },
+    {
+      'jam_ke': 5,
+      'class_name': 'TKJ XII',
+      'subject_name': 'Administrasi Infrastruktur Jaringan',
+      'subject_code': 'AIJ',
+      'materi': 'Konfigurasi VLAN',
+      'checked': true,
+      'absent': [],
+    },
+    {
+      'jam_ke': 7,
+      'class_name': 'TKJ XI',
+      'subject_name': 'Perencanaan dan Pengalamatan Jaringan',
+      'subject_code': 'PPJ',
+      'materi': null,
+      'checked': false,
+      'absent': [],
+    },
+  ],
+};
+
 Widget wrap(Widget home) => MaterialApp(
       theme: ThemeData(
         useMaterial3: true,
@@ -118,6 +157,41 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/pantauan-bolos-jam-detail.png'));
+  });
+
+  testWidgets('guru simple: jam sendiri, tidak masuk + materi', (tester) async {
+    tester.view.physicalSize = const Size(412 * 2, 915 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester
+        .pumpWidget(wrap(const BolosJamScreen(previewData: simpleData)));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Jam Mengajar Saya'), findsOneWidget);
+    expect(find.textContaining('Materi: Pengkabelan UTP'), findsOneWidget);
+    expect(find.text('3 sesi'), findsOneWidget);
+    expect(find.text('2 absen'), findsOneWidget);
+    expect(find.text('2 tidak masuk'), findsOneWidget);
+    expect(find.text('Siswa Contoh A • Alfa'), findsOneWidget);
+    expect(find.text('Siswa Contoh B • Izin'), findsOneWidget);
+    expect(find.text('Semua siswa masuk.'), findsOneWidget);
+    expect(find.textContaining('Belum presensi'), findsWidgets);
+    expect(find.text('Bolos Jam'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(BolosJamScreen),
+        matchesGoldenFile('goldens/pantauan-bolos-jam-guru-simple.png'));
+  });
+
+  testWidgets('guru simple lebar 320 tanpa overflow', (tester) async {
+    tester.view.physicalSize = const Size(320 * 2, 700 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester
+        .pumpWidget(wrap(const BolosJamScreen(previewData: simpleData)));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Jam Mengajar Saya'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(BolosJamScreen),
+        matchesGoldenFile('goldens/pantauan-bolos-jam-guru-simple-320.png'));
   });
 
   testWidgets('lebar 320 tanpa overflow', (tester) async {

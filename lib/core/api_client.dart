@@ -2219,10 +2219,12 @@ class ApiClient {
   /// Pantauan bolos jam: hadir jam awal, alfa jam berikutnya.
   /// Sesi guru belum presensi = belum dicek, bukan alfa.
   Future<Map<String, dynamic>> getBolosJam({String? date}) async {
-    if (!canAccessBk && !canAccessOsis) {
+    // Guru mapel biasa boleh: server membatasi ke jamnya sendiri
+    // (tampilan simple). Wali/BK/OSIS melihat pantauan penuh.
+    if (!canAccessBk && !canAccessOsis && currentRole != 'guru') {
       throw ApiException(
-          'Pantauan bolos jam khusus wali kelas, BK, kepala sekolah, '
-          'admin, dan pengurus OSIS.',
+          'Pantauan bolos jam khusus guru, wali kelas, BK, kepala '
+          'sekolah, admin, dan pengurus OSIS.',
           statusCode: 403);
     }
     final data = await _request('GET', '/bk/bolos-jam',

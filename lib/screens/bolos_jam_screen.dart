@@ -28,13 +28,17 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
   List<Map<String, dynamic>> get _items => _list(_data['items']);
   List<Map<String, dynamic>> get _unchecked =>
       _list(_data['unchecked_sessions']);
+  List<Map<String, dynamic>> get _mySessions => _list(_data['my_sessions']);
+  bool get _simple =>
+      (_data['viewer'] is Map &&
+          (_data['viewer'] as Map)['simple_teacher'] == true) ||
+      _data['simple_teacher'] == true;
 
   static List<Map<String, dynamic>> _list(dynamic v) => v is List
       ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
       : [];
 
-  static int _int(dynamic v) =>
-      v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+  static int _int(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
   @override
   void initState() {
@@ -94,7 +98,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         title: const Text('Pantauan Bolos Jam',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
         actions: [
           IconButton(
             icon: const Icon(Icons.calendar_month_rounded),
@@ -111,84 +115,110 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         onRefresh: _preview ? () async {} : _load,
         color: AppColors.emeraldDeep,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 16),
           children: [
             _summary(dateLabel),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (final (v, label) in const [
-                  ('semua', 'Semua'),
-                  ('bolos', 'Bolos Jam'),
-                  ('belum', 'Belum Dicek'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: ChoiceChip(
-                      label: Text(label),
-                      selected: _filter == v,
-                      onSelected: (_) => setState(() => _filter = v),
-                      selectedColor: AppColors.emeraldDeep,
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: AppColors.borderLight),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: _filter == v
-                            ? Colors.white
-                            : AppColors.textSecondary,
+            const SizedBox(height: 6),
+            if (_simple) ...[
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 60),
+                  child: Center(
+                      child: CircularProgressIndicator(
+                          color: AppColors.emeraldDeep)),
+                )
+              else if (_error != null)
+                _empty(Icons.cloud_off_rounded,
+                    'Jam mengajar belum bisa dimuat.\n$_error')
+              else if (_mySessions.isEmpty)
+                _empty(Icons.event_busy_rounded,
+                    'Tidak ada jam mengajar Anda pada tanggal ini.')
+              else
+                Column(children: [
+                  for (var i = 0; i < _mySessions.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 5),
+                    _mySessionRow(_mySessions[i]),
+                  ],
+                ]),
+            ] else ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final (v, label) in const [
+                    ('semua', 'Semua'),
+                    ('bolos', 'Bolos Jam'),
+                    ('belum', 'Belum Dicek'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 7),
+                      child: ChoiceChip(
+                        label: Text(label),
+                        selected: _filter == v,
+                        onSelected: (_) => setState(() => _filter = v),
+                        selectedColor: AppColors.emeraldDeep,
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: AppColors.borderLight),
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: _filter == v
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                        ),
+                        visualDensity: VisualDensity.compact,
                       ),
-                      visualDensity: VisualDensity.compact,
                     ),
-                  ),
-              ]),
-            ),
-            const SizedBox(height: 10),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.only(top: 60),
-                child: Center(
-                    child: CircularProgressIndicator(
-                        color: AppColors.emeraldDeep)),
-              )
-            else if (_error != null)
-              _empty(Icons.cloud_off_rounded,
-                  'Pantauan bolos jam belum bisa dimuat.\n$_error')
-            else ...[
-              if (_filter != 'belum') ...[
-                if (_items.isEmpty)
-                  _empty(Icons.verified_rounded,
-                      'Tidak ada siswa bolos jam.\nHadir jam awal, tetap hadir jam berikutnya.')
-                else
-                  _card([for (final it in _items) _bolosRow(it)]),
-                const SizedBox(height: 12),
-              ],
-              if (_filter != 'bolos') ...[
-                const Text('Belum Dicek Guru',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                const SizedBox(height: 2),
-                const Text(
-                    'Gurunya belum presensi, jadi siswa TIDAK dianggap alfa.',
-                    style: TextStyle(
-                        fontSize: 11.5, color: AppColors.textSecondary)),
-                const SizedBox(height: 8),
-                if (_unchecked.isEmpty)
-                  _empty(Icons.fact_check_rounded,
-                      'Semua sesi sudah dipresensi guru.')
-                else
-                  _card([for (final s in _unchecked) _uncheckedRow(s)]),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 60),
+                  child: Center(
+                      child: CircularProgressIndicator(
+                          color: AppColors.emeraldDeep)),
+                )
+              else if (_error != null)
+                _empty(Icons.cloud_off_rounded,
+                    'Pantauan bolos jam belum bisa dimuat.\n$_error')
+              else ...[
+                if (_filter != 'belum') ...[
+                  if (_items.isEmpty)
+                    _empty(Icons.verified_rounded,
+                        'Tidak ada siswa bolos jam.\nHadir jam awal, tetap hadir jam berikutnya.')
+                  else
+                    _card([for (final it in _items) _bolosRow(it)]),
+                  const SizedBox(height: 12),
+                ],
+                if (_filter != 'bolos') ...[
+                  const Text('Belum Dicek Guru',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                  const SizedBox(height: 2),
+                  const Text(
+                      'Gurunya belum presensi, jadi siswa TIDAK dianggap alfa.',
+                      style: TextStyle(
+                          fontSize: 11.5, color: AppColors.textSecondary)),
+                  const SizedBox(height: 8),
+                  if (_unchecked.isEmpty)
+                    _empty(Icons.fact_check_rounded,
+                        'Semua sesi sudah dipresensi guru.')
+                  else
+                    _card([for (final s in _unchecked) _uncheckedRow(s)]),
+                ],
               ],
             ],
-            const SizedBox(height: 10),
-            const Text(
-              'Bolos jam = hadir di jam awal, alfa di jam berikutnya '
-              'pada hari yang sama, tanpa izin disetujui. Peringatan '
-              'otomatis terkirim ke wali kelas, BK, dan OSIS saat '
-              'presensi guru tersimpan.',
-              style: TextStyle(
-                  fontSize: 11.5, height: 1.45, color: AppColors.textMuted),
+            const SizedBox(height: 6),
+            Text(
+              _simple
+                  ? 'Hanya jam mengajar Anda. Siswa tidak masuk dan '
+                      'materi jam itu tampil di tiap kartu.'
+                  : 'Bolos jam = hadir di jam awal, alfa di jam berikutnya '
+                      'pada hari yang sama, tanpa izin disetujui. Peringatan '
+                      'otomatis terkirim ke wali kelas, BK, dan OSIS saat '
+                      'presensi guru tersimpan.',
+              style: const TextStyle(
+                  fontSize: 10.5, height: 1.3, color: AppColors.textMuted),
             ),
             if (_preview)
               const Padding(
@@ -206,55 +236,138 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
   }
 
   Widget _summary(String dateLabel) {
+    final absentTotal =
+        _mySessions.fold<int>(0, (sum, s) => sum + _list(s['absent']).length);
+    final uncheckedMine = _mySessions.where((s) => s['checked'] != true).length;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [
-          AppColors.emeraldDark,
-          AppColors.emeraldDeep,
-          AppColors.emeraldMain,
-        ]),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.goldMain, width: 1.2),
-      ),
-      child: Row(children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: AppColors.goldMain.withOpacity(.22),
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.goldLight),
-          ),
-          child: const Icon(Icons.schedule_rounded,
-              color: AppColors.goldLight, size: 23),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.emeraldDark,
+            AppColors.emeraldDeep,
+            AppColors.emeraldMain,
+          ],
         ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _items.isEmpty
-                    ? 'Tidak ada bolos jam'
-                    : '${_items.length} siswa bolos jam',
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 15),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.goldMain, width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x2A064E3B), blurRadius: 16, offset: Offset(0, 6))
+        ],
+      ),
+      child: Stack(children: [
+        const Positioned(
+          right: -28,
+          top: -38,
+          child: _GoldRing(size: 112),
+        ),
+        const Positioned(
+          right: 42,
+          bottom: -46,
+          child: _GoldRing(size: 82),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          child: Column(children: [
+            Row(children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [
+                    Color(0xFFFDE68A),
+                    AppColors.goldMain,
+                  ]),
+                  shape: BoxShape.circle,
+                  border:
+                      Border.all(color: const Color(0xFFFFF3C4), width: 1.4),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x55F59E0B),
+                        blurRadius: 10,
+                        offset: Offset(0, 3))
+                  ],
+                ),
+                child: const Icon(Icons.schedule_rounded,
+                    color: AppColors.emeraldDark, size: 20),
               ),
-              Text(
-                '${dateLabel.isEmpty ? 'Hari ini' : dateLabel} • '
-                '${_unchecked.length} sesi belum dicek guru',
-                style: const TextStyle(
-                    color: Color(0xFFD1FAE5), fontSize: 11.5),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _simple
+                          ? 'Jam Mengajar Saya'
+                          : _items.isEmpty
+                              ? 'Tidak ada bolos jam'
+                              : '${_items.length} siswa bolos jam',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14.5),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      _simple
+                          ? '${dateLabel.isEmpty ? 'Hari ini' : dateLabel} • tidak masuk + materi'
+                          : '${dateLabel.isEmpty ? 'Hari ini' : dateLabel} • '
+                              '${_unchecked.length} sesi belum dicek guru',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Color(0xFFD1FAE5), fontSize: 10.5),
+                    ),
+                  ],
+                ),
               ),
+            ]),
+            if (_simple) ...[
+              const SizedBox(height: 7),
+              Row(children: [
+                _miniStat(Icons.event_available_rounded,
+                    '${_mySessions.length} sesi'),
+                const SizedBox(width: 6),
+                _miniStat(Icons.person_off_rounded, '$absentTotal absen'),
+                const SizedBox(width: 6),
+                _miniStat(
+                    Icons.hourglass_top_rounded, '$uncheckedMine belum cek'),
+              ]),
             ],
-          ),
+          ]),
         ),
       ]),
     );
   }
+
+  Widget _miniStat(IconData icon, String label) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(.13),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: Colors.white.withOpacity(.22)),
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, size: 12, color: AppColors.goldLight),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900)),
+            ),
+          ]),
+        ),
+      );
 
   Widget _card(List<Widget> rows) => Container(
         decoration: BoxDecoration(
@@ -303,16 +416,16 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         Builder(builder: (_) {
           final (label, fg, bg) = _statusStyle('${e['status'] ?? '?'}');
           return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration:
-                BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+                color: bg, borderRadius: BorderRadius.circular(99)),
             child: Text(
               detail
                   ? 'Jam ${e['jam_ke']} $label'
                       '${'${e['subject_name'] ?? ''}'.isEmpty ? '' : ' • ${e['subject_name']}'}'
                   : 'J${e['jam_ke']} $label',
-              style:
-                  TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: fg),
+              style: TextStyle(
+                  fontSize: 10, fontWeight: FontWeight.w900, color: fg),
             ),
           );
         }),
@@ -357,6 +470,213 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
               color: AppColors.textMuted, size: 20),
         ]),
       ),
+    );
+  }
+
+  /// Kartu simple guru: jamnya sendiri, materi jam itu, dan
+  /// siswa yang tidak masuk di jam itu. Tanpa filter/laporan.
+  Widget _mySessionRow(Map<String, dynamic> s) {
+    final absent = _list(s['absent']);
+    final materi = '${s['materi'] ?? ''}'.trim();
+    final checked = s['checked'] == true;
+    final code = '${s['subject_code'] ?? s['subject_name'] ?? '-'}';
+    final subject = '${s['subject_name'] ?? ''}'.trim();
+    final (pillLabel, pillFg, pillBg, pillIcon) = !checked
+        ? (
+            'Belum presensi',
+            AppColors.goldDark,
+            AppColors.goldSoft,
+            Icons.hourglass_top_rounded
+          )
+        : absent.isEmpty
+            ? (
+                'Lengkap',
+                AppColors.emeraldDeep,
+                AppColors.emeraldSoft,
+                Icons.verified_rounded
+              )
+            : (
+                '${absent.length} tidak masuk',
+                const Color(0xFFB91C1C),
+                const Color(0xFFFEE2E2),
+                Icons.person_off_rounded
+              );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, Color(0xFFF3FBF7), Color(0xFFFFFBEB)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFF1D48A)),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x12064E3B), blurRadius: 8, offset: Offset(0, 3))
+        ],
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Column(children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.emeraldMain, AppColors.emeraldDark],
+              ),
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.goldMain, width: 1.6),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x33064E3B),
+                    blurRadius: 8,
+                    offset: Offset(0, 3))
+              ],
+            ),
+            alignment: Alignment.center,
+            child: Text('J${s['jam_ke'] ?? '-'}',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 11.5,
+                    color: Colors.white)),
+          ),
+        ]),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    '$code • ${s['class_name'] ?? '-'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w900, fontSize: 13),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                _pill(pillLabel, pillFg, pillBg, pillIcon),
+              ]),
+              if (subject.isNotEmpty && subject != code)
+                Text(subject,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 10.5, color: AppColors.textSecondary)),
+              const SizedBox(height: 4),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldSoft.withOpacity(.72),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: const Color(0xFFCDEBDD)),
+                ),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.menu_book_rounded,
+                          size: 13, color: AppColors.emeraldDeep),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Materi: ${materi.isEmpty ? 'belum diisi di jurnal/modul ajar' : materi}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11,
+                              height: 1.25,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.emeraldDark),
+                        ),
+                      ),
+                    ]),
+              ),
+              const SizedBox(height: 4),
+              if (!checked)
+                _statusStrip(
+                  Icons.hourglass_top_rounded,
+                  'Belum presensi — siswa belum dicek.',
+                  AppColors.goldDark,
+                  AppColors.goldSoft,
+                )
+              else if (absent.isEmpty)
+                _statusStrip(
+                  Icons.check_circle_rounded,
+                  'Semua siswa masuk.',
+                  AppColors.emeraldDeep,
+                  AppColors.emeraldSoft,
+                )
+              else ...[
+                const Text('Tidak masuk',
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .4,
+                        color: Color(0xFFB91C1C))),
+                const SizedBox(height: 3),
+                Wrap(spacing: 4, runSpacing: 4, children: [
+                  for (final a in absent) _absentChip(a),
+                ]),
+              ],
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _pill(String label, Color fg, Color bg, IconData icon) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration:
+            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 11, color: fg),
+          const SizedBox(width: 3),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 9.5, fontWeight: FontWeight.w900, color: fg)),
+        ]),
+      );
+
+  Widget _statusStrip(IconData icon, String text, Color fg, Color bg) =>
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        decoration:
+            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(9)),
+        child: Row(children: [
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(text,
+                style: TextStyle(
+                    fontSize: 11, fontWeight: FontWeight.w900, color: fg)),
+          ),
+        ]),
+      );
+
+  Widget _absentChip(Map<String, dynamic> a) {
+    final status = '${a['status'] ?? 'Alfa'}';
+    final isAlfa = status.toLowerCase().contains('alfa') || status == 'A';
+    final fg = isAlfa ? const Color(0xFFB91C1C) : const Color(0xFF1D4ED8);
+    final bg = isAlfa ? const Color(0xFFFEE2E2) : const Color(0xFFDBEAFE);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.person_rounded, size: 11, color: fg),
+        const SizedBox(width: 3),
+        Text('${a['student_name']} • $status',
+            style: TextStyle(
+                fontSize: 10.5, fontWeight: FontWeight.w900, color: fg)),
+      ]),
     );
   }
 
@@ -523,4 +843,20 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
           .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
+}
+
+class _GoldRing extends StatelessWidget {
+  final double size;
+  const _GoldRing({required this.size});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border:
+              Border.all(color: AppColors.goldMain.withOpacity(.28), width: 10),
+        ),
+      );
 }
