@@ -710,6 +710,13 @@ class ApiClient {
     return Map<String, dynamic>.from(data as Map);
   }
 
+  /// Pantauan Arah Mengajar: rencana Modul Ajar vs bukti Jurnal
+  /// per mapel-kelas (GET /teacher/teaching-progress).
+  Future<Map<String, dynamic>> getTeachingProgress() async {
+    final data = await _request('GET', '/teacher/teaching-progress');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
   Future<dynamic> getTeacherSessions({String? date}) async {
     return _request(
       'GET',

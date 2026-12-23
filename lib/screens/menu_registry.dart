@@ -31,6 +31,7 @@ import 'schedule_screen.dart';
 import 'school_calendar_screen.dart';
 import 'suggestion_box_screen.dart';
 import 'teacher_work_screen.dart';
+import 'teaching_progress_screen.dart';
 
 /// ============================================================
 /// REGISTRI MENU — SATU SUMBER UNTUK SEMUA PENCARIAN
@@ -418,6 +419,12 @@ class MenuRegistry {
             (c, _) => _push(c, const ModulAjarScreen()),
             keywords: 'modul ajar rpp rencana pembelajaran ai draf cetak pdf',
             visible: (x) => x.isTeacherLike || x.isAdmin),
+        _f('arah_mengajar', 'Pantauan Arah Mengajar',
+            'terakhir bab berapa, tugas, berikutnya apa',
+            Icons.route_rounded, 'Layanan Guru',
+            (c, _) => _push(c, const TeachingProgressScreen()),
+            keywords: 'pantauan arah mengajar kinerja terakhir bab jurnal modul',
+            visible: (x) => x.isTeacherLike),
         _f('bank_soal', 'Bank Soal CBT', 'bank soal & ujian CBT',
             Icons.quiz_rounded, 'Layanan Guru',
             (c, _) => _module(c, AcademicModuleType.exams, 'Bank Soal CBT'),

@@ -33,6 +33,7 @@ import 'osis_expansion_screen.dart';
 import 'osis_screen.dart';
 import 'principal_recap_screen.dart';
 import 'teacher_work_screen.dart';
+import 'teaching_progress_screen.dart';
 import 'ppl_screen.dart';
 import 'parent_dashboard_screen.dart';
 import 'role_api_screen.dart';

@@ -953,6 +953,13 @@ extension _TeacherView on _HomeDashboardScreenState {
                       builder: (_) => const ModulAjarScreen())),
                 ),
                 _teacherServiceTile(
+                    'Arah Mengajar',
+                    Icons.route_rounded,
+                    const Color(0xFF0E7A5F),
+                    () => _openMenuTour('arah_mengajar',
+                        'Pantauan Arah Mengajar',
+                        const TeachingProgressScreen())),
+                _teacherServiceTile(
                     'Bank Soal CBT',
                     Icons.quiz_rounded,
                     const Color(0xFFDC4A6B),
