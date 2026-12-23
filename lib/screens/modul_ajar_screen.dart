@@ -329,6 +329,10 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
   int _step = 0;
   bool _saving = false;
   bool _aiLoading = false;
+  bool _saranLoading = false;
+  bool _saranDariAi = false;
+  int? _saranTerpilih;
+  List<Map<String, dynamic>> _saranTopik = const [];
   int? _mapelId;
   int? _kelasId;
   String _status = 'draft';
@@ -427,6 +431,314 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         return '${k['nama_kelas']}';
     }
     return '';
+  }
+
+
+  /// Saran awal lokal bila AI/server belum tersedia. Jujur dilabeli
+  /// bukan AI di layar; guru tetap bisa ketuk lalu ubah judulnya.
+  List<Map<String, dynamic>> _saranAwalLokal() {
+    final m = _mapelName.toLowerCase();
+    List<(String, String)> topik;
+    if (m.contains('pengalamatan') || m.contains('ppj')) {
+      topik = const [
+        ('Pengalamatan IP Address IPv4 dan Subnetting',
+            'Dasar sebelum praktik konfigurasi jaringan.'),
+        ('Perencanaan Topologi dan Pengalamatan Jaringan LAN',
+            'Siswa merancang alamat untuk jaringan sekolah.'),
+        ('Pengalamatan IPv6 dan Perbedaannya dengan IPv4',
+            'Melanjutkan IPv4 ke teknologi jaringan terbaru.'),
+        ('VLAN dan Segmentasi Jaringan',
+            'Memisahkan jaringan guru, siswa, dan tamu.'),
+        ('Routing Statis dan Dinamis Dasar',
+            'Menghubungkan dua jaringan yang berbeda.'),
+      ];
+    } else if (m.contains('infrastruktur') || m.contains('aij')) {
+      topik = const [
+        ('Layanan DHCP Server', 'Alamat IP otomatis untuk klien.'),
+        ('Layanan DNS Server', 'Nama domain menjadi alamat IP.'),
+        ('Web Server dan Hosting Lokal', 'Siswa menerbitkan halaman web.'),
+        ('FTP dan Berbagi Berkas di Jaringan',
+            'Praktik kirim dan ambil berkas antar komputer.'),
+        ('Keamanan Server dan Hak Akses Pengguna',
+            'Menjaga server dari akses yang tidak berhak.'),
+      ];
+    } else if (m.contains('kabel') || m.contains('nirkabel') ||
+        m.contains('tjkn')) {
+      topik = const [
+        ('Media Transmisi Kabel UTP dan Fiber Optik',
+            'Mengenal kabel jaringan dan cara memasangnya.'),
+        ('Crimping dan Pengujian Kabel LAN',
+            'Praktik membuat kabel straight dan crossover.'),
+        ('Jaringan Nirkabel dan Access Point',
+            'Memasang Wi-Fi yang aman untuk sekolah.'),
+        ('Perangkat Jaringan: Switch, Router, dan Modem',
+            'Fungsi tiap perangkat dalam jaringan nyata.'),
+        ('Troubleshooting Jaringan Dasar',
+            'Mencari dan memperbaiki gangguan jaringan.'),
+      ];
+    } else {
+      topik = [
+        ('Pengenalan $_mapelName',
+            'Konsep dasar dan manfaatnya di dunia kerja.'),
+        ('Konsep Inti $_mapelName', 'Materi pokok yang wajib dikuasai.'),
+        ('Praktik Terbimbing $_mapelName',
+            'Siswa mencoba langsung dengan pendampingan guru.'),
+        ('Proyek Kecil $_mapelName',
+            'Siswa membuat hasil nyata secara berkelompok.'),
+        ('Evaluasi dan Refleksi $_mapelName',
+            'Mengukur ketuntasan dan memperbaiki yang kurang.'),
+      ];
+    }
+    return [
+      for (var i = 0; i < topik.length; i++)
+        {
+          'urutan': i + 1,
+          'title': topik[i].$1,
+          'alasan': topik[i].$2,
+          'tujuan': 'Setelah mengikuti pembelajaran, peserta didik mampu '
+              'menjelaskan dan mempraktikkan ${topik[i].$1} dengan benar, '
+              'disiplin, dan bertanggung jawab.',
+        },
+    ];
+  }
+
+  /// Minta saran topik AI sesuai mapel+kelas terpilih. Server
+  /// mempertimbangkan modul yang sudah ada dan jurnal terakhir,
+  /// jadi urutannya melanjutkan bab sebelumnya. Gagal -> saran
+  /// awal lokal berlabel jujur, bukan mengaku AI.
+  Future<void> _mintaSaranAi() async {
+    if (_mapelId == null || _kelasId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Pilih mata pelajaran dan kelas dulu ya.')));
+      return;
+    }
+    setState(() => _saranLoading = true);
+    try {
+      if (widget.seedMode) throw Exception('seed');
+      final hasil = await ApiClient.instance.modulAjarSaranTopik(
+        idMapel: _mapelId!,
+        idKelas: _kelasId!,
+        namaMapel: _mapelName,
+        kelas: _kelasName,
+      );
+      if (!mounted) return;
+      if (hasil.isEmpty) throw Exception('kosong');
+      setState(() {
+        _saranTopik = hasil;
+        _saranDariAi = true;
+        _saranTerpilih = null;
+        _saranLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saranTopik = _saranAwalLokal();
+        _saranDariAi = false;
+        _saranTerpilih = null;
+        _saranLoading = false;
+      });
+      if (!widget.seedMode) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'AI belum tersedia, menampilkan saran awal. Judul tetap bisa diubah.')));
+      }
+    }
+  }
+
+  void _pilihSaran(int i) {
+    final s = _saranTopik[i];
+    setState(() {
+      _saranTerpilih = i;
+      _c['title']!.text = '${s['title'] ?? ''}';
+      final tujuan = '${s['tujuan'] ?? ''}'.trim();
+      if (tujuan.isNotEmpty &&
+          _c['learning_objectives']!.text.trim().isEmpty) {
+        _c['learning_objectives']!.text = tujuan;
+      }
+    });
+  }
+
+  void _resetSaran() {
+    _saranTopik = const [];
+    _saranTerpilih = null;
+    _saranDariAi = false;
+  }
+
+  /// Kartu saran topik premium kompak di Langkah 1.
+  Widget _kartuSaranAi() {
+    final bisaMinta = _mapelId != null && _kelasId != null;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFE6F4EF), Color(0xFFFFF8E1)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.goldLight),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                  colors: [AppColors.emeraldMain, AppColors.emeraldLight]),
+            ),
+            child: const Icon(Icons.auto_awesome_rounded,
+                size: 16, color: Colors.white),
+          ),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Bingung mulai dari mana?',
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.emeraldDeep)),
+                  Text(
+                      'AI menyarankan urutan bab sesuai mapel dan kelas. '
+                      'Ketuk satu, judul langsung terisi.',
+                      style: TextStyle(
+                          fontSize: 10.5,
+                          height: 1.3,
+                          color: AppColors.textSecondary)),
+                ]),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        PremiumPrimaryButton(
+          label: _saranLoading
+              ? 'AI sedang menyusun saran…'
+              : (_saranTopik.isEmpty
+                  ? 'Minta Saran AI'
+                  : 'Minta Saran Lain'),
+          icon: Icons.lightbulb_outline_rounded,
+          onPressed: (_saranLoading || !bisaMinta) ? null : _mintaSaranAi,
+        ),
+        if (!bisaMinta)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text('Pilih mata pelajaran dan kelas dulu ya.',
+                style:
+                    TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+          ),
+        if (_saranTopik.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: _saranDariAi
+                    ? AppColors.emeraldSoft
+                    : const Color(0xFFFFF7E0),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.goldLight),
+              ),
+              child: Text(
+                  _saranDariAi
+                      ? 'Saran AI • $_mapelName • $_kelasName'
+                      : 'Saran awal (AI belum tersedia) • ketuk untuk memakai',
+                  style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.emeraldDeep)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < _saranTopik.length; i++) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Material(
+              color: _saranTerpilih == i
+                  ? const Color(0xFFFFF3D6)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _pilihSaran(i),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: _saranTerpilih == i
+                            ? AppColors.goldMain
+                            : AppColors.borderLight,
+                        width: _saranTerpilih == i ? 1.4 : 1),
+                  ),
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _saranTerpilih == i
+                                ? AppColors.goldMain
+                                : AppColors.emeraldSoft,
+                          ),
+                          child: Text(
+                              '${_saranTopik[i]['urutan'] ?? i + 1}',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: _saranTerpilih == i
+                                      ? Colors.white
+                                      : AppColors.emeraldDeep)),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${_saranTopik[i]['title'] ?? ''}',
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        height: 1.25,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.textPrimary)),
+                                if ('${_saranTopik[i]['alasan'] ?? ''}'
+                                    .trim()
+                                    .isNotEmpty)
+                                  Text('${_saranTopik[i]['alasan']}',
+                                      style: const TextStyle(
+                                          fontSize: 10.5,
+                                          height: 1.3,
+                                          color: AppColors.textSecondary)),
+                              ]),
+                        ),
+                        Icon(
+                            _saranTerpilih == i
+                                ? Icons.check_circle_rounded
+                                : Icons.touch_app_outlined,
+                            size: 18,
+                            color: _saranTerpilih == i
+                                ? AppColors.goldDark
+                                : AppColors.textMuted),
+                      ]),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          const Text(
+              'Sesudah memilih, ketuk Buatkan Draf dengan AI di bawah. '
+              'Judul dan tujuan tetap bisa diubah.',
+              style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+        ],
+      ]),
+    );
   }
 
   /// Draf AI Gemini lewat server; gagal -> template lokal jujur.
@@ -686,6 +998,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         _dropdown('Mata Pelajaran', _mapelId, mapelOptions, (v) {
           setState(() {
             _mapelId = v;
+            _resetSaran();
             if (!widget.canMonitor) {
               final valid = widget.assignments
                   .where((a) => modulIdDari(a['id_mapel']) == v)
@@ -707,8 +1020,13 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF92400E))),
           ),
-        _dropdown('Kelas', _kelasId, kelasOptions,
-            (v) => setState(() => _kelasId = v)),
+        _dropdown('Kelas', _kelasId, kelasOptions, (v) {
+          setState(() {
+            _kelasId = v;
+            _resetSaran();
+          });
+        }),
+        _kartuSaranAi(),
         _field('title', 'Judul / Topik Modul Ajar',
             lines: 2,
             hint:

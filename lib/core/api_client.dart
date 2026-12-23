@@ -603,6 +603,28 @@ class ApiClient {
     return Map<String, dynamic>.from((data as Map)['draft'] as Map);
   }
 
+  /// Saran topik Modul Ajar dari Gemini AI di server: urutan bab
+  /// sesuai mapel+kelas, modul yang sudah ada, dan jurnal terakhir.
+  Future<List<Map<String, dynamic>>> modulAjarSaranTopik({
+    required int idMapel,
+    required int idKelas,
+    required String namaMapel,
+    required String kelas,
+  }) async {
+    final data = await _request('POST', '/modul-ajar/saran-topik', body: {
+      'id_mapel': idMapel,
+      'id_kelas': idKelas,
+      'nama_mapel': namaMapel,
+      'kelas': kelas,
+    });
+    final list = (data as Map)['suggestions'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   Future<void> deleteModulAjar(int id) async {
     await _request('POST', '/modul-ajar/$id/hapus', body: const {});
   }
