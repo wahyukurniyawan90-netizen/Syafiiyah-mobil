@@ -856,8 +856,54 @@ class _TeacherPermissionsState extends State<TeacherPermissionsScreen> {
 // Laporan kelas guru: nilai + kehadiran per kelas
 // ---------------------------------------------------------------------------
 
+String _subjectCode(String name) {
+  final m = RegExp(r'\(([A-Za-z]{2,6})\)').firstMatch(name);
+  if (m != null) return m.group(1)!.toUpperCase();
+  final words = name.trim().split(RegExp(r'\s+'));
+  return words.take(3).map((w) => w.isEmpty ? '' : w[0]).join().toUpperCase();
+}
+
+String _subjectClean(String name) =>
+    name.replaceAll(RegExp(r'\s*\([A-Za-z]{2,6}\)\s*$'), '').trim();
+
+Widget _lkCard(Widget child, {EdgeInsets? padding}) => Container(
+      padding: padding ?? const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE7D9AE)),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x0F053D2E), blurRadius: 10, offset: Offset(0, 3)),
+        ],
+      ),
+      child: child,
+    );
+
+Widget _lkChip(IconData icon, String label,
+        {Color fg = AppColors.emeraldDeep, Color bg = AppColors.emeraldSoft}) =>
+    Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: fg.withValues(alpha: 0.25))),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 11, color: fg),
+        const SizedBox(width: 3),
+        Flexible(
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 9.8, fontWeight: FontWeight.w900, color: fg)),
+        ),
+      ]),
+    );
+
 class TeacherClassReportScreen extends StatefulWidget {
-  const TeacherClassReportScreen({super.key});
+  final List<dynamic>? previewClasses;
+  const TeacherClassReportScreen({super.key, this.previewClasses});
   @override
   State<TeacherClassReportScreen> createState() => _TeacherClassReportState();
 }
@@ -870,10 +916,16 @@ class _TeacherClassReportState extends State<TeacherClassReportScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.previewClasses != null) {
+      _classes = widget.previewClasses!;
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load() async {
+    if (widget.previewClasses != null) return;
     if (_classes.isEmpty) {
       setState(() {
         _loading = true;
@@ -896,125 +948,227 @@ class _TeacherClassReportState extends State<TeacherClassReportScreen> {
       });
       if (_classes.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Pembaruan gagal, data terakhir tetap ditampilkan.')));
+            content:
+                Text('Pembaruan gagal, data terakhir tetap ditampilkan.')));
       }
     }
   }
 
+  Widget _summary() {
+    final maps = _classes.map(_m).toList();
+    final kelas = maps.map(_classNameOf).where((e) => e.isNotEmpty).toSet();
+    final mapel = maps
+        .map((c) => cleanField(c, ['subject_name']))
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            colors: [AppColors.emeraldDark, AppColors.emeraldMain]),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: AppColors.goldMain.withValues(alpha: 0.65)),
+      ),
+      child: Row(children: [
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            shape: BoxShape.circle,
+            border: Border.all(
+                color: AppColors.goldMain.withValues(alpha: 0.75)),
+          ),
+          child: const Icon(Icons.assessment_rounded,
+              size: 18, color: AppColors.goldLight),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Kelas yang Anda Ajar',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white)),
+                Text(
+                    '${maps.length} kelas-mapel \u2022 ${kelas.length} kelas \u2022 ${mapel.length} mata pelajaran',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFCDEBDD))),
+              ]),
+        ),
+        const Icon(Icons.touch_app_rounded,
+            size: 16, color: Color(0xFFCDEBDD)),
+      ]),
+    );
+  }
+
+  Widget _classRow(Map<String, dynamic> c) {
+    final subject = cleanField(c, ['subject_name']);
+    final code = _subjectCode(subject);
+    final count = c['student_count'] ?? c['students_count'];
+    final homeroom =
+        c['is_homeroom'] == true || c['is_homeroom'] == 1 || c['is_homeroom'] == '1';
+    return InkWell(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ClassReportDetailScreen(cls: c))),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: AppColors.goldMain.withValues(alpha: 0.7),
+                  width: 1.2),
+            ),
+            child: Text(code,
+                style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white)),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                      _subjectClean(subject).isEmpty
+                          ? '-'
+                          : _subjectClean(subject),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.textPrimary)),
+                  const SizedBox(height: 1),
+                  Text(
+                      '${count == null ? 'Siswa belum ada' : '$count siswa'}'
+                      '${homeroom ? ' \u2022 Wali kelas' : ''}'
+                      ' \u2022 Nilai & kehadiran',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textSecondary)),
+                ]),
+          ),
+          const Icon(Icons.chevron_right_rounded,
+              color: AppColors.goldDark, size: 19),
+        ]),
+      ),
+    );
+  }
+
+  Widget _groupCard(String name, List<Map<String, dynamic>> items) {
+    return _lkCard(
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+                colors: [AppColors.emeraldSoft, Color(0xFFFFF6D9)]),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(13)),
+          ),
+          child: Row(children: [
+            Text(name,
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.emeraldDark)),
+            const SizedBox(width: 6),
+            Text('${items.length} mata pelajaran',
+                style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textSecondary)),
+          ]),
+        ),
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0)
+            const Divider(
+                height: 1, thickness: 1, color: Color(0xFFF0E6C8), indent: 59),
+          _classRow(items[i]),
+        ],
+      ]),
+      padding: EdgeInsets.zero,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Kelompokkan per kelas agar mudah dibaca: TKJ XI lalu TKJ XII.
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final raw in _classes) {
+      final c = _m(raw);
+      final name = _classNameOf(c).isEmpty ? 'Kelas' : _classNameOf(c);
+      groups.putIfAbsent(name, () => []).add(c);
+    }
     return Scaffold(
       appBar: _appBar('Laporan Kelas'),
-      body: ResponsiveContent(
-        child: RefreshIndicator(
-          onRefresh: _load,
-          color: AppColors.emeraldDeep,
-          child: _loading
-              ? const Center(
-                  child:
-                      CircularProgressIndicator(color: AppColors.emeraldDeep))
-              : _error != null && _classes.isEmpty
-                  ? _errorState(_error!, _load)
-                  : _classes.isEmpty
-                      ? _emptyState(Icons.groups_rounded,
-                          'Belum ada kelas yang terhubung dengan akun ini.')
-                      : ListView.separated(
-                          padding:
-                              AppResponsive.pagePadding(context, bottom: 24),
-                          itemCount: _classes.length + 1,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 8),
-                          itemBuilder: (_, i) {
-                            if (i == 0) {
-                              // Jujur: endpoint ini hanya kelas yang
-                              // terhubung/diajar akun ini, bukan
-                              // semua kelas sekolah.
-                              return _card(const Row(children: [
-                                Icon(Icons.info_outline_rounded,
-                                    size: 18, color: AppColors.emeraldMain),
-                                SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Daftar ini hanya kelas yang terhubung / Anda ajar, bukan semua kelas sekolah.',
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textSecondary),
-                                  ),
-                                ),
-                              ]));
-                            }
-                            final c = _m(_classes[i - 1]);
-                            return InkWell(
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        _ClassReportDetailScreen(cls: c)),
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                              child: _card(Row(
-                                children: [
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(colors: [
-                                        AppColors.emeraldDeep,
-                                        AppColors.emeraldLight,
-                                      ]),
-                                      borderRadius: BorderRadius.circular(13),
-                                    ),
-                                    child: const Icon(Icons.groups_rounded,
-                                        color: Colors.white, size: 21),
-                                  ),
-                                  const SizedBox(width: 11),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '${_classNameOf(c).isEmpty ? 'Kelas' : _classNameOf(c)}'
-                                          '${c['is_homeroom'] == true || c['is_homeroom'] == 1 || c['is_homeroom'] == '1' ? ' • Wali kelas' : ''}',
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w900),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${cleanField(c, ['subject_name']).isEmpty ? '-' : cleanField(c, ['subject_name'])} • ${c['student_count'] ?? c['students_count'] ?? '-'} siswa',
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              color: AppColors.textSecondary),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Icon(Icons.chevron_right_rounded,
-                                      color: AppColors.textMuted),
-                                ],
-                              )),
-                            );
-                          },
-                        ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFEAF5EF), Color(0xFFFFFBEB)]),
+        ),
+        child: ResponsiveContent(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            color: AppColors.emeraldDeep,
+            child: _loading
+                ? const Center(
+                    child: CircularProgressIndicator(
+                        color: AppColors.emeraldDeep))
+                : _error != null && _classes.isEmpty
+                    ? _errorState(_error!, _load)
+                    : _classes.isEmpty
+                        ? _emptyState(Icons.groups_rounded,
+                            'Belum ada kelas yang terhubung dengan akun ini.')
+                        : ListView(
+                            padding: AppResponsive.pagePadding(context,
+                                top: 8, bottom: 16),
+                            children: [
+                              _summary(),
+                              for (final entry in groups.entries) ...[
+                                const SizedBox(height: 8),
+                                _groupCard(entry.key, entry.value),
+                              ],
+                            ],
+                          ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _ClassReportDetailScreen extends StatefulWidget {
+class ClassReportDetailScreen extends StatefulWidget {
   final Map<String, dynamic> cls;
-  const _ClassReportDetailScreen({required this.cls});
+  final Map<String, dynamic>? previewGrades;
+  final Map<String, dynamic>? previewAttendance;
+  const ClassReportDetailScreen(
+      {required this.cls, this.previewGrades, this.previewAttendance});
   @override
-  State<_ClassReportDetailScreen> createState() => _ClassReportDetailState();
+  State<ClassReportDetailScreen> createState() => _ClassReportDetailState();
 }
 
-class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
+class _ClassReportDetailState extends State<ClassReportDetailScreen> {
   int _tab = 0; // 0 nilai, 1 kehadiran
   bool _loading = true;
   String? _gradesError;
@@ -1029,12 +1183,19 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.previewGrades != null || widget.previewAttendance != null) {
+      _grades = widget.previewGrades ?? {};
+      _attendance = widget.previewAttendance ?? {};
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   /// Nilai dan kehadiran dimuat TERPISAH: satu gagal tidak
   /// menjatuhkan yang lain, dan refresh mempertahankan data lama.
   Future<void> _load() async {
+    if (widget.previewGrades != null) return;
     if (_grades.isEmpty && _attendance.isEmpty) {
       setState(() => _loading = true);
     }
@@ -1105,13 +1266,58 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
     }
   }
 
-  /// Skor dari field bersarang scores{} maupun datar, angka string
-  /// ikut terbaca.
   Map<String, dynamic> _scoresOf(Map<String, dynamic> s) =>
       {...s, ..._m(s['scores'])};
 
   num? _numOf(dynamic v) =>
       v is num ? v : num.tryParse('${v ?? ''}'.replaceAll(',', '.'));
+
+  Widget _segment() {
+    Widget seg(int i, IconData icon, String label) {
+      final active = _tab == i;
+      return Expanded(
+        child: InkWell(
+          onTap: () => setState(() => _tab = i),
+          borderRadius: BorderRadius.circular(13),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              gradient: active
+                  ? const LinearGradient(colors: [
+                      AppColors.emeraldDeep,
+                      AppColors.emeraldMain
+                    ])
+                  : null,
+              color: active ? null : Colors.white,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                  color: active
+                      ? AppColors.goldMain.withValues(alpha: 0.7)
+                      : AppColors.borderLight),
+            ),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon,
+                  size: 15,
+                  color: active ? AppColors.goldLight : AppColors.emeraldMain),
+              const SizedBox(width: 5),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color:
+                          active ? Colors.white : AppColors.textSecondary)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Row(children: [
+      seg(0, Icons.stars_rounded, 'Nilai'),
+      const SizedBox(width: 6),
+      seg(1, Icons.fact_check_rounded, 'Kehadiran'),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1121,8 +1327,6 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
         ? _attendance['students'] as List
         : const [];
     final summary = _m(_attendance['summary']);
-    // Ringkasan kehadiran alias Indonesia/Inggris; bila summary
-    // kosong, hitung dari daftar siswa apa adanya.
     int attCount(List<String> keys, List<String> statuses) {
       for (final k in keys) {
         final v = _numOf(summary[k]);
@@ -1136,8 +1340,7 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
     }
 
     final attSummary = <(String, String, int)>[
-      ('Hadir', 'present',
-          attCount(['present', 'hadir'], ['present', 'hadir'])),
+      ('Hadir', 'present', attCount(['present', 'hadir'], ['present', 'hadir'])),
       ('Sakit', 'sick', attCount(['sick', 'sakit'], ['sick', 'sakit'])),
       ('Izin', 'permit', attCount(['permit', 'izin'], ['permit', 'izin'])),
       ('Terlambat', 'late',
@@ -1145,86 +1348,161 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
       ('Alpa', 'absent',
           attCount(['absent', 'alpa', 'alpha'], ['absent', 'alpa', 'alpha'])),
     ];
-    // Rata-rata nilai akhir yang sudah terisi (jujur: hanya yang ada,
-    // termasuk angka yang dikirim server sebagai string).
     final finals = gradeStudents
         .map((s) => gradeValueOf(_scoresOf(_m(s))))
         .whereType<num>()
         .toList();
     final avg =
         finals.isEmpty ? null : finals.reduce((a, b) => a + b) / finals.length;
+    final subject = cleanField(widget.cls, ['subject_name']);
+    final className =
+        _classNameOf(widget.cls).isEmpty ? 'Kelas' : _classNameOf(widget.cls);
+    final count = widget.cls['student_count'] ?? widget.cls['students_count'];
 
-    return Scaffold(
-      appBar: _appBar(_classNameOf(widget.cls).isEmpty
-          ? 'Kelas'
-          : _classNameOf(widget.cls)),
-      body: ResponsiveContent(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Column(
+    Widget gradeRow(Map<String, dynamic> s) {
+      final sc = _scoresOf(s);
+      final fin = gradeValueOf(sc);
+      final finColor = fin == null
+          ? AppColors.textMuted
+          : fin >= 75
+              ? AppColors.emeraldDeep
+              : const Color(0xFFB45309);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(children: [
+          PersonAvatar(
+              name: _personName(s), photo: PersonAvatar.photoOf(s), size: 32),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                      cleanField(widget.cls, ['subject_name']).isEmpty
-                          ? '-'
-                          : cleanField(widget.cls, ['subject_name']),
+                  Text(_personName(s),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontSize: 12.5, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Nilai'),
-                        selected: _tab == 0,
-                        onSelected: (_) => setState(() => _tab = 0),
-                        selectedColor: AppColors.emeraldSoft,
-                        labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: _tab == 0
-                                ? AppColors.emeraldDeep
-                                : AppColors.textSecondary),
-                      ),
-                      ChoiceChip(
-                        label: const Text('Kehadiran'),
-                        selected: _tab == 1,
-                        onSelected: (_) => setState(() => _tab = 1),
-                        selectedColor: AppColors.emeraldSoft,
-                        labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: _tab == 1
-                                ? AppColors.emeraldDeep
-                                : AppColors.textSecondary),
-                      ),
-                      if (_tab == 1)
-                        ActionChip(
-                          avatar: const Icon(Icons.calendar_month_rounded,
-                              size: 16, color: AppColors.emeraldMain),
-                          label: Text(fmtDateId(_isoDate)),
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _date,
-                              firstDate: DateTime.now()
-                                  .subtract(const Duration(days: 365)),
-                              lastDate: DateTime.now(),
-                            );
-                            if (picked != null) {
-                              setState(() => _date = picked);
-                              _load();
-                            }
-                          },
-                          labelStyle: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w800),
+                  Text(
+                      'Tugas ${_score(sc['assignment_avg'] ?? sc['tugas'])}'
+                      ' \u2022 UTS ${_score(sc['midterm'] ?? sc['uts'])}'
+                      ' \u2022 UAS ${_score(sc['final'] ?? sc['uas'])}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textSecondary)),
+                ]),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            width: 42,
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            decoration: BoxDecoration(
+              color: fin == null
+                  ? const Color(0xFFF3F4F6)
+                  : fin >= 75
+                      ? AppColors.emeraldSoft
+                      : AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: finColor.withValues(alpha: 0.4)),
+            ),
+            child: Column(children: [
+              Text(_score(fin),
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: finColor,
+                      height: 1.05)),
+              const Text('akhir',
+                  style: TextStyle(
+                      fontSize: 8, color: AppColors.textSecondary, height: 1)),
+            ]),
+          ),
+        ]),
+      );
+    }
+
+    Widget studentCard(List<Widget> rows) => _lkCard(
+          Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0)
+                const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Color(0xFFF0E6C8),
+                    indent: 50),
+              rows[i],
+            ],
+          ]),
+          padding: EdgeInsets.zero,
+        );
+
+    return Scaffold(
+      appBar: _appBar(className),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFEAF5EF), Color(0xFFFFFBEB)]),
+        ),
+        child: ResponsiveContent(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _lkCard(Row(children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [
+                            AppColors.emeraldDeep,
+                            AppColors.emeraldLight
+                          ]),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(
+                              color:
+                                  AppColors.goldMain.withValues(alpha: 0.7)),
                         ),
-                    ],
-                  ),
-                ],
-              ),
+                        child: Text(_subjectCode(subject),
+                            style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white)),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                  _subjectClean(subject).isEmpty
+                                      ? '-'
+                                      : _subjectClean(subject),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900)),
+                              Text(
+                                  count == null
+                                      ? className
+                                      : '$className \u2022 $count siswa',
+                                  style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textSecondary)),
+                            ]),
+                      ),
+                    ])),
+                    const SizedBox(height: 6),
+                    _segment(),
+                  ]),
             ),
             Expanded(
               child: RefreshIndicator(
@@ -1241,152 +1519,188 @@ class _ClassReportDetailState extends State<_ClassReportDetailScreen> {
                                 _attendance.isEmpty
                             ? _errorState(_attendanceError!, _load)
                             : _tab == 0
-                            ? ListView(
-                                padding: AppResponsive.pagePadding(context,
-                                    bottom: 24),
-                                children: [
-                                  _card(Row(
+                                ? ListView(
+                                    padding: AppResponsive.pagePadding(context,
+                                        top: 2, bottom: 16),
                                     children: [
-                                      const Icon(Icons.stars_rounded,
-                                          color: AppColors.goldMain, size: 22),
-                                      const SizedBox(width: 9),
-                                      Expanded(
-                                        child: Text(
-                                          avg == null
-                                              ? 'Nilai belum terisi dari server untuk kelas ini.'
-                                              : 'Rata-rata nilai akhir ${avg.toStringAsFixed(1)} dari ${finals.length} siswa yang sudah dinilai.',
-                                          style: const TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: AppColors.textSecondary),
+                                      _lkCard(Row(children: [
+                                        Container(
+                                          width: 42,
+                                          height: 42,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            gradient: const LinearGradient(
+                                                colors: [
+                                                  AppColors.goldMain,
+                                                  AppColors.goldLight
+                                                ]),
+                                            border: Border.all(
+                                                color: Colors.white, width: 2),
+                                          ),
+                                          child: Text(
+                                              avg == null
+                                                  ? '—'
+                                                  : avg.toStringAsFixed(0),
+                                              style: const TextStyle(
+                                                  fontSize: 17,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: AppColors.emeraldDark)),
                                         ),
-                                      ),
-                                    ],
-                                  )),
-                                  const SizedBox(height: 8),
-                                  for (final raw in gradeStudents) ...[
-                                    Builder(builder: (_) {
-                                      final s = _m(raw);
-                                      final sc = _scoresOf(s);
-                                      return _card(Row(
-                                        children: [
-                                          PersonAvatar(
-                                              name: _personName(s),
-                                              photo: PersonAvatar.photoOf(s),
-                                              size: 36),
-                                          const SizedBox(width: 9),
-                                          Expanded(
-                                            child: Column(
+                                        const SizedBox(width: 9),
+                                        Expanded(
+                                          child: Column(
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                Text(_personName(s),
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                        fontSize: 12,
+                                                const Text('Rata-rata nilai akhir',
+                                                    style: TextStyle(
+                                                        fontSize: 12.5,
                                                         fontWeight:
                                                             FontWeight.w900)),
                                                 const SizedBox(height: 2),
                                                 Text(
-                                                  'Tugas ${_score(sc['assignment_avg'] ?? sc['tugas'])} • UTS ${_score(sc['midterm'] ?? sc['uts'])} • UAS ${_score(sc['final'] ?? sc['uas'])}',
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
+                                                  avg == null
+                                                      ? 'Nilai belum terisi dari server untuk kelas ini.'
+                                                      : '${finals.length} dari ${gradeStudents.length} siswa sudah dinilai'
+                                                          '${finals.length > 1 ? ' • tertinggi ${_score(finals.reduce((a, b) => a > b ? a : b))} • terendah ${_score(finals.reduce((a, b) => a < b ? a : b))}' : ''}',
                                                   style: const TextStyle(
-                                                      fontSize: 10.8,
+                                                      fontSize: 11,
                                                       color: AppColors
                                                           .textSecondary),
                                                 ),
+                                              ]),
+                                        ),
+                                      ])),
+                                      const SizedBox(height: 6),
+                                      if (gradeStudents.isEmpty)
+                                        _lkCard(const Text(
+                                            'Belum ada data nilai siswa dari server.',
+                                            style: TextStyle(
+                                                fontSize: 11.5,
+                                                color:
+                                                    AppColors.textSecondary)))
+                                      else
+                                        studentCard([
+                                          for (final raw in gradeStudents)
+                                            gradeRow(_m(raw)),
+                                        ]),
+                                    ],
+                                  )
+                                : ListView(
+                                    padding: AppResponsive.pagePadding(context,
+                                        top: 2, bottom: 16),
+                                    children: [
+                                      _lkCard(Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(children: [
+                                              const Icon(
+                                                  Icons.fact_check_rounded,
+                                                  size: 16,
+                                                  color:
+                                                      AppColors.emeraldMain),
+                                              const SizedBox(width: 6),
+                                              const Expanded(
+                                                child: Text('Kehadiran siswa',
+                                                    style: TextStyle(
+                                                        fontSize: 12.5,
+                                                        fontWeight:
+                                                            FontWeight.w900)),
+                                              ),
+                                              InkWell(
+                                                onTap: () async {
+                                                  final picked =
+                                                      await showDatePicker(
+                                                    context: context,
+                                                    initialDate: _date,
+                                                    firstDate: DateTime.now()
+                                                        .subtract(
+                                                            const Duration(
+                                                                days: 365)),
+                                                    lastDate: DateTime.now(),
+                                                  );
+                                                  if (picked != null) {
+                                                    setState(
+                                                        () => _date = picked);
+                                                    _load();
+                                                  }
+                                                },
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                                child: _lkChip(
+                                                    Icons
+                                                        .calendar_month_rounded,
+                                                    fmtDateId(_isoDate),
+                                                    fg: AppColors.goldDark,
+                                                    bg: AppColors.goldSoft),
+                                              ),
+                                            ]),
+                                            const SizedBox(height: 6),
+                                            Wrap(
+                                              spacing: 4,
+                                              runSpacing: 4,
+                                              children: [
+                                                for (final (label, key, c)
+                                                    in attSummary)
+                                                  _statusChip(
+                                                      '$label $c',
+                                                      _attStatus(key).$2,
+                                                      _attStatus(key).$3),
                                               ],
                                             ),
-                                          ),
-                                          Column(
-                                            children: [
-                                              Text(_score(gradeValueOf(sc)),
-                                                  style: const TextStyle(
-                                                      fontSize: 16,
-                                                      fontWeight:
-                                                          FontWeight.w900,
-                                                      color: AppColors
-                                                          .emeraldDeep)),
-                                              const Text('akhir',
-                                                  style: TextStyle(
-                                                      fontSize: 9.5,
-                                                      color: AppColors
-                                                          .textSecondary)),
-                                            ],
-                                          ),
-                                        ],
-                                      ));
-                                    }),
-                                    const SizedBox(height: 8),
-                                  ],
-                                ],
-                              )
-                            : ListView(
-                                padding: AppResponsive.pagePadding(context,
-                                    bottom: 24),
-                                children: [
-                                  _card(Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final (label, key, count)
-                                          in attSummary)
-                                        _statusChip(
-                                          '$label $count',
-                                          _attStatus(key).$2,
-                                          _attStatus(key).$3,
-                                        ),
+                                          ])),
+                                      const SizedBox(height: 6),
+                                      if (attStudents.isEmpty)
+                                        _lkCard(const Text(
+                                            'Belum ada data kehadiran pada tanggal ini.',
+                                            style: TextStyle(
+                                                fontSize: 11.5,
+                                                color:
+                                                    AppColors.textSecondary)))
+                                      else
+                                        studentCard([
+                                          for (final raw in attStudents)
+                                            Builder(builder: (_) {
+                                              final st = _m(raw);
+                                              final (label, fg, bg) =
+                                                  _attStatus(st['status']);
+                                              return Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 6),
+                                                child: Row(children: [
+                                                  PersonAvatar(
+                                                      name: _personName(st),
+                                                      photo: PersonAvatar
+                                                          .photoOf(st),
+                                                      size: 30),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Text(
+                                                        _personName(st),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: const TextStyle(
+                                                            fontSize: 12.5,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .w800)),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  _statusChip(label, fg, bg),
+                                                ]),
+                                              );
+                                            }),
+                                        ]),
                                     ],
-                                  )),
-                                  const SizedBox(height: 8),
-                                  if (attStudents.isEmpty)
-                                    _card(const Text(
-                                        'Belum ada data kehadiran pada tanggal ini.',
-                                        style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: AppColors.textSecondary)))
-                                  else
-                                    for (final raw in attStudents) ...[
-                                      Builder(builder: (_) {
-                                        final s = _m(raw);
-                                        final (label, fg, bg) =
-                                            _attStatus(s['status']);
-                                        return _card(Row(
-                                          children: [
-                                            PersonAvatar(
-                                                name: _personName(s),
-                                                photo:
-                                                    PersonAvatar.photoOf(s),
-                                                size: 34),
-                                            const SizedBox(width: 9),
-                                            Expanded(
-                                              child: Text(_personName(s),
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight:
-                                                          FontWeight.w800)),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Flexible(
-                                                child:
-                                                    _statusChip(label, fg, bg)),
-                                          ],
-                                        ));
-                                      }),
-                                      const SizedBox(height: 8),
-                                    ],
-                                ],
-                              ),
+                                  ),
               ),
             ),
-          ],
+          ]),
         ),
       ),
     );
