@@ -2244,6 +2244,26 @@ class ApiClient {
     return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
+  /// Tugas tambahan guru (kesiswaan/BK/kurikulum/pembina OSIS):
+  /// khusus admin & kepala sekolah, server menegakkan 403.
+  Future<Map<String, dynamic>> getTeacherDuties() async {
+    if (!isAdminOrPrincipal) {
+      throw ApiException(
+          'Tugas tambahan guru khusus admin dan kepala sekolah.',
+          statusCode: 403);
+    }
+    final data = await _request('GET', '/bk/teacher-duties');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<Map<String, dynamic>> saveTeacherDuties(dynamic teacherId,
+      {required List<String> duties, String custom = ''}) async {
+    final data = await _request(
+        'POST', '/bk/teacher-duties/$teacherId',
+        body: {'duties': duties, if (custom.isNotEmpty) 'custom': custom});
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
   Future<void> reportCrash({
     required String errorType,
     required String message,

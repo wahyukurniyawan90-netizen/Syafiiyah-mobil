@@ -33,6 +33,7 @@ import 'schedule_screen.dart';
 import 'school_calendar_screen.dart';
 import 'suggestion_box_screen.dart';
 import 'teacher_work_screen.dart';
+import 'teacher_duties_screen.dart';
 import 'teaching_progress_screen.dart';
 
 /// ============================================================
@@ -742,6 +743,16 @@ class MenuRegistry {
             keywords: 'alfa alpa peringatan bk wali kelas osis '
                 'pembina kesiswaan kedisiplinan tidak masuk',
             visible: (x) => x.canBk || x.canOsis),
+        _f(
+            'tugas_tambahan_guru',
+            'Tugas Tambahan Guru',
+            'isi siapa jadi kesiswaan, BK, kurikulum, pembina OSIS',
+            Icons.assignment_ind_rounded,
+            'Admin',
+            (c, _) => _push(c, const TeacherDutiesScreen()),
+            keywords: 'tugas tambahan guru kesiswaan bk kurikulum '
+                'pembina osis jabatan penugasan admin',
+            visible: (x) => x.isAdmin || x.isPrincipal),
         _f(
             'pantauan_bolos_jam',
             'Pantauan Bolos Jam',
