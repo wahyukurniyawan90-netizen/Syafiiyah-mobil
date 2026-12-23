@@ -83,11 +83,30 @@ extension _PrincipalView on _HomeDashboardScreenState {
             smt: smt,
             roleLabel:
                 code.isEmpty ? 'Kepala Sekolah' : 'Kepala Sekolah • Kode $code',
+            // Kepala sekolah memakai header E yang sama dengan
+            // guru/wali, pill-nya khas kepsek (aksi asli).
+            pills: [
+              (
+                icon: Icons.monitor_heart_rounded,
+                label: 'Pantau Sekolah',
+                onTap: () => open(const PrincipalMonitorScreen()),
+              ),
+              (
+                icon: Icons.summarize_rounded,
+                label: 'Rekap Hari Ini',
+                onTap: () => open(const PrincipalRecapScreen()),
+              ),
+              (
+                icon: Icons.campaign_rounded,
+                label: 'Pengumuman',
+                onTap: () => open(const CreateAnnouncementScreen(admin: false)),
+              ),
+            ],
           ),
           if (_error != null) _errorBanner(_error!),
           if (_loading)
             const Padding(
-              padding: EdgeInsets.only(top: 24),
+              padding: EdgeInsets.only(top: 16),
               child: Center(
                   child:
                       CircularProgressIndicator(color: AppColors.emeraldMain)),

@@ -144,230 +144,288 @@ extension _AdminView on _HomeDashboardScreenState {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 110),
         children: [
-          // Header premium admin: identitas + chip peran + lonceng,
-          // tanpa jadwal. KPI pengelolaan menempel di header.
-          Container(
-            margin: EdgeInsets.fromLTRB(
-                16, MediaQuery.of(context).padding.top + 12, 16, 0),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppColors.emeraldDark,
-                  AppColors.emeraldDeep,
-                  AppColors.emeraldMain,
-                ],
-              ),
-              borderRadius: BorderRadius.circular(24),
-              border:
-                  Border.all(color: AppColors.goldMain.withValues(alpha: 0.45)),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.emeraldDark.withValues(alpha: 0.28),
-                  blurRadius: 16,
-                  offset: const Offset(0, 7),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: Stack(
-                children: [
-                  Positioned(
-                    right: -34,
-                    top: -44,
-                    child: Container(
-                      width: 130,
-                      height: 130,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color: AppColors.goldMain.withValues(alpha: 0.35),
-                            width: 1.4),
-                      ),
+          // Header admin varian E Tab Pill Aksi (sama seperti
+          // guru/wali/kepala sekolah, pilihan Khalisa 2026-12-23):
+          // header ramping emerald-emas sudut bawah membulat,
+          // identitas + chip peran + lonceng + KPI pengelolaan,
+          // pill aksi admin menempel tumpang tindih tepi bawah.
+          // Tanpa jadwal (fokus pengelolaan).
+          Column(
+            children: [
+              ClipRRect(
+                borderRadius:
+                    const BorderRadius.vertical(bottom: Radius.circular(26)),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF042E22),
+                        AppColors.emeraldDark,
+                        AppColors.emeraldDeep,
+                        Color(0xFF0A6B4F),
+                      ],
                     ),
                   ),
-                  Positioned(
-                    right: 26,
-                    top: 34,
-                    child: Transform.rotate(
-                      angle: 0.785398,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          color: AppColors.goldMain.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(2),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        right: -34,
+                        top: -44,
+                        child: Container(
+                          width: 130,
+                          height: 130,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color:
+                                    AppColors.goldMain.withValues(alpha: 0.35),
+                                width: 1.4),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                      Positioned(
+                        right: 26,
+                        top: 34,
+                        child: Transform.rotate(
+                          angle: 0.785398,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: AppColors.goldMain.withValues(alpha: 0.8),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                            16, MediaQuery.of(context).padding.top + 8, 16, 30),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _avatarWidget(photoUrl, name: name, size: 50),
-                            const SizedBox(width: 11),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
+                            Row(
+                              children: [
+                                _avatarWidget(photoUrl, name: name, size: 48),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                              colors: [
-                                                AppColors.goldLight,
-                                                AppColors.goldMain
-                                              ]),
-                                          borderRadius:
-                                              BorderRadius.circular(20),
-                                        ),
-                                        child: const Text(
-                                          'ADMINISTRATOR',
-                                          style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: 0.6,
-                                              color: AppColors.emeraldDark),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              gradient: const LinearGradient(
+                                                  colors: [
+                                                    AppColors.goldLight,
+                                                    AppColors.goldMain
+                                                  ]),
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                            ),
+                                            child: const Text(
+                                              'ADMINISTRATOR',
+                                              style: TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w900,
+                                                  letterSpacing: 0.6,
+                                                  color: AppColors.emeraldDark),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                              border: Border.all(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.30)),
+                                            ),
+                                            child: const Text(
+                                              'Pengelolaan Sekolah',
+                                              style: TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Colors.white),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w900,
+                                          height: 1.15,
                                         ),
                                       ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
+                                      Text(
+                                        [
+                                          if (username.isNotEmpty) '@$username',
+                                          todayStr,
+                                        ].join(' • '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
                                           color: Colors.white
-                                              .withValues(alpha: 0.14),
-                                          borderRadius:
-                                              BorderRadius.circular(20),
-                                          border: Border.all(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.30)),
-                                        ),
-                                        child: const Text(
-                                          'Pengelolaan Sekolah',
-                                          style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w800,
-                                              color: Colors.white),
+                                              .withValues(alpha: 0.82),
+                                          fontSize: 10.3,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17.5,
-                                      fontWeight: FontWeight.w900,
-                                      height: 1.15,
-                                    ),
-                                  ),
-                                  Text(
-                                    [
-                                      if (username.isNotEmpty) '@$username',
-                                      todayStr,
-                                    ].join(' • '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.82),
-                                      fontSize: 10.3,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            InkWell(
-                              onTap: widget.onOpenNotificationsTab,
-                              borderRadius: BorderRadius.circular(14),
-                              child: Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.30)),
                                 ),
-                                child: const Icon(Icons.notifications_rounded,
-                                    color: AppColors.goldLight, size: 21),
-                              ),
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: widget.onOpenNotificationsTab,
+                                  borderRadius: BorderRadius.circular(14),
+                                  // Area sentuh 48, wadah visual 38.
+                                  child: SizedBox(
+                                    width: 48,
+                                    height: 48,
+                                    child: Center(
+                                      child: Container(
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(13),
+                                          border: Border.all(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.30)),
+                                        ),
+                                        child: const Icon(
+                                            Icons.notifications_rounded,
+                                            color: AppColors.goldLight,
+                                            size: 19),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 9),
+                            Row(
+                              children: [
+                                _kpiBox(
+                                  icon: Icons.people_rounded,
+                                  value: '${summary['users_total'] ?? '-'}',
+                                  label: 'Pengguna',
+                                  bg: Colors.white,
+                                  fg: const Color(0xFF7C3AED),
+                                  onTap: () => open(const AdminUsersScreen()),
+                                ),
+                                const SizedBox(width: 8),
+                                _kpiBox(
+                                  icon: Icons.groups_rounded,
+                                  value:
+                                      '${pick('students_total', 'students')}',
+                                  label: 'Siswa',
+                                  bg: Colors.white,
+                                  fg: AppColors.emeraldDeep,
+                                  onTap: () => open(const AdminListScreen(
+                                      title: 'Data Siswa',
+                                      path: '/admin/students',
+                                      icon: Icons.groups_rounded)),
+                                ),
+                                const SizedBox(width: 8),
+                                _kpiBox(
+                                  icon: Icons.badge_rounded,
+                                  value:
+                                      '${pick('teachers_total', 'teachers')}',
+                                  label: 'Guru',
+                                  bg: Colors.white,
+                                  fg: const Color(0xFF2563EB),
+                                  onTap: () => open(const AdminListScreen(
+                                      title: 'Data Guru',
+                                      path: '/admin/teachers',
+                                      icon: Icons.badge_rounded)),
+                                ),
+                                const SizedBox(width: 8),
+                                _kpiBox(
+                                  icon: Icons.meeting_room_rounded,
+                                  value: '${pick('classes_total', 'classes')}',
+                                  label: 'Kelas',
+                                  bg: Colors.white,
+                                  fg: const Color(0xFFD97706),
+                                  onTap: () => open(const AdminListScreen(
+                                      title: 'Data Kelas',
+                                      path: '/admin/classes',
+                                      icon: Icons.meeting_room_rounded)),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            _kpiBox(
-                              icon: Icons.people_rounded,
-                              value: '${summary['users_total'] ?? '-'}',
-                              label: 'Pengguna',
-                              bg: Colors.white,
-                              fg: const Color(0xFF7C3AED),
-                              onTap: () => open(const AdminUsersScreen()),
-                            ),
-                            const SizedBox(width: 8),
-                            _kpiBox(
-                              icon: Icons.groups_rounded,
-                              value: '${pick('students_total', 'students')}',
-                              label: 'Siswa',
-                              bg: Colors.white,
-                              fg: AppColors.emeraldDeep,
-                              onTap: () => open(const AdminListScreen(
-                                  title: 'Data Siswa',
-                                  path: '/admin/students',
-                                  icon: Icons.groups_rounded)),
-                            ),
-                            const SizedBox(width: 8),
-                            _kpiBox(
-                              icon: Icons.badge_rounded,
-                              value: '${pick('teachers_total', 'teachers')}',
-                              label: 'Guru',
-                              bg: Colors.white,
-                              fg: const Color(0xFF2563EB),
-                              onTap: () => open(const AdminListScreen(
-                                  title: 'Data Guru',
-                                  path: '/admin/teachers',
-                                  icon: Icons.badge_rounded)),
-                            ),
-                            const SizedBox(width: 8),
-                            _kpiBox(
-                              icon: Icons.meeting_room_rounded,
-                              value: '${pick('classes_total', 'classes')}',
-                              label: 'Kelas',
-                              bg: Colors.white,
-                              fg: const Color(0xFFD97706),
-                              onTap: () => open(const AdminListScreen(
-                                  title: 'Data Kelas',
-                                  path: '/admin/classes',
-                                  icon: Icons.meeting_room_rounded)),
-                            ),
-                          ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Transform.translate(
+                offset: const Offset(0, -16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: AppColors.borderLight),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 12,
+                          offset: const Offset(0, 5),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        _teacherHeaderPill(
+                          Icons.people_rounded,
+                          'Pengguna',
+                          true,
+                          () => open(const AdminUsersScreen()),
+                        ),
+                        _teacherHeaderPill(
+                          Icons.campaign_rounded,
+                          'Pengumuman',
+                          false,
+                          () =>
+                              open(const CreateAnnouncementScreen(admin: true)),
+                        ),
+                        _teacherHeaderPill(
+                          Icons.bug_report_rounded,
+                          'Log Error',
+                          false,
+                          () => open(const AdminCrashReportsScreen()),
                         ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
           if (_error != null) _errorBanner(_error!),
           if (_loading)
