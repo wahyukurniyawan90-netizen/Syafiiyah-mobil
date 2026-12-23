@@ -508,10 +508,40 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
       return;
     }
     final date = _isoDate(_attendanceDate);
+    // Ikat presensi ke sesi jam hari ini (pantauan bolos jam):
+    // sesi kelas ini yang sedang berlangsung, atau yang
+    // terakhir lewat, atau sesi pertama kelas ini.
+    Map<String, dynamic>? session;
+    if (date == _isoDate(DateTime.now())) {
+      final mine = _sessions.where((x) =>
+          '${x['class_id'] ?? _mapOf(x['class'])['id']}' == '$classId');
+      final nowMin = DateTime.now().hour * 60 + DateTime.now().minute;
+      int? mins(dynamic v) {
+        final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch('${v ?? ''}');
+        return m == null
+            ? null
+            : int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+      }
+
+      for (final x in mine) {
+        final a = mins(x['start_time'] ?? x['jam_mulai'] ?? x['start']);
+        final b = mins(x['end_time'] ?? x['jam_selesai'] ?? x['end']);
+        if (a != null && b != null && nowMin >= a && nowMin <= b) {
+          session = x;
+          break;
+        }
+        if (a != null && a <= nowMin) session = x;
+      }
+      session ??= mine.isEmpty ? null : mine.first;
+    }
+    final scheduleId = session?['schedule_id'] ?? session?['id'];
+    final subjectId =
+        session?['subject_id'] ?? _mapOf(session?['subject'])['id'];
     final key = OfflineQueue.stableKey(OfflineQueueKind.presensi, [
       ApiClient.instance.offlineAccountKey,
       classId,
       date,
+      scheduleId,
       records.map((r) => '${r['student_id']}:${r['status']}').join(','),
     ]);
     setState(() => _attendanceSending = true);
@@ -521,7 +551,12 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
         title: 'Presensi ${teacherClassLabel(cls)} • '
             '${teacherWorkDateLabel(_attendanceDate)}',
         endpoint: '/teacher/classes/$classId/attendance',
-        body: {'date': date, 'records': records},
+        body: {
+          'date': date,
+          'records': records,
+          if (scheduleId != null) 'schedule_id': scheduleId,
+          if (subjectId != null) 'subject_id': subjectId,
+        },
         idempotencyKey: key,
       );
       if (!mounted) return;

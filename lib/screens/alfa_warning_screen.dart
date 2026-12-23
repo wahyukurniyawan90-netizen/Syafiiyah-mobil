@@ -5,6 +5,7 @@ import '../core/app_theme.dart';
 import '../widgets/premium_form.dart';
 import 'api_features_screen.dart' show fmtDateId;
 import 'bk_records_screen.dart';
+import 'bolos_jam_screen.dart';
 
 /// Peringatan Alfa — untuk wali kelas, guru BK, kepala
 /// sekolah, admin, dan pengurus OSIS (ketua/wakil/sekretaris/
@@ -130,6 +131,44 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
           children: [
             _summary(perluBk, peringatan),
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const BolosJamScreen())),
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFF1D48A)),
+                ),
+                child: const Row(children: [
+                  Icon(Icons.schedule_rounded,
+                      color: AppColors.emeraldDeep, size: 22),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Pantauan Bolos Jam',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w900, fontSize: 13.5)),
+                        Text(
+                            'Hadir jam awal, alfa jam berikutnya. '
+                            'Belum dicek guru bukan alfa.',
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded,
+                      color: AppColors.textMuted),
+                ]),
+              ),
+            ),
             const SizedBox(height: 10),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,

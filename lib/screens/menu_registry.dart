@@ -9,6 +9,7 @@ import 'admin_tools_screen.dart';
 import 'api_features_screen.dart';
 import 'app_guide_screen.dart';
 import 'alfa_warning_screen.dart';
+import 'bolos_jam_screen.dart';
 import 'bk_records_screen.dart';
 import 'cbt_webview_screen.dart';
 import 'documents_screen.dart';
@@ -740,6 +741,16 @@ class MenuRegistry {
             (c, _) => _push(c, const AlfaWarningScreen()),
             keywords: 'alfa alpa peringatan bk wali kelas osis '
                 'pembina kesiswaan kedisiplinan tidak masuk',
+            visible: (x) => x.canBk || x.canOsis),
+        _f(
+            'pantauan_bolos_jam',
+            'Pantauan Bolos Jam',
+            'hadir jam awal, alfa jam berikutnya; belum dicek guru',
+            Icons.schedule_rounded,
+            'OSIS & BK',
+            (c, _) => _push(c, const BolosJamScreen()),
+            keywords: 'bolos jam pantauan alfa per jam bk wali kelas '
+                'osis pembina kesiswaan kedisiplinan belum dicek',
             visible: (x) => x.canBk || x.canOsis),
 
         // ---------- PPL ----------

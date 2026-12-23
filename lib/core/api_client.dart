@@ -2216,6 +2216,32 @@ class ApiClient {
     return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
+  /// Pantauan bolos jam: hadir jam awal, alfa jam berikutnya.
+  /// Sesi guru belum presensi = belum dicek, bukan alfa.
+  Future<Map<String, dynamic>> getBolosJam({String? date}) async {
+    if (!canAccessBk && !canAccessOsis) {
+      throw ApiException(
+          'Pantauan bolos jam khusus wali kelas, BK, kepala sekolah, '
+          'admin, dan pengurus OSIS.',
+          statusCode: 403);
+    }
+    final data = await _request('GET', '/bk/bolos-jam',
+        query: {if (date != null) 'date': date});
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<Map<String, dynamic>> reportBolosJam(dynamic studentId,
+      {required String target, String note = '', String? date}) async {
+    final data = await _request(
+        'POST', '/bk/bolos-jam/$studentId/report',
+        body: {
+          'target': target,
+          if (note.isNotEmpty) 'note': note,
+          if (date != null) 'date': date,
+        });
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
   Future<void> reportCrash({
     required String errorType,
     required String message,
