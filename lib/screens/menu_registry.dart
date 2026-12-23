@@ -8,6 +8,7 @@ import 'academic_module_screen.dart';
 import 'admin_tools_screen.dart';
 import 'api_features_screen.dart';
 import 'app_guide_screen.dart';
+import 'alfa_warning_screen.dart';
 import 'bk_records_screen.dart';
 import 'cbt_webview_screen.dart';
 import 'documents_screen.dart';
@@ -729,6 +730,17 @@ class MenuRegistry {
             (c, _) => _push(c, const BkRecordsScreen()),
             keywords: 'bk bimbingan konseling rekam siswa bermasalah catatan',
             visible: (x) => x.canBk),
+
+        _f(
+            'peringatan_alfa',
+            'Peringatan Alfa',
+            'siswa alfa 3 hari atau lebih, lapor pembina/kesiswaan',
+            Icons.warning_amber_rounded,
+            'OSIS & BK',
+            (c, _) => _push(c, const AlfaWarningScreen()),
+            keywords: 'alfa alpa peringatan bk wali kelas osis '
+                'pembina kesiswaan kedisiplinan tidak masuk',
+            visible: (x) => x.canBk || x.canOsis),
 
         // ---------- PPL ----------
         _f('ppl', a.isPplMentor && !a.isPpl ? 'Guru Pamong PPL' : 'Peserta PPL',

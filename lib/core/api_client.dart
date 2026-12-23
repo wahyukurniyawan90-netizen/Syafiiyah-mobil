@@ -2190,6 +2190,32 @@ class ApiClient {
         : [];
   }
 
+  /// Peringatan alfa: wali kelas (kelasnya), BK/kepsek/admin
+  /// (semua), pengurus OSIS ketua/wakil/sekretaris/kedisiplinan/
+  /// keamanan (semua). Server menegakkan 403 peran lain.
+  Future<List<Map<String, dynamic>>> getAlfaWarnings() async {
+    if (!canAccessBk && !canAccessOsis) {
+      throw ApiException(
+          'Peringatan alfa khusus wali kelas, BK, kepala sekolah, '
+          'admin, dan pengurus OSIS.',
+          statusCode: 403);
+    }
+    final data = await _request('GET', '/bk/alfa-warnings');
+    final raw = data is Map ? (data['items'] ?? data['data']) : data;
+    return raw is List
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : [];
+  }
+
+  /// Laporkan siswa alfa ke pembina OSIS / guru kesiswaan.
+  Future<Map<String, dynamic>> reportAlfaWarning(dynamic studentId,
+      {required String target, String note = ''}) async {
+    final data = await _request(
+        'POST', '/bk/alfa-warnings/$studentId/report',
+        body: {'target': target, if (note.isNotEmpty) 'note': note});
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
   Future<void> reportCrash({
     required String errorType,
     required String message,
