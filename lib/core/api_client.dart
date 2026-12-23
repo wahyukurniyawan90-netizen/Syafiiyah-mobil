@@ -700,6 +700,40 @@ class ApiClient {
     return _listOf(data);
   }
 
+  /// Bank Soal CBT (patch server lokal 2026-12-23, belum deploy):
+  /// detail+preview soal, tambah/edit, hapus, draf AI Gemini.
+  /// Server menolak 403 bank di luar mapel ampunan guru biasa;
+  /// admin/kepala sekolah semua. Sebelum patch diterapkan,
+  /// panggilan ini gagal dan UI menampilkan pesan jujur menunggu.
+  Future<Map<String, dynamic>> getBankSoalDetail(int id) async {
+    final data = await _request('GET', '/bank-soal/$id');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<int> saveBankSoal(Map<String, dynamic> body) async {
+    final data = await _request('POST', '/bank-soal', body: body);
+    return int.tryParse('${(data as Map)['id']}') ?? 0;
+  }
+
+  Future<void> deleteBankSoal(int id) async {
+    await _request('POST', '/bank-soal/$id/hapus', body: const {});
+  }
+
+  Future<Map<String, dynamic>> bankSoalDrafAi({
+    required int idMapel,
+    required String namaMapel,
+    required String topik,
+    int jumlah = 10,
+  }) async {
+    final data = await _request('POST', '/bank-soal/draf-ai', body: {
+      'id_mapel': idMapel,
+      'nama_mapel': namaMapel,
+      'topik': topik,
+      'jumlah': jumlah,
+    });
+    return Map<String, dynamic>.from((data as Map)['draft'] as Map);
+  }
+
   /// Kotak Saran (API_REQUEST butir 20, menunggu server):
   /// POST /suggestions {category, body, is_anonymous}.
   Future<dynamic> createSuggestion({

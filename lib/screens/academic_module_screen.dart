@@ -6,6 +6,7 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/text_clean.dart';
 import 'api_features_screen.dart' show fmtDateId;
+import 'bank_soal_screen.dart';
 import 'cbt_webview_screen.dart';
 import 'kbm_delegation_screen.dart';
 import 'teacher_work_screen.dart';
@@ -52,6 +53,23 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   String _query = '';
   String _filter = 'Semua';
   List<Map<String, dynamic>> _materialContexts = [];
+  List<Map<String, dynamic>> _examContexts = [];
+  bool _examContextsLoaded = false;
+
+  bool get _isExams => widget.type == AcademicModuleType.exams;
+
+  /// Guru/admin/kepsek mengelola bank; siswa hanya memantau ujian.
+  bool get _canManageExams =>
+      _isExams &&
+      (widget.previewContexts != null ||
+          ApiClient.instance.currentRole == 'guru' ||
+          ApiClient.instance.isAdminOrPrincipal);
+
+  /// Admin/kepala sekolah melihat semua bank; guru biasa hanya
+  /// mapel ampuannya (PAI bukan ampunan Sandi, jangan tampil).
+  bool get _seeAllExams =>
+      widget.previewContexts == null &&
+      ApiClient.instance.isAdminOrPrincipal;
 
   bool get _isTeacherMaterials =>
       widget.type == AcademicModuleType.materials &&
@@ -72,6 +90,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
+        _examContexts = _materialContexts;
+        _examContextsLoaded = widget.previewContexts != null;
         _loading = false;
         _error = null;
       });
@@ -119,6 +139,26 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         _items = normalized;
         _loading = false;
       });
+      if (_isExams &&
+          ApiClient.instance.currentRole == 'guru' &&
+          !ApiClient.instance.isAdminOrPrincipal) {
+        try {
+          final ws = await ApiClient.instance.getTeacherMaterialWorkspace();
+          final ctx = ws['contexts'];
+          if (mounted && ctx is List) {
+            setState(() {
+              _examContexts = ctx
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList();
+              _examContextsLoaded = true;
+            });
+          }
+        } catch (_) {
+          // Saringan ampunan belum termuat: banner jujur tampil,
+          // patch server tetap menolak bank di luar ampunan.
+        }
+      }
       if (_isTeacherMaterials) {
         try {
           final ws = await ApiClient.instance.getTeacherMaterialWorkspace();
@@ -277,6 +317,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       case AcademicModuleType.tasks:
         return ['Semua', 'Belum', 'Sudah dikumpulkan', 'Terlambat', 'Sudah dinilai'];
       case AcademicModuleType.exams:
+        return _canManageExams
+            ? ['Semua', 'Ada soal', 'Belum ada soal']
+            : ['Semua', 'Mendatang', 'Lampau'];
       case AcademicModuleType.agenda:
         return ['Semua', 'Mendatang', 'Lampau'];
       case AcademicModuleType.attendance:
@@ -289,7 +332,18 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   }
 
   List<dynamic> get _shown {
-    var list = _items.where((raw) {
+    var source = _items;
+    if (_isExams && _canManageExams && _examContextsLoaded) {
+      source = filterBankSoal(
+        _items
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList(),
+        taught: TaughtSubjects.fromContexts(_examContexts),
+        seeAll: _seeAllExams,
+      );
+    }
+    var list = source.where((raw) {
       if (_query.isEmpty) return true;
       return raw.toString().toLowerCase().contains(_query.toLowerCase());
     }).toList();
@@ -314,6 +368,10 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
           case 'Alpa':
             return st.contains(_filter.toLowerCase()) ||
                 (it['keterangan'] ?? '').toString().toLowerCase().contains(_filter.toLowerCase());
+          case 'Ada soal':
+            return bankQuestionCount(it) > 0;
+          case 'Belum ada soal':
+            return bankQuestionCount(it) == 0;
           case 'Mendatang':
           case 'Lampau':
             final d = DateTime.tryParse((it['start_at'] ?? it['tanggal'] ?? it['tgl_mulai'] ?? it['exam_date'] ?? '')
@@ -367,7 +425,16 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
               label: const Text('Buat Materi',
                   style: TextStyle(fontWeight: FontWeight.w900)),
             )
-          : null,
+          : _canManageExams
+              ? FloatingActionButton.extended(
+                  onPressed: () => _openBankForm(),
+                  backgroundColor: AppColors.emeraldDeep,
+                  foregroundColor: Colors.white,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Buat Bank Soal',
+                      style: TextStyle(fontWeight: FontWeight.w900)),
+                )
+              : null,
       body: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,
@@ -482,6 +549,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                             else if (widget.type ==
                                 AcademicModuleType.materials)
                               _materialSummary()
+                            else if (_isExams)
+                              _bankSummary()
                             else
                               Text('${_shown.length} data',
                                   style: const TextStyle(
@@ -521,6 +590,15 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     }
     if (widget.type == AcademicModuleType.materials) {
       return _buildMaterialCard(item);
+    }
+    if (_isExams) {
+      return BankSoalCard(
+        item: item,
+        canManage: _canManageExams,
+        onTap: () => _openBank(item),
+        onEdit: _canManageExams ? () => _openBankForm(item) : null,
+        onDelete: _canManageExams ? () => _deleteBank(item) : null,
+      );
     }
 
     final title = cleanField(
@@ -732,6 +810,125 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     );
   }
 
+
+
+  // ---- Bank Soal CBT: pantau/preview/analisis + kelola guru.
+  Future<void> _openBank(Map<String, dynamic> item) async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => BankSoalDetailScreen(
+              item: item,
+              canManage: _canManageExams,
+              preview: widget.previewItems != null,
+              contexts: _examContexts,
+            )));
+    if (changed == true && mounted && widget.previewItems == null) _load();
+  }
+
+  Future<void> _openBankForm([Map<String, dynamic>? item]) async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => BankSoalFormScreen(
+              contexts: _examContexts,
+              item: item,
+              preview: widget.previewItems != null,
+            )));
+    if (saved == true && mounted && widget.previewItems == null) _load();
+  }
+
+  Future<void> _deleteBank(Map<String, dynamic> item) async {
+    if (!await confirmDeleteBank(context, item) || !mounted) return;
+    if (widget.previewItems != null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Pratinjau data contoh: tidak ada yang dihapus.')));
+      return;
+    }
+    try {
+      await ApiClient.instance.deleteBankSoal(bankInt(item['id']));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bank soal berhasil dihapus.')));
+      _load();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Belum bisa menghapus. $bankWaitingServer')));
+    }
+  }
+
+  Widget _bankSummary() {
+    final shownMaps = _shown
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final a = bankListAnalysis(shownMaps);
+    final hidden = _items.length - shownMaps.length;
+    final taughtCodes = TaughtSubjects.fromContexts(_examContexts)
+        .codes
+        .toList()
+      ..sort();
+    final perMapel = (a['per_subject'] as Map<String, int>)
+        .entries
+        .map((e) => '${e.key} ${e.value}')
+        .join(' • ');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            colors: [AppColors.emeraldDeep, Color(0xFF0B7A55)]),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.goldLight),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.quiz_rounded, size: 16, color: Color(0xFFFDE68A)),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+                '${a['banks']} bank soal • ${a['questions']} soal'
+                '${perMapel.isEmpty ? '' : ' • $perMapel'}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white)),
+          ),
+          if ((a['pg'] as int) > 0 || (a['essay'] as int) > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                  color: const Color(0xFFD1FAE5),
+                  borderRadius: BorderRadius.circular(999)),
+              child: Text('${a['pg']} PG • ${a['essay']} esai tampil',
+                  style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.emeraldDeep)),
+            ),
+        ]),
+        if (_canManageExams && !_seeAllExams) ...[
+          const SizedBox(height: 5),
+          Text(
+              _examContextsLoaded
+                  ? 'Sesuai mapel ampunan Anda'
+                      '${taughtCodes.isEmpty ? '' : ': ${taughtCodes.join(' • ')}'}'
+                      '${hidden > 0 && _filter == 'Semua' && _query.isEmpty ? ' • $hidden bank di luar ampunan tidak ditampilkan' : ''}'
+                  : 'Saringan mapel ampunan belum termuat, tarik untuk memuat ulang.',
+              style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFFDE68A))),
+        ],
+        if (_seeAllExams) ...[
+          const SizedBox(height: 5),
+          const Text('Admin/kepala sekolah: semua mapel tampil.',
+              style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFFDE68A))),
+        ],
+      ]),
+    );
+  }
 
   // ---- Materi Ajar: bahan belajar guru untuk siswa (isi teks,
   // file, tautan, atau video). Kartu selalu bisa diketuk membuka
