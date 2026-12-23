@@ -12,6 +12,7 @@ class ReminderItem {
     required this.body,
     required this.when,
     this.kind = 'pelajaran',
+    this.payload,
   });
 
   final int id;
@@ -22,6 +23,12 @@ class ReminderItem {
   /// Jenis pengingat: pelajaran, mengajar, ujian, jurnal, tugas.
   /// Menentukan bunyi notifikasi kustomnya.
   final String kind;
+
+  /// Data sesi yang dibawa notifikasi (mis. 'lesson:12:prep').
+  /// Diketuk -> aplikasi dibuka -> pop-up persiapan/selesai
+  /// sesi itu tampil. Android tidak mengizinkan pop-up di atas
+  /// aplikasi lain tanpa izin khusus, jadi ini jalurnya.
+  final String? payload;
 }
 
 /// Pengingat lokal: pelajaran/ujian siswa, jam mengajar/jurnal guru.
@@ -38,6 +45,22 @@ class ReminderService {
   static const _kEnabled = 'reminder_enabled';
   static const _kMinutesBefore = 'reminder_minutes_before';
   static const _kSoundEnabled = 'reminder_sound_enabled';
+  static const _kPendingPayload = 'reminder_pending_payload';
+
+  /// Payload notifikasi terakhir yang diketuk (sekali pakai).
+  /// Beranda guru membacanya untuk menampilkan pop-up sesi itu.
+  static Future<String?> consumePendingPayload() async {
+    final prefs = await SharedPreferences.getInstance();
+    final v = prefs.getString(_kPendingPayload);
+    if (v != null) await prefs.remove(_kPendingPayload);
+    return v;
+  }
+
+  static Future<void> _storePendingPayload(String? payload) async {
+    if (payload == null || payload.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kPendingPayload, payload);
+  }
 
   /// Kanal push server. Server WAJIB mengirim channel_id ini.
   static const pushChannelId = 'syafiiyah_default_v12';
@@ -112,6 +135,8 @@ class ReminderService {
     String teacherName = '',
     required bool isTeacher,
     bool journalFilled = false,
+    bool? attendanceFilled,
+    String? payloadBase,
     DateTime? now,
   }) {
     if (start == null) return const [];
@@ -136,6 +161,7 @@ class ReminderService {
                 : '$place • pelajaran akan segera dimulai',
         when: before,
         kind: isTeacher ? 'siap_mengajar' : 'pelajaran',
+        payload: payloadBase == null ? null : '$payloadBase:prep',
       ));
     }
     if (start.isAfter(current)) {
@@ -147,6 +173,7 @@ class ReminderService {
         body: detail,
         when: start,
         kind: isTeacher ? 'saatnya_mengajar' : 'pelajaran',
+        payload: payloadBase == null ? null : '$payloadBase:prep',
       ));
     }
     if (end != null && end.isAfter(current)) {
@@ -154,12 +181,14 @@ class ReminderService {
         id: idStart + 2,
         title: 'Pelajaran selesai: $subject',
         body: isTeacher
-            ? journalFilled
+            ? journalFilled && attendanceFilled != false
                 ? '$detail • pelajaran sudah selesai'
-                : '$detail • jangan lupa isi jurnal'
+                : '$detail • ${!journalFilled ? 'jangan lupa isi jurnal' : 'belum absensi siswa'}'
+                    '${!journalFilled && attendanceFilled == false ? ' & absensi siswa' : ''}'
             : '$detail • pelajaran sudah selesai',
         when: end,
         kind: isTeacher ? 'selesai_mengajar' : 'pelajaran',
+        payload: payloadBase == null ? null : '$payloadBase:done',
       ));
     }
     return items;
@@ -367,7 +396,16 @@ class ReminderService {
     );
     await _plugin.initialize(
       const InitializationSettings(android: android, iOS: ios),
+      onDidReceiveNotificationResponse: (response) =>
+          _storePendingPayload(response.payload),
     );
+    // Aplikasi dibuka dari ketukan notifikasi saat tertutup.
+    try {
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) {
+        await _storePendingPayload(launch?.notificationResponse?.payload);
+      }
+    } catch (_) {}
     await _createChannels();
     _ready = true;
   }
@@ -415,6 +453,7 @@ class ReminderService {
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
+        payload: item.payload,
       );
       return true;
     } catch (_) {
@@ -445,6 +484,7 @@ class ReminderService {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
+          payload: item.payload,
         );
         count++;
       } catch (_) {

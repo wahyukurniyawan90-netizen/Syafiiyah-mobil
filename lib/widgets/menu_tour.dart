@@ -61,6 +61,14 @@ class MenuTour {
         MenuTourStep(Icons.edit_note_rounded, 'Catatan siswa',
             'Tulis catatan perkembangan siswa, tersimpan aman di server.'),
       ],
+      'absensi_guru': [
+        MenuTourStep(Icons.how_to_reg_rounded, 'Absen saat sampai sekolah',
+            'Ketuk Absen Masuk begitu sampai, jamnya tercatat dari server. Pulang ketuk Absen Pulang.'),
+        MenuTourStep(Icons.cast_for_education_rounded, 'Pop-up siap mengajar',
+            'Menjelang jam mengajar muncul ringkasan pertemuan terakhir, tugas, jurnal, dan modul ajar.'),
+        MenuTourStep(Icons.task_alt_rounded, 'Sesudah selesai',
+            'Kalau jurnal atau absensi siswa belum diisi, aplikasi mengingatkan lagi.'),
+      ],
       'teacherSessions': [
         MenuTourStep(Icons.cast_for_education_rounded, 'Sesi mengajar hari ini',
             'Semua sesi mengajar Anda hari ini tampil di sini beserta jamnya.'),

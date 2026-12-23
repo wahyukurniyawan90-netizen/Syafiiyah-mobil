@@ -773,6 +773,47 @@ class ApiClient {
     return Map<String, dynamic>.from(data as Map);
   }
 
+  /// Absensi guru hari ini (simulasi guru Sandi 2026-12-23):
+  /// GET /teacher/attendance/today -> {date, me:{check_in_at,
+  /// check_out_at}, rekap:[...] khusus admin/kepala sekolah}.
+  /// Guru biasa hanya dirinya; peran lain 403 dari server.
+  Future<Map<String, dynamic>> getTeacherAttendanceToday() async {
+    final data = await _request('GET', '/teacher/attendance/today');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  /// Absen masuk guru (jam server, sekali per hari, idempoten).
+  Future<Map<String, dynamic>> teacherCheckIn() async {
+    final data =
+        await _request('POST', '/teacher/attendance/check-in', body: const {});
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  /// Absen pulang guru (harus sudah absen masuk).
+  Future<Map<String, dynamic>> teacherCheckOut() async {
+    final data = await _request('POST', '/teacher/attendance/check-out',
+        body: const {});
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  /// Persiapan mengajar satu sesi guru sendiri:
+  /// GET /teacher/lesson-prep?schedule_id=&class_id=&subject_id=
+  /// -> {last_meeting:{tanggal,materi,tugas,journal_filled}|null,
+  /// modul_ajar:{title}|null, today_journal_filled,
+  /// today_presensi_done}. Sesi guru lain 403 dari server.
+  Future<Map<String, dynamic>> getLessonPrep({
+    int scheduleId = 0,
+    int classId = 0,
+    int subjectId = 0,
+  }) async {
+    final data = await _request('GET', '/teacher/lesson-prep', query: {
+      if (scheduleId > 0) 'schedule_id': '$scheduleId',
+      if (classId > 0) 'class_id': '$classId',
+      if (subjectId > 0) 'subject_id': '$subjectId',
+    });
+    return Map<String, dynamic>.from(data as Map);
+  }
+
   Future<dynamic> getTeacherSessions({String? date}) async {
     return _request(
       'GET',

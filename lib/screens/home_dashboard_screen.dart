@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -33,6 +34,7 @@ import 'osis_expansion_screen.dart';
 import 'osis_screen.dart';
 import 'principal_recap_screen.dart';
 import 'teacher_work_screen.dart';
+import 'teacher_attendance_screen.dart';
 import 'teaching_progress_screen.dart';
 import 'ppl_screen.dart';
 import 'parent_dashboard_screen.dart';
@@ -361,6 +363,23 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       // Simpan data terakhir untuk mode offline + pasang pengingat lokal.
       unawaited(_saveOfflineCache());
       unawaited(_scheduleReminders());
+      if (_isGuru) {
+        // Pop-up persiapan/selesai mengajar (simulasi Sandi
+        // 2026-12-23): tampil sekali per sesi per hari saat
+        // Beranda guru dibuka / notifikasi diketuk.
+        Future<void>.delayed(const Duration(milliseconds: 700), () {
+          if (mounted && _visible) {
+            maybeShowTeacherLessonPopup(
+              context,
+              rawSessions: _teacherSessions,
+              onOpenWork: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                    builder: (_) => const TeacherWorkScreen()),
+              ),
+            );
+          }
+        });
+      }
       if (_isGuru) {
         try {
           final d = await ApiClient.instance.getTeacherDuty();
@@ -898,6 +917,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             className: _textOf(m, ['class_name', 'nama_kelas', 'kelas']),
             isTeacher: true,
             journalFilled: _journalFilled(m),
+            attendanceFilled: () {
+              final f = m['attendance_filled'] ??
+                  m['presensi_filled'] ??
+                  m['has_attendance'];
+              return f == null
+                  ? null
+                  : f == true ||
+                      (f is num && f != 0) ||
+                      const {'1', 'true', 'ya'}
+                          .contains('$f'.toLowerCase());
+            }(),
+            payloadBase:
+                'lesson:${m['schedule_id'] ?? m['session_id'] ?? m['id'] ?? ''}',
           ));
           id += 3;
           if (entry.$2 == 0 && !_journalFilled(m)) {
@@ -915,6 +947,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       ])} • buka Ruang Mengajar untuk mengisi jurnal',
                   when: when,
                   kind: 'jurnal',
+                  payload:
+                      'lesson:${m['schedule_id'] ?? m['session_id'] ?? m['id'] ?? ''}:done',
                 ));
               }
             }

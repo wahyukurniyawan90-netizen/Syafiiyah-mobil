@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
+import '../core/app_tour.dart';
 import '../core/role_markers.dart';
+import '../widgets/menu_tour.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/digital_card_modal.dart';
 import 'academic_module_screen.dart';
@@ -33,6 +35,7 @@ import 'schedule_screen.dart';
 import 'school_calendar_screen.dart';
 import 'suggestion_box_screen.dart';
 import 'teacher_work_screen.dart';
+import 'teacher_attendance_screen.dart';
 import 'teacher_duties_screen.dart';
 import 'teaching_progress_screen.dart';
 
@@ -387,6 +390,21 @@ class MenuRegistry {
               keywords: 'bagikan share kirim ringkasan jadwal'),
 
         // ---------- Layanan guru (guru + kepala sekolah) ----------
+        _f('absensi_guru', 'Absensi Guru',
+            'absen masuk/pulang; rekap untuk kepsek & admin',
+            Icons.how_to_reg_rounded, 'Layanan Guru',
+            (c, _) => _push(
+                c,
+                MenuTourGate(
+                  menuId: 'absensi_guru',
+                  title: 'Absensi Guru',
+                  account:
+                      AppTour.accountKey(ApiClient.instance.currentUser),
+                  child: const TeacherAttendanceScreen(),
+                )),
+            keywords:
+                'absensi guru absen masuk pulang check in kehadiran guru rekap',
+            visible: (x) => x.isTeacherLike || x.isAdmin),
         _f('ruang_mengajar', 'Ruang Mengajar', 'sesi mengajar, jurnal & presensi',
             Icons.cast_for_education_rounded, 'Layanan Guru',
             (c, _) => _module(
