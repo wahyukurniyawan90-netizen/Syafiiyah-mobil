@@ -241,13 +241,19 @@ class _OsisScreenState extends State<OsisScreen> {
 
   Future<void> _load() async {
     setState(() {
-      _loading = true;
+      // Segarkan di latar bila data sudah tampil, jangan kembali
+      // ke spinner kosong.
+      _loading = _officers.isEmpty &&
+          _programs.isEmpty &&
+          _agenda.isEmpty &&
+          _announcements.isEmpty;
       _waiting = null;
       _preview = false;
       _failedModules.clear();
     });
     try {
-      final dash = await ApiClient.instance.getOsisDashboard();
+      // Dashboard dan modul dimuat bersamaan, bukan berurutan.
+      final dashFuture = ApiClient.instance.getOsisDashboard();
       // Modul internal (login OSIS): members/programs/agenda/
       // announcements. Satu modul gagal tidak menjatuhkan yang
       // lain; pengurus tetap tampil dari koordinator seksi +
@@ -264,12 +270,17 @@ class _OsisScreenState extends State<OsisScreen> {
         }
       }
 
-      final results = await Future.wait([
-        module('members', 'pengurus'),
-        module('programs', 'program kerja'),
-        module('agenda', 'agenda'),
-        module('announcements', 'pengumuman'),
+      final both = await Future.wait<dynamic>([
+        dashFuture,
+        Future.wait([
+          module('members', 'pengurus'),
+          module('programs', 'program kerja'),
+          module('agenda', 'agenda'),
+          module('announcements', 'pengumuman'),
+        ]),
       ]);
+      final dash = both[0] as Map<String, dynamic>;
+      final results = both[1] as List<List<Map<String, dynamic>>>;
       if (!mounted) return;
       final divisions = _listOf(dash['divisions']);
       final dashAnnouncements = _listOf(dash['announcements']);
@@ -2236,15 +2247,23 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
         : [];
     List<Map<String, dynamic>>? moduleItems;
     Object? moduleError;
+    // Pengurus selalu butuh dashboard (koordinator seksi):
+    // muat bersamaan dengan modul, bukan berurutan.
+    final dashFuture = widget.module.key == 'members'
+        ? ApiClient.instance
+            .getOsisDashboard()
+            .then<Map<String, dynamic>?>((v) => v)
+            .catchError((_) => null)
+        : null;
     try {
       moduleItems = await ApiClient.instance.getOsisModule(widget.module.key);
     } catch (e) {
       moduleError = e;
     }
     Map<String, dynamic>? dash;
-    if (widget.module.key == 'members' ||
-        moduleItems == null ||
-        moduleItems.isEmpty) {
+    if (dashFuture != null) {
+      dash = await dashFuture;
+    } else if (moduleItems == null || moduleItems.isEmpty) {
       try {
         dash = await ApiClient.instance.getOsisDashboard();
       } catch (_) {

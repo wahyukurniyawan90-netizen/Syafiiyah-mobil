@@ -62,11 +62,18 @@ class ApiClient {
   /// dibersihkan saat login/logout/ganti sesi dan sesudah
   /// POST/PUT/DELETE berhasil, jadi data tidak basi sesudah ubah.
   static const Duration getCacheTtl = Duration(seconds: 60);
+  final http.Client _http = http.Client();
   final _getCache = <String, _GetCacheEntry>{};
   final _inFlightGets = <String, Future<dynamic>>{};
 
   @visibleForTesting
   static bool shouldCacheGetPath(String path) => !path.startsWith('/bk');
+
+  /// Registrasi perangkat/auth bukan ubahan data tampilan; jangan
+  /// menghapus cache GET Beranda/OSIS yang baru termuat.
+  @visibleForTesting
+  static bool shouldClearGetCacheAfterWrite(String path) =>
+      path != '/devices' && !path.startsWith('/auth/');
 
   void _clearGetCache() {
     _getCache.clear();
@@ -296,7 +303,9 @@ class ApiClient {
           allowRetry: allowRetry,
           timeoutSeconds: timeoutSeconds,
           extraHeaders: extraHeaders);
-      if (method != 'GET') _getCache.clear();
+      if (method != 'GET' && shouldClearGetCacheAfterWrite(path)) {
+        _getCache.clear();
+      }
       return data;
     }
     final q = query == null || query.isEmpty
@@ -347,34 +356,29 @@ class ApiClient {
     http.Response res;
     try {
       if (method == 'GET') {
-        res = await http
-            .get(uri, headers: _headers(auth: auth, extraHeaders: extraHeaders))
+        res = await _http.get(uri, headers: _headers(auth: auth, extraHeaders: extraHeaders))
             .timeout(const Duration(seconds: 25));
       } else if (method == 'POST') {
-        res = await http
-            .post(
+        res = await _http.post(
               uri,
               headers: _headers(auth: auth, extraHeaders: extraHeaders),
               body: jsonEncode(body ?? <String, dynamic>{}),
             )
             .timeout(Duration(seconds: timeoutSeconds));
       } else if (method == 'PUT') {
-        res = await http
-            .put(uri,
+        res = await _http.put(uri,
                 headers: _headers(auth: auth, extraHeaders: extraHeaders),
                 body: jsonEncode(body ?? <String, dynamic>{}))
             .timeout(Duration(seconds: timeoutSeconds));
       } else if (method == 'PATCH') {
         // Aspirasi OSIS mengubah status lewat PATCH; tanpa cabang
         // ini permintaan selalu gagal sebelum sampai server.
-        res = await http
-            .patch(uri,
+        res = await _http.patch(uri,
                 headers: _headers(auth: auth, extraHeaders: extraHeaders),
                 body: jsonEncode(body ?? <String, dynamic>{}))
             .timeout(Duration(seconds: timeoutSeconds));
       } else if (method == 'DELETE') {
-        res = await http
-            .delete(uri,
+        res = await _http.delete(uri,
                 headers: _headers(auth: auth, extraHeaders: extraHeaders))
             .timeout(const Duration(seconds: 25));
       } else {
@@ -444,8 +448,7 @@ class ApiClient {
   Future<bool> _refresh(int session) async {
     try {
       final uri = Uri.parse('$baseUrl/auth/refresh');
-      final res = await http
-          .post(
+      final res = await _http.post(
             uri,
             headers: _headers(auth: false),
             body: jsonEncode({'refresh_token': _refreshToken}),
@@ -643,8 +646,7 @@ class ApiClient {
   /// HTML cetak modul (sampul buku) diambil dengan token login,
   /// lalu dibagikan/disimpan sebagai berkas HTML siap cetak PDF.
   Future<String> getModulAjarPrintHtml(int id) async {
-    final res = await http
-        .get(Uri.parse('$baseUrl/modul-ajar/$id/cetak'),
+    final res = await _http.get(Uri.parse('$baseUrl/modul-ajar/$id/cetak'),
             headers: _headers(auth: true))
         .timeout(const Duration(seconds: 25));
     if (res.statusCode >= 300) {
@@ -1104,7 +1106,7 @@ class ApiClient {
     request.headers['Accept'] = 'application/json';
     request.files.add(await http.MultipartFile.fromPath('photo', filePath));
 
-    final streamed = await request.send().timeout(Duration(seconds: 35));
+    final streamed = await _http.send(request).timeout(Duration(seconds: 35));
     final res = await http.Response.fromStream(streamed);
     final decoded = jsonDecode(res.body);
     if (res.statusCode >= 200 &&
@@ -1252,7 +1254,7 @@ class ApiClient {
     http.Response res;
     try {
       final streamed =
-          await request.send().timeout(const Duration(seconds: 60));
+          await _http.send(request).timeout(const Duration(seconds: 60));
       res = await http.Response.fromStream(streamed);
     } on TimeoutException {
       throw ApiException(

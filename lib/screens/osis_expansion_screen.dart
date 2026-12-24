@@ -156,7 +156,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
           : ApiClient.instance.getOsisModule(module);
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() => _loading = _items.values.every((v) => v.isEmpty));
     // Siswa biasa hanya memuat aspirasinya sendiri (server
     // menyaring); modul lain tidak diminta sama sekali.
     final modules = _studentOnly
