@@ -1216,8 +1216,42 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(children: [
-          PersonAvatar(
-              name: name, photo: PersonAvatar.photoOf(student), size: 32),
+          // Foto kecil diklik tampil agak besar (perintah Sandi
+          // 2026-12-24) biar guru enak mengenali siapa siswa ini.
+          Semantics(
+            button: true,
+            label: 'Lihat foto $name',
+            child: GestureDetector(
+              onTap: () => showPersonPhotoPreview(
+                context,
+                name: name,
+                subtitle: nis.isEmpty ? '' : 'NIS $nis',
+                photo: PersonAvatar.photoOf(student),
+              ),
+              child: Stack(clipBehavior: Clip.none, children: [
+                PersonAvatar(
+                    name: name,
+                    photo: PersonAvatar.photoOf(student),
+                    size: 32),
+                Positioned(
+                  right: -3,
+                  bottom: -3,
+                  child: Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: AppColors.emeraldDeep,
+                      shape: BoxShape.circle,
+                      border:
+                          Border.all(color: AppColors.goldLight, width: 1),
+                    ),
+                    child: const Icon(Icons.zoom_in_rounded,
+                        size: 9, color: Colors.white),
+                  ),
+                ),
+              ]),
+            ),
+          ),
           const SizedBox(width: 9),
           Expanded(
             child: Column(
