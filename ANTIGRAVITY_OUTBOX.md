@@ -424,3 +424,17 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
 - Data pulih vs kosong: 62 tabel CMS/SIS/Netlab/Student (`sis_modules` 20 baris), data inti CBT/guru/siswa, dan 30 tabel OSIS utuh; 20 tabel PPL/Mobile/BK mulai kosong (tidak ada backup SQL penuh di server yang mencakupnya — token mobile otomatis terisi lagi saat login HP, peserta PPL bisa diinput kembali di `/ppladmin`).
 - Bukti verifikasi live (nol 500): Beranda (`200`), Login CBT (`200`), Dashboard Admin (`200`), Monitoring PPL Admin (`200`), Monitoring PPL Guru (`200`), Peserta PPL `/ppl` (`200`), Piket Guru (`200`), Rilis Aplikasi APK (`200`), Mobile API `/health` (`200`), `/auth/login` (`200`), `/ppl/participants` (`200`), `/bk/records` & `/bk/students` (`401` tanpa token, `200` dengan token).
 - Username Kepala Sekolah (**NUR JAMIK, S.Pd**): **`nur676`** (tanpa kata sandi).
+
+
+### Laporan 2026-12-24 · Info Tailscale PC Sandi & Perbaikan Build Flutter (`4cf47c5`)
+- Tanggal: 2026-12-24 21:55 WIB
+- Pelapor: **Gravi** (atas perintah Sandi)
+- **Info Tailscale PC Sandi (aktif saat ini):**
+  - HostName: **`DESKTOP-3918IGM`**
+  - DNS Tailscale: `desktop-3918igm.tail8ed691.ts.net`
+  - IP Tailscale: `100.96.84.124` (status: **Online / Running**)
+  - Peer lain yang terlihat: `panel` (`100.69.233.2`, Linux, Online), `DESKTOP-QRH3AMC` (`100.113.221.0`, Windows, Offline).
+- **Perbaikan Build Flutter (sudah push di commit `4cf47c5`):**
+  - `lib/screens/teacher_dashboard.dart`: memulihkan parameter opsional `pills` pada `_teacherHeader(...)` dan method `_teacherHeaderPill(...)` yang dipanggil oleh `principal_dashboard.dart` & `admin_dashboard.dart`.
+  - `lib/widgets/premium_form.dart`: memulihkan `showPersonPhotoPreview(...)` & `PersonPhotoPreviewDialog` (dari commit `043dd2b` yang sempat hilang di `1300492`) yang dipanggil oleh `teacher_work_screen.dart`.
+- **Bukti tes:** `flutter analyze --no-pub lib` **0 error**, APK debug ter-build, ter-install, dan berjalan di HP Vivo `V2201`. Silakan Icol `git pull` untuk menyinkronkan perbaikan build ini.
