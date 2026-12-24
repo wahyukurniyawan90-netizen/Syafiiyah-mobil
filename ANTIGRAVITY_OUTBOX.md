@@ -438,3 +438,11 @@ yang sudah dicek Icol boleh dihapus Icol agar file tetap ringkas.
   - `lib/screens/teacher_dashboard.dart`: memulihkan parameter opsional `pills` pada `_teacherHeader(...)` dan method `_teacherHeaderPill(...)` yang dipanggil oleh `principal_dashboard.dart` & `admin_dashboard.dart`.
   - `lib/widgets/premium_form.dart`: memulihkan `showPersonPhotoPreview(...)` & `PersonPhotoPreviewDialog` (dari commit `043dd2b` yang sempat hilang di `1300492`) yang dipanggil oleh `teacher_work_screen.dart`.
 - **Bukti tes:** `flutter analyze --no-pub lib` **0 error**, APK debug ter-build, ter-install, dan berjalan di HP Vivo `V2201`. Silakan Icol `git pull` untuk menyinkronkan perbaikan build ini.
+
+
+### Laporan 2026-12-24 · Sambung Icol–Laptop–Vivo via Tailscale
+- Tailscale laptop: **Online** (`DESKTOP-3918IGM` / `100.96.84.124`, `Running`).
+- OpenSSH Server (`sshd`): **Running (Automatic)**, listening port 22.
+- Firewall port 22: **Tailscale saja (`100.64.0.0/10`)** via `OpenSSH-Tailscale-Only`; rule terbuka `OpenSSH-Server-In-TCP` sudah **Disabled**.
+- Kunci publik Icol (`icol-laptop-bridge-syafiiyah`): **Terpasang** di `C:\ProgramData\ssh\administrators_authorized_keys` (izin ketat hanya `SYSTEM` + `Administrators`).
+- `adb devices`: **`192.168.90.201:33351` (`device`, Vivo V2201)** • Username Windows SSH: **`Mr.Reborn`**.
