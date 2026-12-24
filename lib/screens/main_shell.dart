@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/json_value.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -256,7 +257,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final apkUrl = (info['apk_url'] ?? '').toString();
     final latestVer = (info['latest_version'] ?? '').toString();
     if (latestBuild > currentBuild && apkUrl.isNotEmpty) {
-      final requiredUpdate = info['force_update'] == true;
+      final requiredUpdate = jsonBool(info['force_update']);
       await showDialog<void>(
         barrierDismissible: !requiredUpdate,
         context: context,

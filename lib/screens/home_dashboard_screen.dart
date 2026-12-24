@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+
+import '../core/json_value.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -239,12 +241,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         final data = await ApiClient.instance.getSchoolSchedule();
         bool isLesson(dynamic raw) =>
             raw is Map &&
-            raw['is_break'] != true &&
+            !jsonBool(raw['is_break']) &&
             raw['type'] != 'break' &&
             (raw['subject_name'] ?? raw['nama_mapel']) != null;
         bool isBreak(dynamic raw) =>
             raw is Map &&
-            (raw['is_break'] == true ||
+            (jsonBool(raw['is_break']) ||
                 raw['type'] == 'break' ||
                 (raw['subject_name'] ?? raw['nama_mapel'] ?? '')
                     .toString()
@@ -278,7 +280,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       }
 
       final results = await Future.wait<dynamic>([
-        ApiClient.instance.getDashboard(),
+        sectionDyn('Ringkasan', ApiClient.instance.getDashboard(), _dashboard),
         if (isStudent) section('Ujian', ApiClient.instance.getExams(), _exams),
         if (isStudent) section('Tugas', ApiClient.instance.getTasks(), _tasks),
         if (isStudent)
@@ -332,24 +334,26 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         if (failed.isNotEmpty)
           _error =
               'Gagal memperbarui ${failed.join(", ")}. Data mungkin belum terkini. Tarik untuk mencoba lagi.';
-        _dashboard = Map<String, dynamic>.from(results[0] as Map);
+        _dashboard = results[0] is Map
+            ? Map<String, dynamic>.from(results[0] as Map)
+            : _dashboard;
         if (isStudent && results.length == 9) {
-          _exams = results[1] as List<dynamic>;
-          _tasks = results[2] as List<dynamic>;
-          _materials = results[3] as List<dynamic>;
-          _todaySchedule = results[4] as List<dynamic>;
-          _announcements = results[5] as List<dynamic>;
-          _agenda = results[6] as List<dynamic>;
-          _grades = results[7] as List<dynamic>;
+          _exams = jsonList(results[1]);
+          _tasks = jsonList(results[2]);
+          _materials = jsonList(results[3]);
+          _todaySchedule = jsonList(results[4]);
+          _announcements = jsonList(results[5]);
+          _agenda = jsonList(results[6]);
+          _grades = jsonList(results[7]);
           _attendance = results[8];
         }
         if (_isGuru && results.length == 9) {
-          _teacherSessions = results[1] as List<dynamic>;
-          _announcements = results[2] as List<dynamic>;
-          _agenda = results[3] as List<dynamic>;
-          _materials = results[4] as List<dynamic>;
-          _tasks = results[5] as List<dynamic>;
-          _exams = results[6] as List<dynamic>;
+          _teacherSessions = jsonList(results[1]);
+          _announcements = jsonList(results[2]);
+          _agenda = jsonList(results[3]);
+          _materials = jsonList(results[4]);
+          _tasks = jsonList(results[5]);
+          _exams = jsonList(results[6]);
           List<dynamic> itemsOf(dynamic d) =>
               d is Map && d['items'] is List ? d['items'] as List : [];
           _liveTodayItems = itemsOf(results[7]);
@@ -555,16 +559,16 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             ApiClient.instance.getAdminUsers(),
           ]);
           if (mounted) {
-            final users = r[4] as List<dynamic>;
+            final users = jsonList(r[4]);
             setState(() {
-              _adminSummary = r[0] as Map<String, dynamic>;
-              _announcements = r[1] as List<dynamic>;
-              _agenda = r[2] as List<dynamic>;
-              _adminDocumentsCount = (r[3] as List<dynamic>).length;
+              _adminSummary = jsonMap(r[0]);
+              _announcements = jsonList(r[1]);
+              _agenda = jsonList(r[2]);
+              _adminDocumentsCount = jsonList(r[3]).length;
               _adminUsersInactive = users
                   .where((e) =>
                       e is Map &&
-                      (e['is_active'] == false || e['is_active'] == 0))
+                      (!jsonBool(e['is_active']) && e['is_active'] != null))
                   .length;
             });
           }
@@ -877,7 +881,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       final seen = <String>{};
       for (final raw in source) {
         final m = _mapOf(raw);
-        final isBreak = m['is_break'] == true ||
+        final isBreak = jsonBool(m['is_break']) ||
             m['type'] == 'break' ||
             _textOf(m, ['subject_name', 'nama_mapel'])
                 .toUpperCase()

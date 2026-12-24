@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../core/json_value.dart';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -65,7 +66,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
         _assignments = _list(data['assignments']);
         _mapels = _list(data['mapels']);
         _classes = _list(data['classes']);
-        _canMonitor = data['can_monitor'] == true;
+        _canMonitor = jsonBool(data['can_monitor']);
         _loading = false;
       });
     } catch (e) {
@@ -197,7 +198,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
   }
 
   Widget _monitorRow(Map<String, dynamic> t) {
-    final sudah = t['sudah'] == true;
+    final sudah = jsonBool(t['sudah']);
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),

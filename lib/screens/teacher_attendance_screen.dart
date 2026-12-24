@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/json_value.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api_client.dart';
@@ -81,7 +82,7 @@ class LessonSessionInfo {
   static LessonSessionInfo? fromMap(Map<dynamic, dynamic> m, DateTime day) {
     final subject =
         _txt(m, ['subject_name', 'nama_mapel', 'subject'], 'Mengajar');
-    if (subject.toUpperCase().contains('ISTIRAHAT') || m['is_break'] == true) {
+    if (subject.toUpperCase().contains('ISTIRAHAT') || jsonBool(m['is_break'])) {
       return null;
     }
     final start = _at(_txt(m, ['start_time', 'jam_mulai', 'mulai']), day);

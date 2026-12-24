@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import '../core/json_value.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
@@ -94,7 +95,7 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
             for (final raw in academicItems(res)) {
               if (raw is! Map) continue;
               final m = Map<String, dynamic>.from(raw);
-              if (m['is_break'] == true || m['type'] == 'break') continue;
+              if (jsonBool(m['is_break']) || m['type'] == 'break') continue;
               if (alreadyPassed(m, d)) continue;
               m['_date'] = (m['date'] ?? m['tanggal'] ?? fmt(d)).toString();
               rows.add(m);
@@ -147,7 +148,7 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
     final dir = (m['direction'] ?? m['type'] ?? '').toString().toLowerCase();
     if (dir.contains('outgoing') || dir.contains('keluar')) return false;
     if (dir.contains('incoming') || dir.contains('masuk')) return true;
-    if (m['is_incoming'] == true || m['can_respond'] == true) return true;
+    if (jsonBool(m['is_incoming']) || jsonBool(m['can_respond'])) return true;
     final user = ApiClient.instance.currentUser ?? {};
     final teacher = user['teacher'] is Map
         ? Map<String, dynamic>.from(user['teacher'] as Map)

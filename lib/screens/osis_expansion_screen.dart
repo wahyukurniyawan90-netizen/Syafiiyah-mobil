@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/json_value.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core/api_client.dart';
@@ -731,7 +732,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
     final status = _statusOf(a);
     final sender = _s(
         a, ['sender_name', 'student_name', 'name', 'pengirim', 'author_name']);
-    final anon = a['is_anonymous'] == true || a['anonymous'] == true;
+    final anon = jsonBool(a['is_anonymous']) || jsonBool(a['anonymous']);
     final date = formatDateId(
         dateOfFields(a, ['created_at', 'date', 'tanggal', 'submitted_at']),
         withTime: false);

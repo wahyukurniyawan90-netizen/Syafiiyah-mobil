@@ -605,7 +605,7 @@ extension _TeacherView on _HomeDashboardScreenState {
     final dutyTeam = (_teacherDuty['today_team'] is List)
         ? (_teacherDuty['today_team'] as List).map(_tMap).toList()
         : <Map<String, dynamic>>[];
-    final onDuty = _teacherDuty['is_on_duty'] == true;
+    final onDuty = jsonBool(_teacherDuty['is_on_duty']);
     // Titip KBM bisa datang sebagai requests/items/delegations.
     final requests = <dynamic>[
       for (final k in ['requests', 'items', 'delegations', 'data'])
@@ -2081,7 +2081,7 @@ extension _TeacherView on _HomeDashboardScreenState {
         subjectOf(i).isNotEmpty;
     final today = _liveTodayItems.map(_tMap).where(isLesson).toList();
     final breakNow = _liveTodayItems.map(_tMap).any((i) {
-      if (!(i['is_break'] == true || i['type'] == 'break')) return false;
+      if (!(jsonBool(i['is_break']) || i['type'] == 'break')) return false;
       final st = _parseTimeToday(i['start_time']);
       final en = _parseTimeToday(i['end_time']);
       return st != null && en != null && !now.isBefore(st) && now.isBefore(en);

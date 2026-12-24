@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/json_value.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
@@ -31,8 +32,8 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
   List<Map<String, dynamic>> get _mySessions => _list(_data['my_sessions']);
   bool get _simple =>
       (_data['viewer'] is Map &&
-          (_data['viewer'] as Map)['simple_teacher'] == true) ||
-      _data['simple_teacher'] == true;
+          jsonBool((_data['viewer'] as Map)['simple_teacher'])) ||
+      jsonBool(_data['simple_teacher']);
 
   static List<Map<String, dynamic>> _list(dynamic v) => v is List
       ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
@@ -98,7 +99,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         title: const Text('Pantauan Bolos Jam',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
         actions: [
           IconButton(
             icon: const Icon(Icons.calendar_month_rounded),
@@ -115,10 +116,10 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         onRefresh: _preview ? () async {} : _load,
         color: AppColors.emeraldDeep,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 16),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
           children: [
             _summary(dateLabel),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             if (_simple) ...[
               if (_loading)
                 const Padding(
@@ -136,7 +137,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
               else
                 Column(children: [
                   for (var i = 0; i < _mySessions.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 5),
+                    if (i > 0) const SizedBox(height: 7),
                     _mySessionRow(_mySessions[i]),
                   ],
                 ]),
@@ -208,7 +209,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                 ],
               ],
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: 9),
             Text(
               _simple
                   ? 'Hanya jam mengajar Anda. Siswa tidak masuk dan '
@@ -218,7 +219,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                       'otomatis terkirim ke wali kelas, BK, dan OSIS saat '
                       'presensi guru tersimpan.',
               style: const TextStyle(
-                  fontSize: 10.5, height: 1.3, color: AppColors.textMuted),
+                  fontSize: 11.5, height: 1.4, color: AppColors.textMuted),
             ),
             if (_preview)
               const Padding(
@@ -251,7 +252,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
             AppColors.emeraldMain,
           ],
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.goldMain, width: 1.2),
         boxShadow: const [
           BoxShadow(
@@ -270,12 +271,12 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
           child: _GoldRing(size: 82),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
           child: Column(children: [
             Row(children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(colors: [
                     Color(0xFFFDE68A),
@@ -292,9 +293,9 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                   ],
                 ),
                 child: const Icon(Icons.schedule_rounded,
-                    color: AppColors.emeraldDark, size: 20),
+                    color: AppColors.emeraldDark, size: 24),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,7 +311,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                       style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w900,
-                          fontSize: 14.5),
+                          fontSize: 16),
                     ),
                     const SizedBox(height: 1),
                     Text(
@@ -321,14 +322,14 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          color: Color(0xFFD1FAE5), fontSize: 10.5),
+                          color: Color(0xFFD1FAE5), fontSize: 11.5),
                     ),
                   ],
                 ),
               ),
             ]),
             if (_simple) ...[
-              const SizedBox(height: 7),
+              const SizedBox(height: 10),
               Row(children: [
                 _miniStat(Icons.event_available_rounded,
                     '${_mySessions.length} sesi'),
@@ -347,14 +348,14 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
 
   Widget _miniStat(IconData icon, String label) => Expanded(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(.13),
             borderRadius: BorderRadius.circular(99),
             border: Border.all(color: Colors.white.withOpacity(.22)),
           ),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 12, color: AppColors.goldLight),
+            Icon(icon, size: 14, color: AppColors.goldLight),
             const SizedBox(width: 4),
             Flexible(
               child: Text(label,
@@ -362,7 +363,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 10,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w900)),
             ),
           ]),
@@ -416,7 +417,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         Builder(builder: (_) {
           final (label, fg, bg) = _statusStyle('${e['status'] ?? '?'}');
           return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
                 color: bg, borderRadius: BorderRadius.circular(99)),
             child: Text(
@@ -425,7 +426,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                       '${'${e['subject_name'] ?? ''}'.isEmpty ? '' : ' • ${e['subject_name']}'}'
                   : 'J${e['jam_ke']} $label',
               style: TextStyle(
-                  fontSize: 10, fontWeight: FontWeight.w900, color: fg),
+                  fontSize: 10.5, fontWeight: FontWeight.w900, color: fg),
             ),
           );
         }),
@@ -478,7 +479,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
   Widget _mySessionRow(Map<String, dynamic> s) {
     final absent = _list(s['absent']);
     final materi = '${s['materi'] ?? ''}'.trim();
-    final checked = s['checked'] == true;
+    final checked = jsonBool(s['checked']);
     final code = '${s['subject_code'] ?? s['subject_name'] ?? '-'}';
     final subject = '${s['subject_name'] ?? ''}'.trim();
     final (pillLabel, pillFg, pillBg, pillIcon) = !checked
@@ -502,25 +503,25 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                 Icons.person_off_rounded
               );
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+      padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Colors.white, Color(0xFFF3FBF7), Color(0xFFFFFBEB)],
         ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFF1D48A)),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x12064E3B), blurRadius: 8, offset: Offset(0, 3))
+              color: Color(0x12064E3B), blurRadius: 12, offset: Offset(0, 4))
         ],
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Column(children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
@@ -540,11 +541,23 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
             child: Text('J${s['jam_ke'] ?? '-'}',
                 style: const TextStyle(
                     fontWeight: FontWeight.w900,
-                    fontSize: 11.5,
+                    fontSize: 13,
                     color: Colors.white)),
           ),
+          const SizedBox(height: 4),
+          Container(
+            width: 3,
+            height: 18,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [AppColors.goldMain, Colors.transparent]),
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
         ]),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -556,10 +569,10 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontWeight: FontWeight.w900, fontSize: 13),
+                        fontWeight: FontWeight.w900, fontSize: 14),
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 6),
                 _pill(pillLabel, pillFg, pillBg, pillIcon),
               ]),
               if (subject.isNotEmpty && subject != code)
@@ -567,21 +580,21 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 10.5, color: AppColors.textSecondary)),
-              const SizedBox(height: 4),
+                        fontSize: 11, color: AppColors.textSecondary)),
+              const SizedBox(height: 6),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppColors.emeraldSoft.withOpacity(.72),
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(11),
                   border: Border.all(color: const Color(0xFFCDEBDD)),
                 ),
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Icon(Icons.menu_book_rounded,
-                          size: 13, color: AppColors.emeraldDeep),
+                          size: 15, color: AppColors.emeraldDeep),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -589,15 +602,15 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 11,
-                              height: 1.25,
+                              fontSize: 11.5,
+                              height: 1.3,
                               fontWeight: FontWeight.w700,
                               color: AppColors.emeraldDark),
                         ),
                       ),
                     ]),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               if (!checked)
                 _statusStrip(
                   Icons.hourglass_top_rounded,
@@ -619,8 +632,8 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                         fontWeight: FontWeight.w900,
                         letterSpacing: .4,
                         color: Color(0xFFB91C1C))),
-                const SizedBox(height: 3),
-                Wrap(spacing: 4, runSpacing: 4, children: [
+                const SizedBox(height: 4),
+                Wrap(spacing: 5, runSpacing: 5, children: [
                   for (final a in absent) _absentChip(a),
                 ]),
               ],
@@ -636,27 +649,27 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         decoration:
             BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 11, color: fg),
+          Icon(icon, size: 12, color: fg),
           const SizedBox(width: 3),
           Text(label,
               style: TextStyle(
-                  fontSize: 9.5, fontWeight: FontWeight.w900, color: fg)),
+                  fontSize: 10, fontWeight: FontWeight.w900, color: fg)),
         ]),
       );
 
   Widget _statusStrip(IconData icon, String text, Color fg, Color bg) =>
       Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         decoration:
-            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(9)),
+            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)),
         child: Row(children: [
-          Icon(icon, size: 13, color: fg),
+          Icon(icon, size: 15, color: fg),
           const SizedBox(width: 6),
           Expanded(
             child: Text(text,
                 style: TextStyle(
-                    fontSize: 11, fontWeight: FontWeight.w900, color: fg)),
+                    fontSize: 11.5, fontWeight: FontWeight.w900, color: fg)),
           ),
         ]),
       );
@@ -667,11 +680,11 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
     final fg = isAlfa ? const Color(0xFFB91C1C) : const Color(0xFF1D4ED8);
     final bg = isAlfa ? const Color(0xFFFEE2E2) : const Color(0xFFDBEAFE);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration:
           BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.person_rounded, size: 11, color: fg),
+        Icon(Icons.person_rounded, size: 13, color: fg),
         const SizedBox(width: 3),
         Text('${a['student_name']} • $status',
             style: TextStyle(

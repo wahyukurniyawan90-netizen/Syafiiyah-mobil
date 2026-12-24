@@ -10,6 +10,8 @@
 /// sebagai masalah dan BUKAN diklaim aman.
 library;
 
+import 'json_value.dart';
+
 enum SmartWarningKind {
   journalMissing,
   frequentAbsent,
@@ -141,7 +143,7 @@ class SmartWarnings {
     var determinable = 0;
     final missing = <String>[];
     for (final raw in _rows(rows)) {
-      if (raw['is_break'] == true || '${raw['type']}' == 'break') continue;
+      if (jsonBool(raw['is_break']) || '${raw['type']}' == 'break') continue;
       // Sesi tanggal lain bukan urusan hari ini.
       final date = _dateOf(raw, ['date', 'tanggal', 'session_date']);
       if (date != null && !_sameDay(date, now)) continue;

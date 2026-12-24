@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fcm_service.dart';
+import 'json_value.dart';
 import 'bk_policy.dart';
 import 'osis_policy.dart';
 import 'parent_contact_policy.dart';
@@ -363,6 +364,14 @@ class ApiClient {
                 headers: _headers(auth: auth, extraHeaders: extraHeaders),
                 body: jsonEncode(body ?? <String, dynamic>{}))
             .timeout(Duration(seconds: timeoutSeconds));
+      } else if (method == 'PATCH') {
+        // Aspirasi OSIS mengubah status lewat PATCH; tanpa cabang
+        // ini permintaan selalu gagal sebelum sampai server.
+        res = await http
+            .patch(uri,
+                headers: _headers(auth: auth, extraHeaders: extraHeaders),
+                body: jsonEncode(body ?? <String, dynamic>{}))
+            .timeout(Duration(seconds: timeoutSeconds));
       } else if (method == 'DELETE') {
         res = await http
             .delete(uri,
@@ -371,6 +380,8 @@ class ApiClient {
       } else {
         throw ApiException('Metode HTTP tidak didukung: $method');
       }
+    } on ApiException {
+      rethrow;
     } on TimeoutException {
       throw ApiException(
           'Koneksi ke server sekolah timeout. Periksa jaringan Anda.');
@@ -414,10 +425,10 @@ class ApiClient {
       );
     }
 
-    final ok = decoded['success'] == true ||
+    final ok = jsonBool(decoded['success']) ||
         (res.statusCode >= 200 &&
             res.statusCode < 300 &&
-            decoded['success'] != false);
+            decoded['success'] == null);
 
     if (!ok) {
       final msg = (decoded['message'] ?? decoded['error'] ?? 'Permintaan gagal')
@@ -444,7 +455,7 @@ class ApiClient {
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
         if (decoded is Map &&
-            decoded['success'] == true &&
+            jsonBool(decoded['success']) &&
             decoded['data'] is Map) {
           final data = Map<String, dynamic>.from(decoded['data']);
           final newAccess = data['access_token']?.toString();
@@ -1099,7 +1110,7 @@ class ApiClient {
     if (res.statusCode >= 200 &&
         res.statusCode < 300 &&
         decoded is Map &&
-        decoded['success'] == true) {
+        jsonBool(decoded['success'])) {
       _getCache.clear();
       if (decoded['data'] is Map) {
         final userMap = Map<String, dynamic>.from(decoded['data']);
@@ -1266,10 +1277,10 @@ class ApiClient {
       throw ApiException('Respons server tidak valid (HTTP ${res.statusCode})',
           statusCode: res.statusCode);
     }
-    final ok = decoded['success'] == true ||
+    final ok = jsonBool(decoded['success']) ||
         (res.statusCode >= 200 &&
             res.statusCode < 300 &&
-            decoded['success'] != false);
+            decoded['success'] == null);
     if (!ok) {
       // Pesan validasi server (422) bisa berisi rincian field.
       var msg = (decoded['message'] ?? 'Permintaan gagal').toString();
@@ -1704,48 +1715,7 @@ class ApiClient {
   // hanya mengeluarkan anak yang terhubung ke akun ini (403 bila
   // bukan anaknya). Bentuk respons fleksibel: list langsung atau
   // map berisi data/children/items.
-  List<dynamic> _listOf(dynamic data) {
-    if (data is List) return data;
-    if (data is Map) {
-      for (final k in [
-        'data',
-        'children',
-        'items',
-        'results',
-        'announcements',
-        'agenda',
-        'grades',
-        'materials',
-        'tasks',
-        'exams',
-        'documents',
-        'sessions',
-        'records',
-        'users',
-        'students',
-        'teachers',
-        'classes',
-        'subjects',
-        'schedules',
-        'attendance',
-        'journals',
-        'audit_logs',
-        'audit',
-        'suggestions',
-        'contacts',
-        'participants',
-        'permissions',
-        'notes',
-        'proposals',
-        'devices',
-        'crash_reports',
-        'logs'
-      ]) {
-        if (data[k] is List) return data[k] as List;
-      }
-    }
-    return [];
-  }
+  List<dynamic> _listOf(dynamic data) => jsonList(data);
 
   Future<List<Map<String, dynamic>>> getParentChildren() async {
     final data = await _request('GET', '/parent/children');
@@ -2126,11 +2096,25 @@ class ApiClient {
       String description = '',
       String date = ''}) async {
     _guardOsisCreate(module, module);
-    await _request('POST', '/osis/$module', body: {
+    await _request('POST', '/osis/$module',
+        body: osisCreateBody(module,
+            title: title, description: description, date: date));
+  }
+
+  /// Badan kirim modul OSIS sesuai field server: pengumuman
+  /// wajib `content` (bukan description, ditolak 422), program
+  /// dan agenda memakai description (+date untuk agenda).
+  @visibleForTesting
+  static Map<String, dynamic> osisCreateBody(String module,
+      {required String title, String description = '', String date = ''}) {
+    if (module == 'announcements') {
+      return {'title': title, 'content': description};
+    }
+    return {
       'title': title,
       'description': description,
       if (date.isNotEmpty) 'date': date,
-    });
+    };
   }
 
   /// OSIS diperluas: aspirasi/pengajuan/absensi/surat.
