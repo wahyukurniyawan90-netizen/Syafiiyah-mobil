@@ -387,6 +387,29 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         }
       }).toList();
     }
+    if (widget.type == AcademicModuleType.agenda) {
+      DateTime? dOf(dynamic r) {
+        final it = m(r);
+        return DateTime.tryParse(
+            (it['start_at'] ?? it['tanggal'] ?? it['tgl_mulai'] ?? '')
+                .toString()
+                .replaceFirst(' ', 'T'));
+      }
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      bool pastOf(dynamic r) {
+        final d = dOf(r);
+        return d != null &&
+            DateTime(d.year, d.month, d.day).isBefore(today);
+      }
+      list.sort((a, b) {
+        final pa = pastOf(a), pb = pastOf(b);
+        if (pa != pb) return pa ? 1 : -1; // mendatang di atas, lampau di bawah
+        final da = dOf(a), db = dOf(b);
+        if (da == null || db == null) return 0;
+        return pa ? db.compareTo(da) : da.compareTo(db);
+      });
+    }
     if (_filter == 'Nilai terendah' || _filter == 'Nilai tertinggi') {
       double v(dynamic r) =>
           (gradeValueOf(m(r)) ?? 0).toDouble();
@@ -551,6 +574,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                               _materialSummary()
                             else if (_isExams)
                               _bankSummary()
+                            else if (widget.type ==
+                                AcademicModuleType.agenda)
+                              _agendaSummary()
                             else
                               Text('${_shown.length} data',
                                   style: const TextStyle(
@@ -567,8 +593,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                                         color: AppColors.textSecondary)),
                               )
                             else
-                              for (final it in _shown) ...[
-                                _buildItemCard(it),
+                              for (var i = 0; i < _shown.length; i++) ...[
+                                if (widget.type ==
+                                        AcademicModuleType.agenda &&
+                                    _filter == 'Semua' &&
+                                    _agendaSectionChanged(i))
+                                  _agendaSectionHeader(_shown[i]),
+                                _buildItemCard(_shown[i]),
                                 SizedBox(
                                     height: widget.type ==
                                             AcademicModuleType.teacherSessions
@@ -582,6 +613,241 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     );
   }
 
+
+  DateTime? _agendaDate(Map<String, dynamic> item) => DateTime.tryParse(
+      (item['start_at'] ?? item['tanggal'] ?? item['tgl_mulai'] ?? '')
+          .toString()
+          .replaceFirst(' ', 'T'));
+
+  bool _agendaPast(Map<String, dynamic> item) {
+    final d = _agendaDate(item);
+    if (d == null) return false;
+    final now = DateTime.now();
+    return DateTime(d.year, d.month, d.day)
+        .isBefore(DateTime(now.year, now.month, now.day));
+  }
+
+  bool _agendaSectionChanged(int i) {
+    Map<String, dynamic> m(dynamic r) =>
+        r is Map ? Map<String, dynamic>.from(r) : {};
+    if (i == 0) return true;
+    return _agendaPast(m(_shown[i])) != _agendaPast(m(_shown[i - 1]));
+  }
+
+  Widget _agendaSummary() {
+    final upcoming = _shown
+        .where((r) =>
+            !_agendaPast(r is Map ? Map<String, dynamic>.from(r) : {}))
+        .length;
+    final past = _shown.length - upcoming;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            colors: [Color(0xFF064E3B), Color(0xFF059669)]),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Color(0xFFD4A017).withOpacity(.65)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.event_available_rounded,
+            color: Color(0xFFF6C453), size: 17),
+        const SizedBox(width: 7),
+        Text('$upcoming mendatang',
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900)),
+        const SizedBox(width: 8),
+        Text('•  $past sudah lewat',
+            style: TextStyle(
+                color: Colors.white.withOpacity(.82),
+                fontSize: 11,
+                fontWeight: FontWeight.w700)),
+      ]),
+    );
+  }
+
+  Widget _agendaSectionHeader(dynamic raw) {
+    final item =
+        raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    final past = _agendaPast(item);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 5),
+      child: Row(children: [
+        Icon(past ? Icons.history_rounded : Icons.upcoming_rounded,
+            size: 14,
+            color: past ? AppColors.textMuted : AppColors.emeraldDeep),
+        const SizedBox(width: 5),
+        Text(past ? 'Sudah lewat' : 'Mendatang',
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                color: past ? AppColors.textMuted : AppColors.emeraldDeep)),
+        const SizedBox(width: 7),
+        Expanded(child: Divider(color: Color(0xFFD4A017).withOpacity(.45))),
+      ]),
+    );
+  }
+
+  Widget _buildAgendaCard(Map<String, dynamic> item) {
+    final d = _agendaDate(item);
+    final past = _agendaPast(item);
+    final now = DateTime.now();
+    final days = d == null
+        ? null
+        : DateTime(d.year, d.month, d.day)
+            .difference(DateTime(now.year, now.month, now.day))
+            .inDays;
+    final countdown = days == null
+        ? ''
+        : days == 0
+            ? 'Hari ini'
+            : days == 1
+                ? 'Besok'
+                : days > 1
+                    ? '$days hari lagi'
+                    : '${-days} hari lalu';
+    const months = [
+      'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'
+    ];
+    final title = cleanField(item, ['title', 'judul', 'nama'], 'Agenda');
+    final category =
+        (item['category_label'] ?? item['category'] ?? '').toString().trim();
+    final location = stripHtmlInline(item['location'] ?? item['tempat']);
+    final time = d == null
+        ? ''
+        : '${d.hour.toString().padLeft(2, '0')}.${d.minute.toString().padLeft(2, '0')}';
+    final desc =
+        stripHtmlInline(item['description'] ?? item['body'] ?? item['isi']);
+    return Opacity(
+      opacity: past ? .62 : 1,
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: past
+              ? [Colors.white, const Color(0xFFF3F4F6)]
+              : [Colors.white, const Color(0xFFECFDF5)]),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+              color: past
+                  ? AppColors.borderLight
+                  : Color(0xFFD4A017).withOpacity(.55)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 44,
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: past
+                  ? [const Color(0xFF9CA3AF), const Color(0xFF6B7280)]
+                  : [const Color(0xFF064E3B), const Color(0xFF059669)]),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: Color(0xFFD4A017).withOpacity(.7)),
+            ),
+            child: Column(children: [
+              Text(d == null ? '-' : '${d.day}',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      height: 1,
+                      fontWeight: FontWeight.w900)),
+              Text(d == null ? '' : months[d.month - 1],
+                  style: const TextStyle(
+                      color: Color(0xFFF6C453),
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900)),
+            ]),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text(title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12.5,
+                              height: 1.15,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.textPrimary)),
+                    ),
+                    if (countdown.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: past
+                              ? const Color(0xFFF3F4F6)
+                              : const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                              color: past
+                                  ? AppColors.borderLight
+                                  : Color(0xFFD4A017).withOpacity(.6)),
+                        ),
+                        child: Text(countdown,
+                            style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                color: past
+                                    ? AppColors.textMuted
+                                    : AppColors.goldDark)),
+                      ),
+                    ],
+                  ]),
+                  const SizedBox(height: 3),
+                  Text(
+                    [
+                      if (d != null) formatDateId(item['start_at'] ?? item['tanggal'] ?? item['tgl_mulai'], withTime: false),
+                      if (time.isNotEmpty && time != '00.00') time,
+                      if (location.isNotEmpty) location,
+                    ].join(' • '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 10.3, color: AppColors.textSecondary),
+                  ),
+                  if (category.isNotEmpty || desc.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      if (category.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: AppColors.emeraldSoft,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(category,
+                              style: const TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.emeraldDeep)),
+                        ),
+                      if (desc.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(desc,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 10,
+                                  color: AppColors.textMuted)),
+                        ),
+                      ],
+                    ]),
+                  ],
+                ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _buildItemCard(dynamic raw) {
     final item =
         raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
@@ -590,6 +856,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     }
     if (widget.type == AcademicModuleType.materials) {
       return _buildMaterialCard(item);
+    }
+    if (widget.type == AcademicModuleType.agenda) {
+      return _buildAgendaCard(item);
     }
     if (_isExams) {
       return BankSoalCard(
