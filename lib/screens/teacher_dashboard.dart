@@ -9,6 +9,61 @@ extension _TeacherView on _HomeDashboardScreenState {
     return m != null ? m.group(1)! : name.trim();
   }
 
+  /// Jabatan Kartu Guru: Guru + bidang mapel utama penugasan
+  /// (Guru TKJ, Guru Matematika, dst). Kepala sekolah/wali kelas
+  /// dari penanda akun; guru umum tanpa bidang = Guru.
+  String _teacherCardRole(String subjects) {
+    final teacher = _tMap(_user['teacher']);
+    if (_isPrincipal) return 'Kepala Sekolah';
+    final bidang = _teacherBidang(subjects);
+    final guru = bidang.isEmpty ? 'Guru' : 'Guru $bidang';
+    if (_isWaliKelas) {
+      final kelas =
+          (teacher['homeroom_class_name'] ?? _homeroomClass['class_name'] ?? '')
+              .toString()
+              .trim();
+      return kelas.isEmpty ? 'Wali Kelas • $guru' : 'Wali Kelas $kelas • $guru';
+    }
+    return guru;
+  }
+
+  String _teacherBidang(String subjects) {
+    final raw = subjects.trim();
+    if (raw.isEmpty || raw == '-') return '';
+    final up = raw.toUpperCase();
+    const tkj = ['PPJ', 'TJKN', 'AIJ', 'TKJ', 'TJKT', 'JARINGAN', 'KOMPUTER'];
+    if (tkj.any(up.contains)) return 'TKJ';
+    final first = raw.split('•').first.trim();
+    final name = _shortSubjectName(first);
+    // Kode singkat mapel umum diterjemahkan; nama panjang dipakai apa adanya.
+    const umum = {
+      'MTK': 'Matematika',
+      'MATEMATIKA': 'Matematika',
+      'PAI': 'PAI',
+      'PKN': 'PKN',
+      'B. INGGRIS': 'Bahasa Inggris',
+      'B. INDONESIA': 'Bahasa Indonesia',
+    };
+    return umum[name.toUpperCase()] ?? name;
+  }
+
+  String _teacherSubjectsInitial() {
+    final teacher = _tMap(_user['teacher']);
+    for (final v in [
+      teacher['subjects_label'],
+      teacher['subjects'],
+      teacher['mapel_diampu'],
+      _user['subjects_label'],
+    ]) {
+      if (v is List && v.isNotEmpty) {
+        return v.map((e) => e.toString()).join(' • ');
+      }
+      final t = (v ?? '').toString().trim();
+      if (t.isNotEmpty && t != 'null') return t;
+    }
+    return '';
+  }
+
   Widget _tSection(String title, IconData icon, {Widget? trailing}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 7),
@@ -1420,6 +1475,264 @@ extension _TeacherView on _HomeDashboardScreenState {
     );
   }
 
+  /// Kartu Guru CR80 depan/belakang seperti Kartu Pelajar,
+  /// dibuka dari ikon kartu di bawah lonceng header. Ketuk kartu
+  /// atau tombol sisi untuk membalik. Isi hanya data yang memang
+  /// ada; QR verifikasi bertanda tangan server. Fungsi lama ikon tas (Ruang
+  /// Mengajar) tetap ada sebagai tombol di bawah kartu.
+  void _showTeacherCard({
+    required String name,
+    required String code,
+    required String photoUrl,
+    required String tp,
+    required String smt,
+    String? roleLabel,
+  }) {
+    var subjects = _teacherSubjectsInitial();
+    var role = _teacherCardRole(subjects);
+    var cardName = name;
+    var cardPhoto = photoUrl;
+    var verificationUrl =
+        (_tMap(_user['teacher'])['verification_url'] ?? '').toString();
+    var verificationCode =
+        (_tMap(_user['teacher'])['verification_code'] ?? '').toString();
+    var principalName = 'NUR JAMIK, S.Pd';
+    var showBack = false;
+    var cardLoaded = false;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) {
+          if (!cardLoaded) {
+            cardLoaded = true;
+            ApiClient.instance.getTeacherDigitalCard().then((card) {
+              if (!dialogContext.mounted) return;
+              setState(() {
+                final n = (card['name'] ?? '').toString().trim();
+                if (n.isNotEmpty) cardName = n.toUpperCase();
+                final ph = PersonAvatar.photoOf(card);
+                if (ph.isNotEmpty) cardPhoto = ph;
+                final subj = (card['subjects_label'] ?? '').toString().trim();
+                if (subj.isNotEmpty) subjects = subj;
+                final jabatan = (card['jabatan'] ?? '').toString().trim();
+                role = jabatan.isNotEmpty
+                    ? jabatan
+                    : _teacherCardRole(subjects);
+                verificationUrl =
+                    (card['verification_url'] ?? '').toString();
+                verificationCode =
+                    (card['verification_code'] ?? '').toString();
+                final kepsek =
+                    (card['principal_name'] ?? '').toString().trim();
+                if (kepsek.isNotEmpty) principalName = kepsek;
+              });
+            }).catchError((_) {});
+          }
+          Widget sideButton(String label, bool active) => Expanded(
+                child: GestureDetector(
+                  onTap: () =>
+                      setState(() => showBack = label.contains('Belakang')),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    constraints: const BoxConstraints(minHeight: 40),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    decoration: BoxDecoration(
+                      color:
+                          active ? AppColors.emeraldLight : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: active ? Colors.white : Colors.white70,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5)),
+                  ),
+                ),
+              );
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 430),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldDark,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                      color: AppColors.goldLight.withValues(alpha: 0.7),
+                      width: 1.4),
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(Icons.badge_rounded,
+                          color: AppColors.goldLight, size: 19),
+                    ),
+                    const SizedBox(width: 9),
+                    const Expanded(
+                      child: Text('Kartu Guru',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: AppColors.goldLight,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              letterSpacing: 0.4)),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.goldMain.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: AppColors.goldLight.withValues(alpha: 0.55)),
+                      ),
+                      child: Text('TA $tp',
+                          style: const TextStyle(
+                              color: AppColors.goldLight,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800)),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: () => setState(() => showBack = !showBack),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 450),
+                      transitionBuilder: (child, animation) {
+                        final rotate =
+                            Tween(begin: 3.14159, end: 0.0).animate(animation);
+                        return AnimatedBuilder(
+                          animation: rotate,
+                          child: child,
+                          builder: (context, child) {
+                            final angle = rotate.value;
+                            final isUnder = angle > 1.5708;
+                            return Transform(
+                              alignment: Alignment.center,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.001)
+                                ..rotateY(angle),
+                              child: isUnder
+                                  ? Transform(
+                                      alignment: Alignment.center,
+                                      transform: Matrix4.identity()
+                                        ..rotateY(3.14159),
+                                      child: child,
+                                    )
+                                  : child,
+                            );
+                          },
+                        );
+                      },
+                      child: TeacherCardFace(
+                        key: ValueKey(showBack),
+                        back: showBack,
+                        name: cardName,
+                        role: role,
+                        code: code,
+                        photoUrl: cardPhoto,
+                        tp: tp,
+                        smt: smt,
+                        subjects: subjects,
+                        verificationUrl: verificationUrl,
+                        verificationCode: verificationCode,
+                        principalName: principalName,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  const Text(
+                    'Ketuk kartu untuk membalik • Ukuran standar KTP/ATM',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: AppColors.goldLight,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 9),
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(children: [
+                      sideButton('Sisi Depan', !showBack),
+                      sideButton('Sisi Belakang', showBack),
+                    ]),
+                  ),
+                  const SizedBox(height: 9),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: AppColors.goldLight),
+                          minimumSize: const Size.fromHeight(42),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13)),
+                        ),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Tutup',
+                              maxLines: 1,
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(dialogContext).pop();
+                          _openModule(AcademicModuleType.teacherSessions,
+                              'Ruang Mengajar');
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.emeraldDeep,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(42),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                              side:
+                                  const BorderSide(color: AppColors.goldMain)),
+                        ),
+                        icon: const Icon(Icons.work_outline_rounded, size: 17),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Ruang Mengajar',
+                              maxLines: 1,
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _teacherHeader({
     required String name,
     required String code,
@@ -1689,7 +2002,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         const SizedBox(height: 2),
                         Text(
                           roleLabel ??
-                              'Pendidik \u2022 KG $code',
+                              'Guru \u2022 KG $code',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1771,12 +2084,17 @@ extension _TeacherView on _HomeDashboardScreenState {
                     const SizedBox(height: 7),
                     Semantics(
                       button: true,
-                      label: 'Ruang Mengajar',
+                      label: 'Kartu Guru',
                       child: _headerSquareButton(
-                          Icons.work_outline_rounded,
-                          () => _openModule(
-                              AcademicModuleType.teacherSessions,
-                              'Ruang Mengajar')),
+                          Icons.badge_outlined,
+                          () => _showTeacherCard(
+                                name: name,
+                                code: code,
+                                photoUrl: photoUrl,
+                                tp: tp,
+                                smt: smt,
+                                roleLabel: roleLabel,
+                              )),
                     ),
                   ]),
                 ],

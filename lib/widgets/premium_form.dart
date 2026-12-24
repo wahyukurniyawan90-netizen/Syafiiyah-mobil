@@ -94,8 +94,7 @@ InputDecoration premiumFieldDecoration({
   return InputDecoration(
     labelText: label,
     hintText: hint,
-    prefixIcon:
-        Icon(icon, size: AppSizes.inputIcon, color: AppColors.emeraldMain),
+    prefixIcon: Icon(icon, size: AppSizes.inputIcon, color: AppColors.emeraldMain),
     contentPadding: AppSizes.inputPadding,
     suffixIcon: suffixIcon,
     isDense: true,
@@ -176,10 +175,11 @@ class PremiumPrimaryButton extends StatelessWidget {
               onTap: enabled ? onPressed : null,
               borderRadius: BorderRadius.circular(AppSizes.buttonRadius),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                    // -2: garis tepi 1dp atas+bawah,
-                    // total persis AppSizes.buttonHeight.
-                    minHeight: AppSizes.buttonHeight - 2),
+                constraints:
+                    const BoxConstraints(
+                        // -2: garis tepi 1dp atas+bawah,
+                        // total persis AppSizes.buttonHeight.
+                        minHeight: AppSizes.buttonHeight - 2),
                 child: Padding(
                   padding: AppSizes.buttonPadding,
                   child: Row(
@@ -193,8 +193,7 @@ class PremiumPrimaryButton extends StatelessWidget {
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white))
                       else
-                        Icon(icon,
-                            size: AppSizes.buttonIcon, color: Colors.white),
+                        Icon(icon, size: AppSizes.buttonIcon, color: Colors.white),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(label,
@@ -415,13 +414,20 @@ class PersonAvatar extends StatelessWidget {
 
   static String photoOf(Map? m) {
     if (m == null) return '';
-    final nested = m['student'] ?? m['user'];
+    final nested = m['student'] ?? m['teacher'] ?? m['user'];
     return (m['photo_url'] ??
             m['photo'] ??
+            m['avatar_url'] ??
+            m['profile_photo_url'] ??
             m['avatar'] ??
             m['foto'] ??
             (nested is Map
-                ? (nested['photo_url'] ?? nested['photo'] ?? nested['avatar'])
+                ? (nested['photo_url'] ??
+                    nested['photo'] ??
+                    nested['avatar_url'] ??
+                    nested['profile_photo_url'] ??
+                    nested['avatar'] ??
+                    nested['foto'])
                 : null) ??
             '')
         .toString();
@@ -478,196 +484,6 @@ class PersonAvatar extends StatelessWidget {
                 placeholder: (_, __) => fallback(),
                 errorWidget: (_, __, ___) => fallback(),
               ),
-      ),
-    );
-  }
-}
-
-/// Pratinjau foto orang kecil fokus foto (perintah Sandi
-/// 2026-12-24): pop-up premium hijau-emas ringkas, di
-/// dalamnya foto tampil lingkaran besar berbingkai emas,
-/// nama ringkas di bawah lingkaran, tanpa NIS/tombol besar.
-/// Tutup lewat X kecil atau ketuk di luar. Foto asli server;
-/// kosong/gagal = inisial, tidak mengarang foto.
-Future<void> showPersonPhotoPreview(
-  BuildContext context, {
-  required String name,
-  String subtitle = '',
-  dynamic photo,
-}) {
-  return showDialog<void>(
-    context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.62),
-    builder: (_) =>
-        PersonPhotoPreviewDialog(name: name, subtitle: subtitle, photo: photo),
-  );
-}
-
-class PersonPhotoPreviewDialog extends StatelessWidget {
-  final String name;
-  final String subtitle;
-  final dynamic photo;
-  const PersonPhotoPreviewDialog({
-    super.key,
-    required this.name,
-    this.subtitle = '',
-    this.photo,
-  });
-
-  String get _initials {
-    final parts =
-        name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
-    if (parts.isEmpty) return '';
-    return parts.take(2).map((e) => e[0].toUpperCase()).join();
-  }
-
-  Widget _fallback() => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [AppColors.emeraldSoft, AppColors.goldSoft],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        alignment: Alignment.center,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          _initials.isEmpty
-              ? const Icon(Icons.person_rounded,
-                  color: AppColors.emeraldDark, size: 72)
-              : Text(_initials,
-                  style: const TextStyle(
-                      color: AppColors.emeraldDark,
-                      fontSize: 52,
-                      height: 1,
-                      fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          const Text('Foto belum ada',
-              style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textSecondary)),
-        ]),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final url = ApiClient.resolveMediaUrl((photo ?? '').toString());
-    final screen = MediaQuery.sizeOf(context);
-    // Pop-up kecil premium, lingkaran fotonya besar di dalam
-    // (Sandi 2026-12-24). Tanpa NIS/tombol besar; nama
-    // ringkas di bawah lingkaran.
-    final width = (screen.width - 106).clamp(190.0, 214.0);
-    final circle = width - 34;
-    // Center+Material, bukan Dialog: Dialog Material punya
-    // lebar minimum 280dp, terlalu besar untuk foto saja.
-    return Center(
-      child: Material(
-        type: MaterialType.transparency,
-        child: Container(
-          width: width,
-          padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AppColors.emeraldDark, AppColors.emeraldMain],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppColors.goldLight, width: 1.4),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.38),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10)),
-            ],
-          ),
-          child: Stack(children: [
-            // Cincin hias samar di belakang lingkaran foto.
-            Positioned(
-              top: -8,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Container(
-                  width: circle + 14,
-                  height: circle + 14,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: AppColors.goldLight.withValues(alpha: 0.35),
-                        width: 1),
-                  ),
-                ),
-              ),
-            ),
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                key: const ValueKey('person-photo-circle'),
-                width: circle,
-                height: circle,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [AppColors.goldLight, AppColors.goldMain],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.32),
-                        blurRadius: 18,
-                        offset: const Offset(0, 7)),
-                  ],
-                ),
-                child: ClipOval(
-                  child: url.isEmpty
-                      ? _fallback()
-                      : CachedNetworkImage(
-                          imageUrl: url,
-                          memCacheWidth: 640,
-                          memCacheHeight: 640,
-                          fit: BoxFit.cover,
-                          placeholder: (_, __) => _fallback(),
-                          errorWidget: (_, __, ___) => _fallback(),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 11),
-              Text(name,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12.5,
-                      height: 1.1,
-                      fontWeight: FontWeight.w900)),
-            ]),
-            Positioned(
-              top: -6,
-              right: -6,
-              child: Semantics(
-                button: true,
-                label: 'Tutup',
-                child: GestureDetector(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: AppColors.emeraldDark.withValues(alpha: 0.94),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.goldLight),
-                    ),
-                    child: const Icon(Icons.close_rounded,
-                        color: Colors.white, size: 16),
-                  ),
-                ),
-              ),
-            ),
-          ]),
-        ),
       ),
     );
   }

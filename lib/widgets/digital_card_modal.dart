@@ -1306,3 +1306,624 @@ class _CardOrnamentPainter extends CustomPainter {
   bool shouldRepaint(covariant _CardOrnamentPainter oldDelegate) =>
       oldDelegate.onDark != onDark;
 }
+
+/// Wajah Kartu Guru CR80 depan/belakang, pola sama persis Kartu
+/// Pelajar (kop dua logo, pita emas, foto besar, ornamen Islami).
+/// Jabatan Guru + bidang (mis. Guru TKJ/Guru Matematika), mapel
+/// diampu, foto akun, QR verifikasi bertanda tangan server.
+class TeacherCardFace extends StatelessWidget {
+  const TeacherCardFace({
+    super.key,
+    required this.back,
+    required this.name,
+    required this.role,
+    required this.code,
+    required this.photoUrl,
+    required this.tp,
+    required this.smt,
+    this.subjects = '',
+    this.verificationUrl = '',
+    this.verificationCode = '',
+    this.principalName = 'NUR JAMIK, S.Pd',
+  });
+
+  final bool back;
+  final String name;
+  final String role;
+  final String code;
+  final String photoUrl;
+  final String tp;
+  final String smt;
+  final String subjects;
+  final String verificationUrl;
+  final String verificationCode;
+  final String principalName;
+
+  String get _initials {
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    return parts.take(2).map((e) => e[0].toUpperCase()).join();
+  }
+
+
+  Widget _logoBadge(String asset, {double size = 42}) => Container(
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+              colors: [AppColors.goldLight, AppColors.goldMain]),
+          boxShadow: [
+            BoxShadow(
+                color: AppColors.goldMain.withValues(alpha: 0.45),
+                blurRadius: 7,
+                offset: const Offset(0, 2)),
+          ],
+        ),
+        child: CircleAvatar(
+          backgroundColor: Colors.white,
+          child: Padding(
+            padding: const EdgeInsets.all(1),
+            child: Image.asset(asset, fit: BoxFit.contain, cacheWidth: 240),
+          ),
+        ),
+      );
+
+  Widget _goldLine() => Container(
+        height: 2.5,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [
+            AppColors.goldMain,
+            AppColors.goldLight,
+            AppColors.goldMain,
+          ]),
+        ),
+      );
+
+  Widget _cr80(BuildContext context, Widget card) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: const TextScaler.linear(1.0)),
+        child: AspectRatio(
+          aspectRatio: 85.60 / 53.98,
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child:
+                SizedBox(width: 380, height: 380 * 53.98 / 85.60, child: card),
+          ),
+        ),
+      );
+
+  BoxDecoration _shell() => BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.goldMain, width: 1.4),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.30),
+              blurRadius: 16,
+              offset: const Offset(0, 7)),
+        ],
+      );
+
+  Widget _kop({required String title, required String subtitle}) => Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppColors.emeraldDark,
+              AppColors.emeraldDeep,
+              AppColors.emeraldMain,
+            ],
+          ),
+        ),
+        child: Stack(children: [
+          const Positioned.fill(
+            child: IgnorePointer(
+                child:
+                    CustomPaint(painter: _CardOrnamentPainter(onDark: true))),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(children: [
+              _logoBadge('assets/images/logo-pondok-al-fadly.png'),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(children: [
+                  ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                            colors: [AppColors.goldLight, AppColors.goldMain])
+                        .createShader(bounds),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(title,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.4,
+                              height: 1.15,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.3)),
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(subtitle,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.2,
+                            height: 1.15,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.3)),
+                  ),
+                  const SizedBox(height: 1),
+                  const Text(
+                    'Jl. Raya Rubaru RT 8 RW 2 Desa Tambaksari Kec. Rubaru Kab. Sumenep 69456',
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white70, fontSize: 5.9, height: 1.15),
+                  ),
+                  const SizedBox(height: 0.5),
+                  Text(
+                    'NPSN 69955105 \u2022 smksalafiyahsyafiiyah.sch.id',
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: TextStyle(
+                        color: AppColors.goldLight.withValues(alpha: 0.85),
+                        fontSize: 5.7,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              _logoBadge('assets/images/logo-smk-salafiyah.png'),
+            ]),
+          ),
+        ]),
+      );
+
+  Widget _ribbon(String label) => Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [
+            AppColors.goldMain,
+            AppColors.goldLight,
+            AppColors.goldMain,
+          ]),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 2.5),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Transform.rotate(
+              angle: 0.785,
+              child:
+                  Container(width: 5, height: 5, color: AppColors.emeraldDeep)),
+          const SizedBox(width: 10),
+          Text(label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 10.5,
+                  height: 1.15,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 3.2,
+                  color: AppColors.emeraldDark)),
+          const SizedBox(width: 10),
+          Transform.rotate(
+              angle: 0.785,
+              child:
+                  Container(width: 5, height: 5, color: AppColors.emeraldDeep)),
+        ]),
+      );
+
+  Widget _body(Widget child) => Expanded(
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFFBEB), Color(0xFFF0FDF4)],
+            ),
+          ),
+          child: Stack(children: [
+            const Positioned.fill(
+              child: IgnorePointer(
+                  child: CustomPaint(
+                      painter: _CardOrnamentPainter(onDark: false))),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Center(
+                  child: Opacity(
+                    opacity: 0.075,
+                    child: Image.asset('assets/images/logo-smk-salafiyah.png',
+                        width: 136, height: 136, cacheWidth: 408),
+                  ),
+                ),
+              ),
+            ),
+            child,
+          ]),
+        ),
+      );
+
+  Widget _row(String label, String value,
+          {bool bold = false, bool big = false, Color? color}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 1.6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: 86,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 1.5),
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 7.0,
+                      height: 1.15,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                      color: AppColors.goldDark)),
+            ),
+          ),
+          const Text(': ',
+              style: TextStyle(
+                  fontSize: 8.5, height: 1.15, color: AppColors.goldDark)),
+          Expanded(
+            child: Text(value,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: big ? 10.4 : 8.4,
+                    fontWeight: bold ? FontWeight.w900 : FontWeight.w600,
+                    color: color ?? AppColors.textPrimary,
+                    height: 1.15)),
+          ),
+        ]),
+      );
+
+  Widget _pill(String label, {bool filled = false}) => Container(
+        width: 82,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          gradient: filled
+              ? const LinearGradient(
+                  colors: [AppColors.emeraldMain, AppColors.emeraldLight])
+              : null,
+          color: filled ? null : AppColors.emeraldSoft,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.goldMain.withValues(alpha: 0.6)),
+        ),
+        child: Text(label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 6.5,
+                height: 1.15,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.4,
+                color: filled ? Colors.white : AppColors.emeraldDeep)),
+      );
+
+  @override
+  Widget build(BuildContext context) => back ? _back(context) : _front(context);
+
+  Widget _front(BuildContext context) {
+    final url = ApiClient.resolveMediaUrl(photoUrl);
+    return _cr80(
+      context,
+      Container(
+        decoration: _shell(),
+        clipBehavior: Clip.antiAlias,
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _kop(
+              title: "PONDOK PESANTREN SALAFIYAH SYAFI'IYAH AL-FADLY",
+              subtitle: "SMK SALAFIYAH SYAFI'IYAH"),
+          _goldLine(),
+          _ribbon('KARTU GURU'),
+          _body(Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 5),
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topCenter,
+                child: Column(children: [
+                  Container(
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [AppColors.goldLight, AppColors.goldMain],
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                      boxShadow: [
+                        BoxShadow(
+                            color: AppColors.goldMain.withValues(alpha: 0.40),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3)),
+                      ],
+                    ),
+                    child: Container(
+                      width: 72,
+                      height: 92,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(8.5),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: url.isNotEmpty
+                          ? Image.network(url,
+                              cacheWidth: 400,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _photoFallback())
+                          : _photoFallback(),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  _pill('Selama bertugas'),
+                  const SizedBox(height: 4),
+                  _pill('AKTIF', filled: true),
+                ]),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _row('NAMA', name, bold: true, big: true),
+                      _row('JABATAN', role,
+                          color: AppColors.emeraldMain, bold: true),
+                      _row('MAPEL DIAMPU',
+                          subjects.trim().isEmpty ? '-' : subjects),
+                      _row('TAHUN / SEMESTER', '$tp • Semester $smt'),
+                      _row('SEKOLAH', "SMK Salafiyah Syafi'iyah"),
+                      const Spacer(),
+                      Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Kepala Sekolah',
+                                    style: TextStyle(
+                                        fontSize: 7.2,
+                                        height: 1.1,
+                                        color: AppColors.textSecondary),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    principalName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 8.2,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.emeraldDark,
+                                      decoration: TextDecoration.underline,
+                                      decorationColor: AppColors.goldMain,
+                                      decorationThickness: 1.6,
+                                    ),
+                                  ),
+                                  const Text(
+                                    'Ditandatangani secara elektronik',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 5.8,
+                                        height: 1.15,
+                                        fontStyle: FontStyle.italic,
+                                        color: AppColors.emeraldMain),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Column(children: [
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: Border.all(
+                                      color: AppColors.goldMain, width: 1.4),
+                                  boxShadow: [
+                                    BoxShadow(
+                                        color: AppColors.goldMain
+                                            .withValues(alpha: 0.30),
+                                        blurRadius: 7,
+                                        offset: const Offset(0, 3)),
+                                  ],
+                                ),
+                                child: verificationUrl.trim().isEmpty
+                                    ? const SizedBox(
+                                        width: 45,
+                                        height: 45,
+                                        child: Icon(Icons.qr_code_2_rounded,
+                                            size: 38,
+                                            color: AppColors.emeraldDeep))
+                                    : QrImageView(
+                                        data: verificationUrl,
+                                        size: 45,
+                                        padding: EdgeInsets.zero),
+                              ),
+                              const SizedBox(height: 0.5),
+                              const Text('Scan untuk verifikasi',
+                                  style: TextStyle(
+                                      fontSize: 6.2,
+                                      height: 1.1,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.emeraldDeep)),
+                            ]),
+                          ]),
+                      const SizedBox(height: 3),
+                      Row(children: [
+                        Container(
+                            width: 26,
+                            height: 1.1,
+                            color: AppColors.goldMain.withValues(alpha: 0.55)),
+                        const SizedBox(width: 5),
+                        Transform.rotate(
+                            angle: 0.785,
+                            child: Container(
+                                width: 5,
+                                height: 5,
+                                color: AppColors.goldMain)),
+                        const SizedBox(width: 5),
+                        const Expanded(
+                          child: Text(
+                            'Sekolah Islam • Kompeten • Berakhlak Mulia',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 7.4,
+                                height: 1.15,
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.emeraldDeep),
+                          ),
+                        ),
+                      ]),
+                    ]),
+              ),
+            ]),
+          )),
+          _goldLine(),
+        ]),
+      ),
+    );
+  }
+
+  Widget _photoFallback() => Container(
+        color: const Color(0xFFDC2626),
+        alignment: Alignment.center,
+        child: Text(_initials,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 30,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1)),
+      );
+
+  Widget _back(BuildContext context) {
+    const rules = [
+      "Kartu ini adalah identitas resmi guru SMK Salafiyah Syafi'iyah.",
+      'Berlaku selama tercatat aktif sebagai guru.',
+      'Keaslian kartu dapat diverifikasi melalui pemindaian QR Code resmi.',
+      'Apabila menemukan kartu ini, mohon kembalikan ke sekretariat sekolah.',
+    ];
+    return _cr80(
+      context,
+      Container(
+        decoration: _shell(),
+        clipBehavior: Clip.antiAlias,
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _kop(
+              title: 'KETENTUAN KARTU GURU',
+              subtitle: "SMK SALAFIYAH SYAFI'IYAH"),
+          _goldLine(),
+          _body(Padding(
+            padding: const EdgeInsets.fromLTRB(14, 7, 14, 6),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var i = 0; i < rules.length; i++) ...[
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    width: 16,
+                    height: 16,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                          colors: [AppColors.goldLight, AppColors.goldMain]),
+                    ),
+                    child: Text('${i + 1}',
+                        style: const TextStyle(
+                            fontSize: 7.4,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.emeraldDark)),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(rules[i],
+                          style: const TextStyle(
+                              fontSize: 9.2,
+                              height: 1.3,
+                              color: AppColors.textPrimary)),
+                    ),
+                  ),
+                ]),
+                if (i < rules.length - 1) const SizedBox(height: 3.5),
+              ],
+              const Spacer(),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldSoft.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                      color: AppColors.goldMain.withValues(alpha: 0.6)),
+                ),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('$name • $role',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 9.8,
+                              color: AppColors.emeraldDeep)),
+                      const SizedBox(height: 3),
+                      Text(
+                          'Mapel diampu: ${subjects.trim().isEmpty ? '-' : subjects} • Status: Aktif • Tahun $tp • Semester $smt',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 7.4, color: AppColors.textSecondary)),
+                      if (verificationCode.trim().isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text('Kode Verifikasi: $verificationCode',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 7.4,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.emeraldDeep)),
+                      ],
+                      const SizedBox(height: 3),
+                      const Text(
+                          'info@smksalafiyahsyafiiyah.sch.id \u2022 WA 081703372221',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 7.8,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.emeraldMain)),
+                    ]),
+              ),
+            ]),
+          )),
+          _goldLine(),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Ornamen kartu pelajar: garis lengkung emas berlapis + pola belah ketupat
+/// Islami halus. [onDark] untuk kepala hijau, selainnya untuk badan krem.

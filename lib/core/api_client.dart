@@ -929,6 +929,13 @@ class ApiClient {
     return Map<String, dynamic>.from(data as Map);
   }
 
+  /// Kartu Guru: jabatan, mapel diampu, foto, dan QR verifikasi
+  /// bertanda tangan server (GET /teacher/digital-card).
+  Future<Map<String, dynamic>> getTeacherDigitalCard() async {
+    final data = await _request('GET', '/teacher/digital-card');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
   /// Pantauan Arah Mengajar: rencana Modul Ajar vs bukti Jurnal
   /// per mapel-kelas (GET /teacher/teaching-progress).
   Future<Map<String, dynamic>> getTeachingProgress() async {
