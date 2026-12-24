@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -8,7 +10,13 @@ import '../widgets/offline_banner.dart';
 import '../widgets/premium_motion.dart';
 
 class ScheduleScreen extends StatefulWidget {
-  const ScheduleScreen({super.key});
+  const ScheduleScreen({super.key, this.nowProvider, this.initialItems});
+
+  /// Hanya untuk tes: jam palsu yang bisa digeser melewati tengah malam.
+  final DateTime Function()? nowProvider;
+
+  /// Hanya untuk tes/pratinjau: item seminggu tanpa memanggil server.
+  final List<Map<String, dynamic>>? initialItems;
 
   @override
   State<ScheduleScreen> createState() => _ScheduleScreenState();
@@ -16,7 +24,8 @@ class ScheduleScreen extends StatefulWidget {
 
 enum _StatusFilter { semua, berlangsung, akanDatang, selesai }
 
-class _ScheduleScreenState extends State<ScheduleScreen> {
+class _ScheduleScreenState extends State<ScheduleScreen>
+    with WidgetsBindingObserver {
   static const _days = [
     {'id': 1, 'label': 'Senin'},
     {'id': 2, 'label': 'Selasa'},
@@ -27,7 +36,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     {'id': 7, 'label': 'Minggu'},
   ];
 
-  int _selectedDayId = DateTime.now().weekday;
+  late int _selectedDayId;
+  late DateTime _knownDate;
+  Timer? _clockTimer;
+
+  DateTime _now() => widget.nowProvider?.call() ?? DateTime.now();
   bool _loading = true;
   bool _offline = false;
   DateTime? _savedAt;
@@ -41,11 +54,48 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    final now = _now();
+    _selectedDayId = now.weekday;
+    _knownDate = DateTime(now.year, now.month, now.day);
+    WidgetsBinding.instance.addObserver(this);
+    // Halaman ini tetap hidup di IndexedStack menu bawah. Tanpa ini,
+    // aplikasi yang dibuka kemarin tetap menampilkan hari kemarin
+    // (semua status Selesai) sesudah tengah malam / pagi berikutnya.
+    _clockTimer = Timer.periodic(
+        const Duration(seconds: 30), (_) => _syncToday());
+    if (widget.initialItems != null) {
+      _weekItems = widget.initialItems!;
+      _loading = false;
+    } else {
+      _load();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _syncToday(reload: true);
+  }
+
+  /// Pindah ke hari ini bila tanggal berubah; status jam ikut segar.
+  void _syncToday({bool reload = false}) {
+    if (!mounted) return;
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    final dayChanged = today != _knownDate;
+    setState(() {
+      if (dayChanged) {
+        _knownDate = today;
+        _selectedDayId = now.weekday;
+        _filter = _StatusFilter.semua;
+      }
+    });
+    if ((dayChanged || reload) && widget.initialItems == null) _load();
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -125,7 +175,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             'day_id': item['day_id'] ??
                 item['id_hari'] ??
                 item['day'] ??
-                DateTime.now().weekday,
+                _now().weekday,
           });
         }
       }
@@ -201,17 +251,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         (guru == myName || guru.contains(myName) || myName.contains(guru));
   }
 
-  DateTime get _selectedDate {
-    final now = DateTime.now();
+  DateTime _dateForDay(int dayId) {
+    final now = _now();
     final monday = DateTime(now.year, now.month, now.day)
         .subtract(Duration(days: now.weekday - 1));
-    return monday.add(Duration(days: _selectedDayId - 1));
+    return monday.add(Duration(days: dayId - 1));
   }
+
+  DateTime get _selectedDate => _dateForDay(_selectedDayId);
 
   /// Status item terhadap sekarang (hari lain: lewat = selesai,
   /// mendatang = akan datang).
   _StatusFilter _statusOf(Map raw) {
-    final today = DateTime.now();
+    final today = _now();
     final sel = _selectedDate;
     final selDay = DateTime(sel.year, sel.month, sel.day);
     final todayDay = DateTime(today.year, today.month, today.day);
@@ -231,7 +283,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final h = int.tryParse(parts[0]);
     final m = int.tryParse(parts[1]);
     if (h == null || m == null) return null;
-    final now = DateTime.now();
+    final now = _now();
     return DateTime(now.year, now.month, now.day, h, m);
   }
 
@@ -328,7 +380,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget _header(int lessonCount) {
     final dateStr =
         DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_selectedDate);
-    final isToday = _selectedDayId == DateTime.now().weekday;
+    final isToday = _selectedDayId == _now().weekday;
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -475,7 +527,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Widget _dayChip(Map<String, dynamic> d) {
-    final id = d['id'] as int;
+    // id hari bisa datang sebagai teks angka; jangan cast paksa.
+    final id = d['id'] is num
+        ? (d['id'] as num).toInt()
+        : int.tryParse('${d['id'] ?? ''}') ?? _now().weekday;
     final active = id == _selectedDayId;
     return Semantics(
       button: true,
@@ -485,7 +540,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         onTap: () => setState(() => _selectedDayId = id),
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minHeight: 44),
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
           decoration: BoxDecoration(
@@ -510,15 +565,49 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ]
                 : null,
           ),
-          child: Text(
-            d['label'] as String,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              color: active ? AppColors.emeraldDark : Colors.white,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                d['label'] as String,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w900,
+                  color: active ? AppColors.emeraldDark : Colors.white,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${_dateForDay(id).day}',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: active
+                          ? AppColors.emeraldDark.withValues(alpha: 0.75)
+                          : Colors.white.withValues(alpha: 0.75),
+                    ),
+                  ),
+                  if (id == _now().weekday) ...[
+                    const SizedBox(width: 3),
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? AppColors.emeraldDeep
+                            : AppColors.goldLight,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -597,14 +686,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 filled: true,
                 fillColor: Colors.white,
                 isDense: true,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                contentPadding: AppSizes.inputPadding,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppSizes.inputRadius),
                   borderSide: const BorderSide(color: AppColors.borderLight),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppSizes.inputRadius),
                   borderSide: const BorderSide(color: AppColors.borderLight),
                 ),
                 focusedBorder: OutlineInputBorder(
@@ -641,9 +729,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       onTap: () => setState(() => _filter = f),
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: 40),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
           color: active ? AppColors.emeraldDeep : Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -684,16 +772,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         final group = groups[keys[i]]!;
         if (_isBreak(group.first)) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 6),
             child: _breakCard(group.first),
           );
         }
         final first = group.first;
         final status = _statusOf(first);
         return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: 6),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+            padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
@@ -745,7 +833,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     _statusPill(status),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
