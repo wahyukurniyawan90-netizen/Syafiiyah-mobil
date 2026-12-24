@@ -900,6 +900,36 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     if (_isGuru) {
       addBreaks(_liveTodayItems, 0);
       addBreaks(_liveTomorrowItems, 1);
+      // Ringkasan pagi jam 06.00: hari ini (bila belum lewat)
+      // dan besok, hanya pada hari yang ada sesi mengajar.
+      for (final entry in [
+        (_teacherSessions, 0),
+        (_teacherTomorrowSessions, 1),
+      ]) {
+        final morningSessions =
+            <({DateTime start, String subject, String className})>[];
+        for (final raw in entry.$1) {
+          final m = _mapOf(raw);
+          final start =
+              _todayAt(_textOf(m, ['start_time', 'jam_mulai']), entry.$2);
+          if (start == null) continue;
+          morningSessions.add((
+            start: start,
+            subject: _textOf(m, ['subject_name', 'nama_mapel'], 'Mengajar'),
+            className: _textOf(m, ['class_name', 'nama_kelas', 'kelas']),
+          ));
+        }
+        final today = DateTime.now().add(Duration(days: entry.$2));
+        final morning = ReminderService.morningTeachingItem(
+          id: id,
+          day: today,
+          sessions: morningSessions,
+        );
+        if (morning != null) {
+          items.add(morning);
+          id++;
+        }
+      }
       for (final entry in [
         (_teacherSessions, 0),
         (_teacherTomorrowSessions, 1),

@@ -20,7 +20,7 @@ class ReminderItem {
   final String body;
   final DateTime when;
 
-  /// Jenis pengingat: pelajaran, mengajar, ujian, jurnal, tugas.
+  /// Jenis pengingat: jadwal_pagi, pelajaran, mengajar, ujian, jurnal, tugas.
   /// Menentukan bunyi notifikasi kustomnya.
   final String kind;
 
@@ -194,6 +194,52 @@ class ReminderService {
     return items;
   }
 
+  /// Ringkasan pagi guru (permintaan Sandi 2026-12-24): satu
+  /// notifikasi jam 06.00 pada hari yang ada jadwal mengajar,
+  /// berisi semua sesi hari itu. Hari tanpa sesi = tidak ada
+  /// notifikasi. Bila sesi pertama sangat pagi, dimajukan agar
+  /// tetap 45 menit sebelum sesi pertama (paling pagi 05.00).
+  /// Bunyi memakai jingle Siap-siap Mengajar yang sudah ada.
+  static ReminderItem? morningTeachingItem({
+    required int id,
+    required DateTime day,
+    required List<({DateTime start, String subject, String className})>
+        sessions,
+    DateTime? now,
+  }) {
+    if (sessions.isEmpty) return null;
+    final sorted = [...sessions]..sort((a, b) => a.start.compareTo(b.start));
+    var when = DateTime(day.year, day.month, day.day, 6);
+    final early = sorted.first.start.subtract(const Duration(minutes: 45));
+    if (early.isBefore(when)) {
+      final floor = DateTime(day.year, day.month, day.day, 5);
+      when = early.isBefore(floor) ? floor : early;
+    }
+    if (!when.isAfter(now ?? DateTime.now())) return null;
+    String shortSubject(String value) {
+      final match = RegExp(r'\(([^()]{2,10})\)\s*$').firstMatch(value.trim());
+      return match?.group(1)?.trim() ?? value.trim();
+    }
+
+    String jam(DateTime d) =>
+        '${d.hour.toString().padLeft(2, '0')}.${d.minute.toString().padLeft(2, '0')}';
+    final lines = [
+      for (final s in sorted)
+        '${jam(s.start)} ${shortSubject(s.subject)}'
+            '${s.className.trim().isEmpty ? '' : ' • ${s.className.trim()}'}',
+    ];
+    final date =
+        '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    return ReminderItem(
+      id: id,
+      title: 'Hari ini Anda mengajar ${sorted.length} sesi',
+      body: '${lines.join('; ')}. Jangan lupa absen masuk.',
+      when: when,
+      kind: 'jadwal_pagi',
+      payload: 'morning:teaching:$date',
+    );
+  }
+
   /// Istirahat dari data jadwal asli (is_break): tepat mulai
   /// istirahat vokal 'Istirahat!', tepat selesai vokal
   /// 'Masuk lagi!' — melodi beda dari semua jenis lain.
@@ -246,12 +292,13 @@ class ReminderService {
   /// volume aman) karena kanal tidak pernah dibuat eksplisit, jadi
   /// pertama terbuat bisa tanpa bunyi. Kanal baru WAJIB dibuat
   /// eksplisit berbunyi di _init sebelum push/pengingat pertama.
-  static NotificationDetails _detailsFor(String kind, bool sound) {
+  static NotificationDetails _detailsFor(String kind, bool sound,
+      {String? title, String? body}) {
     final (channelId, channelName, soundName) = switch (kind) {
       'ujian' => ('pengingat_ujian_v12', 'Pengingat Ujian', 'bunyi_ujian'),
       'jurnal' => ('pengingat_jurnal_v12', 'Pengingat Jurnal', 'bunyi_jurnal'),
       'tugas' => ('pengingat_tugas_v12', 'Pengingat Tugas', 'bunyi_tugas'),
-      'siap_mengajar' => (
+      'siap_mengajar' || 'jadwal_pagi' => (
           'pengingat_siap_mengajar_v12',
           'Siap-siap Mengajar',
           'bunyi_siap_mengajar'
@@ -298,6 +345,13 @@ class ReminderService {
         playSound: sound,
         sound: sound ? RawResourceAndroidNotificationSound(soundName) : null,
         enableVibration: true,
+        // Ringkasan pagi berisi beberapa sesi: tampil utuh saat
+        // notifikasi ditarik/diperluas di HP.
+        styleInformation: kind == 'jadwal_pagi' && body != null
+            ? BigTextStyleInformation(body,
+                contentTitle: title,
+                summaryText: 'Jadwal Mengajar Hari Ini')
+            : null,
       ),
       iOS: DarwinNotificationDetails(presentSound: sound),
     );
@@ -449,7 +503,8 @@ class ReminderService {
         item.title,
         item.body,
         tz.TZDateTime.from(item.when, tz.local),
-        _detailsFor(item.kind, await soundEnabled()),
+        _detailsFor(item.kind, await soundEnabled(),
+            title: item.title, body: item.body),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
@@ -479,7 +534,7 @@ class ReminderService {
           item.title,
           item.body,
           tz.TZDateTime.from(item.when, tz.local),
-          _detailsFor(item.kind, sound),
+          _detailsFor(item.kind, sound, title: item.title, body: item.body),
           // Inexact: tidak perlu izin alarm persis, cukup untuk pengingat.
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
