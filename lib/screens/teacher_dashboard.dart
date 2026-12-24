@@ -1741,13 +1741,14 @@ extension _TeacherView on _HomeDashboardScreenState {
     required String tp,
     required String smt,
     String? roleLabel,
+    List<({IconData icon, String label, VoidCallback onTap})>? pills,
   }) {
     // Tepi bawah persis acuan foto Sandi: garis lurus,
     // sudut melengkung, tengah naik kubah runcing dengan
     // takik putih. Latar hijau WAJIB terpotong jalur itu
     // (clipBehavior) agar hijau tidak lanjut di bawah
     // garis emas; medali + isi di luar potongan.
-    return Stack(
+    final headerStack = Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
@@ -2108,6 +2109,93 @@ extension _TeacherView on _HomeDashboardScreenState {
         ),
         ),
       ],
+    );
+    if (pills == null || pills.isEmpty) return headerStack;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        headerStack,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.borderLight),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < pills.length; i++)
+                  _teacherHeaderPill(
+                    pills[i].icon,
+                    pills[i].label,
+                    i == 0,
+                    pills[i].onTap,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _teacherHeaderPill(
+    IconData icon,
+    String label,
+    bool active,
+    VoidCallback onTap,
+  ) {
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: active
+                  ? const LinearGradient(
+                      colors: [AppColors.emeraldMain, AppColors.emeraldDark],
+                    )
+                  : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 14,
+                  color: active ? AppColors.goldLight : AppColors.emeraldDark,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: active ? Colors.white : AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
