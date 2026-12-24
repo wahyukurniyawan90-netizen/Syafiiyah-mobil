@@ -747,6 +747,156 @@ class ApiClient {
     return Map<String, dynamic>.from((data as Map)['draft'] as Map);
   }
 
+  /// ==========================================================
+  /// BELAJAR MANDIRI (bab berurutan + materi + kuis per mapel)
+  /// ==========================================================
+  /// Siswa belajar bab demi bab: baca materi, tandai selesai,
+  /// kerjakan kuis, lulus KKM membuka bab berikutnya (mode
+  /// kunci berurutan). Guru membuat bab/materi/soal untuk
+  /// kelas-mapel ampuannya, dibantu draf AI, dan memantau
+  /// kemajuan tiap anak. Semua bacaan memakai jsonMap/
+  /// jsonMapList agar bentuk angka/flag server (1/"1") aman.
+
+  /// Katalog mapel siswa + kemajuan tiap mapel.
+  /// GET /belajar-mandiri/catalog -> data list
+  /// {subject_id, subject_name, subject_code, teacher_name,
+  ///  total_bab, bab_selesai, progress_pct}.
+  Future<List<Map<String, dynamic>>> getBelajarMandiriCatalog() async {
+    final data = await _request('GET', '/belajar-mandiri/catalog');
+    return jsonMapList(_listOf(data));
+  }
+
+  /// Bab-bab satu mapel untuk siswa (soal TANPA kunci jawaban).
+  /// GET /belajar-mandiri/subjects/{id}/chapters -> data
+  /// {subject:{...}, chapters:[{id, title, description, order,
+  /// kkm, lock_mode, unlocked, lock_reason, is_passed,
+  /// best_score, attempt_count, materials:[...], questions:[...]}]}.
+  Future<Map<String, dynamic>> getBelajarMandiriChapters(int subjectId) async {
+    final data =
+        await _request('GET', '/belajar-mandiri/subjects/$subjectId/chapters');
+    return jsonMap(data);
+  }
+
+  /// Tandai satu materi selesai dibaca siswa.
+  /// POST /belajar-mandiri/progress {material_id}.
+  Future<Map<String, dynamic>> markBelajarMandiriMaterialDone(
+      int materialId) async {
+    final data = await _request('POST', '/belajar-mandiri/progress',
+        body: {'material_id': materialId});
+    return jsonMap(data);
+  }
+
+  /// Kirim jawaban kuis satu bab; server yang menilai.
+  /// POST /belajar-mandiri/chapters/{id}/quiz/submit
+  /// {answers:{soal_id:'a'}} -> {score, correct, total, kkm,
+  /// passed, attempt}.
+  Future<Map<String, dynamic>> submitBelajarMandiriQuiz(
+      int chapterId, Map<String, String> answers) async {
+    final data = await _request(
+        'POST', '/belajar-mandiri/chapters/$chapterId/quiz/submit',
+        body: {'answers': answers});
+    return jsonMap(data);
+  }
+
+  /// Ruang kerja guru: pasangan kelas-mapel ampunan + semua bab
+  /// beserta materi & soal (dengan kunci) milik guru.
+  /// GET /teacher/belajar-mandiri/workspace -> data
+  /// {pairs:[...], chapters:[...]}.
+  Future<Map<String, dynamic>> getTeacherBelajarMandiriWorkspace() async {
+    final data = await _request('GET', '/teacher/belajar-mandiri/workspace');
+    return jsonMap(data);
+  }
+
+  /// Buat/edit bab. Body {id?, class_id, subject_id, title,
+  /// description, kkm, lock_mode}; id kosong = bab baru.
+  Future<Map<String, dynamic>> saveTeacherBelajarMandiriChapter(
+      Map<String, dynamic> body) async {
+    final data =
+        await _request('POST', '/teacher/belajar-mandiri/chapters', body: body);
+    return jsonMap(data);
+  }
+
+  Future<void> deleteTeacherBelajarMandiriChapter(int id) async {
+    await _request('POST', '/teacher/belajar-mandiri/chapters/$id/delete',
+        body: const {});
+  }
+
+  /// Buat/edit materi bab. Body {id?, chapter_id, title, body}.
+  Future<Map<String, dynamic>> saveTeacherBelajarMandiriMaterial(
+      Map<String, dynamic> body) async {
+    final data = await _request('POST', '/teacher/belajar-mandiri/materials',
+        body: body);
+    return jsonMap(data);
+  }
+
+  Future<void> deleteTeacherBelajarMandiriMaterial(int id) async {
+    await _request('POST', '/teacher/belajar-mandiri/materials/$id/delete',
+        body: const {});
+  }
+
+  /// Buat/edit soal kuis. Body {id?, chapter_id, question,
+  /// options:{a,b,c,d}, answer, explanation}.
+  Future<Map<String, dynamic>> saveTeacherBelajarMandiriQuestion(
+      Map<String, dynamic> body) async {
+    final data = await _request('POST', '/teacher/belajar-mandiri/questions',
+        body: body);
+    return jsonMap(data);
+  }
+
+  Future<void> deleteTeacherBelajarMandiriQuestion(int id) async {
+    await _request('POST', '/teacher/belajar-mandiri/questions/$id/delete',
+        body: const {});
+  }
+
+  /// Pantauan kemajuan anak satu kelas-mapel.
+  /// GET /teacher/belajar-mandiri/monitor?class_id&subject_id
+  /// -> data {summary:{students, avg_progress, passed_bab},
+  /// chapters:[{id,title,order}], students:[{id, name, nis,
+  /// progress_pct, chapters:[{chapter_id, material_done,
+  /// material_total, best_score, passed, attempts}]}]}.
+  Future<Map<String, dynamic>> getTeacherBelajarMandiriMonitor({
+    required int classId,
+    required int subjectId,
+  }) async {
+    final data = await _request('GET', '/teacher/belajar-mandiri/monitor',
+        query: {'class_id': '$classId', 'subject_id': '$subjectId'});
+    return jsonMap(data);
+  }
+
+  /// Draf AI untuk mengisi form guru (bab/materi/soal); guru
+  /// memeriksa dan mengubah dulu sebelum menyimpan, draf tidak
+  /// pernah tersimpan sendiri.
+  /// POST /teacher/belajar-mandiri/ai-draft
+  /// {kind: 'bab'|'materi'|'soal', class_id, subject_id,
+  /// topic, chapter_id?}
+  /// -> data draf sesuai kind.
+  Future<Map<String, dynamic>> belajarMandiriAiDraft({
+    required String kind,
+    required int classId,
+    required int subjectId,
+    required String topic,
+    int? chapterId,
+  }) async {
+    final data = await _request('POST', '/teacher/belajar-mandiri/ai-draft',
+        body: {
+          'kind': kind,
+          'class_id': classId,
+          'subject_id': subjectId,
+          'topic': topic,
+          if (chapterId != null && chapterId > 0) 'chapter_id': chapterId,
+        },
+        timeoutSeconds: 90);
+    final map = jsonMap(data);
+    // Sebagian endpoint AI membungkus hasil di kunci 'draft';
+    // terima dua-duanya agar form tetap terisi.
+    final draft = map['draft'];
+    if (draft is Map) return jsonMap(draft);
+    if (draft is String && draft.trim().isNotEmpty) {
+      return {'body': draft, 'description': draft};
+    }
+    return map;
+  }
+
   /// Kotak Saran (API_REQUEST butir 20, menunggu server):
   /// POST /suggestions {category, body, is_anonymous}.
   Future<dynamic> createSuggestion({

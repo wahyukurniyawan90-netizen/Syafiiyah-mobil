@@ -12,6 +12,7 @@ import 'api_features_screen.dart';
 import 'app_guide_screen.dart';
 import 'alfa_warning_screen.dart';
 import 'bolos_jam_screen.dart';
+import 'belajar_mandiri_screen.dart';
 import 'bk_records_screen.dart';
 import 'cbt_webview_screen.dart';
 import 'documents_screen.dart';
@@ -434,6 +435,13 @@ class MenuRegistry {
             (c, _) => _module(c, AcademicModuleType.materials, 'Materi Ajar'),
             keywords: 'materi ajar bahan belajar upload file',
             visible: (x) => x.isTeacherLike),
+        _f('belajar_mandiri_guru', 'Belajar Mandiri Guru',
+            'buat bab, materi & kuis; pantau kemajuan anak',
+            Icons.auto_stories_rounded, 'Layanan Guru',
+            (c, _) => _push(c, const BelajarMandiriScreen(teacherMode: true)),
+            keywords: 'belajar mandiri bab kuis progress materi soal '
+                'pantau anak kemajuan kkm draf ai',
+            visible: (x) => x.isTeacherLike || x.isAdmin),
         _f('modul_ajar', 'Modul Ajar',
             'buat modul ajar AI, cetak PDF, pantauan kepsek',
             Icons.auto_stories_rounded, 'Layanan Guru',
@@ -489,6 +497,13 @@ class MenuRegistry {
             Icons.menu_book_rounded, 'Layanan Siswa',
             (c, _) => _module(c, AcademicModuleType.materials, 'Materi Ajar'),
             keywords: 'materi ajar bahan belajar pelajaran',
+            visible: (x) => x.isStudent),
+        _f('belajar_mandiri_siswa', 'Belajar Mandiri',
+            'bab berurutan, materi & kuis per mata pelajaran',
+            Icons.auto_stories_rounded, 'Layanan Siswa',
+            (c, _) => _push(c, const BelajarMandiriScreen(teacherMode: false)),
+            keywords: 'belajar mandiri bab kuis progress materi '
+                'latihan soal kkm lulus',
             visible: (x) => x.isStudent),
         _f('tugas_siswa', 'Tugas & PR', 'tugas dan tenggatnya',
             Icons.assignment_rounded, 'Layanan Siswa',
