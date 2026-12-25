@@ -207,7 +207,7 @@ num? gradeValueOf(Map m) {
 /// Tak dikenal: tampil apa adanya, tidak dikarang.
 String statusLabelId(dynamic raw) {
   final s = (raw ?? '').toString().trim();
-  switch (s.toLowerCase().replaceAll(' ', '_')) {
+  switch (s.toLowerCase().replaceAll(' ', '_').replaceAll('-', '_')) {
     case 'waiting':
     case 'pending':
     case 'requested':
@@ -227,6 +227,8 @@ String statusLabelId(dynamic raw) {
       return 'Terlambat';
     case 'approved':
     case 'accepted':
+    case 'acc':
+    case 'approve':
       return 'Disetujui';
     case 'rejected':
       return 'Ditolak';
@@ -240,6 +242,37 @@ String statusLabelId(dynamic raw) {
       return 'Draf';
     case 'other':
       return 'Lainnya';
+    case 'active':
+    case 'aktif':
+      return 'Aktif';
+    case 'inactive':
+    case 'nonaktif':
+    case 'disabled':
+      return 'Tidak aktif';
+    case 'published':
+    case 'issued':
+    case 'terbit':
+      return 'Terbit';
+    case 'unpublished':
+      return 'Belum terbit';
+    case 'new':
+    case 'baru':
+      return 'Baru';
+    case 'read':
+    case 'dibaca':
+      return 'Dibaca';
+    case 'in_progress':
+    case 'progress':
+    case 'diproses':
+      return 'Diproses';
+    case 'submitted':
+      return 'Sudah dikumpulkan';
+    case 'graded':
+      return 'Sudah dinilai';
+    case 'locked':
+      return 'Terkunci';
+    case 'event':
+      return 'Kegiatan';
     case '':
     case 'null':
       return '-';
@@ -262,4 +295,302 @@ String subjectLabelNoDup(String name, String code) {
   }
   if (n.isEmpty || n.toUpperCase() == c.toUpperCase()) return c;
   return '$n ($c)';
+}
+
+/// Kategori aspirasi -> label Indonesia yang benar (tes Vivo
+/// 2026-12-25: memilih "Umum" tampil "saran"). Server memakai
+/// "saran" sebagai jenis generik aspirasi, bukan kategori yang
+/// dipilih siswa, jadi ditampilkan kembali sebagai Umum.
+/// Kategori tak dikenal ditampilkan apa adanya (huruf awal besar).
+String categoryLabelId(dynamic raw) {
+  final s = stripHtmlInline(raw);
+  switch (s.toLowerCase().replaceAll(' ', '_').replaceAll('-', '_')) {
+    case '':
+    case 'null':
+    case 'saran':
+    case 'umum':
+    case 'general':
+    case 'common':
+      return 'Umum';
+    case 'kegiatan':
+    case 'activity':
+    case 'event':
+      return 'Kegiatan';
+    case 'fasilitas':
+    case 'facility':
+    case 'facilities':
+      return 'Fasilitas';
+    case 'kedisiplinan':
+    case 'disiplin':
+    case 'discipline':
+      return 'Kedisiplinan';
+    case 'kebersihan':
+    case 'cleanliness':
+    case 'cleaning':
+      return 'Kebersihan';
+    case 'lainnya':
+    case 'other':
+      return 'Lainnya';
+    case 'akademik':
+    case 'academic':
+      return 'Akademik';
+    case 'keagamaan':
+    case 'religious':
+      return 'Keagamaan';
+    default:
+      return s[0].toUpperCase() + s.substring(1);
+  }
+}
+
+/// Nama tanpa pengulangan: server kadang mengirim nama pengaju
+/// dobel ("AMELIA AMELIA", "Amelia Putri Amelia Putri") karena
+/// nama + nama pengguna digabung. Kata berurutan yang sama dan
+/// pengulangan separuh nama dibuang, ejaan asli dipertahankan.
+String dedupeRepeatedName(dynamic raw) {
+  var s = stripHtmlInline(raw);
+  if (s.isEmpty) return s;
+  // "Amelia (Amelia)" -> "Amelia".
+  final paren = RegExp(r'^(.+?)\s*\(([^)]+)\)\s*$').firstMatch(s);
+  if (paren != null &&
+      paren.group(1)!.trim().toLowerCase() ==
+          paren.group(2)!.trim().toLowerCase()) {
+    s = paren.group(1)!.trim();
+  }
+  var words = s.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  // Pengulangan utuh: separuh pertama == separuh kedua.
+  while (words.length >= 2 && words.length.isEven) {
+    final half = words.length ~/ 2;
+    final a = words.sublist(0, half).join(' ').toLowerCase();
+    final b = words.sublist(half).join(' ').toLowerCase();
+    if (a != b) break;
+    words = words.sublist(0, half);
+  }
+  // Kata sama berurutan: "AMELIA AMELIA" -> "AMELIA".
+  final out = <String>[];
+  for (final w in words) {
+    if (out.isEmpty || out.last.toLowerCase() != w.toLowerCase()) out.add(w);
+  }
+  return out.join(' ');
+}
+
+/// Ringkasan pendek untuk judul: kalimat/klausa pertama, dipotong
+/// di batas kata (tidak pernah di tengah kata).
+String shortSummaryTitle(dynamic raw, {int maxWords = 7}) {
+  final text = stripHtmlInline(raw);
+  if (text.isEmpty) return '';
+  var first = text.split(RegExp(r'[.!?\n]')).first.trim();
+  if (first.isEmpty) first = text;
+  final words = first.split(RegExp(r'\s+'));
+  if (words.length <= maxWords) {
+    return first.replaceAll(RegExp(r'[,;:]+$'), '').trim();
+  }
+  return '${words.take(maxWords).join(' ')}…';
+}
+
+/// Judul aspirasi yang tidak sama dengan isinya (tes Vivo
+/// 2026-12-25: judul tampil sama persis isi). Judul asli server
+/// dipakai bila memang beda dari isi; bila kosong/sama, judul
+/// dibuat ringkasan pendek dari isi.
+String aspirationTitleOf(Map m) {
+  final body = cleanField(
+      m, ['body', 'isi', 'description', 'content', 'message', 'aspirasi']);
+  final title =
+      cleanField(m, ['title', 'judul', 'subject', 'perihal', 'judul_aspirasi']);
+  String norm(String v) =>
+      v.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  if (title.isNotEmpty && norm(title) != norm(body)) return title;
+  final summary = shortSummaryTitle(body);
+  if (summary.isEmpty) return 'Aspirasi tanpa judul';
+  // Isi sangat pendek: ringkasan == isi, beri awalan agar judul
+  // tetap beda dari baris isi di bawahnya.
+  if (norm(summary.replaceAll('…', '')) == norm(body)) {
+    return 'Aspirasi: $summary';
+  }
+  return summary;
+}
+
+/// Cuplikan teks dipotong di batas kata + "…" (bukan ellipsis
+/// Flutter yang bisa memotong kata terakhir di tengah).
+String excerptAtWordBoundary(dynamic raw, {int maxChars = 140}) {
+  final text = stripHtmlInline(raw);
+  if (text.length <= maxChars) return text;
+  var cut = text.substring(0, maxChars);
+  final lastSpace = cut.lastIndexOf(' ');
+  if (lastSpace > maxChars ~/ 2) cut = cut.substring(0, lastSpace);
+  return '${cut.replaceAll(RegExp(r'[,;:\s]+$'), '')}…';
+}
+
+/// Isi materi dirapikan jadi paragraf utuh: baris yang terpotong
+/// di tengah kalimat digabung lagi, paragraf panjang dipecah per
+/// ±2 kalimat. Tidak ada kata yang dibuang/dipotong.
+List<String> materialParagraphs(dynamic raw) {
+  final text = stripHtml(raw);
+  if (text.isEmpty) return const [];
+  final blocks = text.split(RegExp(r'\n\s*\n'));
+  final out = <String>[];
+  for (final block in blocks) {
+    final lines =
+        block.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty);
+    var para = '';
+    for (final line in lines) {
+      if (para.isEmpty) {
+        para = line;
+      } else if (RegExp(r'^[•\-\d]').hasMatch(line) ||
+          RegExp(r'[.!?:]$').hasMatch(para)) {
+        out.add(para);
+        para = line;
+      } else {
+        // Baris lanjutan kalimat yang sama: gabung dengan spasi.
+        para = '$para $line';
+      }
+    }
+    if (para.isNotEmpty) out.add(para);
+  }
+  // Paragraf sangat panjang tanpa jeda: pecah per 2 kalimat agar
+  // nyaman dibaca siswa, tetap utuh semua kalimatnya.
+  final result = <String>[];
+  for (final para in out) {
+    if (para.length <= 320 || para.startsWith('•')) {
+      result.add(para);
+      continue;
+    }
+    final sentences = RegExp(r'[^.!?]+[.!?]*')
+        .allMatches(para)
+        .map((m) => m.group(0)!.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (sentences.length < 3) {
+      result.add(para);
+      continue;
+    }
+    for (var i = 0; i < sentences.length; i += 2) {
+      result.add(sentences.skip(i).take(2).join(' '));
+    }
+  }
+  return result;
+}
+
+/// Kunci data mentah server yang tidak boleh tampil ke pengguna:
+/// id mentah, versi PHP/server, token, dsb. (tes Vivo 2026-12-25).
+bool isHiddenRawField(String key) {
+  final k = key.toLowerCase().trim();
+  if (k == 'id' || k.endsWith('_id') || k.endsWith('_ids')) return true;
+  const hidden = {
+    'php_version', 'laravel_version', 'server_version', 'app_version_raw',
+    'token', 'password', 'secret', 'qr_payload', 'created_by',
+    'updated_by', 'deleted_at', 'remember_token',
+  };
+  return hidden.contains(k) ||
+      k.contains('token') ||
+      k.contains('password') ||
+      k.endsWith('_version') && k != 'version';
+}
+
+/// Label Indonesia ramah untuk kunci field server.
+String fieldLabelId(String key) {
+  const labels = {
+    'id': 'Nomor',
+    'class_id': 'Kelas',
+    'class_name': 'Kelas',
+    'class': 'Kelas',
+    'event': 'Kegiatan',
+    'event_name': 'Nama kegiatan',
+    'event_date': 'Tanggal kegiatan',
+    'category': 'Kategori',
+    'kategori': 'Kategori',
+    'status': 'Status',
+    'type': 'Jenis',
+    'jenis': 'Jenis',
+    'title': 'Judul',
+    'name': 'Nama',
+    'description': 'Keterangan',
+    'note': 'Catatan',
+    'date': 'Tanggal',
+    'created_at': 'Dibuat',
+    'updated_at': 'Diperbarui',
+    'submitted_at': 'Dikumpulkan',
+    'deadline': 'Tenggat',
+    'score': 'Nilai',
+    'final_score': 'Nilai akhir',
+    'subject_name': 'Mata pelajaran',
+    'teacher_name': 'Guru',
+    'student_name': 'Siswa',
+    'version': 'Versi',
+    'role': 'Peran',
+    'school_role': 'Peran',
+    'is_active': 'Status aktif',
+    'active': 'Status aktif',
+    'username': 'Nama pengguna',
+    'nis': 'NIS',
+    'nisn': 'NISN',
+    'phone': 'No. HP',
+    'email': 'Email',
+  };
+  final k = key.toLowerCase().trim();
+  final known = labels[k];
+  if (known != null) return known;
+  final words = k.replaceAll('_', ' ').trim();
+  if (words.isEmpty) return key;
+  return words[0].toUpperCase() + words.substring(1);
+}
+
+/// Nilai field diterjemahkan seperlunya (status/kategori/jenis/
+/// peran/aktif), sisanya teks bersih apa adanya.
+String fieldValueId(String key, dynamic raw) {
+  final k = key.toLowerCase().trim();
+  if (raw is bool) {
+    if (k.contains('active')) return raw ? 'Aktif' : 'Tidak aktif';
+    return raw ? 'Ya' : 'Tidak';
+  }
+  final text = stripHtmlInline(raw);
+  if (text.isEmpty || text == 'null') return '-';
+  if (k == 'status' || k.endsWith('_status') || k == 'state') {
+    return statusLabelId(text);
+  }
+  if (k == 'category' || k == 'kategori') return categoryLabelId(text);
+  if (k == 'type' || k == 'jenis' || k == 'event') {
+    return statusLabelId(text) == text
+        ? categoryLabelId(text)
+        : statusLabelId(text);
+  }
+  if (k == 'role' || k == 'school_role') return roleLabelId(text);
+  if ((k == 'is_active' || k == 'active') &&
+      (text == '1' || text == '0' || text.toLowerCase() == 'true' ||
+          text.toLowerCase() == 'false')) {
+    return (text == '1' || text.toLowerCase() == 'true')
+        ? 'Aktif'
+        : 'Tidak aktif';
+  }
+  return text;
+}
+
+/// Peran server -> label Indonesia.
+String roleLabelId(dynamic raw) {
+  final s = stripHtmlInline(raw);
+  switch (s.toLowerCase().replaceAll(' ', '_').replaceAll('-', '_')) {
+    case 'student':
+    case 'siswa':
+      return 'Siswa';
+    case 'teacher':
+    case 'guru':
+      return 'Guru';
+    case 'admin':
+    case 'administrator':
+      return 'Admin';
+    case 'principal':
+    case 'kepala_sekolah':
+    case 'kepsek':
+      return 'Kepala Sekolah';
+    case 'parent':
+    case 'orang_tua':
+    case 'wali_murid':
+      return 'Orang Tua';
+    case 'homeroom':
+    case 'wali_kelas':
+      return 'Wali Kelas';
+    case 'ppl':
+      return 'Peserta PPL';
+    default:
+      return s.isEmpty ? '-' : s;
+  }
 }

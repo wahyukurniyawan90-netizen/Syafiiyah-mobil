@@ -36,18 +36,12 @@ String fmtDateId(dynamic raw) {
 Map<String, dynamic> _m(dynamic v) =>
     v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
-Widget _card(Widget child) => Container(
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x0D053D2E), blurRadius: 10, offset: Offset(0, 3)),
-        ],
+Widget _card(Widget child) => Builder(
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(11),
+        decoration: context.premium.cardDecoration(radius: 16),
+        child: child,
       ),
-      child: child,
     );
 
 Widget _statusChip(String label, Color fg, Color bg) => Container(
@@ -375,6 +369,10 @@ class _PermissionFormState extends State<_PermissionFormScreen> {
   Future<void> _pickDate(bool start) async {
     final picked = await showDatePicker(
       context: context,
+      locale: const Locale('id', 'ID'),
+      helpText: 'Pilih tanggal',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
       initialDate: start ? _start : _end,
       firstDate: DateTime.now().subtract(const Duration(days: 30)),
       lastDate: DateTime.now().add(const Duration(days: 90)),
@@ -434,11 +432,7 @@ class _PermissionFormState extends State<_PermissionFormScreen> {
           child: Container(
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.borderLight),
-            ),
+            decoration: context.premium.cardDecoration(radius: 14),
             child: Row(
               children: [
                 const Icon(Icons.calendar_month_rounded,
@@ -508,10 +502,20 @@ class _PermissionFormState extends State<_PermissionFormScreen> {
               controller: _reason,
               maxLines: 4,
               maxLength: 500,
+              onChanged: (_) => setState(() {}),
               decoration: premiumFieldDecoration(
-                label: 'Alasan',
+                label: 'Alasan *',
                 hint: 'Contoh: Demam, istirahat di rumah',
                 icon: Icons.edit_note_rounded,
+              ).copyWith(
+                errorText: _reason.text.trim().isEmpty
+                    ? null
+                    : (_reason.text.trim().length < 5
+                        ? 'Alasan minimal 5 huruf ya'
+                        : null),
+                helperText: _reason.text.trim().isEmpty
+                    ? 'Wajib diisi, minimal 5 huruf'
+                    : null,
               ),
             ),
             const SizedBox(height: 6),
@@ -530,7 +534,7 @@ class _PermissionFormState extends State<_PermissionFormScreen> {
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
-              onPressed: _sending ? null : _submit,
+              onPressed: (_sending || _reason.text.trim().length < 5) ? null : _submit,
               icon: _sending
                   ? const SizedBox(
                       width: 18,
@@ -866,18 +870,12 @@ String _subjectCode(String name) {
 String _subjectClean(String name) =>
     name.replaceAll(RegExp(r'\s*\([A-Za-z]{2,6}\)\s*$'), '').trim();
 
-Widget _lkCard(Widget child, {EdgeInsets? padding}) => Container(
-      padding: padding ?? const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE7D9AE)),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x0F053D2E), blurRadius: 10, offset: Offset(0, 3)),
-        ],
+Widget _lkCard(Widget child, {EdgeInsets? padding}) => Builder(
+      builder: (context) => Container(
+        padding: padding ?? const EdgeInsets.all(8),
+        decoration: context.premium.cardDecoration(radius: 14),
+        child: child,
       ),
-      child: child,
     );
 
 Widget _lkChip(IconData icon, String label,

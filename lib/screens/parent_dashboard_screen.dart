@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
+import '../core/app_sizes.dart';
 import '../core/app_theme.dart';
 import '../core/semangat_motivasi.dart';
 import '../core/text_clean.dart';
@@ -41,7 +42,8 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
   List<dynamic> _announcements = [];
   List<dynamic> _attendance = [];
   List<String> _failedParts = [];
-  final Set<String> _expanded = {};
+  Map<String, dynamic>? _lastProposal;
+  DateTime? _lastProposalAt;
   int _loadGen = 0; // abaikan respons anak lama yang lambat
 
   Map<String, dynamic> get _child => _children.isEmpty
@@ -691,20 +693,55 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
               ]),
             )
           else ...[
-            for (final raw
-                in (_expanded.contains(title) ? items : items.take(5)))
+            for (final raw in items.take(5))
               if (raw is Map) rowOf(Map<String, dynamic>.from(raw)),
             if (items.length > 5)
               TextButton(
-                onPressed: () => setState(() => _expanded.contains(title)
-                    ? _expanded.remove(title)
-                    : _expanded.add(title)),
-                child: Text(_expanded.contains(title)
-                    ? 'Tutup'
-                    : 'Lihat semua (${items.length})'),
+                onPressed: () => _showAll(title, icon, items, rowOf),
+                child: Text('Lihat semua (${items.length})'),
               ),
           ],
         ]));
+  }
+
+  /// Daftar penuh satu bagian (jadwal/izin/dll) dari data yang
+  /// sama: lembar bawah bergulir, bukan expand yang tak terlihat.
+  void _showAll(String title, IconData icon, List<dynamic> items,
+      Widget Function(Map<String, dynamic>) rowOf) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppSizes.sheetRadius))),
+      builder: (ctx) => ConstrainedBox(
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            PremiumSheetHeader(
+                icon: icon, title: title, subtitle: '${items.length} data'),
+            const SizedBox(height: AppSizes.sectionGap),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final raw in items)
+                    if (raw is Map) rowOf(Map<String, dynamic>.from(raw)),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSizes.sectionGap),
+            PremiumPrimaryButton(
+              label: 'Tutup',
+              icon: Icons.check_rounded,
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _permissionsCard() {
@@ -732,21 +769,21 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
             Text('Belum ada riwayat izin.',
                 style: TextStyle(fontSize: 11, color: context.premium.muted))
           else
-            for (final raw in (_expanded.contains('izin')
-                ? _permissions
-                : _permissions.take(5)))
+            for (final raw in _permissions.take(5))
               if (raw is Map)
                 _row(
                     '${statusLabelId(raw['type'] ?? 'izin')} • ${_s(raw['date'] ?? raw['start_date'])}',
                     'Status: ${statusLabelId(raw['status'] ?? 'menunggu')}'),
           if (_permissions.length > 5)
             TextButton(
-              onPressed: () => setState(() => _expanded.contains('izin')
-                  ? _expanded.remove('izin')
-                  : _expanded.add('izin')),
-              child: Text(_expanded.contains('izin')
-                  ? 'Tutup'
-                  : 'Lihat semua (${_permissions.length})'),
+              onPressed: () => _showAll(
+                  'Izin / Sakit Anak',
+                  Icons.event_busy_rounded,
+                  _permissions,
+                  (m) => _row(
+                      '${statusLabelId(m['type'] ?? 'izin')} • ${_s(m['date'] ?? m['start_date'])}',
+                      'Status: ${statusLabelId(m['status'] ?? 'menunggu')}')),
+              child: Text('Lihat semua (${_permissions.length})'),
             ),
         ]));
   }
@@ -754,6 +791,49 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
   /// Orang tua mengusulkan perubahan nomor WA/biodata sendiri;
   /// berlaku setelah wali kelas menyetujui (butir 1 MD). Selama
   /// endpoint belum ada, form jujur menunggu server.
+
+  /// Riwayat usulan dari respons yang sudah dimuat (ringkasan/anak)
+  /// bila server mengirimnya; kosong bila belum ada.
+  List<Map<String, dynamic>> get _proposalHistory {
+    final out = <Map<String, dynamic>>[];
+    void addFrom(dynamic v) {
+      if (v is List) {
+        out.addAll(v
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e)));
+      } else if (v is Map && v.isNotEmpty) {
+        out.add(Map<String, dynamic>.from(v));
+      }
+    }
+
+    for (final src in [_summary, _child]) {
+      for (final k in const [
+        'parent_contact_proposals',
+        'contact_proposals',
+        'proposal_history',
+        'proposals',
+        'parent_contact_proposal',
+        'latest_proposal',
+      ]) {
+        addFrom(src[k]);
+      }
+    }
+    return out;
+  }
+
+  String _proposalText(Map<String, dynamic> m) {
+    final parts = <String>[
+      if (_s(m['parent_phone'], '').isNotEmpty)
+        'WA ${_s(m['parent_phone'])}',
+      if (_s(m['parent_address'] ?? m['address'], '').isNotEmpty)
+        _s(m['parent_address'] ?? m['address']),
+      if (_s(m['parent_name'] ?? m['father_name'] ?? m['mother_name'], '')
+          .isNotEmpty)
+        _s(m['parent_name'] ?? m['father_name'] ?? m['mother_name']),
+    ];
+    return parts.isEmpty ? 'Usulan perubahan data kontak' : parts.join(' • ');
+  }
+
   Widget _proposalCard() {
     return _card(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -774,6 +854,25 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
           Text(
               'Nomor WhatsApp atau alamat berubah? Usulkan perubahan di sini, wali kelas yang menyetujui. Nomor Anda hanya untuk wali kelas anak Anda.',
               style: TextStyle(fontSize: 11, color: context.premium.muted)),
+          const SizedBox(height: AppSizes.sectionGap),
+          const Text('Riwayat Usulan',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+          if (_proposalHistory.isNotEmpty)
+            for (final m in _proposalHistory.take(5))
+              _row(
+                  _proposalText(m),
+                  'Status: ${statusLabelId(m['status'] ?? 'menunggu')}'
+                  '${_s(m['created_at'] ?? m['submitted_at'], '').isEmpty ? '' : ' • ${_s(m['created_at'] ?? m['submitted_at']).split('T').first}'}')
+          else if (_lastProposal != null)
+            _row(
+                _proposalText(_lastProposal!),
+                'Status: menunggu persetujuan wali kelas'
+                '${_lastProposalAt == null ? '' : ' • dikirim ${DateFormat('d MMM yyyy HH.mm', 'id_ID').format(_lastProposalAt!)}'}')
+          else
+            Text(
+                'Riwayat usulan belum dikirim server. Usulan yang Anda kirim dari HP ini akan tampil statusnya di sini.',
+                style:
+                    TextStyle(fontSize: 11, color: context.premium.muted)),
           const SizedBox(height: 9),
           SizedBox(
             width: double.infinity,
@@ -793,10 +892,15 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                   ),
                 ));
                 if (sent != null && mounted) {
+                  setState(() {
+                    _lastProposal = sent;
+                    _lastProposalAt = DateTime.now();
+                  });
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                       content: Text(_sample
                           ? 'Pratinjau: usulan contoh terkirim'
                           : 'Usulan terkirim, menunggu persetujuan wali kelas')));
+                  if (!_sample) _loadChild();
                 }
               },
               icon: const Icon(Icons.edit_note_rounded, size: 17),

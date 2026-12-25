@@ -230,6 +230,103 @@ const _monthNames = [
 String teacherWorkDateLabel(DateTime d) =>
     '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
 
+int? _sessionMinutes(dynamic v) {
+  final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch('${v ?? ''}');
+  return m == null ? null : int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+}
+
+/// Sesi ini benar-benar sesi HARI INI (tanggal HP)? Field
+/// tanggal/hari dari server bila ada harus cocok; tanpa field
+/// itu sesi dianggap dari permintaan tanggal hari ini.
+bool teacherSessionIsToday(Map<String, dynamic> s, DateTime now) {
+  final rawDate =
+      '${s['date'] ?? s['tanggal'] ?? s['session_date'] ?? ''}'.trim();
+  if (rawDate.isNotEmpty) {
+    final d = DateTime.tryParse(rawDate.replaceFirst(' ', 'T'));
+    if (d != null) {
+      return d.year == now.year && d.month == now.month && d.day == now.day;
+    }
+    if (rawDate.length >= 10) return rawDate.substring(0, 10) == _isoDate(now);
+  }
+  final dayRaw = s['day_id'] ?? s['id_hari'] ?? s['hari_id'] ?? s['weekday'];
+  final dayId = dayRaw is num
+      ? dayRaw.toInt()
+      : int.tryParse('${dayRaw ?? ''}'.trim());
+  if (dayId != null && dayId >= 1 && dayId <= 7) {
+    return dayId == now.weekday;
+  }
+  const dayNames = [
+    'senin',
+    'selasa',
+    'rabu',
+    'kamis',
+    'jumat',
+    'sabtu',
+    'minggu'
+  ];
+  final dayName =
+      '${s['day'] ?? s['hari'] ?? s['day_name'] ?? ''}'.trim().toLowerCase();
+  if (dayNames.contains(dayName)) {
+    return dayName == dayNames[now.weekday - 1];
+  }
+  return true;
+}
+
+/// Indeks sesi bawaan: sesi hari ini yang sedang berlangsung,
+/// kalau tidak ada yang berikutnya hari ini, kalau semua sudah
+/// lewat sesi terakhir hari ini. Bukan asal sesi pertama
+/// daftar (tes Vivo 2026-12-25).
+int? teacherTodaySessionIndex(
+    List<Map<String, dynamic>> sessions, DateTime now) {
+  final today = <int>[
+    for (var i = 0; i < sessions.length; i++)
+      if (teacherSessionIsToday(sessions[i], now)) i,
+  ];
+  if (today.isEmpty) return null;
+  final nowMin = now.hour * 60 + now.minute;
+  int? startOf(int i) => _sessionMinutes(
+      sessions[i]['start_time'] ?? sessions[i]['jam_mulai'] ?? sessions[i]['start']);
+  int? endOf(int i) => _sessionMinutes(
+      sessions[i]['end_time'] ?? sessions[i]['jam_selesai'] ?? sessions[i]['end']);
+  for (final i in today) {
+    final a = startOf(i);
+    final b = endOf(i);
+    if (a != null && b != null && nowMin >= a && nowMin < b) return i;
+  }
+  final upcoming = today.where((i) {
+    final a = startOf(i);
+    return a != null && a > nowMin;
+  }).toList()
+    ..sort((x, y) => startOf(x)!.compareTo(startOf(y)!));
+  if (upcoming.isNotEmpty) return upcoming.first;
+  final past = today.where((i) => startOf(i) != null).toList()
+    ..sort((x, y) => startOf(y)!.compareTo(startOf(x)!));
+  return past.isNotEmpty ? past.first : today.first;
+}
+
+/// Indeks kelas presensi yang cocok dengan sesi terpilih
+/// (id kelas dulu, nama kelas cadangan).
+int? teacherClassIndexForSession(List<Map<String, dynamic>> classes,
+    Map<String, dynamic>? session) {
+  if (session == null || classes.isEmpty) return null;
+  final sessionClassId =
+      '${session['class_id'] ?? _mapOf(session['class'])['id'] ?? ''}';
+  if (sessionClassId.isNotEmpty && sessionClassId != 'null') {
+    for (var i = 0; i < classes.length; i++) {
+      if ('${teacherClassId(classes[i])}' == sessionClassId) return i;
+    }
+  }
+  final sessionClass = teacherSessionClass(session).trim().toLowerCase();
+  if (sessionClass.isEmpty) return null;
+  for (var i = 0; i < classes.length; i++) {
+    final name = cleanField(classes[i], ['class_name', 'name', 'nama_kelas', 'kelas'])
+        .trim()
+        .toLowerCase();
+    if (name.isNotEmpty && name == sessionClass) return i;
+  }
+  return null;
+}
+
 class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
   late int _tab;
   late final OfflineQueue _queue;
@@ -248,6 +345,18 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
   bool _journalSending = false;
 
   int? _classIndex;
+
+  /// Pilihan guru sendiri tidak ditimpa pilihan bawaan sesi
+  /// hari ini saat data dimuat ulang.
+  bool _sessionChosenByUser = false;
+  bool _classChosenByUser = false;
+  bool _attendanceDateChosenByUser = false;
+
+  /// Isi jurnal yang barusan disimpan + statusnya, tetap
+  /// tampil sesudah simpan (bukan form kosong membingungkan).
+  String? _journalSavedStatus;
+  bool _journalSavedOk = false;
+
   DateTime _attendanceDate = DateTime.now();
   bool _studentsLoading = false;
   String? _studentsError;
@@ -268,8 +377,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
       _sessions = widget.previewSessions ?? const [];
       _classes = widget.previewClasses ?? const [];
       _students = widget.previewStudents ?? const [];
-      _sessionIndex = _sessions.isEmpty ? null : 0;
-      _classIndex = _classes.isEmpty ? null : 0;
+      _applyTodayDefaults();
       _resetMarks();
       _loading = false;
     } else {
@@ -305,7 +413,6 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
               .where((s) => s['is_break'] != true && s['type'] != 'break')
               .toList();
           _sessionsError = null;
-          _sessionIndex ??= _sessions.isEmpty ? null : 0;
         });
       } catch (e) {
         if (mounted) setState(() => _sessionsError = e.toString());
@@ -319,7 +426,6 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
         setState(() {
           _classes = teacherWorkItems(res);
           _classesError = null;
-          _classIndex ??= _classes.isEmpty ? null : 0;
         });
       } catch (e) {
         if (mounted) setState(() => _classesError = e.toString());
@@ -328,10 +434,76 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
 
     await Future.wait([sessions(), classes()]);
     if (!mounted) return;
-    setState(() => _loading = false);
+    final prevClassIndex = _classIndex;
+    setState(() {
+      _loading = false;
+      _applyTodayDefaults();
+      if (_classIndex != prevClassIndex && prevClassIndex != null) {
+        _students = [];
+        _marks.clear();
+      }
+    });
     if (_classIndex != null && _students.isEmpty) _loadStudents();
     // Kesempatan kirim antrean lama saat layar dibuka (online lagi).
     _queue.flush();
+  }
+
+  /// Bawaan jurnal + presensi = sesi hari ini (tanggal HP):
+  /// sesi yang sedang/berikutnya berlangsung, dan kelas
+  /// presensi mengikuti kelas sesi itu. Pilihan guru sendiri
+  /// tidak ditimpa.
+  void _applyTodayDefaults() {
+    final now = DateTime.now();
+    if (!_sessionChosenByUser) {
+      _sessionIndex = teacherTodaySessionIndex(_sessions, now) ??
+          (_sessions.isEmpty ? null : 0);
+      if (_sessionIndex != null) {
+        _prefillJournalFromSession(_sessions[_sessionIndex!]);
+      }
+    }
+    if (!_classChosenByUser) {
+      final session = _sessionIndex != null &&
+              _sessionIndex! < _sessions.length
+          ? _sessions[_sessionIndex!]
+          : null;
+      _classIndex = teacherClassIndexForSession(_classes, session) ??
+          (_classes.isEmpty ? null : _classIndex ?? 0);
+    }
+    if (_classIndex != null && _classIndex! >= _classes.length) {
+      _classIndex = _classes.isEmpty ? null : 0;
+    }
+    if (!_attendanceDateChosenByUser) {
+      _attendanceDate = DateTime(now.year, now.month, now.day);
+    }
+  }
+
+  /// Jurnal sesi yang sudah terisi di server ditampilkan lagi
+  /// di form (tidak kosong), selama guru belum mengetik apa pun
+  /// atau memang pindah sesi.
+  void _prefillJournalFromSession(Map<String, dynamic> session,
+      {bool force = false}) {
+    final j = _mapOf(session['journal']);
+    String pick(List<String> keys) {
+      for (final k in keys) {
+        final v = stripHtmlInline(j[k] ?? session[k]);
+        if (v.isNotEmpty) return v;
+      }
+      return '';
+    }
+
+    final material = pick(['material', 'materi', 'journal_material']);
+    final activities =
+        pick(['activities', 'kegiatan', 'activity', 'journal_activities']);
+    final note = pick(['note', 'catatan', 'journal_note']);
+    if (!force &&
+        (_materialCtrl.text.trim().isNotEmpty ||
+            _activitiesCtrl.text.trim().isNotEmpty ||
+            _noteCtrl.text.trim().isNotEmpty)) {
+      return;
+    }
+    if (material.isNotEmpty || force) _materialCtrl.text = material;
+    if (activities.isNotEmpty || force) _activitiesCtrl.text = activities;
+    if (note.isNotEmpty || force) _noteCtrl.text = note;
   }
 
   void _resetMarks() {
@@ -471,12 +643,42 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
       );
       if (!mounted) return;
       _reportResult(result, 'Jurnal');
-      if (result.sent) {
-        _materialCtrl.clear();
-        _activitiesCtrl.clear();
-        _noteCtrl.clear();
-        _load();
-      }
+      // Isi yang barusan disimpan tetap tampil di form +
+      // banner status jelas; jangan dikosongkan (guru bingung
+      // mengira belum tersimpan). Sesi ditandai terisi lokal.
+      final jam =
+          '${DateTime.now().hour.toString().padLeft(2, '0')}:${DateTime.now().minute.toString().padLeft(2, '0')}';
+      setState(() {
+        _journalSavedOk = result.sent;
+        _journalSavedStatus = result.sent
+            ? 'Jurnal tersimpan di server pukul $jam untuk '
+                '${teacherSessionSubject(s)}'
+                '${teacherSessionClass(s).isEmpty ? '' : ' • ${teacherSessionClass(s)}'}. '
+                'Isi di bawah adalah yang barusan disimpan; ubah '
+                'lalu simpan lagi bila perlu.'
+            : result.waitingServer
+                ? 'Jurnal tersimpan di antrean HP pukul $jam, belum '
+                    'terkirim ke server. Isi di bawah tetap tampil; '
+                    'kirim lagi dari tab Antrean Offline sesudah '
+                    'server siap.'
+                : result.failed
+                    ? 'Jurnal ditolak server dan tetap ada di tab '
+                        'Antrean Offline. Isi di bawah tidak hilang.'
+                    : 'Jurnal tersimpan di antrean offline pukul $jam '
+                        'dan akan dikirim saat jaringan kembali. Isi '
+                        'di bawah tetap tampil.';
+        if (result.sent && _sessionIndex != null) {
+          _sessions[_sessionIndex!] = {
+            ..._sessions[_sessionIndex!],
+            'journal_filled': true,
+            'journal': {
+              'material': _materialCtrl.text.trim(),
+              'activities': _activitiesCtrl.text.trim(),
+              'note': _noteCtrl.text.trim(),
+            },
+          };
+        }
+      });
     } on OfflineQueueRejected catch (e) {
       _snack(e.message);
     } finally {
@@ -895,6 +1097,14 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
             _compactHeader(Icons.menu_book_rounded, 'Isi Jurnal Mengajar',
                 'Isi materi & kegiatan, lalu simpan. Offline tersimpan di HP.'),
             const SizedBox(height: 11),
+            if (_journalSavedStatus != null) ...[
+              _banner(
+                  _journalSavedOk
+                      ? Icons.check_circle_rounded
+                      : Icons.schedule_rounded,
+                  _journalSavedStatus!),
+              const SizedBox(height: 9),
+            ],
             if (_sessionsError != null) ...[
               _banner(Icons.cloud_off_rounded,
                   'Sesi hari ini gagal dimuat: $_sessionsError'),
@@ -1015,7 +1225,19 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(13),
-        onTap: () => setState(() => _sessionIndex = i),
+        onTap: () => setState(() {
+          _sessionChosenByUser = true;
+          _sessionIndex = i;
+          _journalSavedStatus = null;
+          _prefillJournalFromSession(_sessions[i], force: true);
+          // Kelas presensi ikut sesi yang dipilih guru, selama
+          // kelas presensi belum dipilih sendiri.
+          if (!_classChosenByUser) {
+            _classIndex =
+                teacherClassIndexForSession(_classes, _sessions[i]) ??
+                    _classIndex;
+          }
+        }),
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
@@ -1107,6 +1329,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
               ],
               onChanged: (v) {
                 setState(() {
+                  _classChosenByUser = true;
                   _classIndex = v;
                   _students = [];
                   _marks.clear();
@@ -1128,7 +1351,10 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                   lastDate: DateTime.now(),
                 );
                 if (picked != null && mounted) {
-                  setState(() => _attendanceDate = picked);
+                  setState(() {
+                    _attendanceDateChosenByUser = true;
+                    _attendanceDate = picked;
+                  });
                   _loadStudents();
                 }
               },

@@ -19,7 +19,7 @@ class AppColors {
   static const Color goldMain = Color(0xFFF59E0B);
   static const Color goldDark = Color(0xFFB45309);
 
-  static const Color surfaceBg = Color(0xFFF3F6F5);
+  static const Color surfaceBg = Color(0xFFEFF6F1);
   static const Color cardWhite = Color(0xFFFFFFFF);
   static const Color textPrimary = Color(0xFF0F172A);
   static const Color textSecondary = Color(0xFF475569);
@@ -67,22 +67,24 @@ class AppPalette {
         begin: Alignment.topLeft, end: Alignment.bottomRight,
         colors: dark
             ? const [Color(0xFF143126), AppColors.darkCard]
-            : const [Colors.white, Color(0xFFF3FAF5), Color(0xFFFFFBEB)],
+            : const [Colors.white, Color(0xFFF0FAF4), Color(0xFFFFF7E0)],
       );
   BoxDecoration cardDecoration({double radius = AppSizes.premiumCardRadius}) =>
       BoxDecoration(
         gradient: cardGradient,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-            color: dark ? AppColors.darkBorder : const Color(0xFFCFE3D6),
-            width: 1),
+            color: dark
+                ? AppColors.darkBorder.withValues(alpha: 0.75)
+                : const Color(0xFFD9EBDF),
+            width: 0.8),
         boxShadow: [
           BoxShadow(
-              color: AppColors.emeraldDeep.withValues(alpha: dark ? 0.35 : 0.10),
-              blurRadius: 14, offset: const Offset(0, 5)),
+              color: AppColors.emeraldDeep.withValues(alpha: dark ? 0.32 : 0.07),
+              blurRadius: 22, spreadRadius: -4, offset: const Offset(0, 8)),
           BoxShadow(
-              color: AppColors.goldMain.withValues(alpha: dark ? 0.10 : 0.08),
-              blurRadius: 10, offset: const Offset(0, 2)),
+              color: AppColors.goldMain.withValues(alpha: dark ? 0.08 : 0.05),
+              blurRadius: 16, spreadRadius: -6, offset: const Offset(0, 4)),
         ],
       );
 }

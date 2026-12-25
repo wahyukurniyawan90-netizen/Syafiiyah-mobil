@@ -22,6 +22,37 @@ int? modulIdDari(dynamic v) {
   return int.tryParse('${v ?? ''}'.trim());
 }
 
+/// Sekolah TIDAK punya proyektor/infocus (Sandi 2026-12-25):
+/// saring teks draf AI / data lama yang menyebutnya, ganti
+/// sarana yang benar-benar ada. Dipakai saat draf AI masuk,
+/// modul lama dibuka, dan sebelum simpan.
+String modulTanpaProyektor(String input) {
+  if (input.isEmpty) return input;
+  const alat = r'(?:proyektor|infocus|in\s*focus|lcd\s*projector|projector)';
+  var out = input;
+  out = out.replaceAll(
+      RegExp(r'\b(?:ditayangkan|ditampilkan|diproyeksikan)\b[^.\n]*?\b' +
+              alat +
+              r'\b',
+          caseSensitive: false),
+      'ditulis di papan tulis dan ditampilkan di HP/Chromebook siswa');
+  out = out.replaceAll(
+      RegExp(r'\blayar\s+' + alat + r'\b', caseSensitive: false),
+      'papan tulis');
+  // Butir daftar: "papan tulis, proyektor, perangkat" -> buang
+  // butir proyektornya saja, jangan jadi papan tulis dobel.
+  out = out.replaceAll(
+      RegExp(r',\s*' + alat + r'\b', caseSensitive: false), '');
+  out = out.replaceAll(
+      RegExp(r'\b' + alat + r'\s*,\s*', caseSensitive: false), '');
+  out = out.replaceAll(
+      RegExp(r'\b' + alat + r'\b', caseSensitive: false), 'papan tulis');
+  out = out.replaceAll(
+      RegExp(r'papan tulis,\s*papan tulis', caseSensitive: false),
+      'papan tulis');
+  return out;
+}
+
 class ModulAjarScreen extends StatefulWidget {
   const ModulAjarScreen({super.key, this.seedData});
 
@@ -369,7 +400,8 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
     super.initState();
     final e = widget.existing;
     for (final f in _fields) {
-      _c[f] = TextEditingController(text: e?[f]?.toString() ?? '');
+      _c[f] = TextEditingController(
+          text: modulTanpaProyektor(e?[f]?.toString() ?? ''));
     }
     _mapelId = modulIdDari(e?['id_mapel']) ??
         (widget.assignments.isNotEmpty
@@ -764,7 +796,9 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
       if (!mounted) return;
       for (final f in _fields) {
         final v = '${draft[f] ?? ''}'.trim();
-        if (v.isNotEmpty && f != 'title') _c[f]!.text = v;
+        if (v.isNotEmpty && f != 'title') {
+          _c[f]!.text = modulTanpaProyektor(v);
+        }
       }
       setState(() => _aiLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -788,14 +822,15 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         : _c['title']!.text.trim();
     final tujuan = _c['learning_objectives']!.text.trim();
     void set(String k, String v) {
-      if (_c[k]!.text.trim().isEmpty) _c[k]!.text = v;
+      if (_c[k]!.text.trim().isEmpty) _c[k]!.text = modulTanpaProyektor(v);
     }
 
     set('initial_competency',
         'Peserta didik telah memahami konsep dasar $_mapelName pada pertemuan sebelumnya dan mampu menggunakan perangkat praktik dengan aman.');
     set('facilities',
-        'Ruang kelas/lab, papan tulis, proyektor, perangkat praktik $_mapelName, lembar kerja peserta didik.');
-    set('media', 'Presentasi, video pembelajaran, dan alat peraga/praktik.');
+        'Ruang kelas/lab, papan tulis, HP/Chromebook siswa, lembar kerja peserta didik, perangkat praktik $_mapelName.');
+    set('media',
+        'Papan tulis, materi di HP/Chromebook siswa, lembar kerja, dan alat peraga/praktik.');
     set('target_students',
         'Peserta didik reguler; pendampingan tambahan bagi yang belum mencapai tujuan.');
     set('learning_model', 'Problem Based Learning / praktik terbimbing');
@@ -810,7 +845,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
     set('opening_activity',
         '1. Guru membuka dengan salam dan doa.\n2. Presensi dan apersepsi materi sebelumnya.\n3. Menyampaikan tujuan pembelajaran dan pertanyaan pemantik.');
     set('core_activity',
-        '1. Guru menjelaskan konsep $topik dengan contoh nyata.\n2. Peserta didik berdiskusi/berpraktik dalam kelompok sesuai LKPD.\n3. Guru membimbing, memberi umpan balik, dan memastikan keselamatan kerja.\n4. Perwakilan kelompok mempresentasikan hasil.');
+        '1. Guru menjelaskan konsep $topik di papan tulis dengan contoh nyata.\n2. Peserta didik berdiskusi/berpraktik dalam kelompok sesuai LKPD.\n3. Guru membimbing, memberi umpan balik, dan memastikan keselamatan kerja.\n4. Perwakilan kelompok mempresentasikan hasil.');
     set('closing_activity',
         '1. Peserta didik menyimpulkan pembelajaran.\n2. Guru memberi penguatan dan tugas tindak lanjut.\n3. Doa penutup.');
     set('diagnostic_assessment',
@@ -862,7 +897,8 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
             'Kolaborasi',
             'Kemandirian',
           ],
-          for (final f in _fields) f: _c[f]!.text.trim(),
+          for (final f in _fields)
+            f: modulTanpaProyektor(_c[f]!.text.trim()),
         });
       }
       if (!mounted) return;

@@ -76,6 +76,40 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       (widget.previewContexts != null ||
           ApiClient.instance.currentRole == 'guru');
 
+  /// Guru di Tugas & PR wajib ada tombol buat tugas (tes Vivo
+  /// 2026-12-25 kosong tanpa tombol). API buat tugas guru belum
+  /// ada di ApiClient (baru GET /tasks + kumpul tugas siswa),
+  /// jadi tombol membuka keterangan jujur menunggu server.
+  bool get _isTeacherTasks =>
+      widget.type == AcademicModuleType.tasks &&
+      (widget.previewContexts != null ||
+          ApiClient.instance.currentRole == 'guru');
+
+  Future<void> _openCreateTask() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => PremiumDialog(
+        icon: Icons.assignment_add,
+        title: 'Buat Tugas & PR',
+        subtitle: 'Untuk siswa kelas yang Anda ampu.',
+        primaryLabel: 'Mengerti',
+        primaryIcon: Icons.check_rounded,
+        onPrimary: () => Navigator.pop(ctx),
+        showCancel: false,
+        child: Text(
+          'Menunggu server: fitur membuat tugas dari aplikasi '
+          'belum tersedia karena API buat tugas guru belum ada '
+          'di server. Tugas yang sudah dibuat lewat website '
+          'tetap tampil di daftar ini dan bisa dikumpulkan '
+          'siswa. Begitu API-nya dibuat, tombol ini langsung '
+          'menjadi form buat tugas.',
+          style: TextStyle(
+              fontSize: 12, height: 1.5, color: ctx.premium.muted),
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -194,7 +228,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       case 'not_submitted':
         return 'Belum dikumpulkan';
       default:
-        return (status ?? '').toString();
+        return statusLabelId(status); // pending/acc diterjemahkan
     }
   }
 
@@ -439,7 +473,16 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             ),
         ],
       ),
-      floatingActionButton: _isTeacherMaterials
+      floatingActionButton: _isTeacherTasks
+          ? FloatingActionButton.extended(
+              onPressed: _openCreateTask,
+              backgroundColor: AppColors.emeraldDeep,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Buat Tugas',
+                  style: TextStyle(fontWeight: FontWeight.w900)),
+            )
+          : _isTeacherMaterials
           ? FloatingActionButton.extended(
               onPressed: () => _openMaterialForm(),
               backgroundColor: AppColors.emeraldDeep,
@@ -492,11 +535,34 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                                 size: 56, color: AppColors.textMuted),
                             const SizedBox(height: 10),
                             Text(
-                              'Belum ada data ${widget.title.toLowerCase()} saat ini.',
+                              _isTeacherTasks
+                                  ? 'Belum ada tugas & PR. Ketuk Buat Tugas '
+                                      'untuk membuat tugas pertama.'
+                                  : 'Belum ada data ${widget.title.toLowerCase()} saat ini.',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  color: AppColors.textSecondary, fontSize: 13),
+                              style: TextStyle(
+                                  color: context.premium.muted, fontSize: 13),
                             ),
+                            if (_isTeacherTasks) ...[
+                              const SizedBox(height: 14),
+                              Center(
+                                child: PremiumPrimaryButton(
+                                  label: 'Buat Tugas Pertama',
+                                  icon: Icons.assignment_add,
+                                  onPressed: _openCreateTask,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Membuat tugas dari aplikasi menunggu '
+                                'API server; ketuk tombol untuk '
+                                'keterangannya.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: context.premium.muted),
+                              ),
+                            ],
                             if (_isTeacherMaterials) ...[
                               const SizedBox(height: 14),
                               Center(
@@ -552,11 +618,17 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                                       selected: _filter == o,
                                       onSelected: (_) =>
                                           setState(() => _filter = o),
-                                      selectedColor: AppColors.emeraldDeep,
+                                      selectedColor:
+                                          context.premium.chipSelectedBg,
+                                      backgroundColor: context.premium.chipBg,
+                                      side: BorderSide(
+                                          color: _filter == o
+                                              ? AppColors.goldMain
+                                              : context.premium.border),
                                       labelStyle: TextStyle(
                                           color: _filter == o
-                                              ? Colors.white
-                                              : AppColors.textSecondary,
+                                              ? context.premium.chipSelectedFg
+                                              : context.premium.chipFg,
                                           fontWeight: FontWeight.w800),
                                       visualDensity: VisualDensity.compact,
                                     ),
@@ -585,12 +657,12 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                                       color: AppColors.textMuted)),
                             const SizedBox(height: 6),
                             if (_shown.isEmpty)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(top: 40),
                                 child: Text('Tidak ada data yang cocok.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                        color: AppColors.textSecondary)),
+                                        color: context.premium.muted)),
                               )
                             else
                               for (var i = 0; i < _shown.length; i++) ...[
@@ -712,7 +784,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     ];
     final title = cleanField(item, ['title', 'judul', 'nama'], 'Agenda');
     final category =
-        (item['category_label'] ?? item['category'] ?? '').toString().trim();
+        categoryLabelId(item['category_label'] ?? item['category'] ?? '');
     final location = stripHtmlInline(item['location'] ?? item['tempat']);
     final time = d == null
         ? ''
@@ -724,9 +796,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: past
-              ? [Colors.white, const Color(0xFFF3F4F6)]
-              : [Colors.white, const Color(0xFFECFDF5)]),
+          gradient: context.premium.cardGradient,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
               color: past
@@ -768,11 +838,11 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                       child: Text(title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12.5,
                               height: 1.15,
                               fontWeight: FontWeight.w900,
-                              color: AppColors.textPrimary)),
+                              color: context.premium.onSurface)),
                     ),
                     if (countdown.isNotEmpty) ...[
                       const SizedBox(width: 6),
@@ -808,8 +878,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     ].join(' • '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 10.3, color: AppColors.textSecondary),
+                    style: TextStyle(
+                        fontSize: 10.3, color: context.premium.muted),
                   ),
                   if (category.isNotEmpty || desc.isNotEmpty) ...[
                     const SizedBox(height: 4),
@@ -924,11 +994,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
 
     return Container(
       padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.borderLight),
-      ),
+      decoration: context.premium.cardDecoration(radius: 18),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -936,10 +1002,15 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: AppColors.emeraldSoft,
+              gradient: LinearGradient(colors: [
+                context.premium.iconBox,
+                context.premium.softGold,
+              ]),
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.goldLight),
             ),
-            child: Icon(_iconForType(), color: AppColors.emeraldDeep, size: 22),
+            child: Icon(_iconForType(),
+                color: context.premium.iconFg, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -950,10 +1021,10 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
-                    color: AppColors.textPrimary,
+                    color: context.premium.onSurface,
                   ),
                 ),
                 if (subtitleParts.isNotEmpty) ...[
@@ -962,8 +1033,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     subtitleParts.take(3).join(' • '),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 10.6, color: AppColors.textSecondary),
+                    style: TextStyle(
+                        fontSize: 10.6, color: context.premium.muted),
                   ),
                 ],
                 if (item['nilai'] != null || item['akhir'] != null) ...[
@@ -981,11 +1052,15 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     widget.type == AcademicModuleType.agenda) ...[
                   if (stripHtmlInline(item['description'] ?? item['body'] ?? item['isi']).isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(stripHtml(item['description'] ?? item['body'] ?? item['isi']),
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.textSecondary)),
+                    Text(
+                        excerptAtWordBoundary(
+                            item['description'] ?? item['body'] ?? item['isi'],
+                            maxChars: 220),
+                        maxLines: 5,
+                        softWrap: true,
+                        overflow: TextOverflow.clip,
+                        style: TextStyle(
+                            fontSize: 11, color: context.premium.muted)),
                   ],
                   if (item['deadline'] != null) ...[
                     const SizedBox(height: 5),
@@ -1006,8 +1081,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   if ((item['teacher_note'] ?? '').toString().isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text('Catatan guru: ${stripHtmlInline(item['teacher_note'])}',
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.textSecondary)),
+                        style: TextStyle(
+                            fontSize: 11, color: context.premium.muted)),
                   ],
                   if (widget.type == AcademicModuleType.tasks &&
                       item['status'] != 'graded' &&
@@ -1067,9 +1142,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppColors.goldSoft,
+                  color: context.premium.softGold,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.goldLight),
+                  border: Border.all(color: AppColors.goldMain),
                 ),
                 child: Text(
                   badge,
@@ -1328,11 +1403,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [
-              Color(0xFFFFFFFF),
-              Color(0xFFF2FAF5),
-              Color(0xFFFFFBEB)
-            ]),
+            gradient: context.premium.cardGradient,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.goldLight),
             boxShadow: const [
@@ -1368,20 +1439,20 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                           Text(title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontWeight: FontWeight.w900,
                                   fontSize: 12.5,
                                   height: 1.18,
-                                  color: AppColors.textPrimary)),
+                                  color: context.premium.onSurface)),
                           if (subtitle.isNotEmpty) ...[
                             const SizedBox(height: 2),
                             Text(subtitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 10.4,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textSecondary)),
+                                    color: context.premium.muted)),
                           ],
                         ]),
                   ),
@@ -1391,13 +1462,14 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                 ]),
                 if (body.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Text(body.replaceAll('\n', ' '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                  Text(excerptAtWordBoundary(body, maxChars: 150),
+                      maxLines: 4,
+                      softWrap: true,
+                      overflow: TextOverflow.clip,
+                      style: TextStyle(
                           fontSize: 10.8,
                           height: 1.3,
-                          color: AppColors.textSecondary)),
+                          color: context.premium.muted)),
                 ],
                 const SizedBox(height: 7),
                 Wrap(spacing: 5, runSpacing: 5, children: [
@@ -1412,10 +1484,10 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                         const Color(0xFFFEF3C7), AppColors.goldDark),
                   if (minutes > 0)
                     _chip(Icons.schedule_rounded, '±$minutes menit baca',
-                        Colors.white, AppColors.textSecondary),
+                        context.premium.chipBg, context.premium.chipFg),
                   if (teacher.isNotEmpty)
-                    _chip(Icons.person_rounded, teacher, Colors.white,
-                        AppColors.textSecondary),
+                    _chip(Icons.person_rounded, dedupeRepeatedName(teacher), context.premium.chipBg,
+                        context.premium.chipFg),
                   _chip(Icons.touch_app_rounded, 'Ketuk untuk membuka',
                       const Color(0xFFFEF3C7), AppColors.goldDark),
                   if (_isTeacherMaterials)
@@ -1452,13 +1524,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: fg.withValues(alpha: 0.28))),
+          border: Border.all(color: fg.withValues(alpha: 0.55))),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 11, color: fg),
         const SizedBox(width: 3),
         Text(label,
             style: TextStyle(
-                fontSize: 9.5, fontWeight: FontWeight.w800, color: fg)),
+                fontSize: 10, fontWeight: FontWeight.w900, color: fg)),
       ]),
     );
   }
@@ -1564,8 +1636,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         child: Container(
       padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-            colors: [Color(0xFFFFFFFF), Color(0xFFF2FAF5), Color(0xFFFFFBEB)]),
+        gradient: context.premium.cardGradient,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
             color: needsAction ? const Color(0xFFF59E0B) : AppColors.goldLight,
@@ -1594,20 +1665,20 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
               Text(subject,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontWeight: FontWeight.w900,
                       fontSize: 12,
                       height: 1.15,
-                      color: AppColors.textPrimary)),
+                      color: context.premium.onSurface)),
               if (subtitle.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 10.4,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary)),
+                        color: context.premium.muted)),
               ],
             ]),
           ),
@@ -1637,8 +1708,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   filled ? 'Jurnal sudah diisi' : 'Jurnal belum diisi',
                   filled ? AppColors.emeraldSoft : const Color(0xFFFEF3C7),
                   filled ? AppColors.emeraldDeep : AppColors.goldDark),
-              _chip(Icons.fact_check_rounded, presensi, Colors.white,
-                  AppColors.textSecondary),
+              _chip(Icons.fact_check_rounded, presensi, context.premium.chipBg,
+                  context.premium.chipFg),
             ]),
           ),
           const SizedBox(width: 8),
@@ -1730,8 +1801,7 @@ class MaterialDetailScreen extends StatelessWidget {
       if (teacher.isNotEmpty) teacher,
     ].join('  •  ');
     // Paragraf dipisah; baris judul bernomor dibuat menonjol.
-    final paragraphs =
-        body.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty);
+    final paragraphs = materialParagraphs(body);
     return Scaffold(
       appBar: premiumAppBar(title: 'Materi Ajar'),
       body: ResponsiveContent(
@@ -1818,18 +1888,14 @@ class MaterialDetailScreen extends StatelessWidget {
             const SizedBox(height: 4),
             Container(
               padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.goldLight),
-              ),
+              decoration: context.premium.cardDecoration(radius: 18),
               child: body.isEmpty
-                  ? const Text(
+                  ? Text(
                       'Isi teks materi belum ada di server. '
                       'Buka berkas/tautan/video di atas bila tersedia, '
                       'atau tanyakan ke guru pengampu.',
                       style: TextStyle(
-                          fontSize: 12, color: AppColors.textSecondary))
+                          fontSize: 12, color: context.premium.muted))
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1847,8 +1913,8 @@ class MaterialDetailScreen extends StatelessWidget {
                                           : FontWeight.w500,
                                   color: RegExp(r'^\d+[.)]\s')
                                           .hasMatch(para)
-                                      ? AppColors.emeraldDeep
-                                      : AppColors.textPrimary)),
+                                      ? context.premium.iconFg
+                                      : context.premium.onSurface)),
                           const SizedBox(height: 8),
                         ],
                       ],
@@ -2067,11 +2133,13 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                           fontSize: 11, fontWeight: FontWeight.w800)),
                   selected: _contextIndex == i,
                   onSelected: (_) => setState(() => _contextIndex = i),
-                  selectedColor: AppColors.emeraldDeep,
+                  selectedColor: context.premium.chipSelectedBg,
+                  backgroundColor: context.premium.chipBg,
+                  side: BorderSide(color: context.premium.border),
                   labelStyle: TextStyle(
                       color: _contextIndex == i
                           ? Colors.white
-                          : AppColors.textSecondary),
+                          : context.premium.chipFg),
                   visualDensity: VisualDensity.compact,
                 ),
             ]),
@@ -2132,11 +2200,13 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                           fontSize: 11.5, fontWeight: FontWeight.w900)),
                   selected: _state == 'shared',
                   onSelected: (_) => setState(() => _state = 'shared'),
-                  selectedColor: AppColors.emeraldDeep,
+                  selectedColor: context.premium.chipSelectedBg,
+                  backgroundColor: context.premium.chipBg,
+                  side: BorderSide(color: context.premium.border),
                   labelStyle: TextStyle(
                       color: _state == 'shared'
                           ? Colors.white
-                          : AppColors.textSecondary),
+                          : context.premium.chipFg),
                 ),
               ),
               const SizedBox(width: 8),
@@ -2151,7 +2221,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                   labelStyle: TextStyle(
                       color: _state == 'draft'
                           ? Colors.white
-                          : AppColors.textSecondary),
+                          : context.premium.chipFg),
                 ),
               ),
             ]),

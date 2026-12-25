@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/card_export.dart';
+import '../core/text_clean.dart';
 import '../widgets/digital_card_modal.dart';
 import '../widgets/premium_form.dart';
 
@@ -38,11 +39,11 @@ bool _missing(Map<String, dynamic> x, List<String> keys) => _s(x, keys).isEmpty;
 
 String _name(Map<String, dynamic> x) {
   final v = _s(x, ['name', 'student_name', 'teacher_name', 'full_name']);
-  if (v.isNotEmpty) return v;
+  if (v.isNotEmpty) return dedupeRepeatedName(v);
   final nested = x['student'] ?? x['user'] ?? x['teacher'];
   if (nested is Map) {
     final n = _s(_m(nested), ['name', 'student_name', 'teacher_name']);
-    if (n.isNotEmpty) return n;
+    if (n.isNotEmpty) return dedupeRepeatedName(n);
   }
   return _s(x, ['username']);
 }
@@ -58,7 +59,9 @@ String _parentPhone(Map<String, dynamic> x) {
 String _classOf(Map<String, dynamic> x) {
   final c = x['class'] ?? x['school_class'] ?? x['kelas'];
   if (c is Map) return _s(_m(c), ['name', 'class_name']);
-  return _s(x, ['class_name', 'kelas', 'class']);
+  final name = _s(x, ['class_name', 'kelas', 'class']);
+  // Angka saja = id mentah, bukan nama kelas: jangan ditampilkan.
+  return RegExp(r'^\d+$').hasMatch(name) ? '' : name;
 }
 
 dynamic _classIdOf(Map<String, dynamic> x) {
@@ -74,13 +77,9 @@ bool _inClass(Map<String, dynamic> x, Map<String, dynamic> cls) {
   return cname.isNotEmpty && _classOf(x) == cname;
 }
 
-Widget _card(Widget child) => Container(
+Widget _card(BuildContext context, Widget child) => Container(
       padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-      ),
+      decoration: context.premium.cardDecoration(radius: 16),
       child: child,
     );
 
@@ -121,13 +120,13 @@ abstract class _Load<T extends StatefulWidget> extends State<T> {
     }
     if (error != null) {
       return ListView(padding: AppResponsive.pagePadding(context), children: [
-        _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _card(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Data belum bisa dimuat',
               style: TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
           Text(error!,
-              style: const TextStyle(
-                  fontSize: 11.5, color: AppColors.textSecondary)),
+              style: TextStyle(
+                  fontSize: 11.5, color: context.premium.muted)),
           const SizedBox(height: 10),
           ElevatedButton(onPressed: load, child: const Text('Coba Lagi')),
         ])),
@@ -235,7 +234,7 @@ class _IncompleteState extends _Load<AdminDataIncompleteScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
             children: [
-              _card(Row(children: [
+              _card(context, Row(children: [
                 const Icon(Icons.fact_check_rounded,
                     color: AppColors.emeraldMain, size: 26),
                 const SizedBox(width: 10),
@@ -251,7 +250,7 @@ class _IncompleteState extends _Load<AdminDataIncompleteScreen> {
               ])),
               const SizedBox(height: 10),
               for (final g in groups) ...[
-                _card(ExpansionTile(
+                _card(context, ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   leading: Icon(g.$2,
                       color: g.$3.isEmpty
@@ -365,8 +364,10 @@ class _ReportState extends _Load<AdminReportScreen> {
             [
               _name(x),
               _classOf(x),
-              _s(x, ['date', 'attendance_date', 'created_at']),
-              _s(x, ['status', 'attendance_status'])
+              formatDateId(
+                  x['date'] ?? x['attendance_date'] ?? x['created_at'],
+                  withTime: false),
+              statusLabelId(_s(x, ['status', 'attendance_status']))
             ]
         ]);
       case 'pengguna':
@@ -380,8 +381,8 @@ class _ReportState extends _Load<AdminReportScreen> {
             [
               _name(x),
               _s(x, ['username']),
-              _s(x, ['school_role', 'role']),
-              x['is_active'] ?? x['active'] ?? ''
+              roleLabelId(_s(x, ['school_role', 'role'])),
+              fieldValueId('is_active', x['is_active'] ?? x['active'])
             ]
         ]);
       default:
@@ -413,11 +414,11 @@ class _ReportState extends _Load<AdminReportScreen> {
         child: body(ListView(
           padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
           children: [
-            const Text(
+            Text(
                 'Laporan dibuat dari data asli server dalam bentuk CSV. '
                 'File CSV bisa dibuka di Excel / Google Sheets.',
                 style:
-                    TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                    TextStyle(fontSize: 11.5, color: context.premium.muted)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final t in const [
@@ -429,11 +430,22 @@ class _ReportState extends _Load<AdminReportScreen> {
                 ChoiceChip(
                   label: Text(t.$2),
                   selected: type == t.$1,
+                  selectedColor: context.premium.chipSelectedBg,
+                  backgroundColor: context.premium.chipBg,
+                  side: BorderSide(
+                      color: type == t.$1
+                          ? AppColors.goldMain
+                          : context.premium.border),
+                  labelStyle: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: type == t.$1
+                          ? context.premium.chipSelectedFg
+                          : context.premium.chipFg),
                   onSelected: (_) => setState(() => type = t.$1),
                 ),
             ]),
             const SizedBox(height: 12),
-            _card(Row(children: [
+            _card(context, Row(children: [
               const Icon(Icons.table_chart_rounded,
                   color: AppColors.emeraldMain, size: 26),
               const SizedBox(width: 10),
@@ -772,8 +784,8 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
                 'ukuran KTP (1011x638), depan + belakang tiap siswa. '
                 '${list.where((x) => !_hasPhoto(x)).length} siswa fotonya '
                 'belum tersedia dari server, tampil ikon orang.',
-                style: const TextStyle(
-                    fontSize: 11.5, color: AppColors.textSecondary)),
+                style: TextStyle(
+                    fontSize: 11.5, color: context.premium.muted)),
             const SizedBox(height: 12),
             ElevatedButton.icon(
               onPressed:
@@ -834,10 +846,10 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
             ],
             const SizedBox(height: 12),
             if (list.isEmpty)
-              _card(const Text('Belum ada siswa di kelas ini dari server.'))
+              _card(context, const Text('Belum ada siswa di kelas ini dari server.'))
             else
               for (final x in list) ...[
-                _card(Row(children: [
+                _card(context, Row(children: [
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
@@ -868,8 +880,8 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
                                   ]) : _classOf(x)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 11, color: AppColors.textSecondary)),
+                            style: TextStyle(
+                                fontSize: 11, color: context.premium.muted)),
                         const Text('SMK Salafiyah Syafi\'iyah',
                             style: TextStyle(
                                 fontSize: 10,
@@ -962,7 +974,7 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
         child: body(ListView(
           padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
           children: [
-            _card(const Text(
+            _card(context, const Text(
                 'Naikkan satu kelas sekaligus ke kelas berikutnya. '
                 'Periksa dulu jumlah siswanya, lalu konfirmasi. '
                 'Proses akhir dijalankan server sekolah.',
@@ -979,7 +991,7 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
               decoration: _dec('Tahun Ajaran Baru', hint: '2027/2028'),
             ),
             const SizedBox(height: 12),
-            _card(Column(
+            _card(context, Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
@@ -998,8 +1010,8 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
                     const SizedBox(height: 8),
                     Text(
                       affected.map(_name).where((n) => n.isNotEmpty).join(', '),
-                      style: const TextStyle(
-                          fontSize: 11, color: AppColors.textSecondary),
+                      style: TextStyle(
+                          fontSize: 11, color: context.premium.muted),
                     ),
                   ],
                 ])),
@@ -1185,17 +1197,28 @@ class _ImportState extends State<AdminImportScreen> {
         child: ListView(
           padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
           children: [
-            const Text(
+            Text(
                 'Di Excel: File → Save As → CSV. Lalu buka file CSV, '
                 'salin isinya, tempel di bawah. Kata sandi awal dibuat '
                 'server dan wajib diganti pengguna saat pertama masuk.',
                 style:
-                    TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                    TextStyle(fontSize: 11.5, color: context.premium.muted)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, children: [
               ChoiceChip(
                   label: const Text('Siswa'),
                   selected: role == 'siswa',
+                  selectedColor: context.premium.chipSelectedBg,
+                  backgroundColor: context.premium.chipBg,
+                  side: BorderSide(
+                      color: role == 'siswa'
+                          ? AppColors.goldMain
+                          : context.premium.border),
+                  labelStyle: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: role == 'siswa'
+                          ? context.premium.chipSelectedFg
+                          : context.premium.chipFg),
                   onSelected: (_) {
                     setState(() => role = 'siswa');
                     _resetParsed();
@@ -1203,6 +1226,17 @@ class _ImportState extends State<AdminImportScreen> {
               ChoiceChip(
                   label: const Text('Guru'),
                   selected: role == 'guru',
+                  selectedColor: context.premium.chipSelectedBg,
+                  backgroundColor: context.premium.chipBg,
+                  side: BorderSide(
+                      color: role == 'guru'
+                          ? AppColors.goldMain
+                          : context.premium.border),
+                  labelStyle: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: role == 'guru'
+                          ? context.premium.chipSelectedFg
+                          : context.premium.chipFg),
                   onSelected: (_) {
                     setState(() => role = 'guru');
                     _resetParsed();
@@ -1242,7 +1276,7 @@ class _ImportState extends State<AdminImportScreen> {
             ),
             if (errors.isNotEmpty) ...[
               const SizedBox(height: 12),
-              _card(Column(
+              _card(context, Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Ada yang harus diperbaiki:',
@@ -1256,7 +1290,7 @@ class _ImportState extends State<AdminImportScreen> {
             ],
             if (rows.isNotEmpty && errors.isEmpty) ...[
               const SizedBox(height: 12),
-              _card(Column(
+              _card(context, Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${rows.length} baris siap diimpor sebagai $role:',

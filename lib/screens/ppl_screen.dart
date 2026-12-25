@@ -43,17 +43,28 @@ Widget pplDateField(
             DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
         final picked = await showDatePicker(
           context: ctx,
+          locale: const Locale('id', 'ID'),
+          helpText: 'Pilih tanggal',
+          cancelText: 'Batal',
+          confirmText: 'Pilih',
           initialDate: initial,
           firstDate: DateTime(2020),
           lastDate: DateTime(2100),
           builder: (context, child) => Theme(
             data: Theme.of(context).copyWith(
-              colorScheme: const ColorScheme.light(
-                primary: AppColors.emeraldDeep,
-                onPrimary: Colors.white,
-                secondary: AppColors.goldMain,
-                surface: Colors.white,
-              ),
+              colorScheme: context.isDark
+                  ? const ColorScheme.dark(
+                      primary: AppColors.goldMain,
+                      onPrimary: AppColors.emeraldDark,
+                      secondary: AppColors.goldMain,
+                      surface: AppColors.darkCard,
+                    )
+                  : const ColorScheme.light(
+                      primary: AppColors.emeraldDeep,
+                      onPrimary: Colors.white,
+                      secondary: AppColors.goldMain,
+                      surface: Colors.white,
+                    ),
             ),
             child: child!,
           ),
@@ -402,7 +413,8 @@ class _PplScreenState extends State<PplScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEFFAF4),
+      backgroundColor:
+          context.isDark ? AppColors.darkBg : const Color(0xFFEFFAF4),
       appBar: premiumAppBar(title: 'Peserta PPL'),
       floatingActionButton: _isAdmin && _connected
           ? FloatingActionButton.extended(
@@ -501,12 +513,12 @@ class _PplScreenState extends State<PplScreen> {
                                           : null,
                                       color: _statusFilter == o.$1
                                           ? null
-                                          : Colors.white,
+                                          : context.premium.chipBg,
                                       borderRadius: BorderRadius.circular(99),
                                       border: Border.all(
                                           color: _statusFilter == o.$1
                                               ? AppColors.goldLight
-                                              : AppColors.borderLight),
+                                              : context.premium.border),
                                       boxShadow: _statusFilter == o.$1
                                           ? [
                                               BoxShadow(
@@ -524,7 +536,7 @@ class _PplScreenState extends State<PplScreen> {
                                             fontWeight: FontWeight.w900,
                                             color: _statusFilter == o.$1
                                                 ? Colors.white
-                                                : AppColors.textSecondary)),
+                                                : context.premium.chipFg)),
                                   ),
                                 ),
                               ),
@@ -628,10 +640,10 @@ class _PplScreenState extends State<PplScreen> {
                         : 'Anda Guru Pamong PPL',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.textPrimary)),
+                        color: context.premium.onSurface)),
               ),
               const SizedBox(width: 7),
               const GenZPulseDot(color: AppColors.goldMain),
@@ -644,8 +656,8 @@ class _PplScreenState extends State<PplScreen> {
                       'Ketuk peserta untuk memberi bimbingan & penilaian.'
                   : 'Peserta bimbingan Anda tampil di daftar bawah. '
                       'Ketuk peserta untuk bimbingan & penilaian.',
-              style: const TextStyle(
-                  fontSize: 11, height: 1.4, color: AppColors.textSecondary),
+              style: TextStyle(
+                  fontSize: 11, height: 1.4, color: context.premium.muted),
             ),
           ]),
         ),
@@ -692,7 +704,7 @@ class _PplScreenState extends State<PplScreen> {
       child: GenZCard(
         accent: AppColors.goldMain,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(children: [
+          Row(children: [
             Icon(Icons.cloud_off_rounded, color: AppColors.goldDark, size: 20),
             SizedBox(width: 8),
             Expanded(
@@ -700,15 +712,15 @@ class _PplScreenState extends State<PplScreen> {
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary)),
+                      color: context.premium.onSurface)),
             ),
           ]),
           const SizedBox(height: 6),
           Text(_waiting!,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11.5,
                   height: 1.45,
-                  color: AppColors.textSecondary)),
+                  color: context.premium.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             PremiumPrimaryButton(
@@ -733,7 +745,7 @@ class _PplScreenState extends State<PplScreen> {
       child: GenZCard(
         accent: const Color(0xFFB91C1C),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(children: [
+          Row(children: [
             Icon(Icons.cloud_off_rounded, color: Color(0xFFB91C1C), size: 20),
             SizedBox(width: 8),
             Expanded(
@@ -741,15 +753,15 @@ class _PplScreenState extends State<PplScreen> {
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary)),
+                      color: context.premium.onSurface)),
             ),
           ]),
           const SizedBox(height: 6),
           Text(_loadError!,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11.5,
                   height: 1.45,
-                  color: AppColors.textSecondary)),
+                  color: context.premium.muted)),
           const SizedBox(height: 10),
           PremiumPrimaryButton(
             label: 'Coba Lagi',
@@ -791,7 +803,7 @@ class _PplScreenState extends State<PplScreen> {
     return GenZCard(
       accent: AppColors.emeraldMain,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [
+        Row(children: [
           Icon(Icons.route_rounded, color: AppColors.emeraldMain, size: 18),
           SizedBox(width: 7),
           Expanded(
@@ -801,7 +813,7 @@ class _PplScreenState extends State<PplScreen> {
                 style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
+                    color: context.premium.onSurface)),
           ),
           GenZPulseDot(),
         ]),
@@ -863,18 +875,18 @@ class _PplScreenState extends State<PplScreen> {
                           Text(steps[i].$2,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w900,
-                                  color: AppColors.textPrimary,
+                                  color: context.premium.onSurface,
                                   height: 1.25)),
                           const SizedBox(height: 2),
                           Text(steps[i].$3,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 9.5,
-                                  color: AppColors.textSecondary,
+                                  color: context.premium.muted,
                                   height: 1.3)),
                         ]),
                   ),
@@ -922,8 +934,8 @@ class _PplScreenState extends State<PplScreen> {
     return GenZCard(
       accent: AppColors.emeraldMain,
       child: Text(text,
-          style: const TextStyle(
-              fontSize: 11.5, height: 1.45, color: AppColors.textSecondary)),
+          style: TextStyle(
+              fontSize: 11.5, height: 1.45, color: context.premium.muted)),
     );
   }
 
@@ -936,7 +948,7 @@ class _PplScreenState extends State<PplScreen> {
   }
 
   Widget _participantCard(Map<String, dynamic> p) {
-    final name = _s(p, ['name', 'full_name'], 'Peserta PPL');
+    final name = dedupeRepeatedName(_s(p, ['name', 'full_name'], 'Peserta PPL'));
     final rawStatus = _s(p, ['status'], '');
     final status = _statusNorm(rawStatus);
     final done = status == 'selesai';
@@ -948,7 +960,7 @@ class _PplScreenState extends State<PplScreen> {
             ? 'Selesai'
             : status == 'aktif'
                 ? 'Aktif'
-                : rawStatus;
+                : statusLabelId(rawStatus);
     final progressRaw =
         p['progress_percent'] ?? p['progress_percentage'] ?? p['progress'];
     final progress = progressRaw is num
@@ -973,7 +985,7 @@ class _PplScreenState extends State<PplScreen> {
           ],
         ),
         child: Material(
-          color: Colors.white,
+          color: context.premium.surface,
           borderRadius: BorderRadius.circular(22),
           child: InkWell(
             onTap: () => _participantDetail(p),
@@ -981,14 +993,7 @@ class _PplScreenState extends State<PplScreen> {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Colors.white,
-                    AppColors.emeraldSoft.withValues(alpha: 0.55),
-                  ],
-                ),
+                gradient: context.premium.cardGradient,
                 borderRadius: BorderRadius.circular(22),
               ),
               child: Column(
@@ -1009,18 +1014,18 @@ class _PplScreenState extends State<PplScreen> {
                                   Text(name,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w900,
-                                          color: AppColors.textPrimary)),
+                                          color: context.premium.onSurface)),
                                   Text(
                                       '${_s(p, ['university', 'campus'])}'
                                       '${p['major'] != null ? ' • ${p['major']}' : ''}',
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 10.5,
-                                          color: AppColors.textSecondary,
+                                          color: context.premium.muted,
                                           height: 1.35)),
                                 ]),
                           ),
@@ -1072,12 +1077,12 @@ class _PplScreenState extends State<PplScreen> {
                     if (progress != null && !_isPublicViewer) ...[
                       const SizedBox(height: 7),
                       Row(children: [
-                        const Expanded(
+                        Expanded(
                           child: Text('Progres PPL',
                               style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.textSecondary)),
+                                  color: context.premium.muted)),
                         ),
                         Text('${progress.round()}%',
                             style: const TextStyle(
@@ -1114,17 +1119,17 @@ class _PplScreenState extends State<PplScreen> {
         SizedBox(
           width: 82,
           child: Text(label,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.textSecondary)),
+                  color: context.premium.muted)),
         ),
         Expanded(
           child: Text(value,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: context.premium.onSurface,
                   height: 1.35)),
         ),
       ]),
@@ -1171,7 +1176,7 @@ class _PplScreenState extends State<PplScreen> {
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: context.premium.surface,
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         builder: (ctx) => SafeArea(
@@ -1222,7 +1227,7 @@ class _PplScreenState extends State<PplScreen> {
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: context.premium.surface,
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         builder: (ctx) => SafeArea(
@@ -1241,8 +1246,8 @@ class _PplScreenState extends State<PplScreen> {
               const SizedBox(height: 14),
               Text(
                 _moduleExplain(m.key),
-                style: const TextStyle(
-                    fontSize: 12, height: 1.5, color: AppColors.textSecondary),
+                style: TextStyle(
+                    fontSize: 12, height: 1.5, color: context.premium.muted),
               ),
               const SizedBox(height: 16),
               PremiumPrimaryButton(
@@ -1329,10 +1334,10 @@ class _PplScreenState extends State<PplScreen> {
         const SizedBox(width: 8),
         Expanded(
           child: Text(gate.statusLabel,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
-                  color: AppColors.textPrimary)),
+                  color: context.premium.onSurface)),
         ),
         Text('${gate.doneCount}/${gate.requirements.length}',
             style: const TextStyle(
@@ -1363,7 +1368,7 @@ class _PplScreenState extends State<PplScreen> {
               child: Icon(
                   r.done ? Icons.check_rounded : Icons.hourglass_empty_rounded,
                   size: 16,
-                  color: r.done ? Colors.white : AppColors.textSecondary),
+                  color: r.done ? Colors.white : context.premium.muted),
             ),
             const SizedBox(width: 9),
             Expanded(
@@ -1375,13 +1380,13 @@ class _PplScreenState extends State<PplScreen> {
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
                             color: r.done
-                                ? AppColors.textPrimary
-                                : AppColors.textSecondary)),
+                                ? context.premium.onSurface
+                                : context.premium.muted)),
                     Text(r.hint,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 10.5,
                             height: 1.35,
-                            color: AppColors.textSecondary)),
+                            color: context.premium.muted)),
                   ]),
             ),
             Text(r.done ? 'Selesai' : 'Belum',
@@ -1400,7 +1405,7 @@ class _PplScreenState extends State<PplScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
@@ -1472,14 +1477,14 @@ class _PplScreenState extends State<PplScreen> {
                       : null,
                 ),
                 if (!gate.unlocked)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
                         'Tombol cetak aktif otomatis setelah semua '
                         'syarat di atas selesai.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            fontSize: 10.5, color: AppColors.textSecondary)),
+                            fontSize: 10.5, color: context.premium.muted)),
                   ),
               ]),
         ),
@@ -1771,7 +1776,7 @@ class _PplScreenState extends State<PplScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
@@ -1801,11 +1806,11 @@ class _PplScreenState extends State<PplScreen> {
                         _isAdmin ||
                         _isMentorOf(p))) ...[
                   const SizedBox(height: 12),
-                  const Text('Lihat modul peserta ini',
+                  Text('Lihat modul peserta ini',
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.textPrimary)),
+                          color: context.premium.onSurface)),
                   const SizedBox(height: 8),
                   Wrap(spacing: 7, runSpacing: 7, children: [
                     for (final m in _modules)
@@ -2324,7 +2329,7 @@ class _PplScreenState extends State<PplScreen> {
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(
@@ -2462,7 +2467,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
       'date'
     ]) {
       final v = stripHtmlInline(it[k]);
-      if (v.isNotEmpty) return v;
+      if (v.isNotEmpty) return k == 'status' ? statusLabelId(v) : v;
     }
     return widget.module.label;
   }
@@ -2474,6 +2479,8 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
       'day',
       'start_time',
       'class_name',
+      'category',
+      'event',
       'activities',
       'note',
       'description',
@@ -2481,7 +2488,17 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
       'status'
     ]) {
       final v = stripHtmlInline(it[k]);
-      if (v.isNotEmpty) parts.add(k == 'score' ? 'Skor $v' : v);
+      if (v.isEmpty) continue;
+      if (k == 'score') {
+        parts.add('Nilai $v');
+      } else if (k == 'date') {
+        final f = fmtDateId(v);
+        parts.add(f == '-' ? v : f);
+      } else if (k == 'status' || k == 'category' || k == 'event') {
+        parts.add(fieldValueId(k, v));
+      } else {
+        parts.add(v);
+      }
     }
     return parts.join(' • ');
   }
@@ -2530,11 +2547,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
               else if (_error != null)
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.borderLight),
-                  ),
+                  decoration: context.premium.cardDecoration(radius: 16),
                   child: Column(children: [
                     Text(_error!, textAlign: TextAlign.center),
                     const SizedBox(height: 8),
@@ -2547,23 +2560,19 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
               else if (items.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.borderLight),
-                  ),
+                  decoration: context.premium.cardDecoration(radius: 16),
                   child: Text(
                       'Belum ada data ${widget.module.label.toLowerCase()} '
                       'dari server.',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11.5,
                           height: 1.45,
-                          color: AppColors.textSecondary)),
+                          color: context.premium.muted)),
                 )
               else
                 for (final it in items) ...[
                   Material(
-                    color: Colors.white,
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(16),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
@@ -2571,10 +2580,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                       child: Container(
                         constraints: const BoxConstraints(minHeight: 56),
                         padding: const EdgeInsets.all(11),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.borderLight),
-                        ),
+                        decoration: context.premium.cardDecoration(radius: 16),
                         child: Row(children: [
                           Container(
                             width: 38,
@@ -2595,17 +2601,17 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                                   Text(_title(it),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w900,
-                                          color: AppColors.textPrimary)),
+                                          color: context.premium.onSurface)),
                                   if (_subtitle(it).isNotEmpty)
                                     Text(_subtitle(it),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontSize: 10.5,
-                                            color: AppColors.textSecondary,
+                                            color: context.premium.muted,
                                             height: 1.35)),
                                 ]),
                           ),
@@ -2631,7 +2637,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: context.premium.cardGradient,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
             color: gate.unlocked ? AppColors.emeraldMain : AppColors.goldMain),
@@ -2648,10 +2654,10 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(gate.statusLabel,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
+                    color: context.premium.onSurface)),
           ),
           Text('${gate.doneCount}/${gate.requirements.length}',
               style: const TextStyle(
@@ -2670,7 +2676,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                       : Icons.hourglass_empty_rounded,
                   size: 18,
                   color:
-                      r.done ? AppColors.emeraldMain : AppColors.textSecondary),
+                      r.done ? AppColors.emeraldMain : context.premium.muted),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(r.label,
@@ -2678,8 +2684,8 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
                         color: r.done
-                            ? AppColors.textPrimary
-                            : AppColors.textSecondary)),
+                            ? context.premium.onSurface
+                            : context.premium.muted)),
               ),
               Text(r.done ? 'Selesai' : 'Belum',
                   style: TextStyle(
@@ -2821,11 +2827,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
     'principal_approved_at': 'Disahkan kepsek',
   };
 
-  String _fieldLabel(String key) =>
-      _fieldLabels[key] ??
-      key
-          .replaceAll('_', ' ')
-          .replaceFirstMapped(RegExp(r'^.'), (m) => m.group(0)!.toUpperCase());
+  String _fieldLabel(String key) => _fieldLabels[key] ?? fieldLabelId(key);
 
   String _fieldValue(String key, dynamic v) {
     if (v is List) {
@@ -2833,6 +2835,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
     }
     if (v is Map) {
       return v.entries
+          .where((e) => !isHiddenRawField('${e.key}'))
           .map((e) =>
               '${_fieldLabel('${e.key}')}: ${_fieldValue('${e.key}', e.value)}')
           .join('\n');
@@ -2843,18 +2846,9 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
       final formatted = fmtDateId(text);
       return formatted == '-' ? text : formatted;
     }
-    if (key == 'status' || key == 'certificate_status') {
-      return switch (text.toLowerCase()) {
-        'completed' || 'selesai' => 'Selesai',
-        'active' || 'aktif' => 'Aktif',
-        'pending' => 'Menunggu',
-        'submitted' => 'Sudah dikumpulkan',
-        'graded' => 'Sudah dinilai',
-        'locked' => 'Terkunci',
-        _ => text,
-      };
-    }
-    return text;
+    // Status/kategori/jenis/event/peran diterjemahkan
+    // (pending=Menunggu, acc=Disetujui, event=Kegiatan).
+    return fieldValueId(key, text);
   }
 
   void _openItem(Map<String, dynamic> it) {
@@ -2898,7 +2892,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
@@ -2924,6 +2918,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 for (final e in it.entries)
                   if (e.value != null &&
                       e.value.toString().trim().isNotEmpty &&
+                      !isHiddenRawField(e.key) &&
                       !e.key.contains('token') &&
                       !e.key.contains('password') &&
                       !(certLocked && hiddenWhenLocked.contains(e.key)))
@@ -2935,18 +2930,18 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                             Expanded(
                               flex: 2,
                               child: Text(_fieldLabel(e.key),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
-                                      color: AppColors.textSecondary)),
+                                      color: context.premium.muted)),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               flex: 3,
                               child: Text(_fieldValue(e.key, e.value),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 11.5,
-                                      color: AppColors.textPrimary,
+                                      color: context.premium.onSurface,
                                       height: 1.4)),
                             ),
                           ]),
@@ -3079,8 +3074,8 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 child: Text(fileName ?? 'Berkas wajib dipilih *',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary)),
+                    style: TextStyle(
+                        fontSize: 11, color: context.premium.muted)),
               ),
               TextButton.icon(
                 onPressed: () async {
@@ -3246,8 +3241,8 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 child: Text(fileName ?? 'Berkas wajib dipilih *',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary)),
+                    style: TextStyle(
+                        fontSize: 11, color: context.premium.muted)),
               ),
               TextButton.icon(
                 onPressed: () async {
@@ -3298,7 +3293,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(

@@ -3009,6 +3009,11 @@ class _BmFormScaffold extends StatelessWidget {
   final bool aiLoading;
   final VoidCallback onSave;
   final VoidCallback onAi;
+
+  /// Isian berubah dari awal: tombol kembali wajib konfirmasi
+  /// dulu, jangan hilang diam-diam (tes Vivo 2026-12-25).
+  final bool dirty;
+  final String dirtyWhat;
   const _BmFormScaffold({
     required this.appBarTitle,
     required this.headerIcon,
@@ -3020,89 +3025,126 @@ class _BmFormScaffold extends StatelessWidget {
     required this.aiLoading,
     required this.onSave,
     required this.onAi,
+    this.dirty = false,
+    this.dirtyWhat = 'Isian form ini',
   });
+
+  Future<void> _confirmLeave(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => PremiumDialog(
+        icon: Icons.exit_to_app_rounded,
+        title: 'Keluar tanpa menyimpan?',
+        subtitle: '$dirtyWhat sudah diubah tetapi belum tersimpan. '
+            'Kalau keluar sekarang, isian itu hilang.',
+        primaryLabel: 'Ya, Keluar',
+        primaryIcon: Icons.exit_to_app_rounded,
+        danger: true,
+        cancelLabel: 'Tetap di Sini',
+        onPrimary: () => Navigator.pop(dialogContext, true),
+        child: const Text(
+          'Tekan Tetap di Sini lalu tombol simpan bila isian '
+          'ingin disimpan.',
+          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+      ),
+    );
+    if (ok == true && context.mounted) Navigator.of(context).pop();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
-      appBar: premiumAppBar(title: appBarTitle),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-            AppSizes.pagePaddingH, 12, AppSizes.pagePaddingH, 24),
-        children: [
-          PremiumFormHeader(
-              icon: headerIcon, title: headerTitle, subtitle: headerSubtitle),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(AppSizes.cardPadding),
-            decoration: BoxDecoration(
-              color: AppColors.goldSoft,
-              borderRadius: BorderRadius.circular(AppSizes.cardRadius),
-              border: Border.all(color: AppColors.goldLight),
-            ),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Row(children: [
-                    Icon(Icons.auto_awesome_rounded,
-                        size: 18, color: AppColors.goldDark),
-                    SizedBox(width: 7),
-                    Expanded(
-                      child: Text('Dibantu AI, tetap Anda yang memeriksa',
-                          style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.textPrimary)),
+    // Ruang bawah mengikuti keyboard: tombol simpan dan field
+    // terakhir tetap bisa digulir ke atas keyboard, layout
+    // tidak bergeser/menyatu saat soal jadi dua baris.
+    final keyboardBottom = MediaQuery.of(context).viewInsets.bottom;
+    return PopScope(
+      canPop: !dirty && !saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && dirty && !saving) _confirmLeave(context);
+      },
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
+        backgroundColor: AppColors.surfaceBg,
+        appBar: premiumAppBar(title: appBarTitle),
+        body: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.fromLTRB(AppSizes.pagePaddingH, 12,
+              AppSizes.pagePaddingH, 24 + keyboardBottom),
+          children: [
+            PremiumFormHeader(
+                icon: headerIcon, title: headerTitle, subtitle: headerSubtitle),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(AppSizes.cardPadding),
+              decoration: BoxDecoration(
+                color: AppColors.goldSoft,
+                borderRadius: BorderRadius.circular(AppSizes.cardRadius),
+                border: Border.all(color: AppColors.goldLight),
+              ),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Row(children: [
+                      Icon(Icons.auto_awesome_rounded,
+                          size: 18, color: AppColors.goldDark),
+                      SizedBox(width: 7),
+                      Expanded(
+                        child: Text('Dibantu AI, tetap Anda yang memeriksa',
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.textPrimary)),
+                      ),
+                    ]),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Draf AI hanya mengisi form di bawah. Ubah seperlunya, '
+                      'lalu tekan simpan. Belum tersimpan sebelum Anda simpan.',
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.4,
+                          color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: 9),
+                    OutlinedButton.icon(
+                      onPressed: aiLoading || saving ? null : onAi,
+                      icon: aiLoading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: AppColors.goldDark))
+                          : const Icon(Icons.auto_awesome_rounded, size: 17),
+                      label: Text(aiLoading
+                          ? 'AI sedang membuat draf…'
+                          : 'Buatkan Draf AI'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, AppSizes.buttonHeight),
+                        foregroundColor: AppColors.goldDark,
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: AppColors.goldMain),
+                        shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.buttonRadius)),
+                        textStyle: const TextStyle(
+                            fontSize: AppSizes.buttonFont,
+                            fontWeight: FontWeight.w900),
+                      ),
                     ),
                   ]),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Draf AI hanya mengisi form di bawah. Ubah seperlunya, '
-                    'lalu tekan simpan. Belum tersimpan sebelum Anda simpan.',
-                    style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.4,
-                        color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 9),
-                  OutlinedButton.icon(
-                    onPressed: aiLoading || saving ? null : onAi,
-                    icon: aiLoading
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: AppColors.goldDark))
-                        : const Icon(Icons.auto_awesome_rounded, size: 17),
-                    label: Text(aiLoading
-                        ? 'AI sedang membuat draf…'
-                        : 'Buatkan Draf AI'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, AppSizes.buttonHeight),
-                      foregroundColor: AppColors.goldDark,
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: AppColors.goldMain),
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppSizes.buttonRadius)),
-                      textStyle: const TextStyle(
-                          fontSize: AppSizes.buttonFont,
-                          fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                ]),
-          ),
-          const SizedBox(height: 14),
-          ...children,
-          const SizedBox(height: 14),
-          PremiumPrimaryButton(
-            label: saveLabel,
-            icon: Icons.save_rounded,
-            loading: saving,
-            onPressed: saving ? null : onSave,
-          ),
-        ],
+            ),
+            const SizedBox(height: 14),
+            ...children,
+            const SizedBox(height: 14),
+            PremiumPrimaryButton(
+              label: saveLabel,
+              icon: Icons.save_rounded,
+              loading: saving,
+              onPressed: saving ? null : onSave,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3112,6 +3154,24 @@ class _BmFormScaffold extends StatelessWidget {
 mixin _BmFormState<T extends StatefulWidget> on State<T> {
   bool saving = false;
   bool aiLoading = false;
+
+  /// Isian berubah -> gambar ulang supaya status kotor
+  /// (konfirmasi keluar) selalu mutakhir.
+  void dirtyTick() {
+    if (mounted) setState(() {});
+  }
+
+  void watchDirty(List<TextEditingController> controllers) {
+    for (final c in controllers) {
+      c.addListener(dirtyTick);
+    }
+  }
+
+  void unwatchDirty(List<TextEditingController> controllers) {
+    for (final c in controllers) {
+      c.removeListener(dirtyTick);
+    }
+  }
 
   Future<void> runSave(Future<void> Function() action) async {
     if (saving) return;
@@ -3190,8 +3250,24 @@ class _BmChapterFormState extends State<_BmChapterForm>
 
   bool get _editing => widget.chapter != null;
 
+  late final String _initial;
+  String _snapshot() => [_title.text, _description.text, _kkm.text, '$_lockMode']
+      .join('\u0001');
+  bool get _dirty =>
+      _snapshot() != _initial ||
+      _draftMaterials.isNotEmpty ||
+      _draftQuestions.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _initial = _snapshot();
+    watchDirty([_title, _description, _kkm]);
+  }
+
   @override
   void dispose() {
+    unwatchDirty([_title, _description, _kkm]);
     _title.dispose();
     _description.dispose();
     _kkm.dispose();
@@ -3268,6 +3344,8 @@ class _BmChapterFormState extends State<_BmChapterForm>
       saving: saving,
       aiLoading: aiLoading,
       onSave: _save,
+      dirty: _dirty,
+      dirtyWhat: 'Isian bab ini',
       onAi: () => runAi(_title.text.trim(), widget.onAiDraft, _applyDraft),
       children: [
         TextField(
@@ -3397,8 +3475,20 @@ class _BmMaterialFormState extends State<_BmMaterialForm>
 
   bool get _editing => widget.material != null;
 
+  late final String _initial;
+  String _snapshot() => [_title.text, _body.text].join('\u0001');
+  bool get _dirty => _snapshot() != _initial;
+
+  @override
+  void initState() {
+    super.initState();
+    _initial = _snapshot();
+    watchDirty([_title, _body]);
+  }
+
   @override
   void dispose() {
+    unwatchDirty([_title, _body]);
     _title.dispose();
     _body.dispose();
     super.dispose();
@@ -3447,6 +3537,8 @@ class _BmMaterialFormState extends State<_BmMaterialForm>
       saving: saving,
       aiLoading: aiLoading,
       onSave: _save,
+      dirty: _dirty,
+      dirtyWhat: 'Isian materi ini',
       onAi: () => runAi(
           _title.text.trim().isEmpty
               ? _chapterTitleOf(widget.chapter, '')
@@ -3469,11 +3561,12 @@ class _BmMaterialFormState extends State<_BmMaterialForm>
           minLines: 8,
           maxLines: 16,
           textCapitalization: TextCapitalization.sentences,
+          scrollPadding: const EdgeInsets.only(bottom: 140),
           decoration: premiumFieldDecoration(
             label: 'Isi materi *',
             icon: Icons.article_rounded,
             hint: 'Tulis penjelasan materinya di sini…',
-          ),
+          ).copyWith(alignLabelWithHint: true),
         ),
       ],
     );
@@ -3521,8 +3614,26 @@ class _BmQuestionFormState extends State<_BmQuestionForm>
 
   bool get _editing => widget.question != null;
 
+  late final String _initial;
+  String _snapshot() => [
+        _question.text,
+        for (final letter in const ['a', 'b', 'c', 'd'])
+          _options[letter]!.text,
+        _answer,
+        _explanation.text,
+      ].join('\u0001');
+  bool get _dirty => _snapshot() != _initial || _extraQuestions.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _initial = _snapshot();
+    watchDirty([_question, ..._options.values, _explanation]);
+  }
+
   @override
   void dispose() {
+    unwatchDirty([_question, ..._options.values, _explanation]);
     _question.dispose();
     for (final c in _options.values) {
       c.dispose();
@@ -3694,31 +3805,43 @@ class _BmQuestionFormState extends State<_BmQuestionForm>
       saving: saving,
       aiLoading: aiLoading,
       onSave: _save,
+      dirty: _dirty,
+      dirtyWhat: 'Isian soal ini',
       onAi: () => runAi(
           _chapterTitleOf(widget.chapter, ''), widget.onAiDraft, _applyDraft),
       children: [
+        // Soal dua baris tidak menggeser pilihan: tinggi soal
+        // tetap (3-5 baris), tiap pilihan kotaknya sendiri bisa
+        // membungkus 2 baris, jarak antarfield selalu sama, dan
+        // scrollPadding menjaga field fokus di atas keyboard.
         TextField(
           controller: _question,
-          minLines: 2,
-          maxLines: 4,
+          minLines: 3,
+          maxLines: 5,
           textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.next,
+          scrollPadding: const EdgeInsets.only(bottom: 140),
           decoration: premiumFieldDecoration(
             label: 'Soal *',
             icon: Icons.help_rounded,
             hint: 'Mis. Susunan kabel straight dipakai untuk…',
-          ),
+          ).copyWith(alignLabelWithHint: true),
         ),
-        const SizedBox(height: AppSizes.fieldGap),
+        const SizedBox(height: AppSizes.fieldGap + 2),
         for (final letter in const ['a', 'b', 'c', 'd']) ...[
           TextField(
             controller: _options[letter],
+            minLines: 1,
+            maxLines: 2,
             textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
+            scrollPadding: const EdgeInsets.only(bottom: 140),
             decoration: premiumFieldDecoration(
               label: 'Pilihan ${letter.toUpperCase()} *',
               icon: Icons.radio_button_unchecked_rounded,
-            ),
+            ).copyWith(alignLabelWithHint: true),
           ),
-          const SizedBox(height: AppSizes.fieldGap),
+          const SizedBox(height: AppSizes.fieldGap + 2),
         ],
         const Text('Kunci jawaban yang benar *',
             style: TextStyle(
@@ -3733,11 +3856,12 @@ class _BmQuestionFormState extends State<_BmQuestionForm>
           minLines: 2,
           maxLines: 4,
           textCapitalization: TextCapitalization.sentences,
+          scrollPadding: const EdgeInsets.only(bottom: 140),
           decoration: premiumFieldDecoration(
             label: 'Pembahasan *',
             icon: Icons.lightbulb_rounded,
             hint: 'Kenapa jawaban itu yang benar?',
-          ),
+          ).copyWith(alignLabelWithHint: true),
         ),
         if (_extraQuestions.isNotEmpty) ...[
           const SizedBox(height: 10),

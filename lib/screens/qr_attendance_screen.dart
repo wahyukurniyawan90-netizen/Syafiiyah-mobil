@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/api_client.dart';
+import '../core/app_sizes.dart';
 import '../core/app_theme.dart';
 import '../core/text_clean.dart';
 import '../widgets/premium_form.dart';
@@ -66,7 +67,11 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
     if (_processing) return;
 
     setState(() => _processing = true);
-    await _scanner.stop();
+    try {
+      await _scanner.stop();
+    } catch (_) {
+      // Kamera ditolak/tidak jalan: kode manual tetap dikirim.
+    }
 
     try {
       final result = await ApiClient.instance.scanQrAttendance(raw.trim());
@@ -163,24 +168,37 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
             onDetect: _onDetect,
             errorBuilder: (ctx, error, child) => Container(
               color: AppColors.emeraldDark,
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.no_photography_rounded,
-                      size: 54, color: AppColors.goldLight),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Kamera tidak bisa dibuka. Izinkan kamera di pengaturan HP, atau masukkan kode presensi manual.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white, height: 1.45),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
+              child: Center(
+                child: SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.no_photography_rounded,
+                            size: 48, color: AppColors.goldLight),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Kamera tidak bisa dibuka. Izinkan kamera di pengaturan HP, atau masukkan kode presensi manual.',
+                          textAlign: TextAlign.center,
+                          softWrap: true,
+                          style: TextStyle(
+                              color: Colors.white, fontSize: 12, height: 1.4),
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: PremiumPrimaryButton(
+                              label: 'Kode Manual',
+                              icon: Icons.keyboard_rounded,
+                              onPressed:
+                                  _processing ? null : _manualCode),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  PremiumPrimaryButton(
-                      label: 'Masukkan Kode Manual',
-                      icon: Icons.keyboard_rounded,
-                      onPressed: _manualCode),
-                ],
+                ),
               ),
             ),
           ),
@@ -198,49 +216,67 @@ class _QrAttendanceScreenState extends State<QrAttendanceScreen> {
             ),
           ),
           Positioned(
-            left: 24,
-            right: 24,
-            bottom: 36,
+            left: 16,
+            right: 16,
+            bottom: 24,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: AppSizes.cardPadding),
                   decoration: BoxDecoration(
                     color: AppColors.emeraldDark.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                         color: AppColors.goldLight.withValues(alpha: 0.5)),
                   ),
-                  child: Row(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _processing
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2.4,
-                                  color: AppColors.goldLight))
-                          : const Icon(Icons.qr_code_scanner_rounded,
-                              color: AppColors.goldLight),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           _processing
-                              ? 'Memverifikasi QR Presensi ke server sekolah...'
-                              : 'Arahkan kamera ke QR Code Presensi yang ditampilkan guru di kelas.',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.1,
-                              height: 1.35),
-                        ),
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: AppColors.goldLight))
+                              : const Icon(Icons.qr_code_scanner_rounded,
+                                  color: AppColors.goldLight),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _processing
+                                  ? 'Memverifikasi QR Presensi ke server sekolah...'
+                                  : 'Arahkan kamera ke QR Code Presensi yang ditampilkan guru di kelas.',
+                              softWrap: true,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.1,
+                                  height: 1.35),
+                            ),
+                          ),
+                        ],
                       ),
-                      IconButton(
-                        tooltip: 'Kode manual',
-                        onPressed: _processing ? null : _manualCode,
-                        icon: const Icon(Icons.keyboard_rounded,
-                            color: AppColors.goldLight),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: _processing ? null : _manualCode,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.goldLight,
+                            minimumSize: const Size(0, 48),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          icon: const Icon(Icons.keyboard_rounded, size: 18),
+                          label: const Text('Kode Manual',
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
                       ),
                     ],
                   ),

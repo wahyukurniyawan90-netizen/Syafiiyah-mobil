@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
+import '../core/app_sizes.dart';
 import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
 import '../core/phone_number.dart';
@@ -312,7 +313,7 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
                         hasPhone
                             ? PhoneNumber.format(
                                 c.phone.isNotEmpty ? c.phone : c.whatsapp)
-                            : 'Nomor belum diisi server',
+                            : 'Nomor belum diisi',
                       ].join(' • '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -334,10 +335,29 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
               style: const TextStyle(fontSize: 10.5, color: AppColors.goldDark),
             ),
           ],
-          const SizedBox(height: 8),
-          Row(children: [
-            _action(
-                Icons.chat_rounded,
+          if (!hasPhone) ...[
+            const SizedBox(height: AppSizes.sectionGap),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.goldSoft,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.goldLight),
+              ),
+              child: const Text('Nomor belum diisi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.goldDark)),
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              _action(
+                  Icons.chat_rounded,
                 'WhatsApp',
                 wa == null
                     ? null
@@ -366,7 +386,8 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
                         }
                       }
                     : null),
-          ]),
+            ]),
+          ],
         ]),
       ),
     );

@@ -228,6 +228,18 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
     });
   }
 
+  /// Admin/kepala sekolah boleh menambah/mengubah agenda lewat
+  /// jalur kalender acara yang sudah ada.
+  bool get _canManageAgenda =>
+      ApiClient.instance.isAdminOrPrincipal ||
+      ApiClient.instance.currentRole == 'kepala_sekolah';
+
+  Future<void> _addAgenda() async {
+    final changed =
+        await showKalenderAcaraForm(context, start: _selected, end: _selected);
+    if (changed && mounted) _load();
+  }
+
   bool _match(_Event e) =>
       _filter == 'Semua' ||
       e.kindLabel == _filter ||
@@ -482,7 +494,7 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: () async {
-          if (ApiClient.instance.isAdminOrPrincipal &&
+          if (_canManageAgenda &&
               e.kind == _Kind.agenda &&
               e.agendaId != null) {
             final changed = await showKalenderAcaraForm(
@@ -585,18 +597,24 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
         .toList()
       ..sort((a, b) => a.date.compareTo(b.date));
     return Scaffold(
+      floatingActionButton: _canManageAgenda
+          ? FloatingActionButton.extended(
+              onPressed: _addAgenda,
+              backgroundColor: AppColors.emeraldDeep,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Tambah Agenda',
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+            )
+          : null,
       appBar: premiumAppBar(
         title: 'Kalender Sekolah',
         actions: [
-          if (ApiClient.instance.isAdminOrPrincipal)
+          if (_canManageAgenda)
             IconButton(
-              onPressed: () async {
-                final changed = await showKalenderAcaraForm(context,
-                    start: _selected, end: _selected);
-                if (changed && mounted) _load();
-              },
-              icon: const Icon(Icons.bookmark_added_rounded),
-              tooltip: 'Tandai Tanggal',
+              onPressed: _addAgenda,
+              icon: const Icon(Icons.add_circle_rounded),
+              tooltip: 'Tambah Agenda',
             ),
           IconButton(
             onPressed: widget.seedEvents == null ? _load : null,
@@ -613,7 +631,8 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
                 onRefresh: _load,
                 color: AppColors.emeraldDeep,
                 child: ListView(
-                  padding: AppResponsive.pagePadding(context, bottom: 24),
+                  padding: AppResponsive.pagePadding(context,
+                      bottom: _canManageAgenda ? 96 : 24),
                   children: [
                     if (_offline)
                       OfflineBanner(savedAt: _savedAt, onRetry: _load),

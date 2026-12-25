@@ -804,6 +804,13 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
   bool _aiBusy = false;
   List<Map<String, dynamic>> _aiQuestions = [];
 
+  /// Status hasil AI yang SELALU tampil di kartu AI (bukan
+  /// hanya SnackBar yang bisa terlewat/tertutup keyboard):
+  /// berhasil, kosong, atau gagal — apa pun hasilnya ada
+  /// pesan jelas (tes Vivo 2026-12-25).
+  String? _aiStatus;
+  bool _aiStatusOk = false;
+
   bool get _editing => widget.item != null;
 
   List<Map<String, dynamic>> get _subjects {
@@ -851,20 +858,51 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
     return widget.item == null ? '' : bankSubjectName(widget.item!);
   }
 
-  void _snack(String msg) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(msg)));
+  void _snack(String msg) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+        SnackBar(content: Text(msg), duration: const Duration(seconds: 5)));
+  }
+
+  /// Tampilkan hasil AI di banner kartu + SnackBar sekaligus.
+  void _aiReport(String msg, {required bool ok}) {
+    if (!mounted) return;
+    setState(() {
+      _aiStatus = msg;
+      _aiStatusOk = ok;
+    });
+    _snack(msg);
+  }
+
+  String _aiQuestionText(Map<String, dynamic> q) => stripHtmlInline(
+      q['soal'] ?? q['question'] ?? q['pertanyaan'] ?? q['text']);
 
   Future<void> _makeAi() async {
+    if (_aiBusy) return;
     if (_topic.text.trim().isEmpty || _subjectId == null) {
-      _snack('Isi topik/materi dulu, lalu ketuk Buat Soal dengan AI.');
+      _aiReport(
+          _subjectId == null
+              ? 'Pilih mata pelajaran yang diampu dulu, lalu isi '
+                  'topik dan ketuk Buat Soal dengan AI.'
+              : 'Isi topik/materi dulu, lalu ketuk Buat Soal dengan AI.',
+          ok: false);
       return;
     }
     if (widget.preview) {
-      _snack('Pratinjau data contoh: AI tidak dijalankan di sini. '
-          'Di HP, soal dibuat Gemini server lalu guru memeriksa.');
+      _aiReport(
+          'Pratinjau data contoh: AI tidak dijalankan di sini. '
+          'Di HP, soal dibuat Gemini server lalu guru memeriksa.',
+          ok: false);
       return;
     }
-    setState(() => _aiBusy = true);
+    setState(() {
+      _aiBusy = true;
+      _aiStatus = 'AI sedang membuat soal dari topik '
+          '"${_topic.text.trim()}"… tunggu sebentar ya.';
+      _aiStatusOk = false;
+    });
     try {
       final draft = await ApiClient.instance.bankSoalDrafAi(
         idMapel: _subjectId!,
@@ -872,25 +910,44 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
         topik: _topic.text.trim(),
         jumlah: bankInt(_aiCount.text).clamp(1, 50),
       );
-      final qs = draft['questions'];
       if (!mounted) return;
+      // Bentuk draf server bisa questions/soal/items/data;
+      // soal tanpa teks tidak dihitung hasil.
+      dynamic raw = draft['questions'] ??
+          draft['soal'] ??
+          draft['items'] ??
+          draft['data'];
+      if (raw is Map) raw = raw['questions'] ?? raw['soal'] ?? raw['items'];
+      final questions = raw is List
+          ? raw
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((q) => _aiQuestionText(q).isNotEmpty)
+              .toList()
+          : <Map<String, dynamic>>[];
       setState(() {
         _aiBusy = false;
-        _aiQuestions = qs is List
-            ? qs
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList()
-            : [];
+        _aiQuestions = questions;
       });
-      _snack(_aiQuestions.isEmpty
-          ? 'AI belum memberi soal. Coba topik lain.'
-          : '${_aiQuestions.length} soal draf AI siap diperiksa. '
-              'Belum tersimpan sebelum Anda menekan Simpan.');
-    } catch (_) {
+      if (questions.isEmpty) {
+        _aiReport(
+            'AI belum memberi soal untuk topik itu. Coba topik '
+            'yang lebih spesifik, lalu ketuk Buat Soal dengan AI lagi.',
+            ok: false);
+      } else {
+        _aiReport(
+            '${questions.length} soal draf AI siap diperiksa di '
+            'bawah. Belum tersimpan sebelum Anda menekan Simpan '
+            'Bank Soal.',
+            ok: true);
+      }
+    } catch (e) {
       if (!mounted) return;
       setState(() => _aiBusy = false);
-      _snack('Bantuan AI $bankWaitingServer');
+      _aiReport(
+          'Buat Soal AI gagal: $e. Periksa jaringan/topik, lalu '
+          'coba lagi. Bantuan AI $bankWaitingServer',
+          ok: false);
     }
   }
 
@@ -1088,6 +1145,47 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
                         ),
                       ),
                     ]),
+                    if (_aiStatus != null) ...[
+                      const SizedBox(height: 9),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppSizes.cardPadding),
+                        decoration: BoxDecoration(
+                          color: _aiStatusOk
+                              ? AppColors.emeraldSoft
+                              : const Color(0xFFFEF3C7),
+                          borderRadius:
+                              BorderRadius.circular(AppSizes.cardRadius),
+                          border: Border.all(
+                              color: _aiStatusOk
+                                  ? AppColors.emeraldMain
+                                  : AppColors.goldMain),
+                        ),
+                        child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                  _aiBusy
+                                      ? Icons.hourglass_top_rounded
+                                      : _aiStatusOk
+                                          ? Icons.check_circle_rounded
+                                          : Icons.info_rounded,
+                                  size: 16,
+                                  color: _aiStatusOk
+                                      ? AppColors.emeraldDeep
+                                      : AppColors.goldDark),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(_aiStatus!,
+                                    style: const TextStyle(
+                                        fontSize: 11.5,
+                                        height: 1.4,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.textPrimary)),
+                              ),
+                            ]),
+                      ),
+                    ],
                     if (_aiQuestions.isNotEmpty) ...[
                       const SizedBox(height: 9),
                       Text('${_aiQuestions.length} soal draf AI:',
@@ -1097,7 +1195,7 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                              '${i + 1}. ${stripHtmlInline(_aiQuestions[i]['soal'])}',
+                              '${i + 1}. ${_aiQuestionText(_aiQuestions[i])}',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 11.5)),

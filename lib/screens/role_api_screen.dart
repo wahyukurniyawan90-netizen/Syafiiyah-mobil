@@ -121,18 +121,12 @@ bool _hasRawParentPhone(Map<String, dynamic> x) =>
 String _fmtDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-Widget _card(Widget child) => Container(
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x0D053D2E), blurRadius: 10, offset: Offset(0, 3)),
-        ],
+Widget _card(Widget child) => Builder(
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(11),
+        decoration: context.premium.cardDecoration(radius: 16),
+        child: child,
       ),
-      child: child,
     );
 
 Widget _chip(String label, Color fg, Color bg) => Container(
@@ -2243,11 +2237,7 @@ class _AdminListState extends _LoadState<AdminListScreen> {
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
         constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(ctx).height * 0.82),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: AppColors.goldLight),
-        ),
+        decoration: ctx.premium.cardDecoration(radius: 28),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (_isPerson(x)) ...[
             Row(children: [
@@ -2878,11 +2868,14 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
     super.initState();
     final u = widget.existing;
     if (u != null) {
-      _name.text = '${u['name'] ?? ''}';
+      _name.text = '${u['name'] ?? (u['student'] is Map ? (u['student'] as Map)['name'] : null) ?? (u['teacher'] is Map ? (u['teacher'] as Map)['name'] : null) ?? ''}';
       _username.text = '${u['username'] ?? ''}';
       _email.text = '${u['email'] ?? ''}';
       _phone.text = '${u['phone'] ?? u['phone_number'] ?? ''}';
-      _nis.text = '${u['nis'] ?? ''}';
+      // NIS/kelas bisa bersarang di student/class dari server.
+      final student = u['student'] is Map ? u['student'] as Map : const {};
+      final cls = u['class'] is Map ? u['class'] as Map : const {};
+      _nis.text = '${u['nis'] ?? student['nis'] ?? u['nisn'] ?? ''}';
       _teacherCode.text = '${u['teacher_code'] ?? u['kode_guru'] ?? ''}';
       _nuptk.text = '${u['nuptk'] ?? ''}';
       final role = '${u['role'] ?? ''}'.toLowerCase();
@@ -2902,12 +2895,21 @@ class _AdminUserFormState extends State<AdminUserFormScreen> {
       } else {
         _roleChoice = 'guru';
       }
-      final cid = u['class_id'] ?? u['homeroom_class_id'];
+      final cid = u['class_id'] ??
+          u['homeroom_class_id'] ??
+          student['class_id'] ??
+          cls['id'] ??
+          cls['class_id'];
       if (cid != null && '$cid'.isNotEmpty && '$cid' != 'null') {
         _classId = '$cid';
         _classIdManual.text = '$cid';
       }
-      _className = (u['class_name'] ?? u['homeroom_class_name'])?.toString();
+      _className = (u['class_name'] ??
+              u['homeroom_class_name'] ??
+              student['class_name'] ??
+              cls['class_name'] ??
+              cls['name'])
+          ?.toString();
     }
     _loadClasses();
     _loadStudents();

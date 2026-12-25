@@ -689,24 +689,49 @@ class PremiumCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = context.premium;
-    final body = Container(
-      padding: padding,
-      decoration: pal.cardDecoration(radius: radius),
-      child: DefaultTextStyle.merge(
-        style: TextStyle(color: pal.onSurface, fontSize: 12),
-        child: IconTheme.merge(
-            data: IconThemeData(color: pal.iconFg), child: child),
+    // Luwes modern (Sandi 2026-12-25: jangan terlalu kaku):
+    // sudut besar, aksen emas tipis melengkung di atas, bayangan
+    // lembut, dan kartu yang bisa diketuk mengecil halus.
+    final body = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Container(
+        decoration: pal.cardDecoration(radius: radius),
+        child: Stack(children: [
+          Positioned(
+            top: 0, left: 18, right: 18,
+            child: Container(
+              height: 2.5,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  AppColors.goldMain.withValues(alpha: 0),
+                  AppColors.goldMain.withValues(alpha: pal.dark ? 0.55 : 0.45),
+                  AppColors.goldMain.withValues(alpha: 0),
+                ]),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ),
+          Padding(
+            padding: padding,
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: pal.onSurface, fontSize: 12),
+              child: IconTheme.merge(
+                  data: IconThemeData(color: pal.iconFg), child: child),
+            ),
+          ),
+        ]),
       ),
     );
     final card = onTap == null
         ? body
-        : Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(radius),
-            child: InkWell(
-                onTap: onTap,
+        : PressableScale(
+            child: Material(
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(radius),
-                child: body));
+                child: InkWell(
+                    onTap: onTap,
+                    borderRadius: BorderRadius.circular(radius),
+                    child: body)));
     return margin == null ? card : Padding(padding: margin!, child: card);
   }
 }
@@ -724,12 +749,12 @@ class PremiumSectionTitle extends StatelessWidget {
     final pal = context.premium;
     return Row(children: [
       Container(
-        width: 32, height: 32,
+        width: 34, height: 34,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
               colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
               begin: Alignment.topLeft, end: Alignment.bottomRight),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(13),
           border: Border.all(color: AppColors.goldLight, width: 1),
         ),
         child: Icon(icon, color: Colors.white, size: 17),

@@ -95,12 +95,41 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   /// (audit kecepatan 2026-12-20).
   bool _visible = true;
 
+  /// Beranda sedang tertutup halaman lain (push). Saat halaman itu
+  /// ditutup, ringkasan wali dimuat ulang: data orang tua/jurnal
+  /// yang baru disimpan tidak lagi basi di Beranda (tes Vivo
+  /// 2026-12-25).
+  bool _coveredByPage = false;
+  DateTime? _lastWaliReload;
+
+  /// Muat ulang ringkasan wali sesudah kembali dari halaman simpan.
+  /// Digabung (coalesce) 2 detik agar jalur push eksplisit +
+  /// didChangeDependencies tidak memuat dua kali.
+  void _reloadWaliAfterReturn() {
+    if (!mounted || !_isWaliKelas || !_homeroomLoaded) return;
+    final now = DateTime.now();
+    if (_lastWaliReload != null &&
+        now.difference(_lastWaliReload!) < const Duration(seconds: 2)) {
+      return;
+    }
+    _lastWaliReload = now;
+    _loadAll();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final wasVisible = _visible;
-    _visible =
-        TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    final routeCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    _visible = TickerMode.of(context) && routeCurrent;
+    if (_coveredByPage && routeCurrent) {
+      // Baru kembali dari halaman lain (mis. simpan data orang
+      // tua/jurnal): segarkan ringkasan wali.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reloadWaliAfterReturn();
+      });
+    }
+    _coveredByPage = !routeCurrent;
     if (_visible && !wasVisible) {
       // Baru terlihat lagi: segarkan jam Live Jadwal/semangat
       // sekali, jangan menunggu timer berikutnya.
@@ -380,10 +409,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             maybeShowTeacherLessonPopup(
               context,
               rawSessions: _teacherSessions,
-              onOpenWork: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                    builder: (_) => const TeacherWorkScreen()),
-              ),
+              onOpenWork: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                      builder: (_) => const TeacherWorkScreen()),
+                );
+                // Jurnal baru disimpan: ringkasan wali dimuat ulang.
+                _reloadWaliAfterReturn();
+              },
             );
           }
         });
@@ -1346,8 +1379,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     Share.share(b.toString(), subject: 'Ringkasan Hari Ini');
   }
 
-  void _openModule(AcademicModuleType type, String title) {
-    Navigator.of(context).push(
+  Future<void> _openModule(AcademicModuleType type, String title) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         // Tour mini sekali tampil saat menu pertama dibuka
         // (permintaan Sandi 2026-12-22), penanda per akun.
@@ -1359,11 +1392,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ),
       ),
     );
+    // Kembali dari halaman simpan: ringkasan wali jangan basi.
+    _reloadWaliAfterReturn();
   }
 
   /// Buka layar menu langsung dengan tour mini sekali tampil.
-  void _openMenuTour(String menuId, String title, Widget screen) {
-    Navigator.of(context).push(
+  Future<void> _openMenuTour(
+      String menuId, String title, Widget screen) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => MenuTourGate(
           menuId: menuId,
@@ -1373,6 +1409,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ),
       ),
     );
+    _reloadWaliAfterReturn();
   }
 
   @override

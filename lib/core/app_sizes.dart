@@ -31,7 +31,7 @@ class AppSizes {
   /// padding/font/ikon -20%) supaya tetap enak diketuk jari;
   /// tampilan keseluruhan terasa ±20% lebih kecil.
   static const double buttonHeight = 44;
-  static const double buttonRadius = 13; // dulu 16
+  static const double buttonRadius = 16; // luwes modern (Sandi 2026-12-25: jangan kaku)
   static const double buttonFont = 13; // dulu 13.5
   static const double buttonIcon = 17; // dulu 19
   static const EdgeInsets buttonPadding =
@@ -42,7 +42,7 @@ class AppSizes {
   static const double cancelButtonFont = 12.5; // dulu 13
 
   // ---- Kotak isian (dropdown, judul, form) --------------------
-  static const double inputRadius = 12; // dulu 14
+  static const double inputRadius = 16; // luwes modern
   static const EdgeInsets inputPadding =
       EdgeInsets.symmetric(horizontal: 12, vertical: 9); // dulu 14/12
   static const double inputFont = 12.5;
@@ -51,10 +51,10 @@ class AppSizes {
   static const double fieldGap = 8; // jarak antar isian, dulu 10
 
   // ---- Kartu, dialog, lembar bawah ----------------------------
-  static const double cardRadius = 16; // dulu 20
+  static const double cardRadius = 20; // luwes modern
   static const double cardPadding = 10; // dulu 12
-  static const double dialogRadius = 22; // dulu 28
-  static const double sheetRadius = 22; // dulu 28
+  static const double dialogRadius = 26; // luwes modern
+  static const double sheetRadius = 26; // luwes modern
   static const EdgeInsets dialogInset =
       EdgeInsets.symmetric(horizontal: 16, vertical: 20); // dulu 20/24
 
@@ -88,8 +88,8 @@ class AppSizes {
   /// (extendBody mati), jadi ruang bawah cukup kecil.
   static const double bottomNavHeightLandscape = 72;
   static const double landscapeMaxHeight = 500;
-  static const double premiumCardRadius = 18;
-  static const EdgeInsets premiumCardPadding = EdgeInsets.all(12);
+  static const double premiumCardRadius = 22; // luwes modern, tidak kaku
+  static const EdgeInsets premiumCardPadding = EdgeInsets.all(13);
 
   /// Gaya tombol Material bawaan (Elevated/Filled/Outlined/Text)
   /// supaya tombol polos di halaman mana pun ikut ukuran yang

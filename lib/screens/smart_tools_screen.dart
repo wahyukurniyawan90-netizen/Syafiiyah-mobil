@@ -1096,6 +1096,47 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
   String _filter = 'Semua';
   Timer? _tick;
 
+  /// Teks pengingat menyesuaikan peran: orang tua/siswa/PPL tidak
+  /// disebut guru/mengajar (tes Vivo 2026-12-25).
+  String get _role => ApiClient.instance.currentRole;
+  bool get _isTeacher => _role == 'guru';
+  String get _activityWord => switch (_role) {
+        'orang_tua' => 'jadwal anak',
+        'ppl' => 'kegiatan PPL',
+        'siswa' => 'pelajaran',
+        _ => 'kegiatan',
+      };
+
+  String _cleanText(String text) {
+    if (_isTeacher) return text;
+    return text
+        .replaceAll('Siap-siap mengajar', 'Siap-siap $_activityWord')
+        .replaceAll('siap-siap mengajar', 'siap-siap $_activityWord')
+        .replaceAll('Saatnya mengajar', 'Saatnya $_activityWord')
+        .replaceAll('saatnya mengajar', 'saatnya $_activityWord')
+        .replaceAll('Pelajaran selesai', '$_activityWord selesai')
+        .replaceAll('Jurnal belum diisi', 'Catatan belum diisi')
+        .replaceAll('jurnal belum diisi', 'catatan belum diisi')
+        .replaceAll('Mengajar', 'Kegiatan')
+        .replaceAll('mengajar', _activityWord)
+        .replaceAll('Guru', 'Sekolah')
+        .replaceAll('guru', 'sekolah');
+  }
+
+  (String, IconData, Color) _metaFor(String kind) {
+    final meta = _reminderMeta(kind);
+    if (_isTeacher) return meta;
+    final label = switch (kind) {
+      'siap_mengajar' => 'Siap-siap',
+      'saatnya_mengajar' || 'mengajar' || 'pelajaran' => 'Jadwal',
+      'selesai_mengajar' => 'Selesai',
+      'jurnal' => 'Catatan',
+      'wali' => 'Kelas',
+      _ => meta.$1,
+    };
+    return (label, meta.$2, meta.$3);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1220,7 +1261,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
       );
 
   Widget _itemRow(ReminderItem item, DateTime now) {
-    final (label, icon, color) = _reminderMeta(item.kind);
+    final (label, icon, color) = _metaFor(item.kind);
     final kalender = _isKalenderItem(item);
     return Container(
       margin: const EdgeInsets.only(bottom: 5),
@@ -1255,13 +1296,13 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.title,
+                Text(_cleanText(item.title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         fontSize: 11.5, fontWeight: FontWeight.w800)),
                 Text(
-                  '${DateFormat('EEE d MMM HH:mm', 'id_ID').format(item.when)} • ${item.body}',
+                  '${DateFormat('EEE d MMM HH:mm', 'id_ID').format(item.when)} • ${_cleanText(item.body)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -1314,19 +1355,23 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
     final pagi = upcoming.where((i) => i.kind == 'jadwal_pagi').toList();
     final counts = <String, int>{};
     for (final i in upcoming) {
-      final label = _isKalenderItem(i) ? 'Kalender' : _reminderMeta(i.kind).$1;
+      final label = _isKalenderItem(i) ? 'Kalender' : _metaFor(i.kind).$1;
       counts[label] = (counts[label] ?? 0) + 1;
     }
+    final effectiveFilter =
+        (!_isTeacher && (_filter == 'Mengajar' || _filter == 'Jurnal'))
+            ? 'Semua'
+            : _filter;
     bool matches(ReminderItem i) {
-      if (_filter == 'Semua') return true;
-      if (_filter == 'Kalender') return _isKalenderItem(i);
-      if (_filter == 'Mengajar') {
+      if (effectiveFilter == 'Semua') return true;
+      if (effectiveFilter == 'Kalender') return _isKalenderItem(i);
+      if (effectiveFilter == 'Mengajar') {
         return i.kind.contains('mengajar') ||
             i.kind == 'jadwal_pagi' ||
             i.kind == 'pelajaran';
       }
-      if (_filter == 'Jurnal') return i.kind == 'jurnal';
-      if (_filter == 'Istirahat') {
+      if (effectiveFilter == 'Jurnal') return i.kind == 'jurnal';
+      if (effectiveFilter == 'Istirahat') {
         return i.kind == 'istirahat' || i.kind == 'masuk_lagi';
       }
       return true;
@@ -1400,7 +1445,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                         Text(
                           next == null
                               ? 'Belum ada pengingat mendatang'
-                              : next.title,
+                              : _cleanText(next.title),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1410,7 +1455,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                         ),
                         if (next != null)
                           Text(
-                            '${DateFormat('EEEE d MMM HH:mm', 'id_ID').format(next.when)} • ${next.body}',
+                            '${DateFormat('EEEE d MMM HH:mm', 'id_ID').format(next.when)} • ${_cleanText(next.body)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -1470,8 +1515,12 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
 
             // ---- Ringkasan pagi jadwal mengajar guru ----
             if (pagi.isNotEmpty) ...[
-              _sectionTitle(Icons.wb_sunny_rounded,
-                  'Notifikasi Pagi Mengajar', 'jam 06.00'),
+              _sectionTitle(
+                  Icons.wb_sunny_rounded,
+                  _isTeacher
+                      ? 'Notifikasi Pagi Mengajar'
+                      : 'Notifikasi Jadwal Pagi',
+                  'jam 06.00'),
               for (final item in pagi.take(2))
                 Container(
                   margin: const EdgeInsets.only(bottom: 5),
@@ -1513,13 +1562,13 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(item.title,
+                            Text(_cleanText(item.title),
                                 style: const TextStyle(
                                     fontSize: 11.8,
                                     fontWeight: FontWeight.w900,
                                     color: AppColors.emeraldDeep)),
                             const SizedBox(height: 2),
-                            Text(item.body,
+                            Text(_cleanText(item.body),
                                 style: const TextStyle(
                                     fontSize: 10.2,
                                     height: 1.25,
@@ -1541,7 +1590,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
             ],
 
             // ---- Perlu tindakan: jurnal belum diisi ----
-            if (jurnal.isNotEmpty) ...[
+            if (_isTeacher && jurnal.isNotEmpty) ...[
               _sectionTitle(Icons.edit_note_rounded, 'Perlu Tindakan',
                   '${jurnal.length} jurnal'),
               Container(
@@ -1591,8 +1640,8 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                 children: [
                   for (final f in [
                     'Semua',
-                    'Mengajar',
-                    'Jurnal',
+                    if (_isTeacher) 'Mengajar',
+                    if (_isTeacher) 'Jurnal',
                     'Kalender',
                     'Istirahat'
                   ])
@@ -1600,14 +1649,14 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                       padding: const EdgeInsets.only(right: 5),
                       child: ChoiceChip(
                         label: Text(f, style: const TextStyle(fontSize: 10)),
-                        selected: _filter == f,
+                        selected: effectiveFilter == f,
                         selectedColor: AppColors.emeraldMain,
                         backgroundColor: Colors.white,
                         side: BorderSide(
                             color: AppColors.goldMain.withOpacity(0.45)),
                         labelStyle: TextStyle(
                             fontWeight: FontWeight.w800,
-                            color: _filter == f
+                            color: effectiveFilter == f
                                 ? Colors.white
                                 : AppColors.emeraldDeep),
                         showCheckmark: false,
@@ -1620,8 +1669,10 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
             ),
             const SizedBox(height: 7),
             if (shown.isEmpty)
-              _toolsCard(const Text(
-                  'Belum ada pengingat jenis ini. Jadwal, ujian, tugas, dan acara kalender mendatang akan muncul di sini.',
+              _toolsCard(Text(
+                  _isTeacher
+                      ? 'Belum ada pengingat jenis ini. Jadwal, ujian, tugas, dan acara kalender mendatang akan muncul di sini.'
+                      : 'Belum ada pengingat jenis ini. Jadwal dan acara kalender mendatang akan muncul di sini.',
                   style:
                       TextStyle(fontSize: 11, color: AppColors.textSecondary)))
             else
@@ -1633,7 +1684,9 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
               children: [
                 _switchRow(
                   'Pengingat di HP',
-                  'Guru: ringkasan pagi jam 06.00 bila ada jadwal, 15 menit sebelum, tepat mulai, istirahat, masuk lagi & selesai. Siswa: sebelum (pilihan menit), tepat mulai & selesai. Juga ujian/tugas & acara kalender, walau internet mati.',
+                  _isTeacher
+                      ? 'Ringkasan pagi jam 06.00 bila ada jadwal mengajar, 15 menit sebelum, tepat mulai, istirahat, masuk lagi & selesai. Juga ujian/tugas & acara kalender, walau internet mati.'
+                      : 'Pengingat $_activityWord sebelum mulai (pilihan menit di bawah), tepat mulai, istirahat, masuk lagi & selesai. Juga acara kalender, walau internet mati.',
                   _enabled,
                   (v) async {
                     setState(() => _enabled = v);
@@ -1668,10 +1721,11 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                     children: [
                       for (final (kind, label) in [
                         ('jadwal_pagi', 'Jadwal Pagi'),
-                        ('siap_mengajar', 'Siap Mengajar'),
-                        ('saatnya_mengajar', 'Saatnya Mengajar'),
+                        if (_isTeacher) ('siap_mengajar', 'Siap Mengajar'),
+                        if (_isTeacher)
+                          ('saatnya_mengajar', 'Saatnya Mengajar'),
                         ('selesai_mengajar', 'Selesai'),
-                        ('jurnal', 'Jurnal'),
+                        if (_isTeacher) ('jurnal', 'Jurnal'),
                         ('ujian', 'Kalender/Ujian'),
                         ('istirahat', 'Istirahat'),
                         ('masuk_lagi', 'Masuk Lagi'),
@@ -1692,11 +1746,13 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                   ),
                 ),
                 const Divider(height: 16),
-                const Align(
+                Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                      'Siswa/ujian/tugas: ingatkan berapa menit sebelumnya? (guru selalu 15 menit)',
-                      style: TextStyle(
+                      _isTeacher
+                          ? 'Ujian/tugas: ingatkan berapa menit sebelumnya? (mengajar selalu 15 menit)'
+                          : 'Ingatkan berapa menit sebelum $_activityWord?',
+                      style: const TextStyle(
                           fontSize: 11.5, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(height: 7),

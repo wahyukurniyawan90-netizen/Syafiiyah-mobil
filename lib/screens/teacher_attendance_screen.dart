@@ -797,6 +797,24 @@ String _jamOf(dynamic v) {
   return m == null ? '' : '${m.group(1)}:${m.group(2)}';
 }
 
+/// Ambil status diri dari balasan server apa pun bentuknya:
+/// {me:{...}}, {data:{me:{...}}}, {data:{check_in_at..}},
+/// {attendance:{...}}, atau langsung {check_in_at..}.
+Map<String, dynamic> teacherAttendanceMeOf(Map<String, dynamic> d) {
+  final me = _mapOf(d['me']);
+  if (me.isNotEmpty) return me;
+  final data = _mapOf(d['data']);
+  final dataMe = _mapOf(data['me']);
+  if (dataMe.isNotEmpty) return dataMe;
+  if (data.containsKey('check_in_at') || data.containsKey('check_out_at')) {
+    return data;
+  }
+  final attendance = _mapOf(d['attendance']);
+  if (attendance.isNotEmpty) return attendance;
+  if (d.containsKey('check_in_at') || d.containsKey('check_out_at')) return d;
+  return const {};
+}
+
 void openTeacherAttendance(BuildContext context) {
   Navigator.of(context).push(MaterialPageRoute(
     builder: (_) => MenuTourGate(
@@ -810,8 +828,12 @@ void openTeacherAttendance(BuildContext context) {
 
 /// Kartu absensi guru di atas Beranda guru (rapat premium).
 class TeacherAttendanceCard extends StatefulWidget {
-  const TeacherAttendanceCard({super.key, this.previewData});
+  const TeacherAttendanceCard({super.key, this.previewData, this.onChanged});
   final Map<String, dynamic>? previewData;
+
+  /// Data segar sesudah absen masuk/pulang + muat ulang server,
+  /// supaya layar induk (rekap/status) tidak basi.
+  final void Function(Map<String, dynamic> data)? onChanged;
 
   @override
   State<TeacherAttendanceCard> createState() => _TeacherAttendanceCardState();
@@ -834,7 +856,21 @@ class _TeacherAttendanceCardState extends State<TeacherAttendanceCard> {
     }
   }
 
-  Future<void> _load() async {
+  @override
+  void didUpdateWidget(TeacherAttendanceCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Layar induk memuat ulang: kartu ikut data terbaru,
+    // jangan menempel pada data lama (basi).
+    if (widget.previewData != null &&
+        widget.previewData != oldWidget.previewData &&
+        !_busy) {
+      _data = widget.previewData;
+      _loading = false;
+      _error = null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _load() async {
     try {
       final d = await ApiClient.instance.getTeacherAttendanceToday();
       if (mounted) {
@@ -844,6 +880,7 @@ class _TeacherAttendanceCardState extends State<TeacherAttendanceCard> {
           _error = null;
         });
       }
+      return d;
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -853,6 +890,7 @@ class _TeacherAttendanceCardState extends State<TeacherAttendanceCard> {
               : 'Absensi belum terbaca';
         });
       }
+      return null;
     }
   }
 
@@ -864,14 +902,31 @@ class _TeacherAttendanceCardState extends State<TeacherAttendanceCard> {
           ? await ApiClient.instance.teacherCheckIn()
           : await ApiClient.instance.teacherCheckOut();
       if (!mounted) return;
-      setState(() {
-        _data = {...?_data, 'me': d['me'] ?? d};
-        _error = null;
-      });
+      // Status teks wajib mengikuti server, bukan tebakan
+      // lokal: muat ulang status hari ini sesudah aksi.
+      // Gagal muat ulang -> pakai balasan aksi apa adanya.
+      final fresh = await _load();
+      if (!mounted) return;
+      if (fresh == null) {
+        setState(() {
+          _data = {...?_data, 'me': teacherAttendanceMeOf(d)};
+          _error = null;
+        });
+      }
+      final dataNow = _data;
+      if (dataNow != null) widget.onChanged?.call(dataNow);
+      final me = teacherAttendanceMeOf(_data ?? const {});
+      final jam = _jamOf(me[checkIn ? 'check_in_at' : 'check_out_at']);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(checkIn
-              ? 'Absen masuk tercatat ${_jamOf(_mapOf(_data?['me'])['check_in_at'])}'
-              : 'Absen pulang tercatat ${_jamOf(_mapOf(_data?['me'])['check_out_at'])}')));
+          content: Text(jam.isEmpty
+              ? (checkIn
+                  ? 'Absen masuk tercatat. Status di atas sudah '
+                      'dimuat ulang dari server.'
+                  : 'Absen pulang tercatat. Status di atas sudah '
+                      'dimuat ulang dari server.')
+              : (checkIn
+                  ? 'Absen masuk tercatat pukul $jam'
+                  : 'Absen pulang tercatat pukul $jam'))));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -886,7 +941,7 @@ class _TeacherAttendanceCardState extends State<TeacherAttendanceCard> {
 
   @override
   Widget build(BuildContext context) {
-    final me = _mapOf(_data?['me']);
+    final me = teacherAttendanceMeOf(_data ?? const {});
     final inAt = _jamOf(me['check_in_at']);
     final outAt = _jamOf(me['check_out_at']);
     final checkedIn = inAt.isNotEmpty;
@@ -1030,9 +1085,10 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final me = _mapOf(_data?['me']);
-    final rekap = _data?['rekap'] is List
-        ? (_data!['rekap'] as List).map(_mapOf).toList()
+    final me = teacherAttendanceMeOf(_data ?? const {});
+    final rekapRaw = _data?['rekap'] ?? _mapOf(_data?['data'])['rekap'];
+    final rekap = rekapRaw is List
+        ? rekapRaw.map(_mapOf).toList()
         : <Map<String, dynamic>>[];
     final sudah =
         rekap.where((r) => _jamOf(r['check_in_at']).isNotEmpty).length;
@@ -1050,7 +1106,18 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            TeacherAttendanceCard(previewData: _data),
+            TeacherAttendanceCard(
+              previewData: _data,
+              onChanged: (fresh) {
+                if (mounted) {
+                  setState(() {
+                    _data = fresh;
+                    _loading = false;
+                    _error = null;
+                  });
+                }
+              },
+            ),
             const SizedBox(height: 8),
             const Text(
               'Absen masuk dicatat jam server, sekali per hari. '

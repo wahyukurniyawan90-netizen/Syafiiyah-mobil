@@ -4,8 +4,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../core/app_sizes.dart';
 import '../core/parent_contact_policy.dart';
 import '../core/phone_number.dart';
+import '../core/text_clean.dart';
 import '../widgets/premium_form.dart';
 
 /// Lengkapi Data Orang Tua — wali kelas mengisi nomor WhatsApp +
@@ -120,6 +122,9 @@ class HomeroomParentContactsScreen extends StatefulWidget {
 class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
   List<Map<String, dynamic>> _students = [];
   List<Map<String, dynamic>> _proposals = [];
+  List<Map<String, dynamic>> _announcements = [];
+  String? _announcementsError;
+  bool _announcementsExpanded = false;
   String _className = '';
   bool _loading = true;
   bool _waitingSave = false;
@@ -190,6 +195,14 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
             'status': 'pending',
           }
         ];
+        _announcements = [
+          {
+            'title': 'Contoh pengumuman kelas',
+            'body': 'Orang tua diharap memeriksa jadwal kelas anak.',
+            'audience': 'kelas',
+            'created_at': '2026-12-24T07:00:00',
+          }
+        ];
         _loading = false;
       });
       return;
@@ -233,9 +246,27 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
       }
     }
 
+    // Pengumuman kelas dari API pengumuman yang sudah ada.
+    // API edit/hapus pengumuman kelas belum ada di ApiClient,
+    // jadi daftarnya hanya untuk dilihat (keterangan jujur di UI).
+    Future<void> loadAnnouncements() async {
+      try {
+        final rows = await ApiClient.instance.getAnnouncements();
+        _announcements = rows
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        _announcementsError = null;
+      } catch (e) {
+        _announcements = [];
+        _announcementsError = '$e';
+      }
+    }
+
     // Usulan perubahan dimuat BERSAMA daftar siswa, bukan sesudahnya
     // (audit kecepatan 2026-12-20).
     final proposalsFuture = loadProposals();
+    final announcementsFuture = loadAnnouncements();
     try {
       if (widget.adminMode) {
         _className = 'Semua Kelas (Admin)';
@@ -248,6 +279,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
         // sungguhan, gagalnya jujur saat menyimpan.
         _waitingSave = false;
         await proposalsFuture;
+        await announcementsFuture;
         return;
       }
       // Nama kelas bersama daftar kontak di bawah.
@@ -283,6 +315,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
       }
       await classFuture;
       await proposalsFuture;
+      await announcementsFuture;
     } catch (e) {
       _error = '$e';
     } finally {
@@ -373,13 +406,17 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
         ),
       ),
     );
-    if (ok != true) return;
+    if (ok != true) {
+      noteCtl.dispose();
+      return;
+    }
     if (widget.previewSample) {
       setState(() {
         s['last_contacted_at'] = DateTime.now().toIso8601String();
         s['contact_note'] = noteCtl.text.trim();
       });
       _snack('Pratinjau: tercatat di layar ini');
+      noteCtl.dispose();
       return;
     }
     try {
@@ -395,7 +432,12 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
     } on ApiException catch (e) {
       _snack(e.statusCode == 404 || e.statusCode == 405 || e.statusCode == 200
           ? 'Menunggu server: catatan terakhir dihubungi belum bisa disimpan (butir 1 MD)'
-          : e.message);
+          : 'Gagal menyimpan catatan: ${e.message}');
+    } catch (e) {
+      // Error jaringan/lainnya juga wajib ada pesan, jangan diam.
+      _snack('Gagal menyimpan catatan: $e');
+    } finally {
+      noteCtl.dispose();
     }
   }
 
@@ -647,6 +689,8 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                           const SizedBox(height: 9),
                         ],
                         _progressCard(total),
+                        const SizedBox(height: AppSizes.sectionGap),
+                        _announcementsCard(),
                         if (_waitingSave) ...[
                           const SizedBox(height: 9),
                           _banner(
@@ -820,6 +864,108 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
         const Text(
             'Lengkap = nomor WA + nama orang tua/wali + alamat. Nomor hanya terlihat wali kelasnya.',
             style: TextStyle(color: Colors.white70, fontSize: 10.5)),
+      ]),
+    );
+  }
+
+  /// Pengumuman yang relevan kelas wali dari daftar pengumuman
+  /// server: sasaran kelas/semua/siswa/orang tua, atau nama kelas
+  /// cocok. Sasaran guru saja tidak ditampilkan di sini.
+  List<Map<String, dynamic>> get _classAnnouncements {
+    final cls = _className.toLowerCase();
+    final rows = _announcements.where((a) {
+      final audience =
+          _s(a, ['audience', 'target', 'sasaran']).toLowerCase();
+      final annClass = _s(a, ['class_name', 'nama_kelas', 'kelas']);
+      if (annClass.isNotEmpty) {
+        return cls.isEmpty || annClass.toLowerCase() == cls;
+      }
+      return audience.isEmpty ||
+          audience.contains('kelas') ||
+          audience == 'semua' ||
+          audience == 'siswa' ||
+          audience == 'orang_tua';
+    }).toList();
+    rows.sort((a, b) => _s(b, ['created_at', 'published_at', 'date'])
+        .compareTo(_s(a, ['created_at', 'published_at', 'date'])));
+    return rows;
+  }
+
+  Widget _announcementsCard() {
+    final rows = _classAnnouncements;
+    final shown = _announcementsExpanded ? rows : rows.take(5).toList();
+    return PremiumCard(
+      padding: const EdgeInsets.all(AppSizes.cardPadding),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.campaign_rounded,
+              size: 18, color: AppColors.emeraldMain),
+          const SizedBox(width: 7),
+          const Expanded(
+            child: Text('Pengumuman Kelas',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+          ),
+          Text('${rows.length}',
+              style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.goldDark)),
+        ]),
+        const SizedBox(height: 5),
+        if (_announcementsError != null)
+          Text('Pengumuman gagal dimuat: $_announcementsError',
+              style: const TextStyle(fontSize: 11, color: AppColors.goldDark))
+        else if (rows.isEmpty)
+          const Text('Belum ada pengumuman kelas dari server.',
+              style:
+                  TextStyle(fontSize: 11, color: AppColors.textSecondary))
+        else
+          for (final a in shown)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                        stripHtmlInline(a['title'] ?? a['judul']).isEmpty
+                            ? 'Pengumuman'
+                            : stripHtmlInline(a['title'] ?? a['judul']),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w800)),
+                    if (stripHtmlInline(a['body'] ?? a['isi']).isNotEmpty)
+                      Text(stripHtmlInline(a['body'] ?? a['isi']),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11,
+                              height: 1.3,
+                              color: AppColors.textSecondary)),
+                    if (_s(a, ['created_at', 'published_at', 'date'])
+                        .isNotEmpty)
+                      Text(
+                          _s(a, ['created_at', 'published_at', 'date'])
+                              .split('T')
+                              .first,
+                          style: const TextStyle(
+                              fontSize: 10, color: AppColors.goldDark)),
+                  ]),
+            ),
+        if (rows.length > 5)
+          TextButton(
+            onPressed: () => setState(
+                () => _announcementsExpanded = !_announcementsExpanded),
+            child: Text(_announcementsExpanded
+                ? 'Tutup'
+                : 'Lihat semua pengumuman (${rows.length})'),
+          ),
+        const SizedBox(height: 2),
+        const Text(
+            'Edit/hapus pengumuman kelas belum tersedia dari server, daftar ini hanya untuk dilihat. Buat pengumuman baru lewat menu Pengumuman Kelas Saya.',
+            style: TextStyle(fontSize: 10.5, height: 1.3, color: AppColors.textSecondary)),
       ]),
     );
   }
@@ -1149,10 +1295,20 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
         'contact_note': _c['contact_note']!.text.trim(),
       };
 
+  void _formSnack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    if (!_form.currentState!.validate()) {
+      _formSnack('Periksa isian yang ditandai, lalu simpan lagi.');
+      return;
+    }
     final fields = _fields();
     if (widget.previewSample) {
+      _formSnack('Pratinjau: data contoh diperbarui di layar ini');
       Navigator.of(context).pop(fields);
       return;
     }
@@ -1164,7 +1320,11 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
       } else {
         await ApiClient.instance.updateHomeroomParentContact(id, fields);
       }
-      if (mounted) Navigator.of(context).pop(fields);
+      if (!mounted) return;
+      _formSnack(widget.proposalMode
+          ? 'Usulan terkirim, menunggu persetujuan wali kelas'
+          : 'Data orang tua & catatan tersimpan');
+      Navigator.of(context).pop(fields);
     } on ApiException catch (e) {
       if (!mounted) return;
       final waiting =
@@ -1185,6 +1345,8 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
           child: const SizedBox.shrink(),
         ),
       );
+    } catch (e) {
+      _formSnack('Gagal menyimpan: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

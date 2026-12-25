@@ -306,13 +306,17 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
     return raw.isEmpty ? 'menunggu' : raw;
   }
 
-  Color _statusColor(String s) => switch (s) {
-        'disetujui' || 'selesai' || 'terbit' => const Color(0xFF047857),
-        'ditolak' => const Color(0xFFB91C1C),
-        'diproses' || 'dibaca' => _ungu,
-        'draf' => AppColors.textSecondary,
-        _ => const Color(0xFFB45309),
-      };
+  Color _statusColor(String s) {
+    final dark = context.isDark;
+    return switch (s) {
+      'disetujui' || 'selesai' || 'terbit' =>
+        dark ? const Color(0xFF6EE7B7) : const Color(0xFF047857),
+      'ditolak' => dark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
+      'diproses' || 'dibaca' => dark ? const Color(0xFFC4B5FD) : _ungu,
+      'draf' => context.premium.muted,
+      _ => dark ? const Color(0xFFFCD34D) : const Color(0xFFB45309),
+    };
+  }
 
   String _rupiah(dynamic v) {
     final n = v is num
@@ -372,7 +376,8 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
   Widget build(BuildContext context) {
     if (!_canEnter) return _locked();
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F3FF),
+      backgroundColor:
+          context.isDark ? AppColors.darkBg : const Color(0xFFF6F3FF),
       appBar: premiumAppBar(
         title: 'OSIS Lanjutan',
         colors: const [_unguTua, _ungu, _pink],
@@ -437,7 +442,8 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
 
   Widget _locked() {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F3FF),
+      backgroundColor:
+          context.isDark ? AppColors.darkBg : const Color(0xFFF6F3FF),
       appBar: premiumAppBar(
         title: 'OSIS Lanjutan',
         colors: const [_unguTua, _ungu, _pink],
@@ -456,7 +462,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                     style:
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Aspirasi, pengajuan kegiatan, absensi, dan surat '
                   'izin QR hanya untuk pengurus OSIS, guru pembina, '
                   'admin OSIS, dan siswa yang mengirim aspirasi. '
@@ -466,7 +472,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                   style: TextStyle(
                       fontSize: 11.5,
                       height: 1.45,
-                      color: AppColors.textSecondary),
+                      color: context.premium.muted),
                 ),
                 const SizedBox(height: 14),
                 _PurpleButton(
@@ -547,9 +553,17 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: LinearGradient(colors: [
+          context.premium.surface,
+          context.premium.dark
+              ? const Color(0xFF241640)
+              : const Color(0xFFF5F0FF),
+        ]),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE9E2FF)),
+        border: Border.all(
+            color: context.premium.dark
+                ? _ungu.withValues(alpha: 0.55)
+                : const Color(0xFFE9E2FF)),
         boxShadow: [
           BoxShadow(
             color: _ungu.withValues(alpha: 0.10),
@@ -595,7 +609,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                                   fontWeight: FontWeight.w900,
                                   color: _tab == i
                                       ? Colors.white
-                                      : AppColors.textSecondary)),
+                                      : context.premium.muted)),
                         ]),
                   ),
                 ),
@@ -614,8 +628,8 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         const SizedBox(width: 8),
         Expanded(
           child: Text(text,
-              style: const TextStyle(
-                  fontSize: 11.5, height: 1.4, color: AppColors.textSecondary)),
+              style: TextStyle(
+                  fontSize: 11.5, height: 1.4, color: context.premium.muted)),
         ),
       ]),
     );
@@ -638,10 +652,10 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         const SizedBox(width: 9),
         Expanded(
           child: Text(text,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11.5,
                   height: 1.45,
-                  color: AppColors.textSecondary)),
+                  color: context.premium.muted)),
         ),
       ]),
     );
@@ -652,7 +666,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.12),
+        color: c.withValues(alpha: context.isDark ? 0.22 : 0.14),
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: c.withValues(alpha: 0.45)),
       ),
@@ -673,8 +687,8 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         const SizedBox(width: 6),
         Expanded(
           child: Text(text,
-              style: const TextStyle(
-                  fontSize: 11, height: 1.4, color: AppColors.textSecondary)),
+              style: TextStyle(
+                  fontSize: 11, height: 1.4, color: context.premium.muted)),
         ),
       ]),
     );
@@ -686,7 +700,10 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         child: Text(title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: context.premium.onSurface)),
       ),
       const SizedBox(width: 8),
       Flexible(child: _statusChip(status)),
@@ -730,8 +747,8 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
 
   Widget _aspirasiCard(Map<String, dynamic> a) {
     final status = _statusOf(a);
-    final sender = _s(
-        a, ['sender_name', 'student_name', 'name', 'pengirim', 'author_name']);
+    final sender = dedupeRepeatedName(_s(
+        a, ['sender_name', 'student_name', 'name', 'pengirim', 'author_name']));
     final anon = jsonBool(a['is_anonymous']) || jsonBool(a['anonymous']);
     final date = formatDateId(
         dateOfFields(a, ['created_at', 'date', 'tanggal', 'submitted_at']),
@@ -739,20 +756,23 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
     return GenZCard(
       accent: _ungu,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardTitle(_s(a, ['title', 'judul', 'subject'], 'Aspirasi tanpa judul'),
-            status),
-        if (_s(a, ['body', 'isi', 'description', 'content', 'message'])
+        _cardTitle(aspirationTitleOf(a), status),
+        if (materialParagraphs(a['body'] ?? a['isi'] ??
+                a['description'] ?? a['content'] ?? a['message'])
             .isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 5),
             child: Text(
-                _s(a, ['body', 'isi', 'description', 'content', 'message']),
-                style: const TextStyle(
+                materialParagraphs(a['body'] ?? a['isi'] ??
+                        a['description'] ?? a['content'] ?? a['message'])
+                    .join('\n\n'),
+                style: TextStyle(
                     fontSize: 11.5,
                     height: 1.45,
-                    color: AppColors.textSecondary)),
+                    color: context.premium.muted)),
           ),
-        _metaRow(Icons.category_rounded, _s(a, ['category', 'kategori'])),
+        _metaRow(Icons.category_rounded,
+            'Kategori: ${categoryLabelId(_s(a, ['category', 'kategori']))}'),
         _metaRow(Icons.person_rounded, anon ? 'Pengirim anonim' : sender),
         _metaRow(Icons.calendar_month_rounded, date),
         if (_s(a, ['response', 'tanggapan', 'reply', 'admin_note']).isNotEmpty)
@@ -853,31 +873,35 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
             Icons.payments_rounded, budget.isEmpty ? '' : 'Anggaran $budget'),
         _metaRow(
             Icons.person_rounded,
-            _s(p, [
+            dedupeRepeatedName(_s(p, [
               'proposer_name',
               'pengaju',
               'submitted_by_name',
-              'creator_name'
-            ])),
+              'creator_name',
+              'name',
+              'student_name'
+            ]))),
         if (_s(p, ['reason', 'alasan', 'description', 'keterangan']).isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 5),
             child: Text(
-                _s(p, ['reason', 'alasan', 'description', 'keterangan']),
-                style: const TextStyle(
+                materialParagraphs(p['reason'] ?? p['alasan'] ??
+                        p['description'] ?? p['keterangan'])
+                    .join('\n\n'),
+                style: TextStyle(
                     fontSize: 11.5,
                     height: 1.45,
-                    color: AppColors.textSecondary)),
+                    color: context.premium.muted)),
           ),
         if (_s(p, ['approver_name', 'approved_by_name', 'reviewer_name'])
             .isNotEmpty)
           _metaRow(
               Icons.verified_rounded,
-              'Diputuskan oleh ${_s(p, [
+              'Diputuskan oleh ${dedupeRepeatedName(_s(p, [
                     'approver_name',
                     'approved_by_name',
                     'reviewer_name'
-                  ])}'),
+                  ]))}'),
         if (_access.canApproveProposals && status == 'menunggu') ...[
           const SizedBox(height: 10),
           Row(children: [
@@ -942,7 +966,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
             TextField(
               controller: _absActivity,
               textInputAction: TextInputAction.next,
-              decoration: _purpleField(
+              decoration: _purpleField(dark: context.isDark, 
                 label: 'Nama kegiatan',
                 icon: Icons.celebration_rounded,
                 hint: 'mis. Rapat Pengurus OSIS',
@@ -953,7 +977,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
               controller: _absDate,
               readOnly: true,
               onTap: () => _pickDate(_absDate),
-              decoration: _purpleField(
+              decoration: _purpleField(dark: context.isDark, 
                 label: 'Tanggal (ketuk untuk memilih)',
                 icon: Icons.calendar_month_rounded,
                 suffixIcon:
@@ -961,11 +985,11 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Tanda di bawah belum terkirim sampai tombol Simpan '
               'berhasil diterima server.',
               style: TextStyle(
-                  fontSize: 10.5, height: 1.4, color: AppColors.textSecondary),
+                  fontSize: 10.5, height: 1.4, color: context.premium.muted),
             ),
           ]),
         ),
@@ -1029,7 +1053,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_s(m, ['name', 'nama', 'student_name'], 'Pengurus'),
+              Text(dedupeRepeatedName(_s(m, ['name', 'nama', 'student_name'], 'Pengurus')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -1039,8 +1063,8 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                       'Pengurus OSIS'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 10.5, color: AppColors.textSecondary)),
+                  style: TextStyle(
+                      fontSize: 10.5, color: context.premium.muted)),
             ]),
           ),
           if (!canManage && saved.isNotEmpty) _statusChip(saved),
@@ -1206,7 +1230,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
     // ditolak tidak ditampilkan dan tidak mengaku resmi.
     final signed = qrData.isNotEmpty &&
         (status == 'terbit' || status == 'disetujui');
-    final signerName = _s(l, [
+    final signerName = dedupeRepeatedName(_s(l, [
       'signed_by_name',
       'chair_name',
       'ketua_name',
@@ -1214,7 +1238,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
       'approved_by_name',
       'approver_name',
       'signer_name',
-    ]);
+    ]));
     final signedAt = formatDateId(dateOfFields(l, [
       'signed_at',
       'approved_at',
@@ -1290,19 +1314,19 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                     const SizedBox(height: 2),
                     Text('Disetujui $signedAt',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 10.5,
-                            color: AppColors.textSecondary)),
+                            color: context.premium.muted)),
                   ],
                   const SizedBox(height: 5),
-                  const Text(
+                  Text(
                     'Pindai QR untuk memeriksa keabsahan surat. '
                     'Tidak perlu tanda tangan manual.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         fontSize: 10.5,
                         height: 1.35,
-                        color: AppColors.textSecondary),
+                        color: context.premium.muted),
                   ),
                 ])
               : Container(
@@ -1315,7 +1339,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                     border: Border.all(
                         color: _ungu.withValues(alpha: 0.40), width: 1.4),
                   ),
-                  child: const Column(
+                  child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(Icons.qr_code_2_rounded, size: 40, color: _ungu),
@@ -1335,7 +1359,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                           style: TextStyle(
                               fontSize: 10.5,
                               height: 1.4,
-                              color: AppColors.textSecondary),
+                              color: context.premium.muted),
                         ),
                       ]),
                 ),
@@ -1384,6 +1408,10 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
     final initial = parseServerDate(c.text) ?? DateTime.now();
     final picked = await showDatePicker(
       context: context,
+      locale: const Locale('id', 'ID'),
+      helpText: 'Pilih tanggal',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
       initialDate: initial,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
@@ -1420,7 +1448,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(
@@ -1537,7 +1565,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         TextField(
           controller: title,
           textInputAction: TextInputAction.next,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Judul aspirasi',
             icon: Icons.title_rounded,
             hint: 'mis. Tambah rak sepatu di musala',
@@ -1550,7 +1578,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
               value: category,
               isExpanded: true,
               decoration:
-                  _purpleField(label: 'Kategori', icon: Icons.category_rounded),
+                  _purpleField(dark: context.isDark, label: 'Kategori', icon: Icons.category_rounded),
               items: const [
                 'Umum',
                 'Kegiatan',
@@ -1583,7 +1611,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
           controller: body,
           minLines: 3,
           maxLines: 5,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Isi aspirasi',
             icon: Icons.edit_note_rounded,
             hint: 'Jelaskan idemu dengan singkat & jelas',
@@ -1625,7 +1653,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         TextField(
           controller: title,
           textInputAction: TextInputAction.next,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Judul kegiatan',
             icon: Icons.celebration_rounded,
             hint: 'mis. Bakti Sosial Ramadan',
@@ -1636,7 +1664,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
           controller: date,
           readOnly: true,
           onTap: () => _pickDate(date),
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Tanggal kegiatan (ketuk untuk memilih)',
             icon: Icons.calendar_month_rounded,
             suffixIcon: const Icon(Icons.edit_calendar_rounded, color: _ungu),
@@ -1646,7 +1674,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         TextField(
           controller: location,
           textInputAction: TextInputAction.next,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Tempat',
             icon: Icons.place_rounded,
             hint: 'mis. Aula sekolah',
@@ -1657,7 +1685,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
           controller: budget,
           keyboardType: TextInputType.number,
           textInputAction: TextInputAction.next,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Anggaran (Rp, angka saja)',
             icon: Icons.payments_rounded,
             hint: 'mis. 1500000',
@@ -1668,7 +1696,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
           controller: reason,
           minLines: 3,
           maxLines: 5,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Alasan & gambaran kegiatan',
             icon: Icons.edit_note_rounded,
             hint: 'Kenapa kegiatan ini perlu diadakan?',
@@ -1714,7 +1742,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         TextField(
           controller: title,
           textInputAction: TextInputAction.next,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Perihal surat',
             icon: Icons.title_rounded,
             hint: 'mis. Izin Kegiatan Bakti Sosial',
@@ -1724,7 +1752,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         TextField(
           controller: activity,
           textInputAction: TextInputAction.next,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Nama kegiatan',
             icon: Icons.celebration_rounded,
           ),
@@ -1734,7 +1762,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
           controller: date,
           readOnly: true,
           onTap: () => _pickDate(date),
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Tanggal kegiatan (ketuk untuk memilih)',
             icon: Icons.calendar_month_rounded,
             suffixIcon: const Icon(Icons.edit_calendar_rounded, color: _ungu),
@@ -1744,7 +1772,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         TextField(
           controller: location,
           textInputAction: TextInputAction.next,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Tempat',
             icon: Icons.place_rounded,
           ),
@@ -1753,7 +1781,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         TextField(
           controller: recipient,
           textInputAction: TextInputAction.next,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Tujuan surat',
             icon: Icons.mail_rounded,
             hint: 'mis. Kepala Sekolah',
@@ -1764,7 +1792,7 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
           controller: note,
           minLines: 2,
           maxLines: 4,
-          decoration: _purpleField(
+          decoration: _purpleField(dark: context.isDark, 
             label: 'Catatan (boleh kosong)',
             icon: Icons.edit_note_rounded,
           ),
@@ -1801,6 +1829,7 @@ InputDecoration _purpleField({
   required IconData icon,
   String? hint,
   Widget? suffixIcon,
+  bool dark = false,
 }) {
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -1809,17 +1838,21 @@ InputDecoration _purpleField({
   return InputDecoration(
     labelText: label,
     hintText: hint,
-    prefixIcon: Icon(icon, size: 19, color: _ungu),
+    prefixIcon:
+        Icon(icon, size: 19, color: dark ? const Color(0xFFC4B5FD) : _ungu),
     suffixIcon: suffixIcon,
     isDense: true,
     filled: true,
-    fillColor: const Color(0xFFFAF7FF),
-    border: border(const Color(0xFFE9E2FF)),
-    enabledBorder: border(const Color(0xFFE9E2FF)),
-    focusedBorder: border(_ungu, 1.5),
-    labelStyle: const TextStyle(color: AppColors.textSecondary),
-    floatingLabelStyle:
-        const TextStyle(color: _ungu, fontWeight: FontWeight.w800),
+    fillColor: dark ? const Color(0xFF241640) : const Color(0xFFFAF7FF),
+    border: border(dark ? const Color(0xFF4C2E85) : const Color(0xFFE9E2FF)),
+    enabledBorder:
+        border(dark ? const Color(0xFF4C2E85) : const Color(0xFFE9E2FF)),
+    focusedBorder: border(dark ? const Color(0xFFC4B5FD) : _ungu, 1.5),
+    labelStyle: TextStyle(
+        color: dark ? AppColors.darkMuted : AppColors.textSecondary),
+    floatingLabelStyle: TextStyle(
+        color: dark ? const Color(0xFFC4B5FD) : _ungu,
+        fontWeight: FontWeight.w800),
   );
 }
 

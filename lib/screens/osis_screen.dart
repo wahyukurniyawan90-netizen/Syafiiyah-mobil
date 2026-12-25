@@ -380,11 +380,11 @@ class _OsisScreenState extends State<OsisScreen> {
 
   String _coordinatorName(Map<String, dynamic> d) {
     final direct = _s(d, ['coordinator_name'], '');
-    if (direct.isNotEmpty) return direct;
+    if (direct.isNotEmpty) return dedupeRepeatedName(direct);
     final nested = d['coordinator'];
     if (nested is Map) {
-      return _s(Map<String, dynamic>.from(nested),
-          ['name', 'full_name', 'student_name', 'nama'], '');
+      return dedupeRepeatedName(_s(Map<String, dynamic>.from(nested),
+          ['name', 'full_name', 'student_name', 'nama'], ''));
     }
     return '';
   }
@@ -448,7 +448,8 @@ class _OsisScreenState extends State<OsisScreen> {
   Widget build(BuildContext context) {
     if (!_preview && !_access.canView) return _lockedScreen(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F3FF),
+      backgroundColor:
+          context.isDark ? AppColors.darkBg : const Color(0xFFF6F3FF),
       appBar: AppBar(
         backgroundColor: const Color(0xFF4C1D95),
         foregroundColor: Colors.white,
@@ -507,10 +508,10 @@ class _OsisScreenState extends State<OsisScreen> {
                         'Sebagian modul gagal dimuat: '
                         '${_failedModules.join(', ')}. Data lain tetap '
                         'asli; tarik ke bawah untuk coba lagi.',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11.5,
                             height: 1.4,
-                            color: AppColors.textSecondary),
+                            color: context.premium.muted),
                       ),
                     ),
                   ]),
@@ -562,7 +563,8 @@ class _OsisScreenState extends State<OsisScreen> {
   /// ditolak jujur, tanpa data OSIS apa pun.
   Widget _lockedScreen(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F3FF),
+      backgroundColor:
+          context.isDark ? AppColors.darkBg : const Color(0xFFF6F3FF),
       appBar: premiumAppBar(
         title: 'OSIS',
         colors: const [
@@ -586,7 +588,7 @@ class _OsisScreenState extends State<OsisScreen> {
                     style:
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Menu ini hanya untuk siswa pengurus OSIS, guru '
                   'pembina OSIS, dan admin OSIS yang ditunjuk di '
                   'server. Akun ini belum berpenanda OSIS, jadi '
@@ -595,7 +597,7 @@ class _OsisScreenState extends State<OsisScreen> {
                   style: TextStyle(
                       fontSize: 11.5,
                       height: 1.45,
-                      color: AppColors.textSecondary),
+                      color: context.premium.muted),
                 ),
                 const SizedBox(height: 14),
                 PremiumPrimaryButton(
@@ -785,9 +787,17 @@ class _OsisScreenState extends State<OsisScreen> {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: LinearGradient(colors: [
+          context.premium.surface,
+          context.premium.dark
+              ? const Color(0xFF241640)
+              : const Color(0xFFF5F0FF),
+        ]),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE9E2FF)),
+        border: Border.all(
+            color: context.premium.dark
+                ? const Color(0xFF7C3AED).withValues(alpha: 0.55)
+                : const Color(0xFFE9E2FF)),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF7C3AED).withValues(alpha: 0.10),
@@ -834,7 +844,7 @@ class _OsisScreenState extends State<OsisScreen> {
                               fontWeight: FontWeight.w900,
                               color: _tab == i
                                   ? Colors.white
-                                  : AppColors.textSecondary)),
+                                  : context.premium.muted)),
                     ]),
                   ),
                 ),
@@ -1120,10 +1130,10 @@ class _OsisScreenState extends State<OsisScreen> {
               Text(cleanField(a, ['description', 'body', 'isi', 'excerpt']),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11,
                       height: 1.4,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
             Text(
                 dt == null
                     ? ''
@@ -1213,10 +1223,10 @@ class _OsisScreenState extends State<OsisScreen> {
       _judulBagian(Icons.account_tree_rounded,
           'Struktur OSIS (${_filteredOfficers.length})'),
       const SizedBox(height: 4),
-      const Text(
+      Text(
           'Bagan pengurus dari Ketua sampai koordinator seksi. '
           'Ketuk kartu untuk detailnya.',
-          style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+          style: TextStyle(fontSize: 11, color: context.premium.muted)),
       const SizedBox(height: 8),
       if (_officers.isNotEmpty) ...[
         TextField(
@@ -1363,24 +1373,24 @@ class _OsisScreenState extends State<OsisScreen> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w900,
                 color: Color(0xFF4C1D95))),
-        const Text('belum diisi server',
+        Text('belum diisi server',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 9.5, color: AppColors.textSecondary)),
+            style: TextStyle(fontSize: 9.5, color: context.premium.muted)),
       ]),
     );
   }
 
   void _showOfficer(Map<String, dynamic> o) {
-    final name = _s(o, ['name', 'full_name'], 'Pengurus OSIS');
+    final name = dedupeRepeatedName(_s(o, ['name', 'full_name'], 'Pengurus OSIS'));
     final jabatan = _s(o, ['osis_role', 'position', 'jabatan'], 'Pengurus');
     final kelas = _s(o, ['class_name'], '');
     final division = _s(o, ['division'], '');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
@@ -1408,10 +1418,10 @@ class _OsisScreenState extends State<OsisScreen> {
                     if (division.isNotEmpty) 'Seksi bidang: $division',
                     'Bagian dari struktur pengurus OSIS sekolah.',
                   ].join('\n'),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12,
                       height: 1.5,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
             ),
             const SizedBox(height: 16),
             PremiumPrimaryButton(
@@ -1466,8 +1476,8 @@ class _OsisScreenState extends State<OsisScreen> {
       _judulBagian(
           Icons.category_rounded, 'Seksi Bidang (${divisions.length})'),
       const SizedBox(height: 4),
-      const Text('Ketuk seksi untuk lihat tugas & koordinatornya.',
-          style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+      Text('Ketuk seksi untuk lihat tugas & koordinatornya.',
+          style: TextStyle(fontSize: 11, color: context.premium.muted)),
       const SizedBox(height: 8),
       if (_divisions.isNotEmpty) ...[
         TextField(
@@ -1513,7 +1523,12 @@ class _OsisScreenState extends State<OsisScreen> {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              gradient: LinearGradient(colors: [
+                context.premium.surface,
+                context.premium.dark
+                    ? const Color(0xFF241640)
+                    : const Color(0xFFF5F0FF),
+              ]),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: grad.first.withValues(alpha: 0.35)),
               boxShadow: [
@@ -1577,7 +1592,7 @@ class _OsisScreenState extends State<OsisScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
@@ -1606,9 +1621,9 @@ class _OsisScreenState extends State<OsisScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.w900)),
-                        const Text('Koordinator seksi',
+                        Text('Koordinator seksi',
                             style: TextStyle(
-                                fontSize: 11, color: AppColors.textSecondary)),
+                                fontSize: 11, color: context.premium.muted)),
                       ]),
                 ),
               ]),
@@ -1622,10 +1637,10 @@ class _OsisScreenState extends State<OsisScreen> {
                       ['description'],
                       'Tugas seksi ini belum '
                       'dijelaskan server.'),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12,
                       height: 1.5,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
             ),
             const SizedBox(height: 16),
             PremiumPrimaryButton(
@@ -1676,7 +1691,7 @@ class _OsisScreenState extends State<OsisScreen> {
     return GenZCard(
       accent: AppColors.goldMain,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [
+        Row(children: [
           Icon(Icons.cloud_off_rounded, color: AppColors.goldDark, size: 20),
           SizedBox(width: 8),
           Expanded(
@@ -1684,13 +1699,13 @@ class _OsisScreenState extends State<OsisScreen> {
                 style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
+                    color: context.premium.onSurface)),
           ),
         ]),
         const SizedBox(height: 6),
         Text(_waiting!,
-            style: const TextStyle(
-                fontSize: 11.5, height: 1.45, color: AppColors.textSecondary)),
+            style: TextStyle(
+                fontSize: 11.5, height: 1.45, color: context.premium.muted)),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           PremiumPrimaryButton(
@@ -1712,8 +1727,8 @@ class _OsisScreenState extends State<OsisScreen> {
     return GenZCard(
       accent: const Color(0xFF7C3AED),
       child: Text(text,
-          style: const TextStyle(
-              fontSize: 11.5, height: 1.45, color: AppColors.textSecondary)),
+          style: TextStyle(
+              fontSize: 11.5, height: 1.45, color: context.premium.muted)),
     );
   }
 
@@ -1732,7 +1747,7 @@ class _OsisScreenState extends State<OsisScreen> {
   // inisial nama di gradasi, jangan lingkaran kosong/ikon saja.
   Widget _officerAvatar(Map<String, dynamic> o,
       {required double size, required List<Color> grad, bool ketua = false}) {
-    final name = _s(o, ['name', 'full_name'], 'Pengurus OSIS');
+    final name = dedupeRepeatedName(_s(o, ['name', 'full_name'], 'Pengurus OSIS'));
     final initials = name
         .replaceFirst('Contoh: ', '')
         .split(' ')
@@ -1802,7 +1817,7 @@ class _OsisScreenState extends State<OsisScreen> {
   // ungu, koordinator berikon seksinya. Ketuk = detail.
   Widget _orgNode(Map<String, dynamic> o,
       {bool ketua = false, bool compact = false}) {
-    final name = _s(o, ['name', 'full_name'], 'Pengurus OSIS');
+    final name = dedupeRepeatedName(_s(o, ['name', 'full_name'], 'Pengurus OSIS'));
     final jabatan = _s(o, ['osis_role', 'position', 'jabatan'], 'Pengurus');
     final rank = osisOfficerRank(jabatan);
     final grad = switch (rank) {
@@ -1839,8 +1854,10 @@ class _OsisScreenState extends State<OsisScreen> {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     )
-                  : const LinearGradient(
-                      colors: [Colors.white, Color(0xFFF5F0FF)],
+                  : LinearGradient(
+                      colors: context.isDark
+                          ? const [Color(0xFF241640), Color(0xFF1B1033)]
+                          : const [Colors.white, Color(0xFFF5F0FF)],
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                     ),
@@ -1898,7 +1915,7 @@ class _OsisScreenState extends State<OsisScreen> {
                       fontSize: ketua ? 14.5 : 12,
                       fontWeight: FontWeight.w900,
                       height: 1.2,
-                      color: ketua ? Colors.white : AppColors.textPrimary)),
+                      color: ketua ? Colors.white : context.premium.onSurface)),
               const SizedBox(height: 5),
               Wrap(
                   alignment: WrapAlignment.center,
@@ -1950,30 +1967,30 @@ class _OsisScreenState extends State<OsisScreen> {
             child: Text(_s(p, ['title', 'name'], 'Program kerja'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
+                    color: context.premium.onSurface)),
           ),
           const SizedBox(width: 8),
-          _pill(_s(p, ['status'], 'rencana'),
+          _pill(statusLabelId(_s(p, ['status'], 'rencana')),
               const [Color(0xFFBE185D), Color(0xFFF472B6)]),
         ]),
         if (_s(p, ['description'], '').isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(_s(p, ['description']),
-              style: const TextStyle(
-                  fontSize: 11, height: 1.4, color: AppColors.textSecondary)),
+              style: TextStyle(
+                  fontSize: 11, height: 1.4, color: context.premium.muted)),
         ],
         if (progress != null) ...[
           const SizedBox(height: 8),
           Row(children: [
-            const Expanded(
+            Expanded(
               child: Text('Progres',
                   style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
             ),
             Text('${progress.round()}%',
                 style: const TextStyle(
@@ -2020,19 +2037,19 @@ class _OsisScreenState extends State<OsisScreen> {
             Text(_s(it, ['title', 'name'], 'Kegiatan OSIS'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
+                    color: context.premium.onSurface)),
             if (cleanField(it, ['body', 'isi', 'excerpt', 'description'])
                 .isNotEmpty)
               Text(cleanField(it, ['body', 'isi', 'excerpt', 'description']),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11,
                       height: 1.4,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
             if (date != '-' && date.isNotEmpty)
               Text(date,
                   style: TextStyle(
@@ -2079,7 +2096,7 @@ class _OsisScreenState extends State<OsisScreen> {
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: context.premium.surface,
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         builder: (ctx) => SafeArea(
@@ -2097,10 +2114,10 @@ class _OsisScreenState extends State<OsisScreen> {
               ),
               const SizedBox(height: 14),
               Text(_moduleExplain(m.key),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12,
                       height: 1.5,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
               const SizedBox(height: 16),
               PremiumPrimaryButton(
                 label: 'Mengerti',
@@ -2127,7 +2144,7 @@ class _OsisScreenState extends State<OsisScreen> {
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: context.premium.surface,
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         builder: (ctx) => SafeArea(
@@ -2142,10 +2159,10 @@ class _OsisScreenState extends State<OsisScreen> {
               ),
               const SizedBox(height: 14),
               Text(_moduleExplain(m.key),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12,
                       height: 1.5,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
               const SizedBox(height: 16),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (_portalUrl.isNotEmpty)
@@ -2311,7 +2328,9 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
   String _title(Map<String, dynamic> it) {
     for (final k in ['title', 'name', 'osis_role', 'status', 'date']) {
       final v = stripHtmlInline(it[k]);
-      if (v.isNotEmpty) return v;
+      if (v.isNotEmpty) {
+        return k == 'status' ? statusLabelId(v) : dedupeRepeatedName(v);
+      }
     }
     return widget.module.label;
   }
@@ -2332,8 +2351,10 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
         parts.add(k == 'date' || k == 'published_at'
             ? fmtDateId(v)
             : k == 'coordinator_name'
-                ? 'Koordinator: $v'
-                : v);
+                ? 'Koordinator: ${dedupeRepeatedName(v)}'
+                : k == 'status'
+                    ? statusLabelId(v)
+                    : v);
       }
     }
     if (body.isNotEmpty) parts.add(body);
@@ -2345,7 +2366,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
     if (widget.preview) {
       await showModalBottomSheet<void>(
         context: context,
-        backgroundColor: Colors.white,
+        backgroundColor: context.premium.surface,
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         builder: (ctx) => SafeArea(
@@ -2383,7 +2404,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(
@@ -2416,8 +2437,29 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                     const SizedBox(height: 10),
                     TextField(
                         controller: date,
+                        readOnly: true,
+                        onTap: () async {
+                          final initial =
+                              parseServerDate(date.text) ?? DateTime.now();
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            locale: const Locale('id', 'ID'),
+                            helpText: 'Pilih tanggal kegiatan',
+                            cancelText: 'Batal',
+                            confirmText: 'Pilih',
+                            initialDate: initial,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2100),
+                          );
+                          if (picked != null) {
+                            setLocal(() => date.text =
+                                '${picked.year.toString().padLeft(4, '0')}-'
+                                '${picked.month.toString().padLeft(2, '0')}-'
+                                '${picked.day.toString().padLeft(2, '0')}');
+                          }
+                        },
                         decoration: premiumFieldDecoration(
-                            label: 'Tanggal (YYYY-MM-DD)',
+                            label: 'Tanggal kegiatan (ketuk untuk memilih)',
                             icon: Icons.date_range_rounded)),
                   ],
                   if (isDoc) ...[
@@ -2520,7 +2562,8 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                 '${_title(it)} ${_subtitle(it)}'.toLowerCase().contains(q))
             .toList();
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F0FF),
+      backgroundColor:
+          context.isDark ? AppColors.darkBg : const Color(0xFFF3F0FF),
       appBar: premiumAppBar(
         title: widget.module.label,
         colors: const [
@@ -2569,10 +2612,10 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                         '${widget.access.rightsSummary}. '
                         'Tambah ${widget.module.label.toLowerCase()} '
                         'bukan hak jabatan ini.',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11.5,
                             height: 1.4,
-                            color: AppColors.textSecondary),
+                            color: context.premium.muted),
                       ),
                     ),
                   ]),
@@ -2611,10 +2654,10 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                   child: Text(
                       'Belum ada data ${widget.module.label.toLowerCase()} '
                       'dari server.',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11.5,
                           height: 1.45,
-                          color: AppColors.textSecondary)),
+                          color: context.premium.muted)),
                 )
               else
                 for (var i = 0; i < items.length; i++) ...[
@@ -2650,17 +2693,17 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                                       Text(_title(items[i]),
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w900,
-                                              color: AppColors.textPrimary)),
+                                              color: context.premium.onSurface)),
                                       if (_subtitle(items[i]).isNotEmpty)
                                         Text(_subtitle(items[i]),
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 fontSize: 10.5,
-                                                color: AppColors.textSecondary,
+                                                color: context.premium.muted,
                                                 height: 1.35)),
                                     ]),
                               ),
@@ -2707,7 +2750,7 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.premium.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
