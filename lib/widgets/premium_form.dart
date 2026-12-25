@@ -1295,6 +1295,10 @@ class _PremiumDropdownFieldState<T> extends State<PremiumDropdownField<T>> {
     final accent = widget.accent ?? AppColors.emeraldMain;
     final picked = await showModalBottomSheet<T>(
       context: context,
+      // Navigator utama: lembar pilihan wajib tampil di atas
+      // sheet form induk (Titip KBM), jangan tertutup di belakangnya
+      // (tes Vivo 2026-12-25: pemilih pengganti tidak membuka).
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _PremiumDropdownSheet<T>(

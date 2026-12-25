@@ -847,6 +847,39 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     if (widget.sessions.isNotEmpty) _sessionIndex = 0;
   }
 
+  bool get _dirty =>
+      _reasonCtrl.text.trim().isNotEmpty ||
+      _taskCtrl.text.trim().isNotEmpty ||
+      _linkCtrl.text.trim().isNotEmpty ||
+      _teacherId != null ||
+      _companionId != null ||
+      _materialId != null ||
+      _fileBytes != null;
+
+  Future<void> _confirmLeave() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => PremiumDialog(
+        icon: Icons.exit_to_app_rounded,
+        title: 'Keluar tanpa mengirim?',
+        subtitle: 'Isian Titip KBM sudah diubah tetapi belum terkirim. '
+            'Kalau keluar sekarang, isian itu hilang.',
+        primaryLabel: 'Ya, Keluar',
+        primaryIcon: Icons.exit_to_app_rounded,
+        danger: true,
+        cancelLabel: 'Tetap di Sini',
+        onPrimary: () => Navigator.pop(dialogContext, true),
+        child: Text(
+          'Tekan Tetap di Sini lalu Kirim Permintaan Titip KBM '
+          'bila isian ingin dikirim.',
+          style: TextStyle(
+              fontSize: AppSizes.fontBody, color: context.premium.muted),
+        ),
+      ),
+    );
+    if (ok == true && mounted) Navigator.of(context).pop();
+  }
+
   @override
   void dispose() {
     _reasonCtrl.dispose();
@@ -998,7 +1031,10 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
         (ApiClient.instance.currentUser?['name'] ?? '').toString().trim();
     return (widget.dutyByWeekday[date.weekday] ?? const [])
         .where((t) =>
-            '${t['id'] ?? ''}' != myId &&
+            t['id'] != null &&
+            '${t['id']}'.trim().isNotEmpty &&
+            '${t['id']}' != 'null' &&
+            '${t['id']}' != myId &&
             (t['name'] ?? '').toString().trim() != myName)
         .toList();
   }
@@ -1190,7 +1226,12 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
     final isSubstitute = _type == 'guru_pengganti';
-    return Container(
+    return PopScope(
+      canPop: !_dirty && !_sending,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _dirty && !_sending) _confirmLeave();
+      },
+      child: Container(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.96),
       decoration: BoxDecoration(
@@ -1486,6 +1527,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
             ),
           ),
         ]),
+      ),
       ),
     );
   }

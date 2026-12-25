@@ -1995,7 +1995,15 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
   int _contextIndex = 0;
   String _state = 'shared';
   bool _saving = false;
+  bool _saved = false;
   String? _saveError;
+  // Nilai awal untuk deteksi isian berubah (konfirmasi keluar).
+  late final String _initialTitle;
+  late final String _initialContent;
+  late final String _initialLink;
+  late final String _initialYoutube;
+  late final int _initialContextIndex;
+  late final String _initialState;
 
   int _intOf(dynamic v) => int.tryParse('${v ?? ''}') ?? 0;
 
@@ -2039,9 +2047,48 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
         break;
       }
     }
+    _initialTitle = _title.text;
+    _initialContent = _content.text;
+    _initialLink = _link.text;
+    _initialYoutube = _youtube.text;
+    _initialContextIndex = _contextIndex;
+    _initialState = _state;
     for (final c in [_title, _content, _link, _youtube]) {
       c.addListener(() => setState(() {}));
     }
+  }
+
+  bool get _dirty =>
+      !_saved &&
+      (_title.text != _initialTitle ||
+          _content.text != _initialContent ||
+          _link.text != _initialLink ||
+          _youtube.text != _initialYoutube ||
+          _contextIndex != _initialContextIndex ||
+          _state != _initialState);
+
+  Future<void> _confirmLeave() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => PremiumDialog(
+        icon: Icons.exit_to_app_rounded,
+        title: 'Keluar tanpa menyimpan?',
+        subtitle: 'Isian materi sudah diubah tetapi belum tersimpan. '
+            'Kalau keluar sekarang, isian itu hilang.',
+        primaryLabel: 'Ya, Keluar',
+        primaryIcon: Icons.exit_to_app_rounded,
+        danger: true,
+        cancelLabel: 'Tetap di Sini',
+        onPrimary: () => Navigator.pop(dialogContext, true),
+        child: Text(
+          'Tekan Tetap di Sini lalu Simpan Materi bila isian '
+          'ingin disimpan.',
+          style: TextStyle(
+              fontSize: AppSizes.fontBody, color: context.premium.muted),
+        ),
+      ),
+    );
+    if (ok == true && mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -2062,6 +2109,9 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
 
   Future<void> _save() async {
     if (_saving) return;
+    // Tutup keyboard dulu: tombol simpan menempel di bawah,
+    // ketukan tidak boleh tertelan keyboard (tes Vivo 2026-12-25).
+    FocusScope.of(context).unfocus();
     // Tombol selalu bereaksi (tes Vivo: diketuk 3x diam saja).
     if (_missing.isNotEmpty) {
       setState(() => _saveError =
@@ -2102,6 +2152,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
     if (widget.preview) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('PRATINJAU: materi contoh tidak dikirim.')));
+      _saved = true;
       Navigator.of(context).pop(true);
       return;
     }
@@ -2117,6 +2168,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
         await ApiClient.instance.createTeacherMaterial(body);
       }
       if (!mounted) return;
+      _saved = true;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_state == 'draft'
               ? 'Materi tersimpan sebagai draf.'
@@ -2145,8 +2197,29 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.item != null;
-    return Scaffold(
+    return PopScope(
+      canPop: !_dirty && !_saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _dirty && !_saving) _confirmLeave();
+      },
+      child: Scaffold(
       appBar: premiumAppBar(title: editing ? 'Edit Materi' : 'Buat Materi'),
+      // Tombol simpan menempel di bawah, selalu terlihat dan
+      // gampang diketuk tanpa menggulir (tes Vivo 2026-12-25:
+      // tombol di ujung daftar terasa mati).
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(AppSizes.pagePaddingH, 8,
+              AppSizes.pagePaddingH, 10),
+          child: PremiumPrimaryButton(
+            label: editing ? 'Simpan Perubahan' : 'Simpan Materi',
+            icon: Icons.send_rounded,
+            loading: _saving,
+            onPressed: _save,
+          ),
+        ),
+      ),
       body: PremiumPageBackground(
           child: ResponsiveContent(
         child: ListView(
@@ -2168,25 +2241,29 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
             ),
             const SizedBox(height: 12),
             _label('1 • Kelas dan mata pelajaran yang Anda ampu'),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (var i = 0; i < widget.contexts.length; i++)
-                ChoiceChip(
-                  label: Text(
-                      '${widget.contexts[i]['subject_name'] ?? 'Mapel'} • ${widget.contexts[i]['class_name'] ?? 'Kelas'}',
-                      style: const TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w800)),
-                  selected: _contextIndex == i,
-                  onSelected: (_) => setState(() => _contextIndex = i),
-                  selectedColor: context.premium.chipSelectedBg,
-                  backgroundColor: context.premium.chipBg,
-                  side: BorderSide(color: context.premium.border),
-                  labelStyle: TextStyle(
-                      color: _contextIndex == i
-                          ? Colors.white
-                          : context.premium.chipFg),
-                  visualDensity: VisualDensity.compact,
-                ),
-            ]),
+            // Dropdown pilih satu (perintah Sandi 2026-12-25):
+            // mapel tidak tampil semua, form rapi enak dilihat.
+            PremiumDropdownField<int>(
+              value: widget.contexts.isEmpty ? null : _contextIndex,
+              decoration: premiumFieldDecoration(
+                label: 'Mata pelajaran • Kelas',
+                hint: 'Ketuk untuk memilih',
+                icon: Icons.menu_book_rounded,
+              ),
+              items: [
+                for (var i = 0; i < widget.contexts.length; i++)
+                  DropdownMenuItem(
+                    value: i,
+                    child: Text(
+                        '${widget.contexts[i]['subject_name'] ?? 'Mapel'} • ${widget.contexts[i]['class_name'] ?? 'Kelas'}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _contextIndex = v);
+              },
+            ),
             const SizedBox(height: 12),
             _label('2 • Judul dan isi materi'),
             TextField(
@@ -2298,18 +2375,10 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
               ),
             ],
             const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: PremiumPrimaryButton(
-                label: editing ? 'Simpan Perubahan' : 'Simpan Materi',
-                icon: Icons.send_rounded,
-                loading: _saving,
-                onPressed: _save,
-              ),
-            ),
           ],
         ),
       )),
+      ),
     );
   }
 }
