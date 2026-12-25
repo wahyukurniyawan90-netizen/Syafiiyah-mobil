@@ -6,10 +6,11 @@ import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
 import 'premium_motion.dart';
 
-/// Maskot Syafiiyah final pilihan Sandi (2026-12-20): burung hantu
-/// berpeci hitam bersabit + syal hijau-emas berkibar (pilihan B dari
-/// tiga pilihan religi modern; A santri kecil & C robot santri tidak
-/// dipakai). Digambar vektor CustomPainter, tanpa gambar/video berat.
+/// Maskot Syafiiyah final pilihan Sandi (2026-12-20): B Hantu
+/// Berpeci — kain putih krem berujung gelombang, peci hitam
+/// bersabit, syal hijau-emas berkibar (pilihan B; BUKAN burung
+/// hantu: tanpa paruh/sayap/kaki, tes Vivo 2026-12-25).
+/// Digambar vektor CustomPainter, tanpa gambar/video berat.
 /// Animasi satu controller ringan: melambai, berkedip, syal berkibar.
 /// Berhenti sendiri saat tidak tampil (TickerMode), diam bila HP
 /// kurangi-animasi, dan berhenti sesudah ±5 detik.
@@ -121,7 +122,7 @@ class _MascotPainter extends CustomPainter {
       Paint()..color = _deep.withValues(alpha: 0.16),
     );
     canvas.translate(0, -math.sin(t * math.pi) * 1.8);
-    _paintOwl(canvas);
+    _paintGhost(canvas);
     _sparkle(canvas, const Offset(88, 16), 5);
     _sparkle(canvas, const Offset(11, 30), 3.6);
   }
@@ -203,58 +204,67 @@ class _MascotPainter extends CustomPainter {
     c.restore();
   }
 
-  // Burung hantu berpeci + syal (pilihan B Sandi, final).
-  void _paintOwl(Canvas c) {
-    final foot = Paint()..color = _accent;
-    c.drawOval(const Rect.fromLTWH(31, 89, 16, 7), foot);
-    c.drawOval(const Rect.fromLTWH(54, 89, 16, 7), foot);
-    // Sayap kiri diam, kanan melambai.
-    final wing = _grad(_light, _deep, const Rect.fromLTWH(10, 40, 80, 55));
+  // Hantu berpeci + syal (pilihan B Sandi, final): badan kain
+  // putih krem kubah + ujung bawah gelombang, lengan kecil
+  // melambai, wajah ramah. Tanpa paruh/sayap/kaki burung.
+  void _paintGhost(Canvas c) {
+    final bodyRect = const Rect.fromLTWH(20, 24, 60, 68);
+    final body = Path()
+      ..moveTo(20, 92)
+      ..lineTo(20, 52)
+      ..quadraticBezierTo(20, 24, 50, 24)
+      ..quadraticBezierTo(80, 24, 80, 52)
+      ..lineTo(80, 92)
+      // Ujung kain gelombang khas hantu.
+      ..quadraticBezierTo(72.5, 84, 65, 92)
+      ..quadraticBezierTo(57.5, 84, 50, 92)
+      ..quadraticBezierTo(42.5, 84, 35, 92)
+      ..quadraticBezierTo(27.5, 84, 20, 92)
+      ..close();
+    // Lengan kiri diam, kanan melambai (kain, bukan sayap).
+    final arm = _grad(_cream, const Color(0xFFF3E3B3),
+        const Rect.fromLTWH(8, 44, 84, 34));
     c.save();
-    c.translate(19, 60);
-    c.rotate(0.45);
-    c.drawOval(const Rect.fromLTWH(-8, -4, 16, 32), wing);
+    c.translate(21, 62);
+    c.rotate(0.55);
+    c.drawOval(const Rect.fromLTWH(-15, -6, 17, 12), arm);
     c.restore();
     c.save();
-    c.translate(81, 54);
-    c.rotate(waving ? -0.95 + _wave * 0.4 : 0.45);
-    c.drawOval(const Rect.fromLTWH(-8, -28, 16, 32), wing);
+    c.translate(79, 56);
+    c.rotate(waving ? -0.75 + _wave * 0.38 : -0.55);
+    c.drawOval(const Rect.fromLTWH(-2, -6, 17, 12), arm);
     c.restore();
-    // Badan.
-    c.drawOval(const Rect.fromLTWH(17, 22, 66, 72),
-        _grad(_light, _deep, const Rect.fromLTWH(17, 22, 66, 72)));
-    // Perut krem + garis kitab.
-    c.drawOval(const Rect.fromLTWH(33, 60, 34, 28), Paint()..color = _cream);
-    final line = Paint()
-      ..color = _accent.withValues(alpha: 0.8)
-      ..strokeWidth = 2
+    // Badan kain + tepi hijau-emas tipis.
+    c.drawPath(body, _grad(Colors.white, _cream, bodyRect));
+    c.drawPath(
+        body,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = _accent.withValues(alpha: 0.75));
+    // Lipatan kain samar.
+    final fold = Paint()
+      ..color = _main.withValues(alpha: 0.14)
+      ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round;
-    c.drawLine(const Offset(41, 70), const Offset(59, 70), line);
-    c.drawLine(const Offset(43, 76), const Offset(57, 76), line);
-    _crescent(c, const Offset(50, 64), 3.2, _accent);
-    // Wajah hati krem.
-    final face = Path()
-      ..moveTo(50, 63)
-      ..cubicTo(27, 52, 26, 29, 39, 27)
-      ..cubicTo(46, 26, 50, 31, 50, 35)
-      ..cubicTo(50, 31, 54, 26, 61, 27)
-      ..cubicTo(74, 29, 73, 52, 50, 63)
-      ..close();
-    c.drawPath(face, Paint()..color = Colors.white);
-    _eyes(c, 42, 9.5, w: 12, h: 14.5);
-    final beak = Path()
-      ..moveTo(44.5, 50)
-      ..lineTo(55.5, 50)
-      ..lineTo(50, 57.5)
-      ..close();
-    c.drawPath(beak, Paint()..color = _accent);
-    _blush(c, 50, 17);
+    c.drawLine(const Offset(34, 70), const Offset(34, 86), fold);
+    c.drawLine(const Offset(66, 70), const Offset(66, 86), fold);
+    _crescent(c, const Offset(50, 76), 4.2, _accent);
+    // Wajah ramah: mata besar, senyum, pipi.
+    _eyes(c, 46, 10, w: 10.5, h: 13);
+    final smile = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..color = _ink;
+    c.drawArc(const Rect.fromLTWH(43, 50, 14, 11), 0.25, 2.64, false, smile);
+    _blush(c, 54, 18);
     // Syal hijau-emas melingkar + ekor berkibar.
     c.save();
-    c.translate(72, 66);
+    c.translate(71, 66);
     c.rotate(0.25 + _wave * 0.12);
     final tail = RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-5, 0, 11, 24), const Radius.circular(5));
+        const Rect.fromLTWH(-5, 0, 11, 22), const Radius.circular(5));
     c.drawRRect(tail, Paint()..color = _main);
     c.save();
     c.clipRRect(tail);
@@ -266,27 +276,27 @@ class _MascotPainter extends CustomPainter {
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;
     for (final x in [-3.0, 0.0, 3.0]) {
-      c.drawLine(Offset(x, 24), Offset(x, 28.5), fringe);
+      c.drawLine(Offset(x, 22), Offset(x, 26.5), fringe);
     }
     c.restore();
     final scarf = Path()
-      ..moveTo(28, 58)
-      ..quadraticBezierTo(50, 70, 72, 58)
-      ..lineTo(72, 66)
-      ..quadraticBezierTo(50, 78, 28, 66)
+      ..moveTo(29, 60)
+      ..quadraticBezierTo(50, 71, 71, 60)
+      ..lineTo(71, 68)
+      ..quadraticBezierTo(50, 79, 29, 68)
       ..close();
     c.drawPath(
-        scarf, _grad(_light, _main, const Rect.fromLTWH(28, 56, 44, 22)));
+        scarf, _grad(_light, _main, const Rect.fromLTWH(29, 58, 42, 21)));
     c.save();
     c.clipPath(scarf);
     final stripe = Paint()
       ..color = _accent.withValues(alpha: 0.85)
       ..strokeWidth = 2.6;
-    for (var x = 32.0; x < 72; x += 9) {
-      c.drawLine(Offset(x, 55), Offset(x - 4, 78), stripe);
+    for (var x = 33.0; x < 71; x += 9) {
+      c.drawLine(Offset(x, 57), Offset(x - 4, 79), stripe);
     }
     c.restore();
-    _peciHat(c, 50, 20, 40);
+    _peciHat(c, 50, 22, 42);
   }
 
   @override

@@ -150,8 +150,14 @@ class OsisAccess {
     }
     // Server mengirim permissions tambah yang dikenali:
     // hormati sebagai pembatas tambahan, jangan melonggarkan
-    // hak jabatan.
-    if (_createPermissions.isNotEmpty && !_createPermissions.contains(module)) {
+    // hak jabatan. KECUALI pengurus inti (Ketua/Wakil/
+    // Sekretaris/Admin): tes Vivo Ketua ditolak tambah agenda
+    // padahal labelnya bisa tambah — permissions parsial
+    // server (mis. hanya surat/aspirasi) tidak boleh mengunci
+    // hak inti.
+    if (!_inti &&
+        _createPermissions.isNotEmpty &&
+        !_createPermissions.contains(module)) {
       return false;
     }
     return true;

@@ -563,9 +563,11 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
   }
 
   Widget _subjectCard(Map<String, dynamic> subject) {
-    final name =
-        _s(subject, ['subject_name', 'nama_mapel', 'name'], 'Mata Pelajaran');
     final code = _s(subject, ['subject_code', 'kode_mapel', 'code']);
+    final name = subjectLabelNoDup(
+        _s(subject, ['subject_name', 'nama_mapel', 'name'], 'Mata Pelajaran'),
+        '')
+        .replaceAll(RegExp(r'\s*\(' + RegExp.escape(code) + r'\)$'), '');
     final teacher = _s(subject, ['teacher_name', 'nama_guru']);
     final total = _i(subject['total_bab']);
     final done = _i(subject['bab_selesai']);
@@ -717,16 +719,7 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
             value: _keyOfPair(pair),
             child: Text(
               '${_s(pair, ['class_name', 'nama_kelas'], 'Kelas')} • '
-              '${_s(pair, ['subject_name', 'nama_mapel'], 'Mapel')}'
-              '${_s(pair, [
-                    'subject_code',
-                    'kode_mapel',
-                    'code'
-                  ]).isEmpty ? '' : ' (${_s(pair, [
-                      'subject_code',
-                      'kode_mapel',
-                      'code'
-                    ])})'}',
+              '${subjectLabelNoDup(_s(pair, ['subject_name', 'nama_mapel'], 'Mapel'), _s(pair, ['subject_code', 'kode_mapel', 'code']))}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12.5),

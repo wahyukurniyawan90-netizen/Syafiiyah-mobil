@@ -27,13 +27,26 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     _load();
   }
 
+  String get _role => ApiClient.instance.currentRole;
+  bool get _isStudent => _role == 'siswa';
+
   Future<void> _load() async {
+    if (!_isStudent && _role != 'admin') {
+      setState(() {
+        _docs = [];
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final res = await ApiClient.instance.getStudentDocuments();
+      final res = _role == 'admin'
+          ? await ApiClient.instance.getAdminDocuments()
+          : await ApiClient.instance.getStudentDocuments();
       if (!mounted) return;
       setState(() {
         _docs = res;
@@ -83,6 +96,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: AppResponsive.pagePadding(context, bottom: 24),
             children: [
+              if (_isStudent) ...[
               InkWell(
                 onTap: () => DigitalCardModal.show(context),
                 borderRadius: BorderRadius.circular(18),
@@ -132,13 +146,18 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Row(
+              ],
+              Row(
                 children: [
-                  Icon(Icons.folder_open_rounded,
+                  const Icon(Icons.folder_open_rounded,
                       color: AppColors.emeraldMain, size: 18),
-                  SizedBox(width: 7),
+                  const SizedBox(width: 7),
                   Text(
-                    'Dokumen dari sekolah',
+                    _isStudent
+                        ? 'Dokumen dari sekolah'
+                        : _role == 'admin'
+                            ? 'Dokumen siswa (admin)'
+                            : 'Dokumen untuk peran Anda',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
@@ -180,11 +199,18 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.borderLight),
                   ),
-                  child: const Text(
-                    'Belum ada dokumen dari server. '
-                    'Bila sekolah sudah mengunggah dokumen untukmu '
-                    '(rapor, surat keterangan, sertifikat), '
-                    'dokumen itu akan tampil di sini.',
+                  child: Text(
+                    _isStudent
+                        ? 'Belum ada dokumen dari server. '
+                            'Bila sekolah sudah mengunggah dokumen untukmu '
+                            '(rapor, surat keterangan, sertifikat), '
+                            'dokumen itu akan tampil di sini.'
+                        : _role == 'ppl'
+                            ? 'Dokumen PPL (RPP & laporan) ada di menu '
+                                'Peserta PPL, bukan di sini.'
+                            : 'Belum ada dokumen dari server untuk '
+                                'peran Anda. Kartu Pelajar khusus siswa; '
+                                'guru memakai Kartu Guru di Beranda.',
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.45,

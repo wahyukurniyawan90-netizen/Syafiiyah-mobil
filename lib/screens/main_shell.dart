@@ -355,10 +355,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _visited.add(_index);
     final pages = _pages;
 
+    // Landscape (tes Vivo): menu bawah TIDAK menimpa isi.
+    final landscape = context.isLandscape;
     return Stack(
       children: [
         Scaffold(
-          extendBody: true,
+          extendBody: !landscape,
           body: IndexedStack(
             index: _index,
             children: [
@@ -428,9 +430,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           'Notifikasi'),
       (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
     ];
-    const barH = 70.0;
-    const floatTop = 30.0; // lingkaran menonjol di atas bar
-    const circleD = 58.0; // diameter lingkaran aktif besar
+    final landscape = context.isLandscape;
+    final pal = context.premium;
+    final barH = landscape ? 54.0 : 70.0;
+    final floatTop = landscape ? 18.0 : 30.0;
+    final circleD = landscape ? 46.0 : 58.0;
     return SafeArea(
       child: ResponsiveContent(
         maxWidth: 640,
@@ -439,7 +443,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             AppResponsive.isCompact(context) ? 10 : 16,
             2,
             AppResponsive.isCompact(context) ? 10 : 16,
-            10,
+            landscape ? 6 : 10,
           ),
           child: LayoutBuilder(
             builder: (context, c) {
@@ -496,16 +500,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                     gradient: LinearGradient(
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
-                                      colors: [
-                                        Colors.white.withValues(alpha: 0.78),
-                                        AppColors.emeraldSoft
-                                            .withValues(alpha: 0.72),
-                                      ],
+                                      colors: pal.dark
+                                          ? [
+                                              AppColors.darkCard
+                                                  .withValues(alpha: 0.92),
+                                              AppColors.darkCardAlt
+                                                  .withValues(alpha: 0.88),
+                                            ]
+                                          : [
+                                              Colors.white
+                                                  .withValues(alpha: 0.78),
+                                              AppColors.emeraldSoft
+                                                  .withValues(alpha: 0.72),
+                                            ],
                                     ),
                                   ),
                                   child: Padding(
-                                    padding:
-                                        const EdgeInsets.fromLTRB(4, 12, 4, 6),
+                                    padding: EdgeInsets.fromLTRB(
+                                        4, landscape ? 7 : 12, 4, 4),
                                     child: Row(
                                       children: [
                                         for (var i = 0; i < 5; i++)
@@ -520,7 +532,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                                                       notchX)
                                                                   .abs() /
                                                               itemW)
-                                                      .clamp(0.0, 1.0))),
+                                                      .clamp(0.0, 1.0),
+                                                  compact: landscape)),
                                       ],
                                     ),
                                   ),
@@ -541,14 +554,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               width: circleD,
                               height: circleD,
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
+                                gradient: LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
-                                  colors: [
-                                    Colors.white,
-                                    AppColors.goldSoft,
-                                    AppColors.emeraldSoft,
-                                  ],
+                                  colors: pal.dark
+                                      ? const [
+                                          Color(0xFF1B3D2F),
+                                          Color(0xFF3A2E12),
+                                          AppColors.darkCardAlt,
+                                        ]
+                                      : const [
+                                          Colors.white,
+                                          AppColors.goldSoft,
+                                          AppColors.emeraldSoft,
+                                        ],
                                 ),
                                 shape: BoxShape.circle,
                                 border: Border.all(
@@ -583,8 +602,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                     opacity: 0.55 + 0.45 * near,
                                     child: Icon(
                                       tabs[nearest].$2,
-                                      color: AppColors.emeraldDeep,
-                                      size: 27,
+                                      color: pal.dark
+                                          ? AppColors.goldLight
+                                          : AppColors.emeraldDeep,
+                                      size: landscape ? 22 : 27,
                                     ),
                                   ),
                                 );
@@ -639,8 +660,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _navItem(int i, IconData icon, IconData activeIcon, String label,
-      {double closeness = 0}) {
+      {double closeness = 0, bool compact = false}) {
     final active = _index == i;
+    final pal = context.premium;
     return Semantics(
       button: true,
       selected: active,
@@ -653,7 +675,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           splashColor: AppColors.emeraldSoft,
           highlightColor: Colors.transparent,
           child: Container(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 52),
+            constraints: BoxConstraints(
+                minWidth: 48, minHeight: compact ? 44 : 52),
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -673,9 +696,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       duration: AppMotion.duration(
                           context, const Duration(milliseconds: 260)),
                       child: Icon(icon,
-                          size: 22,
-                          color: Color.lerp(const Color(0xFF64748B),
-                              AppColors.emeraldMain, closeness)),
+                          size: compact ? 19 : 22,
+                          color: Color.lerp(
+                              pal.dark
+                                  ? AppColors.darkMuted
+                                  : const Color(0xFF64748B),
+                              pal.dark
+                                  ? AppColors.goldLight
+                                  : AppColors.emeraldMain,
+                              closeness)),
                     ),
                   ),
                 ),
@@ -686,12 +715,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   duration: AppMotion.duration(context, AppMotion.fast),
                   style: TextStyle(
                     fontFamily: 'PlusJakartaSans',
-                    fontSize: 10.5,
+                    fontSize: compact ? 9.5 : 10.5,
                     height: 1.15,
                     fontWeight: active ? FontWeight.w800 : FontWeight.w600,
                     color: active
-                        ? AppColors.emeraldDeep
-                        : const Color(0xFF64748B),
+                        ? (pal.dark
+                            ? AppColors.goldLight
+                            : AppColors.emeraldDeep)
+                        : (pal.dark
+                            ? AppColors.darkMuted
+                            : const Color(0xFF64748B)),
                   ),
                   child: Text(
                     label,

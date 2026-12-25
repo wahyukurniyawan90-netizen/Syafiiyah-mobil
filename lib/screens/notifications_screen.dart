@@ -231,11 +231,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
       builder: (ctx) => Container(
         margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: AppColors.goldLight),
-        ),
+        decoration: ctx.premium.cardDecoration(radius: 28),
         child: MotionEntrance(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             PremiumSheetHeader(
@@ -320,7 +316,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight)
                           : null,
-                      color: cur == e.key ? null : Colors.white,
+                      color: cur == e.key ? null : context.premium.chipBg,
                       borderRadius: BorderRadius.circular(99),
                       border: Border.all(
                           color: cur == e.key
@@ -347,7 +343,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
                               fontWeight: FontWeight.w800,
                               color: cur == e.key
                                   ? Colors.white
-                                  : AppColors.textSecondary)),
+                                  : context.premium.chipFg)),
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -516,10 +512,11 @@ class NotificationsScreenState extends State<NotificationsScreen>
               padding: const EdgeInsets.fromLTRB(8, 3.5, 7, 3.5),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [
-                    Colors.white,
-                    kind.soft.withValues(alpha: 0.55),
-                  ],
+                  colors: context.premium.dark
+                      ? [AppColors.darkCardAlt,
+                         kind.deep.withValues(alpha: 0.35)]
+                      : [Colors.white, kind.soft.withValues(alpha: 0.55),
+                         const Color(0xFFFFFBEB)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -584,10 +581,10 @@ class NotificationsScreenState extends State<NotificationsScreen>
                                 formatDateId(date),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 8.3,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textMuted),
+                                    color: context.premium.muted),
                               ),
                             ),
                           ],
@@ -596,11 +593,11 @@ class NotificationsScreenState extends State<NotificationsScreen>
                         Text(title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 10.8,
                                 height: 1.2,
-                                color: AppColors.textPrimary)),
+                                color: context.premium.onSurface)),
                         if (desc.isNotEmpty || loc.isNotEmpty) ...[
                           const SizedBox(height: 1.5),
                           Text(
@@ -610,9 +607,9 @@ class NotificationsScreenState extends State<NotificationsScreen>
                               ].join(' • '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 9.5,
-                                  color: AppColors.textSecondary,
+                                  color: context.premium.muted,
                                   height: 1.25)),
                         ],
                       ],
@@ -921,13 +918,13 @@ class NotificationsScreenState extends State<NotificationsScreen>
   }
 
   Widget _header() {
-    final total = _ann.length + _agenda.length;
+    final total = _ann.whereType<Map>().length;
     final berita = _ann
         .whereType<Map>()
         .where(
             (m) => _kindOf(Map<String, dynamic>.from(m), false) == _Kind.berita)
         .length;
-    final pengumuman = _ann.length - berita;
+    final pengumuman = total - berita;
     // Header ringkas ~setengah tinggi sebelumnya (perintah Khalisa
     // 2026-12-22): 2 baris saja — judul+ringkasan, lalu cari+tab
     // sejajar. Visual tipis, area sentuh tetap 48dp.
@@ -1035,12 +1032,12 @@ class NotificationsScreenState extends State<NotificationsScreen>
                     child: Center(
                       child: TextField(
                         onChanged: (v) => setState(() => _query = v.trim()),
-                        style: const TextStyle(
-                            fontSize: 10.5, color: AppColors.textPrimary),
+                        style: TextStyle(
+                            fontSize: 10.5, color: context.premium.onSurface),
                         decoration: InputDecoration(
                           hintText: 'Cari kabar…',
-                          hintStyle: const TextStyle(
-                              fontSize: 10, color: AppColors.textMuted),
+                          hintStyle: TextStyle(
+                              fontSize: 10, color: context.premium.muted),
                           prefixIcon: const Icon(Icons.search_rounded,
                               size: 15, color: AppColors.emeraldMain),
                           prefixIconConstraints:

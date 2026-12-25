@@ -116,6 +116,12 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
     if (_sessionsLoading) return;
     setState(() => _sessionsLoading = true);
     final (sessions, sessionsFailed) = await _loadMySessions();
+    Map<int, List<Map<String, dynamic>>> duty = {};
+    try {
+      duty = kbmDutyByWeekday(await ApiClient.instance.getTeacherDuty());
+    } catch (_) {
+      duty = {};
+    }
     if (!mounted) return;
     setState(() => _sessionsLoading = false);
     final sent = await showModalBottomSheet<bool>(
@@ -126,6 +132,8 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
         sessions: sessions,
         sessionsLoadFailed: sessionsFailed,
         teachers: _teachers,
+        dutyByWeekday: duty,
+        dutyLoaded: true,
         onSubmit: (body, {attachmentBytes, attachmentName}) =>
             ApiClient.instance.createKbmDelegation(body,
                 attachmentBytes: attachmentBytes,
@@ -341,9 +349,85 @@ List<Map<String, dynamic>> kbmTeacherOptions(dynamic res) {
   return out;
 }
 
+/// Guru piket + pendamping per hari (Senin=1..Minggu=7) dari
+/// respons /teacher/duty (roster/today_team/assignments).
+/// Pengganti Titip KBM HANYA dari daftar ini pada hari sesi
+/// (keputusan Sandi), bukan semua guru.
+Map<int, List<Map<String, dynamic>>> kbmDutyByWeekday(dynamic res) {
+  final out = <int, List<Map<String, dynamic>>>{};
+  if (res is! Map) return out;
+  void addPerson(int day, Map raw, String roleHint) {
+    final m = Map<String, dynamic>.from(raw);
+    final nested = m['teacher'] ?? m['user'] ?? m['guru'];
+    final base = nested is Map ? Map<String, dynamic>.from(nested) : m;
+    final name = (base['name'] ?? base['nama'] ?? m['teacher_name'] ??
+            m['nama_guru'] ?? m['name'] ?? '')
+        .toString()
+        .trim();
+    if (name.isEmpty) return;
+    final roleRaw =
+        '${m['duty_role'] ?? m['role'] ?? m['type'] ?? m['jenis'] ?? roleHint}'
+            .toLowerCase();
+    final role = (roleRaw.contains('pendamping') ||
+            roleRaw.contains('companion'))
+        ? 'Pendamping'
+        : 'Piket';
+    final id = base['teacher_id'] ?? base['id'] ?? m['teacher_id'] ??
+        m['user_id'] ?? m['id'];
+    final list = out.putIfAbsent(day, () => []);
+    if (list.any((e) =>
+        (id != null && '${e['id']}' == '$id') || e['name'] == name)) {
+      return;
+    }
+    list.add({'id': id, 'name': name, 'duty_role': role});
+  }
+
+  void scan(dynamic node, int? day, String roleHint) {
+    if (node is List) {
+      for (final e in node) {
+        scan(e, day, roleHint);
+      }
+      return;
+    }
+    if (node is! Map) return;
+    final d = int.tryParse(
+            '${node['day'] ?? node['day_id'] ?? node['id_hari'] ?? ''}') ??
+        day;
+    var foundNested = false;
+    for (final k in [
+      'teachers', 'members', 'team', 'duty_teachers', 'piket',
+      'pendamping', 'companions', 'today_team', 'roster', 'assignments'
+    ]) {
+      if (node[k] is List) {
+        foundNested = true;
+        scan(node[k], d, k == 'pendamping' || k == 'companions'
+            ? 'pendamping'
+            : roleHint);
+      }
+    }
+    if (d != null && d >= 1 && d <= 7 && !foundNested) {
+      addPerson(d, node, roleHint);
+    } else if (d != null &&
+        d >= 1 &&
+        d <= 7 &&
+        (node['teacher_name'] != null || node['nama_guru'] != null)) {
+      addPerson(d, node, roleHint);
+    }
+  }
+
+  final today = int.tryParse('${res['day'] ?? ''}');
+  scan(res['roster'], null, 'piket');
+  scan(res['assignments'], null, 'piket');
+  if (today != null) scan(res['today_team'], today, 'piket');
+  return out;
+}
+
 String kbmStatusLabel(dynamic status) {
+  final label = statusLabelId(status);
+  if (label != (status ?? '').toString().trim()) return label;
   switch ((status ?? '').toString().toLowerCase()) {
     case 'pending':
+    case 'waiting':
     case 'menunggu':
     case 'requested':
       return 'Menunggu';
@@ -649,6 +733,11 @@ IconData kbmFileIcon(String name) {
 class KbmDelegationForm extends StatefulWidget {
   final List<Map<String, dynamic>> sessions;
   final List<Map<String, dynamic>> teachers;
+
+  /// Piket/pendamping per hari; bila [dutyLoaded], pengganti
+  /// hanya dari daftar hari sesi (kosong = tidak bisa pilih).
+  final Map<int, List<Map<String, dynamic>>> dutyByWeekday;
+  final bool dutyLoaded;
   final Future<void> Function(Map<String, dynamic> body,
       {List<int>? attachmentBytes, String? attachmentName}) onSubmit;
 
@@ -666,6 +755,8 @@ class KbmDelegationForm extends StatefulWidget {
     super.key,
     required this.sessions,
     required this.teachers,
+    this.dutyByWeekday = const {},
+    this.dutyLoaded = false,
     required this.onSubmit,
     this.sessionsLoadFailed = false,
     this.initialType = 'guru_pengganti',
@@ -850,6 +941,23 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     ];
   }
 
+  /// Pengganti sah: piket/pendamping hari sesi terpilih saja.
+  List<Map<String, dynamic>> get _pickerTeachers {
+    if (!widget.dutyLoaded) return _uniqueTeachers;
+    final s = _sessionIndex == null ? null : widget.sessions[_sessionIndex!];
+    final date = DateTime.tryParse(
+        '${s?['_date'] ?? s?['date'] ?? s?['tanggal'] ?? ''}');
+    if (date == null) return const [];
+    final myId = '${ApiClient.instance.currentUser?['id'] ?? ''}';
+    final myName =
+        (ApiClient.instance.currentUser?['name'] ?? '').toString().trim();
+    return (widget.dutyByWeekday[date.weekday] ?? const [])
+        .where((t) =>
+            '${t['id'] ?? ''}' != myId &&
+            (t['name'] ?? '').toString().trim() != myName)
+        .toList();
+  }
+
   Widget _stepTitle(int n, String text) => Padding(
         padding: const EdgeInsets.only(top: 10, bottom: 6),
         child: Row(children: [
@@ -914,6 +1022,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
             _sessionIndex = i;
             _materialId = null;
             _materialTitle = null;
+            _teacherId = null;
+            _companionId = null;
           }),
           child: Container(
             constraints: const BoxConstraints(minHeight: 52),
@@ -987,17 +1097,28 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     required TextEditingController nameCtrl,
     bool requiredField = true,
   }) {
-    if (_uniqueTeachers.isNotEmpty) {
+    if (widget.dutyLoaded && _pickerTeachers.isEmpty) {
+      return _notice(
+          'Belum ada guru piket/pendamping tercatat pada hari sesi ini, '
+          'jadi pengganti belum bisa dipilih. Hubungi admin untuk '
+          'mengisi jadwal piket hari itu, atau pakai Titip Materi/Tugas.');
+    }
+    if (_pickerTeachers.isNotEmpty) {
       return DropdownButtonFormField<dynamic>(
-        value: value,
+        value: _pickerTeachers.any(
+                (t) => '${t['id'] ?? t['teacher_id']}' == '$value')
+            ? value
+            : null,
         isExpanded: true,
         decoration: premiumFieldDecoration(
             label: label, icon: Icons.person_search_rounded),
         items: [
-          for (final t in _uniqueTeachers)
+          for (final t in _pickerTeachers)
             DropdownMenuItem(
               value: t['id'] ?? t['teacher_id'],
-              child: Text((t['name'] ?? t['nama'] ?? 'Guru').toString(),
+              child: Text(
+                  '${(t['name'] ?? t['nama'] ?? 'Guru')}'
+                  '${t['duty_role'] == null ? '' : ' • ${t['duty_role']} hari sesi'}',
                   maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
         ],

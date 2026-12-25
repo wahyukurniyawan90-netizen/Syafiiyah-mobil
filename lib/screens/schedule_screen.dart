@@ -256,13 +256,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     }).toList();
   }
 
+  bool _isLesson(Map i) =>
+      !_isBreak(i) &&
+      (i['nama_mapel'] ?? i['subject_name'] ?? '').toString().trim().isNotEmpty;
+
   int _countStatus(_StatusFilter f) =>
-      _dayItems.where((i) => !_isBreak(i) && _statusOf(i) == f).length;
+      _dayItems.where((i) => _isLesson(i) && _statusOf(i) == f).length;
 
   @override
   Widget build(BuildContext context) {
     final items = _visibleItems;
-    final lessonCount = _dayItems.where((i) => !_isBreak(i)).length;
+    final lessonCount = _dayItems.where(_isLesson).length;
     return Scaffold(
       body: Column(
         children: [
@@ -453,7 +457,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   child: Row(
                     children: [
                       _summaryItem(
-                          Icons.menu_book_rounded, '$lessonCount', 'Pelajaran'),
+                          Icons.menu_book_rounded, '$lessonCount', 'Semua kelas'),
                       _summaryDivider(),
                       _summaryItem(
                           Icons.play_circle_fill_rounded,
@@ -639,7 +643,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget _filterChip(_StatusFilter f, String label) {
     final active = _filter == f;
     final count = f == _StatusFilter.semua
-        ? _dayItems.where((i) => !_isBreak(i)).length
+        ? _dayItems.where(_isLesson).length
         : _countStatus(f);
     return InkWell(
       onTap: () => setState(() => _filter = f),

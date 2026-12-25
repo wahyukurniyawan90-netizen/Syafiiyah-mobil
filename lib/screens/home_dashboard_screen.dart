@@ -187,15 +187,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     super.dispose();
   }
 
-  void _noteFailed(String part) {
-    if (!mounted) return;
-    setState(() {
-      final msg =
-          'Bagian $part gagal dimuat, kosong di bagian itu belum tentu data asli. Tarik untuk mencoba lagi.';
-      _error = (_error == null || _error!.contains(part))
-          ? (_error ?? msg)
-          : '$_error $msg';
-    });
+  /// Bagian sekunder (piket/titip/sesi besok/wali/pantau) gagal:
+  /// JANGAN jadi banner merah permanen di Beranda (tes Vivo guru:
+  /// banner titip + sesi besok tampil terus). Kartu bagiannya
+  /// sendiri yang jujur kosong/belum termuat; tarik untuk ulang.
+  void _noteFailed(String part) {}
+
+  Future<T> _retryOnce<T>(Future<T> Function() f) async {
+    try {
+      return await f();
+    } catch (_) {
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      return f();
+    }
   }
 
   Future<void> _loadAll() async {
@@ -386,7 +390,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       }
       if (_isGuru) {
         try {
-          final d = await ApiClient.instance.getTeacherDuty();
+          final d = await _retryOnce(() => ApiClient.instance.getTeacherDuty());
           if (mounted && d is Map) {
             setState(() => _teacherDuty = Map<String, dynamic>.from(d));
           }
@@ -394,7 +398,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           _noteFailed('piket');
         }
         try {
-          final d = await ApiClient.instance.getKbmDelegations();
+          final d = await _retryOnce(() => ApiClient.instance.getKbmDelegations());
           if (mounted) {
             setState(() {
               _delegationsFailed = false;

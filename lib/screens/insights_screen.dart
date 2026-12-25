@@ -797,9 +797,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   Widget _warningsCard(bool dark) {
     final result = _warnings!;
-    return Card(
+    return PremiumCard(
+      padding: const EdgeInsets.all(12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.zero,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(
@@ -931,9 +932,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final pct = _targetMinutes == 0
         ? 0.0
         : (_doneMinutes / _targetMinutes).clamp(0.0, 1.0);
-    return Card(
+    return PremiumCard(
+      padding: const EdgeInsets.all(12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.zero,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Row(children: [
             Icon(Icons.track_changes_rounded, color: AppColors.emeraldMain),
@@ -980,9 +982,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 
   Widget _sectionCard(_Section s, bool dark) {
-    return Card(
+    return PremiumCard(
+      padding: const EdgeInsets.all(12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.zero,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(

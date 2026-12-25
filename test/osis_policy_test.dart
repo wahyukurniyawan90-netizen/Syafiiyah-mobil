@@ -124,7 +124,9 @@ void main() {
         'permissions': ['create_documentation'],
       }, 'siswa');
       expect(b.canCreate('documentation'), isTrue);
-      expect(b.canCreate('agenda'), isFalse);
+      // Ketua = pengurus inti: permissions parsial server tidak
+      // mengunci hak tambah (tes Vivo Ketua ditolak agenda).
+      expect(b.canCreate('agenda'), isTrue);
       // permissions portal yang tidak dikenali tidak mengunci aplikasi.
       final c = OsisPolicy.access({
         'is_osis': true,

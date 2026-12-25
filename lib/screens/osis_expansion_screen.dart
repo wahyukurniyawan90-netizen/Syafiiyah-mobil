@@ -1340,6 +1340,41 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
                       ]),
                 ),
         ),
+        if (!signed && status != 'ditolak' && _access.canCreateLetters) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                final id = l['id'] ?? l['letter_id'];
+                if (id == null) {
+                  _snack('Surat ini belum punya nomor dari server.');
+                  return;
+                }
+                final ok = await _write(
+                    'letters',
+                    {'status': 'disetujui', 'action': 'approve'},
+                    actionId: id,
+                    isAction: true);
+                if (ok) {
+                  _snack('Surat disetujui. QR resmi tampil sesudah '
+                      'server menerbitkannya.');
+                  _load();
+                }
+              },
+              icon: const Icon(Icons.verified_rounded, size: 18),
+              label: const Text('Setujui & Terbitkan QR',
+                  style: TextStyle(fontWeight: FontWeight.w900)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _ungu,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+        ],
       ]),
     );
   }

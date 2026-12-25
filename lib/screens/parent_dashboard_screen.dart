@@ -338,8 +338,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
             _header(name),
             ResponsiveContent(
               child: Padding(
-                padding: AppResponsive.pagePadding(context)
-                    .copyWith(top: 10, bottom: 110),
+                padding: AppResponsive.pagePadding(context, top: 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -564,10 +563,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis),
           selected: i == _childIndex,
-          selectedColor: AppColors.emeraldMain,
-          labelStyle: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: i == _childIndex ? Colors.white : AppColors.textPrimary),
+          // Warna chip dari tema bersama (terbaca terang+gelap).
           onSelected: (_) {
             setState(() => _childIndex = i);
             if (!_sample) _loadChild();
@@ -595,15 +591,12 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
     ];
     return Row(children: [
       for (var i = 0; i < items.length; i++) ...[
-        if (i > 0) const SizedBox(width: 7),
+        if (i > 0) SizedBox(width: 7),
         Expanded(
           child: Container(
             constraints: const BoxConstraints(minHeight: 74),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-            decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.borderLight)),
+            decoration: context.premium.cardDecoration(radius: 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(items[i].$1, size: 19, color: AppColors.emeraldMain),
               const SizedBox(height: 4),
@@ -616,9 +609,9 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                   maxLines: 2,
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 9.5,
-                      color: AppColors.textSecondary,
+                      color: context.premium.muted,
                       height: 1.15)),
             ]),
           ),
@@ -627,13 +620,8 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
     ]);
   }
 
-  Widget _card(Widget child) => Container(
-        padding: const EdgeInsets.all(12),
+  Widget _card(Widget child) => PremiumCard(
         margin: const EdgeInsets.only(bottom: 9),
-        decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.borderLight)),
         child: child,
       );
 
@@ -641,10 +629,14 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(children: [
           Container(
-              width: 7,
-              height: 7,
-              decoration: const BoxDecoration(
-                  color: AppColors.goldMain, shape: BoxShape.circle)),
+              width: 22, height: 22,
+              decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [
+                    AppColors.emeraldDeep, AppColors.emeraldLight]),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: AppColors.goldLight)),
+              child: const Icon(Icons.check_rounded,
+                  size: 13, color: Colors.white)),
           const SizedBox(width: 9),
           Expanded(
             child: Column(
@@ -660,9 +652,9 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                     Text(subtitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 10.5,
-                            color: AppColors.textSecondary,
+                            color: context.premium.muted,
                             height: 1.25)),
                 ]),
           ),
@@ -691,11 +683,11 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
                 Icon(icon, size: 16, color: AppColors.goldDark),
-                const SizedBox(width: 7),
+                SizedBox(width: 7),
                 Expanded(
                     child: Text('Belum ada ${title.toLowerCase()} dari server.',
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.textSecondary))),
+                        style: TextStyle(
+                            fontSize: 11, color: context.premium.muted))),
               ]),
             )
           else ...[
@@ -732,21 +724,21 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                         TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
             TextButton.icon(
               onPressed: _requestPermission,
-              icon: const Icon(Icons.add_rounded, size: 17),
-              label: const Text('Ajukan'),
+              icon: Icon(Icons.add_rounded, size: 17),
+              label: Text('Ajukan'),
             ),
           ]),
           if (_permissions.isEmpty)
-            const Text('Belum ada riwayat izin.',
-                style: TextStyle(fontSize: 11, color: AppColors.textSecondary))
+            Text('Belum ada riwayat izin.',
+                style: TextStyle(fontSize: 11, color: context.premium.muted))
           else
             for (final raw in (_expanded.contains('izin')
                 ? _permissions
                 : _permissions.take(5)))
               if (raw is Map)
                 _row(
-                    '${_s(raw['type'], 'izin')} • ${_s(raw['date'] ?? raw['start_date'])}',
-                    'Status: ${_s(raw['status'], 'menunggu')}'),
+                    '${statusLabelId(raw['type'] ?? 'izin')} • ${_s(raw['date'] ?? raw['start_date'])}',
+                    'Status: ${statusLabelId(raw['status'] ?? 'menunggu')}'),
           if (_permissions.length > 5)
             TextButton(
               onPressed: () => setState(() => _expanded.contains('izin')
@@ -778,10 +770,10 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                     style:
                         TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
           ]),
-          const SizedBox(height: 5),
-          const Text(
+          SizedBox(height: 5),
+          Text(
               'Nomor WhatsApp atau alamat berubah? Usulkan perubahan di sini, wali kelas yang menyetujui. Nomor Anda hanya untuk wali kelas anak Anda.',
-              style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              style: TextStyle(fontSize: 11, color: context.premium.muted)),
           const SizedBox(height: 9),
           SizedBox(
             width: double.infinity,

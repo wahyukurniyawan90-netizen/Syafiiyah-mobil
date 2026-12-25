@@ -366,8 +366,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
           case 'Izin':
           case 'Sakit':
           case 'Alpa':
-            return st.contains(_filter.toLowerCase()) ||
-                (it['keterangan'] ?? '').toString().toLowerCase().contains(_filter.toLowerCase());
+            return attendanceStatusLabel(it['status'] ?? it['keterangan']) ==
+                _filter;
           case 'Ada soal':
             return bankQuestionCount(it) > 0;
           case 'Belum ada soal':
@@ -870,11 +870,18 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       );
     }
 
-    final title = cleanField(
+    var title = cleanField(
         item,
         ['title', 'teacher_name', 'nama_guru', 'judul_materi', 'nama_mapel',
          'subject_name', 'materi'],
         'Item');
+    // Kehadiran Saya: baris {tanggal, status:'S'} dulu tampil
+    // judul "Item" status "S" (tes Vivo siswa).
+    if (widget.type == AcademicModuleType.attendance) {
+      final d = formatDateId(
+          item['tanggal'] ?? item['date'] ?? item['created_at']);
+      title = d.isNotEmpty ? 'Kehadiran $d' : 'Kehadiran';
+    }
 
     final subtitleParts = <String>[];
     for (final k in [
@@ -900,7 +907,10 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             item['status_ujian'] ??
             (widget.type == AcademicModuleType.tasks && item['status'] != null
                 ? _taskStatusLabel(item['status'])
-                : item['status']) ??
+                : widget.type == AcademicModuleType.attendance
+                    ? attendanceStatusLabel(
+                        item['status'] ?? item['keterangan'])
+                    : item['status']) ??
             item['category'] ??
             (item['akhir'] != null ? 'Nilai: ${item['akhir']}' : null) ??
             (item['nilai'] != null ? 'Nilai: ${item['nilai']}' : null))
@@ -1877,6 +1887,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
   int _contextIndex = 0;
   String _state = 'shared';
   bool _saving = false;
+  String? _saveError;
 
   int _intOf(dynamic v) => int.tryParse('${v ?? ''}') ?? 0;
 
@@ -1940,11 +1951,38 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
       ];
 
   Future<void> _save() async {
-    if (_missing.isNotEmpty || _saving) return;
-    final ctx = widget.contexts[_contextIndex];
+    if (_saving) return;
+    // Tombol selalu bereaksi (tes Vivo: diketuk 3x diam saja).
+    if (_missing.isNotEmpty) {
+      setState(() => _saveError =
+          'Belum bisa disimpan, lengkapi dulu: ${_missing.join(', ')}.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_saveError!),
+          duration: const Duration(seconds: 5)));
+      return;
+    }
+    if (widget.contexts.isEmpty) {
+      setState(() => _saveError =
+          'Pasangan kelas-mapel yang Anda ampu belum termuat. '
+          'Kembali lalu tarik untuk memuat ulang.');
+      return;
+    }
+    final ctx = widget.contexts[_contextIndex.clamp(0, widget.contexts.length - 1)];
+    final classId = _intOf(ctx['class_id'] ?? ctx['id_kelas'] ?? ctx['kelas_id']);
+    final subjectId =
+        _intOf(ctx['subject_id'] ?? ctx['id_mapel'] ?? ctx['mapel_id']);
+    if (classId <= 0 || subjectId <= 0) {
+      setState(() => _saveError =
+          'Kelas-mapel terpilih belum punya kode dari server. '
+          'Pilih pasangan lain atau muat ulang daftar materi.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_saveError!),
+          duration: const Duration(seconds: 5)));
+      return;
+    }
     final body = <String, dynamic>{
-      'class_id': _intOf(ctx['class_id']),
-      'subject_id': _intOf(ctx['subject_id']),
+      'class_id': classId,
+      'subject_id': subjectId,
       'title': _title.text.trim(),
       'content': _content.text.trim(),
       'link': _link.text.trim(),
@@ -1957,7 +1995,10 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
       Navigator.of(context).pop(true);
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
     try {
       final id = _intOf(widget.item?['id'] ?? widget.item?['id_materi']);
       if (id > 0) {
@@ -1973,9 +2014,13 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.toString())));
+      setState(() {
+        _saving = false;
+        _saveError = 'Materi belum tersimpan: $e';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_saveError!),
+          duration: const Duration(seconds: 6)));
     }
   }
 
@@ -2126,6 +2171,22 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                         color: AppColors.goldDark)),
               ),
             ],
+            if (_saveError != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFCA5A5))),
+                child: Text(_saveError!,
+                    style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFB91C1C))),
+              ),
+            ],
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
@@ -2133,13 +2194,45 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                 label: editing ? 'Simpan Perubahan' : 'Simpan Materi',
                 icon: Icons.send_rounded,
                 loading: _saving,
-                onPressed: _missing.isEmpty ? _save : null,
+                onPressed: _save,
               ),
             ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Status kehadiran huruf tunggal server: H/I/S/A/T.
+String attendanceStatusLabel(dynamic raw) {
+  switch ((raw ?? '').toString().trim().toLowerCase()) {
+    case 'h':
+    case 'hadir':
+    case 'present':
+      return 'Hadir';
+    case 'i':
+    case 'izin':
+    case 'permit':
+      return 'Izin';
+    case 's':
+    case 'sakit':
+    case 'sick':
+      return 'Sakit';
+    case 'a':
+    case 'alpa':
+    case 'alpha':
+    case 'absent':
+      return 'Alpa';
+    case 't':
+    case 'terlambat':
+    case 'late':
+      return 'Terlambat';
+    case '':
+    case 'null':
+      return 'Belum ada';
+    default:
+      return statusLabelId(raw);
   }
 }
 
@@ -2189,7 +2282,11 @@ List<dynamic> academicItems(dynamic response) {
       'delegations',
       'today_team',
       'assignments',
-      'logs'
+      'logs',
+      'history',
+      'attendance_history',
+      'attendance',
+      'riwayat'
     ]) {
       if (response[key] is List && (response[key] as List).isNotEmpty) {
         return response[key] as List;

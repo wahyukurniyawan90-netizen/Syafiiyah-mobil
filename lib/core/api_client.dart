@@ -435,8 +435,19 @@ class ApiClient {
             decoded['success'] == null);
 
     if (!ok) {
-      final msg = (decoded['message'] ?? decoded['error'] ?? 'Permintaan gagal')
+      var msg = (decoded['message'] ?? decoded['error'] ?? 'Permintaan gagal')
           .toString();
+      // Sudah login tapi server menolak peran ini (mis. PPL
+      // membuka endpoint siswa): jangan tampil "Tidak
+      // terautentikasi" yang membingungkan (tes Vivo PPL).
+      if ((res.statusCode == 401 || res.statusCode == 403) &&
+          auth &&
+          isLoggedIn &&
+          !path.startsWith('/auth/')) {
+        msg = 'Menu ini belum dibuka server untuk peran Anda. '
+            'Bukan salah kata sandi — bila menu ini seharusnya '
+            'bisa Anda pakai, hubungi admin sekolah. ($msg)';
+      }
       throw ApiException(msg, statusCode: res.statusCode);
     }
 
@@ -690,7 +701,10 @@ class ApiClient {
   /// Buat materi baru (POST /teacher/materials).
   Future<int> createTeacherMaterial(Map<String, dynamic> body) async {
     final data = await _request('POST', '/teacher/materials', body: body);
-    return int.tryParse('${(data as Map)['id']}') ?? 0;
+    if (data is Map) {
+      return int.tryParse('${data['id'] ?? data['id_materi']}') ?? 0;
+    }
+    return 0;
   }
 
   /// Edit materi milik sendiri (POST /teacher/materials/{id}).

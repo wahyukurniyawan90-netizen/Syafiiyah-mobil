@@ -201,3 +201,65 @@ num? gradeValueOf(Map m) {
   }
   return null;
 }
+
+/// Label status/jenis Inggris server -> Indonesia (tes Vivo
+/// 2026-12-25: "waiting", "permit", "pending" tampil mentah).
+/// Tak dikenal: tampil apa adanya, tidak dikarang.
+String statusLabelId(dynamic raw) {
+  final s = (raw ?? '').toString().trim();
+  switch (s.toLowerCase().replaceAll(' ', '_')) {
+    case 'waiting':
+    case 'pending':
+    case 'requested':
+    case 'menunggu':
+      return 'Menunggu';
+    case 'permit':
+    case 'izin_keperluan':
+      return 'Izin keperluan';
+    case 'sick':
+      return 'Sakit';
+    case 'present':
+      return 'Hadir';
+    case 'absent':
+    case 'alpha':
+      return 'Alpa';
+    case 'late':
+      return 'Terlambat';
+    case 'approved':
+    case 'accepted':
+      return 'Disetujui';
+    case 'rejected':
+      return 'Ditolak';
+    case 'cancelled':
+    case 'canceled':
+      return 'Dibatalkan';
+    case 'completed':
+    case 'done':
+      return 'Selesai';
+    case 'draft':
+      return 'Draf';
+    case 'other':
+      return 'Lainnya';
+    case '':
+    case 'null':
+      return '-';
+    default:
+      return s;
+  }
+}
+
+/// Nama mapel + kode tanpa dobel: server kadang mengirim
+/// nama "TJKN (TJKN)" atau nama=kode, lalu aplikasi menambah
+/// "(TJKN)" lagi. Hasil satu kode saja.
+String subjectLabelNoDup(String name, String code) {
+  var n = name.trim();
+  final c = code.trim();
+  if (c.isEmpty) return n;
+  // Buang "(KODE)" di ujung nama bila sama dengan kode.
+  final m = RegExp(r'\s*\(([^)]+)\)\s*$').firstMatch(n);
+  if (m != null && m.group(1)!.trim().toUpperCase() == c.toUpperCase()) {
+    n = n.substring(0, m.start).trim();
+  }
+  if (n.isEmpty || n.toUpperCase() == c.toUpperCase()) return c;
+  return '$n ($c)';
+}

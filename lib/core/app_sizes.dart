@@ -74,7 +74,22 @@ class AppSizes {
   // ---- Chip ----------------------------------------------------
   static const double chipFont = 11.5; // dulu 12
   static const EdgeInsets chipPadding =
-      EdgeInsets.symmetric(horizontal: 8, vertical: 2);
+      EdgeInsets.symmetric(horizontal: 9, vertical: 5);
+  static const double chipMinHeight = 36;
+
+  // ---- Menu bawah & ruang aman isi (tes Vivo 2026-12-25) -------
+  /// Tinggi total menu bawah potret (lingkaran menonjol + bar +
+  /// padding bawah). Isi gulir WAJIB menyisakan ruang ini + 16
+  /// agar baris terakhir (mis. sakelar Mode Gelap di Profil)
+  /// tidak tertutup menu bawah.
+  static const double bottomNavHeight = 112;
+  static const double bottomNavClearance = bottomNavHeight + 20;
+  /// Landscape: menu bawah ramping dan TIDAK menimpa isi
+  /// (extendBody mati), jadi ruang bawah cukup kecil.
+  static const double bottomNavHeightLandscape = 72;
+  static const double landscapeMaxHeight = 500;
+  static const double premiumCardRadius = 18;
+  static const EdgeInsets premiumCardPadding = EdgeInsets.all(12);
 
   /// Gaya tombol Material bawaan (Elevated/Filled/Outlined/Text)
   /// supaya tombol polos di halaman mana pun ikut ukuran yang

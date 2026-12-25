@@ -284,9 +284,10 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
     final hasPhone = c.hasAnyNumber;
     final waInvalid = c.waNumber.isNotEmpty && wa == null;
     final telInvalid = c.phone.isNotEmpty && tel == null;
-    return Card(
+    return PremiumCard(
+      padding: const EdgeInsets.all(11),
       child: Padding(
-        padding: const EdgeInsets.all(11),
+        padding: EdgeInsets.zero,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             PersonAvatar(
@@ -315,8 +316,8 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
                       ].join(' • '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 10.5, color: AppColors.textSecondary),
+                      style: TextStyle(
+                          fontSize: 10.5, color: context.premium.muted),
                     ),
                   ]),
             ),
@@ -415,11 +416,11 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
                       icon: Icons.search_rounded,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   if (items.isEmpty)
-                    const Text('Kontak tidak ditemukan.',
+                    Text('Kontak tidak ditemukan.',
                         style: TextStyle(
-                            fontSize: 11.5, color: AppColors.textSecondary))
+                            fontSize: 11.5, color: context.premium.muted))
                   else
                     for (final c in items) ...[
                       _card(c),

@@ -291,17 +291,21 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
                     ),
                   ),
                   const SizedBox(height: 9),
-                  OutlinedButton.icon(
+                  FilledButton.icon(
                     onPressed: widget.onReplayTour == null
                         ? null
                         : () {
                             Navigator.of(context).pop();
                             widget.onReplayTour!();
                           },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.75)),
+                    // Emas pekat + teks hijau tua: terbaca juga
+                    // saat nonaktif (dulu outline putih pucat).
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.goldMain,
+                      foregroundColor: AppColors.emeraldDark,
+                      disabledBackgroundColor: AppColors.goldLight,
+                      disabledForegroundColor: AppColors.emeraldDark,
+                      side: const BorderSide(color: AppColors.goldLight),
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
@@ -330,11 +334,7 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
   Widget _emptySearch(bool purple) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.goldLight),
-      ),
+      decoration: context.premium.cardDecoration(radius: 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -381,19 +381,24 @@ class GenZCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.premium;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
+        // Adaptif gelap + aksen warna modul (dulu putih polos).
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Colors.white.withValues(alpha: 0.96),
-            accent.withValues(alpha: 0.07),
-          ],
+          colors: pal.dark
+              ? [AppColors.darkCardAlt, accent.withValues(alpha: 0.22)]
+              : [Colors.white, accent.withValues(alpha: 0.10),
+                 const Color(0xFFFFFBEB)],
         ),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: accent.withValues(alpha: 0.20)),
+        border: Border.all(
+            color: pal.dark
+                ? accent.withValues(alpha: 0.55)
+                : accent.withValues(alpha: 0.30)),
         boxShadow: [
           BoxShadow(
             color: accent.withValues(alpha: 0.13),
@@ -429,6 +434,7 @@ class GenZModuleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.premium;
     final safeColors = _safeColors(colors);
     return GenZEntrance(
       index: index,
@@ -446,10 +452,12 @@ class GenZModuleTile extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Colors.white,
-                    safeColors.last.withValues(alpha: 0.14),
-                  ],
+                  colors: pal.dark
+                      ? [AppColors.darkCardAlt,
+                         safeColors.last.withValues(alpha: 0.30)]
+                      : [Colors.white,
+                         safeColors.last.withValues(alpha: 0.16),
+                         const Color(0xFFFFFBEB)],
                 ),
                 borderRadius: BorderRadius.circular(20),
                 border:
@@ -489,18 +497,18 @@ class GenZModuleTile extends StatelessWidget {
                     Text(label,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
-                            color: AppColors.textPrimary,
+                            color: pal.onSurface,
                             height: 1.25)),
                     const SizedBox(height: 2),
                     Text(desc,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 9.5,
-                            color: AppColors.textSecondary,
+                            color: pal.muted,
                             height: 1.3)),
                   ]),
             ),
@@ -654,10 +662,10 @@ class GenZSectionTitle extends StatelessWidget {
         child: Text(title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary)),
+                color: context.premium.onSurface)),
       ),
     ]);
   }

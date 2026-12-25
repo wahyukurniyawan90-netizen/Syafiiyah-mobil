@@ -26,6 +26,7 @@ class PremiumFormHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.premium;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         width: AppSizes.formHeaderIconBox,
@@ -54,19 +55,19 @@ class PremiumFormHeader extends StatelessWidget {
           Text(title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: AppSizes.formHeaderTitle,
                   fontWeight: FontWeight.w900,
-                  color: AppColors.textPrimary)),
+                  color: pal.onSurface)),
           if (subtitle != null && subtitle!.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(subtitle!,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: AppSizes.formHeaderSubtitle,
                     height: 1.35,
-                    color: AppColors.textSecondary)),
+                    color: pal.muted)),
           ],
           const SizedBox(height: 6),
           Container(
@@ -94,24 +95,12 @@ InputDecoration premiumFieldDecoration({
   return InputDecoration(
     labelText: label,
     hintText: hint,
-    prefixIcon: Icon(icon, size: AppSizes.inputIcon, color: AppColors.emeraldMain),
+    // Warna isian dari InputDecorationTheme agar Mode Gelap ikut
+    // (dulu fill/border dikunci terang: form putih di gelap).
+    prefixIcon: Icon(icon, size: AppSizes.inputIcon),
     contentPadding: AppSizes.inputPadding,
     suffixIcon: suffixIcon,
     isDense: true,
-    filled: true,
-    fillColor: const Color(0xFFF8FAFC),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppSizes.inputRadius),
-      borderSide: const BorderSide(color: AppColors.borderLight),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppSizes.inputRadius),
-      borderSide: const BorderSide(color: AppColors.borderLight),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppSizes.inputRadius),
-      borderSide: const BorderSide(color: AppColors.emeraldDeep, width: 1.5),
-    ),
     errorBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppSizes.inputRadius),
       borderSide: const BorderSide(color: Color(0xFFDC2626)),
@@ -235,7 +224,7 @@ class PremiumCancelButton extends StatelessWidget {
         onPressed: onPressed,
         style: TextButton.styleFrom(
           minimumSize: const Size(0, AppSizes.cancelButtonHeight),
-          foregroundColor: AppColors.textSecondary,
+          foregroundColor: context.premium.muted,
           textStyle: const TextStyle(
               fontSize: AppSizes.cancelButtonFont, fontWeight: FontWeight.w800),
           padding: AppSizes.buttonPadding,
@@ -341,7 +330,7 @@ class PremiumSheetHeader extends StatelessWidget {
             width: 44,
             height: 5,
             decoration: BoxDecoration(
-                color: AppColors.borderLight,
+                color: context.premium.border,
                 borderRadius: BorderRadius.circular(99)),
           ),
         ),
@@ -675,6 +664,189 @@ class PersonPhotoPreviewDialog extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Kartu premium bersama pengganti Container putih polos
+/// (Beranda/Profil/Wawasan/Kontak/Notifikasi orang tua, PPL):
+/// gradasi hijau-emas tipis, tepi + bayangan lembut, dan warna
+/// ikut Mode Gelap. Isi dibungkus DefaultTextStyle adaptif.
+class PremiumCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? margin;
+  final double radius;
+  final VoidCallback? onTap;
+  const PremiumCard({
+    super.key,
+    required this.child,
+    this.padding = AppSizes.premiumCardPadding,
+    this.margin,
+    this.radius = AppSizes.premiumCardRadius,
+    this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    final body = Container(
+      padding: padding,
+      decoration: pal.cardDecoration(radius: radius),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: pal.onSurface, fontSize: 12),
+        child: IconTheme.merge(
+            data: IconThemeData(color: pal.iconFg), child: child),
+      ),
+    );
+    final card = onTap == null
+        ? body
+        : Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(radius),
+            child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(radius),
+                child: body));
+    return margin == null ? card : Padding(padding: margin!, child: card);
+  }
+}
+
+/// Judul bagian premium: ikon gradasi hijau-emas + judul pekat
+/// adaptif + garis emas kecil. Pengganti judul teks polos/pucat.
+class PremiumSectionTitle extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  const PremiumSectionTitle(
+      {super.key, required this.icon, required this.title, this.subtitle});
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    return Row(children: [
+      Container(
+        width: 32, height: 32,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+              colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
+              begin: Alignment.topLeft, end: Alignment.bottomRight),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.goldLight, width: 1),
+        ),
+        child: Icon(icon, color: Colors.white, size: 17),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min, children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900,
+                  color: pal.onSurface)),
+          if (subtitle != null && subtitle!.isNotEmpty)
+            Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10.5, color: pal.muted)),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Chip saringan premium terbaca terang+gelap (pengganti
+/// ChoiceChip pucat): belum terpilih hijau muda/teks hijau tua,
+/// terpilih hijau tua (gelap: emas) + teks kontras + centang.
+class PremiumFilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+  const PremiumFilterChip(
+      {super.key, required this.label, required this.selected,
+      required this.onTap, this.icon});
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    final fg = selected ? pal.chipSelectedFg : pal.chipFg;
+    return Semantics(
+      button: true, selected: selected, label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap, borderRadius: BorderRadius.circular(99),
+          child: Container(
+            constraints:
+                const BoxConstraints(minHeight: AppSizes.chipMinHeight),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            decoration: BoxDecoration(
+              gradient: selected
+                  ? LinearGradient(colors: pal.dark
+                      ? const [AppColors.goldLight, AppColors.goldMain]
+                      : const [AppColors.emeraldDeep, AppColors.emeraldMain])
+                  : null,
+              color: selected ? null : pal.chipBg,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(
+                  color: selected
+                      ? AppColors.goldMain
+                      : (pal.dark
+                          ? AppColors.goldDark
+                          : AppColors.emeraldMain.withValues(alpha: 0.5)),
+                  width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (selected || icon != null) ...[
+                Icon(selected ? Icons.check_rounded : icon,
+                    size: 13, color: fg),
+                const SizedBox(width: 4),
+              ],
+              Flexible(child: Text(label, maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: AppSizes.chipFont,
+                      fontWeight: FontWeight.w900, color: fg))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris sakelar premium (mis. Mode Gelap): ikon kotak gradasi,
+/// judul/keterangan adaptif, Switch tema bersama.
+class PremiumSwitchRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const PremiumSwitchRow(
+      {super.key, required this.icon, required this.title,
+      required this.subtitle, required this.value, required this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: Row(children: [
+        Container(
+          width: 34, height: 34,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+                colors: [AppColors.goldLight, AppColors.goldMain]),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 19, color: AppColors.emeraldDark),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.6,
+                  color: pal.onSurface)),
+          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.4, color: pal.muted)),
+        ])),
+        Switch(value: value, onChanged: onChanged,
+            activeColor: AppColors.emeraldMain),
+      ]),
     );
   }
 }

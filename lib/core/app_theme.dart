@@ -25,6 +25,78 @@ class AppColors {
   static const Color textSecondary = Color(0xFF475569);
   static const Color textMuted = Color(0xFF94A3B8);
   static const Color borderLight = Color(0xFFE2E8F0);
+
+  // Mode gelap (tes Vivo 2026-12-25: kartu tetap putih, judul pucat).
+  // Halaman JANGAN menulis Colors.white/textPrimary untuk kartu:
+  // pakai context.premium (di bawah) atau PremiumCard.
+  static const Color darkBg = Color(0xFF07120E);
+  static const Color darkCard = Color(0xFF10261D);
+  static const Color darkCardAlt = Color(0xFF163127);
+  static const Color darkBorder = Color(0xFF2A4A3C);
+  static const Color darkText = Color(0xFFF2F8F4);
+  static const Color darkMuted = Color(0xFFBFD8CC);
+}
+
+/// Palet permukaan adaptif terang/gelap, satu sumber untuk semua
+/// halaman: `final pal = context.premium;` lalu pal.surface,
+/// pal.onSurface, pal.muted, pal.border, pal.chipBg/chipFg.
+class AppPalette {
+  final bool dark;
+  final Color surface, surfaceAlt, onSurface, muted, border;
+  final Color chipBg, chipFg, chipSelectedBg, chipSelectedFg;
+  final Color softGreen, softGold, iconBox, iconFg;
+  const AppPalette._(this.dark, this.surface, this.surfaceAlt,
+      this.onSurface, this.muted, this.border, this.chipBg, this.chipFg,
+      this.chipSelectedBg, this.chipSelectedFg, this.softGreen,
+      this.softGold, this.iconBox, this.iconFg);
+  static const light = AppPalette._(
+      false, Colors.white, Color(0xFFF7FBF8), AppColors.textPrimary,
+      Color(0xFF3F5468), Color(0xFFD8E4DC), Color(0xFFDFF0E7),
+      AppColors.emeraldDark, AppColors.emeraldDeep, Colors.white,
+      AppColors.emeraldSoft, AppColors.goldSoft, AppColors.emeraldSoft,
+      AppColors.emeraldDeep);
+  static const darkPal = AppPalette._(
+      true, AppColors.darkCard, AppColors.darkCardAlt, AppColors.darkText,
+      AppColors.darkMuted, AppColors.darkBorder, Color(0xFF1B3D2F),
+      Color(0xFFEAF6EF), AppColors.goldMain, AppColors.emeraldDark,
+      Color(0xFF173A2C), Color(0xFF3A2E12), Color(0xFF1B3D2F),
+      Color(0xFF7EE2B8));
+  /// Gradasi kartu premium (bukan putih polos): putih kehijauan ->
+  /// krem emas tipis di terang; hijau gelap berlapis di gelap.
+  LinearGradient get cardGradient => LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: dark
+            ? const [Color(0xFF143126), AppColors.darkCard]
+            : const [Colors.white, Color(0xFFF3FAF5), Color(0xFFFFFBEB)],
+      );
+  BoxDecoration cardDecoration({double radius = AppSizes.premiumCardRadius}) =>
+      BoxDecoration(
+        gradient: cardGradient,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+            color: dark ? AppColors.darkBorder : const Color(0xFFCFE3D6),
+            width: 1),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.emeraldDeep.withValues(alpha: dark ? 0.35 : 0.10),
+              blurRadius: 14, offset: const Offset(0, 5)),
+          BoxShadow(
+              color: AppColors.goldMain.withValues(alpha: dark ? 0.10 : 0.08),
+              blurRadius: 10, offset: const Offset(0, 2)),
+        ],
+      );
+}
+
+extension AppPaletteX on BuildContext {
+  AppPalette get premium =>
+      Theme.of(this).brightness == Brightness.dark
+          ? AppPalette.darkPal
+          : AppPalette.light;
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  bool get isLandscape {
+    final s = MediaQuery.sizeOf(this);
+    return s.width > s.height && s.height < AppSizes.landscapeMaxHeight;
+  }
 }
 
 /// Skala textTheme dengan aman. JANGAN pakai TextTheme.apply(
@@ -57,6 +129,60 @@ TextTheme _scaledTextTheme(TextTheme theme, double factor) {
   );
 }
 
+TextTheme _coloredTextTheme(TextTheme t, Color main, Color muted) {
+  TextStyle? c(TextStyle? s, Color col) => s?.copyWith(color: col);
+  return t.copyWith(
+    displayLarge: c(t.displayLarge, main),
+    displayMedium: c(t.displayMedium, main),
+    displaySmall: c(t.displaySmall, main),
+    headlineLarge: c(t.headlineLarge, main),
+    headlineMedium: c(t.headlineMedium, main),
+    headlineSmall: c(t.headlineSmall, main),
+    titleLarge: c(t.titleLarge, main),
+    titleMedium: c(t.titleMedium, main),
+    titleSmall: c(t.titleSmall, main),
+    bodyLarge: c(t.bodyLarge, main),
+    bodyMedium: c(t.bodyMedium, main),
+    bodySmall: c(t.bodySmall, muted),
+    labelLarge: c(t.labelLarge, main),
+    labelMedium: c(t.labelMedium, main),
+    labelSmall: c(t.labelSmall, muted),
+  );
+}
+
+ChipThemeData _chipTheme(AppPalette pal) => ChipThemeData(
+      backgroundColor: pal.chipBg,
+      selectedColor: pal.chipSelectedBg,
+      disabledColor: pal.surfaceAlt,
+      checkmarkColor: pal.chipSelectedFg,
+      labelStyle: TextStyle(
+          fontSize: AppSizes.chipFont,
+          fontWeight: FontWeight.w800,
+          color: pal.chipFg),
+      secondaryLabelStyle: TextStyle(
+          fontSize: AppSizes.chipFont,
+          fontWeight: FontWeight.w900,
+          color: pal.chipSelectedFg),
+      padding: AppSizes.chipPadding,
+      side: BorderSide(
+          color: pal.dark ? AppColors.goldDark : AppColors.emeraldMain
+              .withValues(alpha: 0.45)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
+    );
+
+SwitchThemeData _switchTheme(AppPalette pal) => SwitchThemeData(
+      thumbColor: MaterialStateProperty<Color>.resolveWith((s) =>
+          s.contains(MaterialState.selected)
+              ? Colors.white
+              : (pal.dark ? AppColors.darkMuted : Colors.white)),
+      trackColor: MaterialStateProperty<Color>.resolveWith((s) =>
+          s.contains(MaterialState.selected)
+              ? AppColors.emeraldMain
+              : (pal.dark ? const Color(0xFF33503F) : const Color(0xFFCBD5E1))),
+      trackOutlineColor: MaterialStateProperty.all(
+          pal.dark ? AppColors.goldDark : AppColors.borderLight),
+    );
+
 class AppTheme {
   static ThemeData get lightTheme {
     final base = ThemeData(
@@ -80,8 +206,22 @@ class AppTheme {
         TargetPlatform.macOS: PremiumPageTransitionsBuilder(),
         TargetPlatform.windows: PremiumPageTransitionsBuilder(),
       }),
-      textTheme: _scaledTextTheme(
-          GoogleFonts.plusJakartaSansTextTheme(base.textTheme), 0.93),
+      textTheme: _coloredTextTheme(
+          _scaledTextTheme(
+              GoogleFonts.plusJakartaSansTextTheme(base.textTheme), 0.93),
+          AppColors.textPrimary, const Color(0xFF3F5468)),
+      iconTheme: const IconThemeData(color: AppColors.emeraldDeep),
+      dividerColor: const Color(0xFFD8E4DC),
+      switchTheme: _switchTheme(AppPalette.light),
+      popupMenuTheme: PopupMenuThemeData(
+        color: Colors.white,
+        textStyle: const TextStyle(
+            fontSize: 12.5, color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AppColors.goldLight)),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.emeraldDeep,
         foregroundColor: Colors.white,
@@ -178,39 +318,63 @@ class AppTheme {
         dense: true,
         visualDensity: VisualDensity.compact,
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        iconColor: AppColors.emeraldDeep,
+        textColor: AppColors.textPrimary,
+        titleTextStyle: TextStyle(
+            fontSize: 12.6, fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary),
+        subtitleTextStyle: TextStyle(
+            fontSize: 10.5, color: Color(0xFF3F5468)),
       ),
-      chipTheme: ChipThemeData(
-        backgroundColor: AppColors.emeraldSoft,
-        selectedColor: AppColors.emeraldDeep,
-        labelStyle: const TextStyle(
-            fontSize: AppSizes.chipFont, fontWeight: FontWeight.w800),
-        padding: AppSizes.chipPadding,
-        side: const BorderSide(color: AppColors.borderLight),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
-      ),
+      // Chip saringan terbaca (tes Vivo: pucat tak terbaca):
+      // belum terpilih hijau muda + teks hijau tua pekat,
+      // terpilih hijau tua + teks putih + centang emas.
+      chipTheme: _chipTheme(AppPalette.light),
     );
   }
 
   /// Mode gelap premium hijau-emas (pilihan di Profil > Mode Gelap).
   static ThemeData get darkTheme {
-    const bg = Color(0xFF07120E);
-    const card = Color(0xFF0E211A);
-    const border = Color(0xFF1E3A30);
+    const bg = AppColors.darkBg;
+    const card = AppColors.darkCard;
+    const border = AppColors.darkBorder;
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: const ColorScheme.dark(
         primary: Color(0xFF34D399),
+        onPrimary: Color(0xFF04241A),
         secondary: AppColors.goldMain,
+        onSecondary: AppColors.emeraldDark,
         surface: card,
-        onSurface: Color(0xFFE7F2EC),
+        onSurface: AppColors.darkText,
+        error: Color(0xFFFCA5A5),
+        onError: Color(0xFF450A0A),
       ),
       scaffoldBackgroundColor: bg,
     );
     return base.copyWith(
       pageTransitionsTheme: lightTheme.pageTransitionsTheme,
-      textTheme: _scaledTextTheme(
-          GoogleFonts.plusJakartaSansTextTheme(base.textTheme), 0.93),
+      textTheme: _coloredTextTheme(
+          _scaledTextTheme(
+              GoogleFonts.plusJakartaSansTextTheme(base.textTheme), 0.93),
+          AppColors.darkText, AppColors.darkMuted),
+      iconTheme: const IconThemeData(color: Color(0xFF7EE2B8)),
+      switchTheme: _switchTheme(AppPalette.darkPal),
+      chipTheme: _chipTheme(AppPalette.darkPal),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.darkCardAlt,
+        textStyle: const TextStyle(
+            fontSize: 12.5, color: AppColors.darkText,
+            fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AppColors.goldDark)),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: Color(0xFF1B3D2F),
+        contentTextStyle: TextStyle(color: AppColors.darkText, fontSize: 12),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Color(0xFF0A2A20),
         foregroundColor: Colors.white,
@@ -244,6 +408,15 @@ class AppTheme {
         ),
         contentPadding: AppSizes.inputPadding,
         isDense: true,
+        labelStyle: const TextStyle(
+            fontSize: AppSizes.inputLabelFont,
+            fontWeight: FontWeight.w700, color: AppColors.darkMuted),
+        floatingLabelStyle: const TextStyle(
+            fontSize: AppSizes.inputLabelFont,
+            fontWeight: FontWeight.w900, color: AppColors.goldLight),
+        hintStyle: const TextStyle(color: Color(0xFF8FB3A2), fontSize: 12),
+        prefixIconColor: Color(0xFF7EE2B8),
+        suffixIconColor: AppColors.darkMuted,
       ),
       dialogTheme: DialogTheme(
         backgroundColor: card,
@@ -252,6 +425,11 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppSizes.dialogRadius),
           side: const BorderSide(color: AppColors.goldDark, width: 1),
         ),
+        titleTextStyle: const TextStyle(
+            fontSize: 14.5, fontWeight: FontWeight.w900,
+            color: AppColors.darkText),
+        contentTextStyle: const TextStyle(
+            fontSize: 12, height: 1.35, color: AppColors.darkMuted),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: card,
@@ -287,6 +465,13 @@ class AppTheme {
         dense: true,
         visualDensity: VisualDensity.compact,
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        iconColor: Color(0xFF7EE2B8),
+        textColor: AppColors.darkText,
+        titleTextStyle: TextStyle(
+            fontSize: 12.6, fontWeight: FontWeight.w800,
+            color: AppColors.darkText),
+        subtitleTextStyle: TextStyle(
+            fontSize: 10.5, color: AppColors.darkMuted),
       ),
       dividerColor: border,
     );
@@ -322,13 +507,22 @@ class AppResponsive {
     return 20;
   }
 
+  static bool isLandscape(BuildContext context) => context.isLandscape;
+
+  /// Ruang bawah bawaan = tinggi menu bawah + 20 (potret), agar
+  /// baris terakhir tidak tertutup menu bawah (sakelar Mode Gelap
+  /// Profil, tes Vivo). Landscape menu bawah tidak menimpa isi,
+  /// cukup 24. Pemanggil boleh menimpa [bottom] secara sadar.
   static EdgeInsets pagePadding(
     BuildContext context, {
     double top = 12,
-    double bottom = 110,
+    double? bottom,
   }) {
     final h = horizontalPadding(context);
-    return EdgeInsets.fromLTRB(h, top, h, bottom);
+    return EdgeInsets.fromLTRB(
+        h, top, h,
+        bottom ??
+            (isLandscape(context) ? 24 : AppSizes.bottomNavClearance));
   }
 
   /// Skala huruf dibatasi wajar agar huruf besar dari pengaturan HP
@@ -381,14 +575,15 @@ class ShimmerBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Shimmer.fromColors(
-      baseColor: const Color(0xFFE2E8F0),
-      highlightColor: const Color(0xFFF8FAFC),
+      baseColor: dark ? const Color(0xFF1B3D2F) : const Color(0xFFE2E8F0),
+      highlightColor: dark ? const Color(0xFF2A4A3C) : const Color(0xFFF8FAFC),
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: dark ? AppColors.darkCard : Colors.white,
           borderRadius: BorderRadius.circular(radius),
         ),
       ),
