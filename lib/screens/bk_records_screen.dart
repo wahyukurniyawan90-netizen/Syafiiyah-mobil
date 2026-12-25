@@ -1016,7 +1016,7 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
       '${d.day.toString().padLeft(2, '0')}';
 
   Future<void> _pickDate(bool incident) async {
-    final picked = await showDatePicker(
+    final picked = await showPremiumDatePicker(
       context: context,
       initialDate: incident ? _incidentDate : _signDate,
       firstDate: DateTime(2020),
@@ -1329,7 +1329,7 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
                 else if (_studentOptions.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 9),
-                    child: DropdownButtonFormField<dynamic>(
+                    child: PremiumDropdownField<dynamic>(
                       value: _studentOptions
                           .where((x) =>
                               '${x['student_id'] ?? x['id']}' == '$_studentId')

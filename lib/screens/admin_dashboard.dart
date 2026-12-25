@@ -58,21 +58,23 @@ extension _AdminView on _HomeDashboardScreenState {
                   Text(title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 11.8, fontWeight: FontWeight.w900)),
+                      style: TextStyle(
+                          fontSize: AppSizes.fontBody,
+                          fontWeight: FontWeight.w900,
+                          color: context.premium.onSurface)),
                   Text(subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 10.3,
-                          color: AppColors.textSecondary,
+                      style: TextStyle(
+                          fontSize: AppSizes.fontCaption,
+                          color: context.premium.muted,
                           height: 1.25)),
                 ],
               ),
             ),
             const SizedBox(width: 6),
-            const Icon(Icons.chevron_right_rounded,
-                size: 20, color: AppColors.textMuted),
+            Icon(Icons.chevron_right_rounded,
+                size: 20, color: context.premium.muted),
           ],
         ),
       ),
@@ -100,6 +102,13 @@ extension _AdminView on _HomeDashboardScreenState {
     final usersInactive =
         _adminNum(['users_inactive', 'inactive_users', 'users_disabled']) ??
             _adminUsersInactive;
+
+    final pal = context.premium;
+    // Warna KPI adaptif: di gelap warna pekat terang dilunakkan
+    // agar angka terbaca di permukaan gelap (dulu bg putih +
+    // teks terkunci terang).
+    Color kpiFg(Color c) =>
+        pal.dark ? Color.lerp(c, Colors.white, 0.45)! : c;
 
     void open(Widget screen) => Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => screen))
@@ -270,7 +279,7 @@ extension _AdminView on _HomeDashboardScreenState {
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           color: Colors.white,
-                                          fontSize: 15.5,
+                                          fontSize: AppSizes.fontTitle,
                                           fontWeight: FontWeight.w900,
                                           height: 1.15,
                                         ),
@@ -285,7 +294,7 @@ extension _AdminView on _HomeDashboardScreenState {
                                         style: TextStyle(
                                           color: Colors.white
                                               .withValues(alpha: 0.82),
-                                          fontSize: 10.3,
+                                          fontSize: AppSizes.fontCaption,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -330,8 +339,8 @@ extension _AdminView on _HomeDashboardScreenState {
                                   icon: Icons.people_rounded,
                                   value: '${summary['users_total'] ?? '-'}',
                                   label: 'Pengguna',
-                                  bg: Colors.white,
-                                  fg: const Color(0xFF7C3AED),
+                                  bg: pal.surface,
+                                  fg: kpiFg(const Color(0xFF7C3AED)),
                                   onTap: () => open(const AdminUsersScreen()),
                                 ),
                                 const SizedBox(width: 8),
@@ -340,8 +349,8 @@ extension _AdminView on _HomeDashboardScreenState {
                                   value:
                                       '${pick('students_total', 'students')}',
                                   label: 'Siswa',
-                                  bg: Colors.white,
-                                  fg: AppColors.emeraldDeep,
+                                  bg: pal.surface,
+                                  fg: kpiFg(AppColors.emeraldDeep),
                                   onTap: () => open(const AdminListScreen(
                                       title: 'Data Siswa',
                                       path: '/admin/students',
@@ -353,8 +362,8 @@ extension _AdminView on _HomeDashboardScreenState {
                                   value:
                                       '${pick('teachers_total', 'teachers')}',
                                   label: 'Guru',
-                                  bg: Colors.white,
-                                  fg: const Color(0xFF2563EB),
+                                  bg: pal.surface,
+                                  fg: kpiFg(const Color(0xFF2563EB)),
                                   onTap: () => open(const AdminListScreen(
                                       title: 'Data Guru',
                                       path: '/admin/teachers',
@@ -365,8 +374,8 @@ extension _AdminView on _HomeDashboardScreenState {
                                   icon: Icons.meeting_room_rounded,
                                   value: '${pick('classes_total', 'classes')}',
                                   label: 'Kelas',
-                                  bg: Colors.white,
-                                  fg: const Color(0xFFD97706),
+                                  bg: pal.surface,
+                                  fg: kpiFg(const Color(0xFFD97706)),
                                   onTap: () => open(const AdminListScreen(
                                       title: 'Data Kelas',
                                       path: '/admin/classes',
@@ -388,9 +397,9 @@ extension _AdminView on _HomeDashboardScreenState {
                   child: Container(
                     padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: pal.surface,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.borderLight),
+                      border: Border.all(color: pal.border),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.08),
@@ -429,11 +438,23 @@ extension _AdminView on _HomeDashboardScreenState {
           ),
           if (_error != null) _errorBanner(_error!),
           if (_loading)
-            const Padding(
-              padding: EdgeInsets.only(top: 18),
-              child: Center(
-                  child:
-                      CircularProgressIndicator(color: AppColors.emeraldMain)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: PremiumCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const CircularProgressIndicator(
+                      color: AppColors.emeraldMain),
+                  const SizedBox(height: 9),
+                  Text('Memuat ringkasan pengelolaan…',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: AppSizes.fontBody,
+                          fontWeight: FontWeight.w800,
+                          color: pal.onSurface)),
+                ]),
+              ),
             ),
           const SizedBox(height: 8),
           Padding(
@@ -477,9 +498,9 @@ extension _AdminView on _HomeDashboardScreenState {
                                   usersInactive == null
                               ? 'Ringkasan pengelolaan belum termuat lengkap, belum bisa dipastikan aman. Tarik ke bawah untuk memuat ulang.'
                               : 'Semua aman. Tidak ada log error atau pengguna nonaktif yang perlu ditangani.',
-                          style: const TextStyle(
-                              fontSize: 11.3,
-                              color: AppColors.textSecondary,
+                          style: TextStyle(
+                              fontSize: AppSizes.chipFont,
+                              color: pal.muted,
                               height: 1.3),
                         ),
                       ),
@@ -504,8 +525,8 @@ extension _AdminView on _HomeDashboardScreenState {
                     icon: Icons.campaign_rounded,
                     value: '${summary['announcements_active'] ?? '-'}',
                     label: 'Pengumuman Aktif',
-                    bg: const Color(0xFFFFFBEB),
-                    fg: AppColors.goldDark,
+                    bg: pal.surfaceAlt,
+                    fg: kpiFg(AppColors.goldDark),
                     onTap: () =>
                         open(const CreateAnnouncementScreen(admin: true))),
                 const SizedBox(width: 8),
@@ -513,24 +534,24 @@ extension _AdminView on _HomeDashboardScreenState {
                     icon: Icons.event_rounded,
                     value: '${summary['agenda_upcoming'] ?? '-'}',
                     label: 'Agenda Depan',
-                    bg: const Color(0xFFF5F3FF),
-                    fg: const Color(0xFF7C3AED),
+                    bg: pal.surfaceAlt,
+                    fg: kpiFg(const Color(0xFF7C3AED)),
                     onTap: () => open(const AdminAgendaScreen())),
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.folder_rounded,
                     value: docsTotal == null ? '-' : '${docsTotal.round()}',
                     label: 'Dokumen',
-                    bg: const Color(0xFFF0FDF9),
-                    fg: const Color(0xFF0F766E),
+                    bg: pal.surfaceAlt,
+                    fg: kpiFg(const Color(0xFF0F766E)),
                     onTap: () => open(const AdminDocumentsScreen())),
                 const SizedBox(width: 8),
                 _kpiBox(
                     icon: Icons.bug_report_rounded,
                     value: crashToday == null ? '-' : '${crashToday.round()}',
                     label: 'Error Hari Ini',
-                    bg: const Color(0xFFFEF2F2),
-                    fg: const Color(0xFFDC2626),
+                    bg: pal.surfaceAlt,
+                    fg: kpiFg(const Color(0xFFDC2626)),
                     onTap: () => open(const AdminCrashReportsScreen())),
               ],
             ),
@@ -679,15 +700,18 @@ extension _AdminView on _HomeDashboardScreenState {
                     _error != null
                         ? 'Pengumuman & agenda gagal dimuat. Tarik ke bawah untuk mencoba lagi.'
                         : 'Belum ada pengumuman atau agenda mendatang.',
-                    style: const TextStyle(
-                        fontSize: 11.5, color: AppColors.textSecondary))
+                    style: TextStyle(
+                        fontSize: AppSizes.chipFont, color: pal.muted))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (final a in _announcements.map(_tMap).take(3)) ...[
                         Row(children: [
-                          const Icon(Icons.campaign_rounded,
-                              size: 16, color: AppColors.goldDark),
+                          Icon(Icons.campaign_rounded,
+                              size: 16,
+                              color: pal.dark
+                                  ? AppColors.goldLight
+                                  : AppColors.goldDark),
                           const SizedBox(width: 8),
                           Expanded(
                               child: Text(
@@ -696,7 +720,7 @@ extension _AdminView on _HomeDashboardScreenState {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: AppSizes.chipFont,
                                       fontWeight: FontWeight.w800))),
                         ]),
                         const SizedBox(height: 7),
@@ -716,7 +740,7 @@ extension _AdminView on _HomeDashboardScreenState {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: AppSizes.chipFont,
                                       fontWeight: FontWeight.w800))),
                         ]),
                         const SizedBox(height: 7),

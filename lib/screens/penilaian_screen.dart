@@ -778,7 +778,7 @@ class _PenilaianState extends State<PenilaianScreen> {
         const SizedBox(height: 8),
         InkWell(
           onTap: () async {
-            final picked = await showDatePicker(
+            final picked = await showPremiumDatePicker(
               context: context,
               initialDate: _date,
               firstDate: DateTime.now().subtract(const Duration(days: 365)),

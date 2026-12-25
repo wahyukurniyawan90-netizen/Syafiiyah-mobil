@@ -794,7 +794,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                         ),
                         if (widget.adminMode && _classes.length > 1) ...[
                           const SizedBox(height: 8),
-                          DropdownButtonFormField<String>(
+                          PremiumDropdownField<String>(
                             value: _classFilter,
                             isExpanded: true,
                             decoration: premiumFieldDecoration(
@@ -1574,7 +1574,7 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
                           hint: 'Bila anak diasuh wali, bukan orang tua'),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 9),
-                        child: DropdownButtonFormField<String>(
+                        child: PremiumDropdownField<String>(
                           value: _relation,
                           isExpanded: true,
                           decoration: premiumFieldDecoration(

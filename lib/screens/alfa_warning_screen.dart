@@ -25,6 +25,116 @@ class AlfaWarningScreen extends StatefulWidget {
   State<AlfaWarningScreen> createState() => _AlfaWarningScreenState();
 }
 
+/// Loading berlabel dalam kartu premium (bukan spinner telanjang).
+Widget _loadingCard(String label) => Builder(
+      builder: (context) {
+        final pal = context.premium;
+        return PremiumCard(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(
+              width: 34,
+              height: 34,
+              child: CircularProgressIndicator(
+                  strokeWidth: 3, color: AppColors.emeraldMain),
+            ),
+            const SizedBox(height: 12),
+            Text(label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCardTitle,
+                    fontWeight: FontWeight.w900,
+                    color: pal.onSurface)),
+            const SizedBox(height: 3),
+            Text('Sebentar, data asli sedang diambil dari server.',
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCaption,
+                    height: 1.35,
+                    color: pal.muted)),
+          ]),
+        );
+      },
+    );
+
+/// Chip status tint lembut terbaca terang+gelap (pengganti chip
+/// latar pastel terkunci terang).
+Widget _statusChip(String label, Color fg) => Builder(
+      builder: (context) {
+        final pal = context.premium;
+        final tone = pal.dark ? Color.lerp(fg, Colors.white, 0.42)! : fg;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [
+              fg.withValues(alpha: pal.dark ? 0.32 : 0.14),
+              AppColors.goldMain.withValues(alpha: pal.dark ? 0.12 : 0.08),
+            ]),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: fg.withValues(alpha: 0.5)),
+          ),
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: AppSizes.fontSmall,
+                  fontWeight: FontWeight.w900,
+                  color: tone)),
+        );
+      },
+    );
+
+/// Chip aksi laporan premium, label utuh, sentuh >=48dp.
+Widget _reportChip({
+  required IconData icon,
+  required String label,
+  required Color color,
+  required VoidCallback onTap,
+}) =>
+    Builder(builder: (context) {
+      final pal = context.premium;
+      return Semantics(
+        button: true,
+        label: label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  color.withValues(alpha: pal.dark ? 0.30 : 0.13),
+                  AppColors.goldMain
+                      .withValues(alpha: pal.dark ? 0.12 : 0.07),
+                ]),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                    color: color.withValues(alpha: pal.dark ? 0.55 : 0.4)),
+              ),
+              child: Row(children: [
+                PremiumSoftIcon(icon: icon, color: color, size: 36),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(label,
+                      maxLines: 3,
+                      style: TextStyle(
+                          fontSize: AppSizes.fontCardTitle,
+                          height: 1.25,
+                          fontWeight: FontWeight.w900,
+                          color: pal.onSurface)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    });
+
 class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
   bool _loading = true;
   String? _error;
@@ -104,20 +214,11 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
     final perluBk = _items.where((e) => _count(e) >= 7).length;
     final peringatan =
         _items.where((e) => _count(e) >= 3 && _count(e) < 7).length;
+    final pal = context.premium;
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
-      appBar: AppBar(
-        backgroundColor: AppColors.emeraldDeep,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('Peringatan Alfa',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(3),
-          child: Container(height: 3, color: AppColors.goldMain),
-        ),
-      ),
-      body: RefreshIndicator(
+      appBar: premiumAppBar(title: 'Peringatan Alfa'),
+      body: PremiumPageBackground(
+          child: RefreshIndicator(
         onRefresh: _preview ? () async {} : _load,
         color: AppColors.emeraldDeep,
         child: ListView(
@@ -125,81 +226,38 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
           children: [
             _summary(perluBk, peringatan),
             const SizedBox(height: 10),
-            InkWell(
+            PremiumCard(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               onTap: () => Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const BolosJamScreen())),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFF1D48A)),
-                ),
-                child: const Row(children: [
-                  Icon(Icons.schedule_rounded,
-                      color: AppColors.emeraldDeep, size: 22),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Pantauan Bolos Jam',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w900, fontSize: 13.5)),
-                        Text(
-                            'Hadir jam awal, alfa jam berikutnya. '
-                            'Belum dicek guru bukan alfa.',
-                            style: TextStyle(
-                                fontSize: 11.5,
-                                color: AppColors.textSecondary)),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
-                ]),
+              child: PremiumListRow(
+                icon: Icons.schedule_rounded,
+                iconColor: AppColors.goldDark,
+                title: 'Pantauan Bolos Jam',
+                subtitle:
+                    'Hadir jam awal, alfa jam berikutnya. Belum dicek guru bukan alfa.',
               ),
             ),
             const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (final (v, label) in const [
-                  ('semua', 'Semua'),
-                  ('bk', 'Perlu BK'),
-                  ('p2', 'Peringatan 2'),
-                  ('p1', 'Peringatan 1'),
-                  ('pantau', 'Pantau'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: ChoiceChip(
-                      label: Text(label),
-                      selected: _filter == v,
-                      onSelected: (_) => setState(() => _filter = v),
-                      selectedColor: AppColors.emeraldDeep,
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: AppColors.borderLight),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: _filter == v
-                            ? Colors.white
-                            : AppColors.textSecondary,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-              ]),
-            ),
+            Wrap(spacing: 7, runSpacing: 7, children: [
+              for (final (v, label) in const [
+                ('semua', 'Semua'),
+                ('bk', 'Perlu BK'),
+                ('p2', 'Peringatan 2'),
+                ('p1', 'Peringatan 1'),
+                ('pantau', 'Pantau'),
+              ])
+                PremiumFilterChip(
+                  label: label,
+                  selected: _filter == v,
+                  onTap: () => setState(() => _filter = v),
+                ),
+            ]),
             const SizedBox(height: 10),
             if (_loading)
-              const Padding(
-                padding: EdgeInsets.only(top: 60),
-                child: Center(
-                    child: CircularProgressIndicator(
-                        color: AppColors.emeraldDeep)),
+              Padding(
+                padding: const EdgeInsets.only(top: 24),
+                child: _loadingCard('Memuat peringatan alfa…'),
               )
             else if (_error != null)
               _empty(Icons.cloud_off_rounded,
@@ -213,33 +271,32 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                 child: Column(children: [
                   for (var i = 0; i < _shown.length; i++) ...[
                     if (i > 0)
-                      const Divider(
-                          height: 1, indent: 62, color: AppColors.borderLight),
+                      Divider(height: 1, indent: 62, color: pal.border),
                     _row(_shown[i]),
                   ],
                 ]),
               ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Alfa dihitung per hari dalam satu semester dari presensi guru. '
               'Tanggal yang ada izin/sakit disetujui tidak dihitung. '
               'Notifikasi otomatis terkirim ke wali kelas, BK, dan OSIS '
               'saat alfa mencapai 3, 5, dan 7 hari.',
               style: TextStyle(
-                  fontSize: 11.5, height: 1.45, color: AppColors.textMuted),
+                  fontSize: AppSizes.fontBody, height: 1.45, color: pal.muted),
             ),
             if (_preview)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text('Render data contoh — di HP data asli server.',
                     style: TextStyle(
-                        fontSize: 11,
+                        fontSize: AppSizes.fontCaption,
                         fontWeight: FontWeight.w700,
                         color: AppColors.goldDark)),
               ),
           ],
         ),
-      ),
+          )),
     );
   }
 
@@ -260,7 +317,7 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.goldMain.withOpacity(.22),
+            color: AppColors.goldMain.withValues(alpha: 0.22),
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.goldLight),
           ),
@@ -279,13 +336,13 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                 style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w900,
-                    fontSize: 15),
+                    fontSize: AppSizes.fontTitle),
               ),
               Text(
                 'Perlu BK $perluBk • Peringatan $peringatan • '
                 'ambang 3 hari alfa/semester',
                 style:
-                    const TextStyle(color: Color(0xFFD1FAE5), fontSize: 11.5),
+                    const TextStyle(color: Color(0xFFD1FAE5), fontSize: AppSizes.fontBody),
               ),
             ],
           ),
@@ -307,8 +364,10 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
   }
 
   Widget _row(Map<String, dynamic> it) {
+    final pal = context.premium;
     final n = _count(it);
     final (label, fg, bg) = _level(n);
+    final tone = pal.dark ? Color.lerp(fg, Colors.white, 0.42)! : fg;
     final name = '${it['student_name'] ?? 'Siswa'}';
     final last = fmtDateId(it['last_alfa_date']);
     return InkWell(
@@ -324,50 +383,49 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w900, fontSize: 14)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: AppSizes.fontCardTitle,
+                        color: pal.onSurface)),
                 Text(
                   '${it['class_name'] ?? '-'}'
                   '${last.isEmpty ? '' : ' • terakhir alfa $last'}',
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary),
+                  style: TextStyle(
+                      fontSize: AppSizes.fontCaption, color: pal.muted),
                 ),
-                const SizedBox(height: 4),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                      color: bg, borderRadius: BorderRadius.circular(99)),
-                  child: Text(label,
-                      style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w900,
-                          color: fg)),
-                ),
+                const SizedBox(height: 5),
+                _statusChip(label, fg),
               ],
             ),
           ),
           const SizedBox(width: 8),
           Column(children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 46,
+              height: 46,
               decoration: BoxDecoration(
-                color: bg,
+                gradient: LinearGradient(colors: [
+                  fg.withValues(alpha: pal.dark ? 0.34 : 0.16),
+                  bg.withValues(alpha: pal.dark ? 0.22 : 0.7),
+                ]),
                 shape: BoxShape.circle,
-                border: Border.all(color: fg, width: 1.6),
+                border: Border.all(color: tone, width: 1.6),
               ),
               alignment: Alignment.center,
               child: Text('$n',
                   style: TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w900, color: fg)),
+                      fontSize: AppSizes.fontTitle,
+                      fontWeight: FontWeight.w900,
+                      color: tone)),
             ),
-            const Text('hari alfa',
-                style: TextStyle(fontSize: 9.5, color: AppColors.textMuted)),
+            const SizedBox(height: 2),
+            Text('hari alfa',
+                style: TextStyle(
+                    fontSize: AppSizes.fontBadge, color: pal.muted)),
           ]),
         ]),
       ),
@@ -376,7 +434,7 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
 
   Future<void> _detail(Map<String, dynamic> it) async {
     final n = _count(it);
-    final (label, fg, bg) = _level(n);
+    final (label, fg, _) = _level(n);
     final dates = (it['alfa_dates'] is List)
         ? (it['alfa_dates'] as List).map((e) => fmtDateId(e)).toList()
         : <String>[];
@@ -387,13 +445,11 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         margin: const EdgeInsets.all(12),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.goldMain, width: 1.2),
-        ),
-        child: Column(
+        padding: EdgeInsets.fromLTRB(
+            16, 14, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        decoration: ctx.premium.cardDecoration(radius: 26),
+        child: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -408,44 +464,35 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${it['student_name'] ?? 'Siswa'}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w900, fontSize: 16)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: AppSizes.fontTitle,
+                            color: ctx.premium.onSurface)),
                     Text(
                         '${it['class_name'] ?? '-'} • $n hari alfa semester ini',
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontBody,
+                            color: ctx.premium.muted)),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                    color: bg, borderRadius: BorderRadius.circular(99)),
-                child: Text(label,
-                    style: TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w900, color: fg)),
-              ),
+              Flexible(child: _statusChip(label, fg)),
             ]),
             if (dates.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text('Tanggal alfa',
-                  style:
-                      TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+              Text('Tanggal alfa',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: AppSizes.fontCardTitle,
+                      color: ctx.premium.onSurface)),
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final d in dates)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                        color: AppColors.emeraldSoft,
-                        borderRadius: BorderRadius.circular(99)),
-                    child: Text(d,
-                        style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.emeraldDeep)),
-                  ),
+                  _statusChip(d, AppColors.emeraldMain),
               ]),
             ],
             const SizedBox(height: 12),
@@ -458,40 +505,24 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () =>
+                child: _reportChip(
+                  icon: Icons.flag_rounded,
+                  label: 'Lapor Pembina OSIS',
+                  color: AppColors.goldDark,
+                  onTap: () =>
                       _report(ctx, it, 'pembina', noteCtrl.text.trim()),
-                  icon: const Icon(Icons.flag_rounded, size: 17),
-                  label: const Text('Lapor Pembina OSIS',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.emeraldDeep,
-                    side: const BorderSide(color: AppColors.goldMain),
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () =>
+                child: _reportChip(
+                  icon: Icons.school_rounded,
+                  label: 'Lapor Kesiswaan',
+                  color: const Color(0xFF2563EB),
+                  onTap: () =>
                       _report(ctx, it, 'kesiswaan', noteCtrl.text.trim()),
-                  icon: const Icon(Icons.school_rounded, size: 17),
-                  label: const Text('Lapor Kesiswaan',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.emeraldDeep,
-                    side: const BorderSide(color: AppColors.goldMain),
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
                 ),
               ),
             ]),
@@ -499,7 +530,10 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton.icon(
+                height: 52,
+                child: PremiumPrimaryButton(
+                  label: 'Catat di BK',
+                  icon: Icons.favorite_rounded,
                   onPressed: () {
                     Navigator.pop(ctx);
                     Navigator.push(
@@ -507,21 +541,11 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                         MaterialPageRoute(
                             builder: (_) => const BkRecordsScreen()));
                   },
-                  icon: const Icon(Icons.favorite_rounded, size: 17),
-                  label: const Text('Catat di BK',
-                      style: TextStyle(fontWeight: FontWeight.w900)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.emeraldDeep,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
                 ),
               ),
             ],
           ],
-        ),
+        )),
       ),
     );
   }

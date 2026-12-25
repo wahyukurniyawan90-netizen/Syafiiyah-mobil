@@ -185,6 +185,31 @@ SwitchThemeData _switchTheme(AppPalette pal) => SwitchThemeData(
           pal.dark ? AppColors.goldDark : AppColors.borderLight),
     );
 
+/// SnackBar premium tenang terang+gelap (tes Vivo: mode terang
+/// masih balok hitam bawaan). Hijau tua lembut, teks putih
+/// terbaca, aksi emas, floating sudut luwes AppSizes.
+SnackBarThemeData _snackBarTheme(AppPalette pal) => SnackBarThemeData(
+      backgroundColor:
+          pal.dark ? const Color(0xFF1B3D2F) : const Color(0xFF0A4A38),
+      contentTextStyle: const TextStyle(
+          fontSize: AppSizes.snackFont,
+          height: 1.3,
+          fontWeight: FontWeight.w700,
+          color: Colors.white),
+      actionTextColor: AppColors.goldLight,
+      disabledActionTextColor: Colors.white54,
+      closeIconColor: Colors.white70,
+      elevation: 6,
+      behavior: SnackBarBehavior.floating,
+      insetPadding: AppSizes.snackMargin,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSizes.snackRadius),
+        side: BorderSide(
+            color: pal.dark ? AppColors.goldDark : AppColors.goldLight,
+            width: 0.9),
+      ),
+    );
+
 class AppTheme {
   static ThemeData get lightTheme {
     final base = ThemeData(
@@ -333,6 +358,7 @@ class AppTheme {
       // belum terpilih hijau muda + teks hijau tua pekat,
       // terpilih hijau tua + teks putih + centang emas.
       chipTheme: _chipTheme(AppPalette.light),
+      snackBarTheme: _snackBarTheme(AppPalette.light),
     );
   }
 
@@ -374,10 +400,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(14),
             side: const BorderSide(color: AppColors.goldDark)),
       ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: Color(0xFF1B3D2F),
-        contentTextStyle: TextStyle(color: AppColors.darkText, fontSize: 12),
-      ),
+      snackBarTheme: _snackBarTheme(AppPalette.darkPal),
       appBarTheme: const AppBarTheme(
         backgroundColor: Color(0xFF0A2A20),
         foregroundColor: Colors.white,

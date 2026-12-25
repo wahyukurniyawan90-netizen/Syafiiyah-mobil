@@ -454,12 +454,9 @@ class _PermissionFormState extends State<_PermissionFormScreen> {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   Future<void> _pickDate(bool start) async {
-    final picked = await showDatePicker(
+    final picked = await showPremiumDatePicker(
       context: context,
-      locale: const Locale('id', 'ID'),
       helpText: 'Pilih tanggal',
-      cancelText: 'Batal',
-      confirmText: 'Pilih',
       initialDate: start ? _start : _end,
       firstDate: DateTime.now().subtract(const Duration(days: 30)),
       lastDate: DateTime.now().add(const Duration(days: 90)),
@@ -1691,7 +1688,7 @@ class _ClassReportDetailState extends State<ClassReportDetailScreen> {
                                                   BorderRadius.circular(20),
                                               onTap: () async {
                                                 final picked =
-                                                    await showDatePicker(
+                                                    await showPremiumDatePicker(
                                                   context: context,
                                                   initialDate: _date,
                                                   firstDate: DateTime.now()

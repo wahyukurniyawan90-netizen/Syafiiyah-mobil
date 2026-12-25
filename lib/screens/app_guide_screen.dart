@@ -202,14 +202,15 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
             .toList();
     final purple = profile.canOsis && profile.role == 'siswa';
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
       appBar: premiumAppBar(
         title: 'Panduan Aplikasi',
         colors: purple
             ? const [Color(0xFF4C1D95), Color(0xFF7C3AED), Color(0xFF9333EA)]
             : null,
       ),
-      body: ListView(
+      // Latar premium adaptif gelap (bukan surfaceBg terang terkunci).
+      body: PremiumPageBackground(
+          child: ListView(
         padding: _guidePadding(context, bottom: 32),
         children: [
           _hero(profile, all.length, purple),
@@ -241,7 +242,7 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
               const SizedBox(height: 8),
             ],
         ],
-      ),
+      )),
     );
   }
 
@@ -274,7 +275,7 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 16,
+                      fontSize: AppSizes.fontStepTitle,
                       fontWeight: FontWeight.w900,
                       height: 1.2,
                     ),
@@ -285,7 +286,7 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
                     'Ketuk topiknya, baca langkahnya, lalu Coba Sekarang.',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.88),
-                      fontSize: 11.5,
+                      fontSize: AppSizes.chipFont,
                       height: 1.4,
                     ),
                   ),
@@ -316,7 +317,7 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                          TextStyle(fontSize: AppSizes.fontBody, fontWeight: FontWeight.w800),
                     ),
                   ),
                 ],
@@ -339,17 +340,22 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
         children: [
           SyafiiyahMascot(size: 72, purple: purple, animate: false),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Panduan itu tidak ketemu untuk peranmu.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+            style: TextStyle(
+                fontSize: AppSizes.fontCardTitle,
+                fontWeight: FontWeight.w800,
+                color: context.premium.onSurface),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Coba kata lain, mis. jurnal, izin, nilai, atau kosongkan pencarian.',
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: 11.5, color: AppColors.textSecondary, height: 1.4),
+                fontSize: AppSizes.chipFont,
+                color: context.premium.muted,
+                height: 1.4),
           ),
         ],
       ),
@@ -379,7 +385,7 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
                   color: topic.purple
-                      ? const Color(0xFFDDD6FE)
+                      ? const Color(0xFF7C3AED).withValues(alpha: 0.45)
                       : AppColors.goldLight),
               boxShadow: [
                 BoxShadow(
@@ -418,17 +424,19 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
                         topic.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w900),
+                        style: TextStyle(
+                            fontSize: AppSizes.buttonFont,
+                            fontWeight: FontWeight.w900,
+                            color: context.premium.onSurface),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         topic.function,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          fontSize: AppSizes.fontCaption,
+                          color: context.premium.muted,
                           height: 1.35,
                         ),
                       ),
@@ -462,14 +470,14 @@ class AppGuideDetailScreen extends StatelessWidget {
     final main = topic.purple ? const Color(0xFF7C3AED) : AppColors.emeraldMain;
     final deep = topic.purple ? const Color(0xFF4C1D95) : AppColors.emeraldDeep;
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
       appBar: premiumAppBar(
         title: topic.title,
         colors: topic.purple
             ? const [Color(0xFF4C1D95), Color(0xFF7C3AED), Color(0xFF9333EA)]
             : null,
       ),
-      body: ListView(
+      body: PremiumPageBackground(
+          child: ListView(
         padding: _guidePadding(context, bottom: 24),
         children: [
           LivingGradient(
@@ -508,7 +516,7 @@ class AppGuideDetailScreen extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: AppColors.goldLight,
-                                  fontSize: 11,
+                                  fontSize: AppSizes.fontCaption,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.4,
                                 ),
@@ -521,7 +529,7 @@ class AppGuideDetailScreen extends StatelessWidget {
                           topic.function,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 13,
+                            fontSize: AppSizes.buttonFont,
                             fontWeight: FontWeight.w700,
                             height: 1.45,
                           ),
@@ -537,9 +545,12 @@ class AppGuideDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Cara kerjanya',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+            style: TextStyle(
+                fontSize: AppSizes.fontTitle,
+                fontWeight: FontWeight.w900,
+                color: context.premium.onSurface),
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < topic.steps.length; i++) ...[
@@ -551,12 +562,14 @@ class AppGuideDetailScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
               decoration: BoxDecoration(
-                color:
-                    topic.purple ? const Color(0xFFF5F3FF) : AppColors.goldSoft,
+                color: topic.purple
+                    ? const Color(0xFF7C3AED)
+                        .withValues(alpha: context.isDark ? 0.22 : 0.08)
+                    : context.premium.softGold,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                     color: topic.purple
-                        ? const Color(0xFFDDD6FE)
+                        ? const Color(0xFF7C3AED).withValues(alpha: 0.45)
                         : AppColors.goldLight),
               ),
               child: Row(
@@ -567,9 +580,9 @@ class AppGuideDetailScreen extends StatelessWidget {
                   Expanded(
                     child: Text(
                       topic.note,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        fontSize: AppSizes.chipFont,
+                        color: context.premium.muted,
                         height: 1.45,
                       ),
                     ),
@@ -579,7 +592,7 @@ class AppGuideDetailScreen extends StatelessWidget {
             ),
           ],
         ],
-      ),
+      )),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
@@ -647,7 +660,7 @@ class AppGuideDetailScreen extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 13,
+                          fontSize: AppSizes.buttonFont,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -670,8 +683,9 @@ class AppGuideDetailScreen extends StatelessWidget {
         gradient: context.premium.cardGradient,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-            color:
-                topic.purple ? const Color(0xFFDDD6FE) : AppColors.goldLight),
+            color: topic.purple
+                ? const Color(0xFF7C3AED).withValues(alpha: 0.45)
+                : AppColors.goldLight),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -692,7 +706,7 @@ class AppGuideDetailScreen extends StatelessWidget {
               '$number',
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 12,
+                fontSize: AppSizes.fontBody,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -703,7 +717,10 @@ class AppGuideDetailScreen extends StatelessWidget {
               padding: const EdgeInsets.only(top: 3),
               child: Text(
                 text,
-                style: const TextStyle(fontSize: 12.5, height: 1.45),
+                style: TextStyle(
+                    fontSize: AppSizes.fontCardTitle,
+                    height: 1.45,
+                    color: context.premium.onSurface),
               ),
             ),
           ),

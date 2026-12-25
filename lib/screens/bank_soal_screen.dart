@@ -190,7 +190,7 @@ Widget bankChip(IconData icon, String label, Color bg, Color fg) {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                fontSize: 9.5, fontWeight: FontWeight.w800, color: fg)),
+                fontSize: AppSizes.fontBadge, fontWeight: FontWeight.w800, color: fg)),
       ),
     ]),
   );
@@ -241,19 +241,7 @@ class BankSoalCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [
-              Color(0xFFFFFFFF),
-              Color(0xFFF2FAF5),
-              Color(0xFFFFFBEB)
-            ]),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.goldLight),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x0F065F46), blurRadius: 7, offset: Offset(0, 3))
-            ],
-          ),
+          decoration: context.premium.cardDecoration(radius: 20),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -273,7 +261,7 @@ class BankSoalCard extends StatelessWidget {
                   Text(code,
                       maxLines: 1,
                       style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: AppSizes.fontCaption,
                           fontWeight: FontWeight.w900,
                           color: Colors.white)),
                 ]),
@@ -286,52 +274,55 @@ class BankSoalCard extends StatelessWidget {
                       Text(title,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontWeight: FontWeight.w900,
-                              fontSize: 12.5,
+                              fontSize: AppSizes.fontCardTitle,
                               height: 1.18,
-                              color: AppColors.textPrimary)),
+                              color: context.premium.onSurface)),
                       if (showSubject) ...[
                         const SizedBox(height: 2),
                         Text(subject,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 10.4,
+                            style: TextStyle(
+                                fontSize: AppSizes.fontCaption,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.textSecondary)),
+                                color: context.premium.muted)),
                       ],
                     ]),
               ),
               const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded,
-                  size: 20, color: AppColors.goldDark),
+              Icon(Icons.chevron_right_rounded,
+                  size: 20,
+                  color: context.isDark
+                      ? AppColors.goldLight
+                      : AppColors.goldDark),
             ]),
             const SizedBox(height: 7),
             Wrap(spacing: 5, runSpacing: 5, children: [
               bankChip(
                   Icons.format_list_numbered_rounded,
                   count > 0 ? '$count soal' : 'Belum ada soal',
-                  count > 0 ? AppColors.emeraldSoft : const Color(0xFFFEF3C7),
-                  count > 0 ? AppColors.emeraldDeep : AppColors.goldDark),
+                  count > 0 ? context.premium.softGreen : context.premium.softGold,
+                  count > 0 ? context.premium.iconFg : (context.isDark ? AppColors.goldLight : AppColors.goldDark)),
               if (pg > 0)
                 bankChip(Icons.check_circle_outline_rounded, '$pg PG tampil',
-                    Colors.white, AppColors.textSecondary),
+                    context.premium.surfaceAlt, context.premium.muted),
               if (esai > 0)
                 bankChip(Icons.edit_note_rounded, '$esai esai tampil',
-                    Colors.white, AppColors.textSecondary),
+                    context.premium.surfaceAlt, context.premium.muted),
               if (kkm > 0)
                 bankChip(Icons.flag_rounded, 'KKM $kkm',
-                    const Color(0xFFFEF3C7), AppColors.goldDark),
+                    context.premium.softGold, context.isDark ? AppColors.goldLight : AppColors.goldDark),
               if (level > 0)
-                bankChip(Icons.school_rounded, 'Kelas $level', Colors.white,
-                    AppColors.textSecondary),
+                bankChip(Icons.school_rounded, 'Kelas $level',
+                    context.premium.surfaceAlt, context.premium.muted),
               if (jadwal > 0)
                 bankChip(Icons.event_available_rounded, '$jadwal jadwal ujian',
-                    Colors.white, AppColors.textSecondary),
+                    context.premium.surfaceAlt, context.premium.muted),
               if (statusUjian.isNotEmpty)
                 bankChip(Icons.info_outline_rounded, statusUjian,
-                    AppColors.emeraldSoft, AppColors.emeraldDeep)
+                    context.premium.softGreen, context.premium.iconFg)
               else if (canManage)
                 bankChip(
                     bankIsActive(item)
@@ -339,24 +330,44 @@ class BankSoalCard extends StatelessWidget {
                         : Icons.pause_circle_rounded,
                     bankIsActive(item) ? 'Aktif' : 'Belum aktif',
                     bankIsActive(item)
-                        ? AppColors.emeraldSoft
-                        : const Color(0xFFFEF3C7),
+                        ? context.premium.softGreen
+                        : context.premium.softGold,
                     bankIsActive(item)
-                        ? AppColors.emeraldDeep
-                        : AppColors.goldDark),
+                        ? context.premium.iconFg
+                        : (context.isDark
+                            ? AppColors.goldLight
+                            : AppColors.goldDark)),
               if (canManage && onEdit != null)
                 InkWell(
                   onTap: onEdit,
                   borderRadius: BorderRadius.circular(999),
-                  child: bankChip(Icons.edit_rounded, 'Edit',
-                      AppColors.emeraldDeep, Colors.white),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      widthFactor: 1,
+                      child: bankChip(Icons.edit_rounded, 'Edit',
+                          AppColors.emeraldDeep, Colors.white),
+                    ),
+                  ),
                 ),
               if (canManage && onDelete != null)
                 InkWell(
                   onTap: onDelete,
                   borderRadius: BorderRadius.circular(999),
-                  child: bankChip(Icons.delete_outline_rounded, 'Hapus',
-                      const Color(0xFFFEE2E2), const Color(0xFFB91C1C)),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      widthFactor: 1,
+                      child: bankChip(
+                          Icons.delete_outline_rounded,
+                          'Hapus',
+                          const Color(0xFFDC2626).withValues(
+                              alpha: context.isDark ? 0.22 : 0.10),
+                          context.isDark
+                              ? const Color(0xFFFCA5A5)
+                              : const Color(0xFFB91C1C)),
+                    ),
+                  ),
                 ),
             ]),
           ]),
@@ -369,26 +380,21 @@ class BankSoalCard extends StatelessWidget {
 Future<bool> confirmDeleteBank(BuildContext context, Map item) async {
   final ok = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: const Text('Hapus bank soal ini?',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-      content: Text(
+    builder: (ctx) => PremiumDialog(
+      icon: Icons.delete_outline_rounded,
+      title: 'Hapus bank soal ini?',
+      subtitle: 'Tindakan ini tidak bisa dibatalkan.',
+      primaryLabel: 'Hapus',
+      primaryIcon: Icons.delete_outline_rounded,
+      danger: true,
+      onPrimary: () => Navigator.of(ctx).pop(true),
+      child: Text(
           '"${bankTitle(item)}" akan dihapus dari Bank Soal CBT. '
           'Bank yang sudah dipakai jadwal ujian tidak bisa dihapus server.',
-          style: const TextStyle(fontSize: 12.5)),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal')),
-        ElevatedButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFB91C1C),
-              foregroundColor: Colors.white),
-          child: const Text('Hapus'),
-        ),
-      ],
+          style: TextStyle(
+              fontSize: AppSizes.fontCardTitle,
+              height: 1.45,
+              color: ctx.premium.onSurface)),
     ),
   );
   return ok == true;
@@ -492,16 +498,19 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
         : null;
     return Scaffold(
       appBar: premiumAppBar(title: 'Bank Soal CBT'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
             if (widget.preview) ...[
-              const Text('PRATINJAU DATA CONTOH',
+              Text('PRATINJAU DATA CONTOH',
                   style: TextStyle(
-                      fontSize: 10,
+                      fontSize: AppSizes.fontSmall,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.goldDark)),
+                      color: context.isDark
+                          ? AppColors.goldLight
+                          : AppColors.goldDark)),
               const SizedBox(height: 6),
             ],
             Container(
@@ -528,7 +537,7 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
                             border: Border.all(color: const Color(0xFFFDE68A))),
                         child: Text(bankSubjectCode(_item),
                             style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: AppSizes.fontCaption,
                                 fontWeight: FontWeight.w900,
                                 color: Color(0xFFFDE68A))),
                       ),
@@ -542,7 +551,7 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: AppSizes.fontCaption,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white)),
                       ),
@@ -550,7 +559,7 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
                     const SizedBox(height: 7),
                     Text(bankTitle(_item),
                         style: const TextStyle(
-                            fontSize: 15,
+                            fontSize: AppSizes.fontTitle,
                             height: 1.25,
                             fontWeight: FontWeight.w900,
                             color: Colors.white)),
@@ -589,57 +598,66 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
                   ]),
             ),
             const SizedBox(height: 10),
-            const Text('Analisis bank soal',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+            const PremiumSectionTitle(
+                icon: Icons.insights_rounded, title: 'Analisis bank soal'),
             const SizedBox(height: 6),
             if (_questions.isNotEmpty) ...[
               Wrap(spacing: 5, runSpacing: 5, children: [
                 for (final e in analysis['jenis']!.entries)
                   bankChip(Icons.category_rounded, '${e.key}: ${e.value}',
-                      AppColors.emeraldSoft, AppColors.emeraldDeep),
+                      context.premium.softGreen, context.premium.iconFg),
                 for (final e in analysis['kesulitan']!.entries)
                   bankChip(
                       Icons.speed_rounded,
                       'Kesulitan ${e.key}: ${e.value}',
-                      const Color(0xFFFEF3C7),
-                      AppColors.goldDark),
+                      context.premium.softGold,
+                      context.isDark
+                          ? AppColors.goldLight
+                          : AppColors.goldDark),
               ]),
             ] else
-              const Text(
+              Text(
                   'Rincian jenis/kesulitan tampil sesudah isi soal termuat.',
                   style: TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary)),
+                      fontSize: AppSizes.chipFont,
+                      color: context.premium.muted)),
             const SizedBox(height: 6),
             if (results != null && bankInt(results['students']) > 0)
               Text(
                   'Hasil siswa: ${bankInt(results['students'])} siswa '
                   'sudah ujian, rata-rata ${results['average'] ?? '-'}.',
-                  style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.emeraldMain))
-            else
-              const Text('Hasil siswa: belum ada nilai ujian dari bank ini.',
                   style: TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary)),
+                      fontSize: AppSizes.chipFont,
+                      fontWeight: FontWeight.w800,
+                      color: context.premium.iconFg))
+            else
+              Text('Hasil siswa: belum ada nilai ujian dari bank ini.',
+                  style: TextStyle(
+                      fontSize: AppSizes.chipFont,
+                      color: context.premium.muted)),
             if (_note != null) ...[
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
+                    color: context.premium.softGold,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppColors.goldLight)),
                 child: Row(children: [
-                  const Icon(Icons.hourglass_top_rounded,
-                      size: 16, color: AppColors.goldDark),
+                  Icon(Icons.hourglass_top_rounded,
+                      size: 16,
+                      color: context.isDark
+                          ? AppColors.goldLight
+                          : AppColors.goldDark),
                   const SizedBox(width: 7),
                   Expanded(
                       child: Text(_note!,
-                          style: const TextStyle(
-                              fontSize: 11,
+                          style: TextStyle(
+                              fontSize: AppSizes.fontCaption,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.goldDark))),
+                              color: context.isDark
+                                  ? AppColors.goldLight
+                                  : AppColors.goldDark))),
                 ]),
               ),
             ],
@@ -653,8 +671,13 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
                     label: const Text('Edit Bank',
                         style: TextStyle(fontWeight: FontWeight.w900)),
                     style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        foregroundColor: AppColors.emeraldDeep),
+                        minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                        padding: AppSizes.buttonPadding,
+                        foregroundColor: context.premium.iconFg,
+                        side: const BorderSide(color: AppColors.goldMain),
+                        shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.buttonRadius))),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -665,30 +688,51 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
                     label: const Text('Hapus',
                         style: TextStyle(fontWeight: FontWeight.w900)),
                     style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        foregroundColor: const Color(0xFFB91C1C)),
+                        minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                        padding: AppSizes.buttonPadding,
+                        foregroundColor: context.isDark
+                            ? const Color(0xFFFCA5A5)
+                            : const Color(0xFFB91C1C),
+                        side: BorderSide(
+                            color: const Color(0xFFDC2626)
+                                .withValues(alpha: 0.55)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.buttonRadius))),
                   ),
                 ),
               ]),
             ],
             const SizedBox(height: 14),
-            Text(
-                widget.canManage
+            PremiumSectionTitle(
+                icon: Icons.quiz_rounded,
+                title: widget.canManage
                     ? 'Preview soal (${_questions.length})'
-                    : 'Soal ujian dibuka lewat Portal CBT saat jadwal ujian.',
-                style:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                    : 'Soal ujian dibuka lewat Portal CBT saat jadwal ujian.'),
             const SizedBox(height: 6),
             if (_loading)
-              const Center(
-                  child: Padding(
-                padding: EdgeInsets.all(18),
-                child: CircularProgressIndicator(color: AppColors.emeraldDeep),
-              ))
+              PremiumCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const CircularProgressIndicator(
+                      color: AppColors.emeraldMain),
+                  const SizedBox(height: 10),
+                  Text('Memuat isi soal…',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: AppSizes.fontBody,
+                          fontWeight: FontWeight.w800,
+                          color: context.premium.onSurface)),
+                ]),
+              )
             else if (widget.canManage && _questions.isEmpty)
-              const Text('Isi soal belum termuat dari server.',
-                  style:
-                      TextStyle(fontSize: 11.5, color: AppColors.textSecondary))
+              const PremiumEmptyState(
+                icon: Icons.quiz_rounded,
+                title: 'Isi soal belum termuat',
+                message:
+                    'Isi soal belum termuat dari server. Tarik daftar Bank Soal untuk memuat ulang.',
+              )
             else
               for (var i = 0; i < _questions.length; i++) ...[
                 _questionCard(i, _questions[i]),
@@ -696,7 +740,7 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
               ],
           ],
         ),
-      ),
+      )),
     );
   }
 
@@ -713,32 +757,35 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
             height: 24,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-                color: AppColors.emeraldSoft,
+                color: context.premium.softGreen,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppColors.goldLight)),
             child: Text(
                 '${bankInt(q['nomor_soal']) > 0 ? bankInt(q['nomor_soal']) : i + 1}',
-                style: const TextStyle(
-                    fontSize: 11,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCaption,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.emeraldDeep)),
+                    color: context.premium.iconFg)),
           ),
           const SizedBox(width: 7),
           bankChip(
               Icons.category_rounded,
               questionTypeLabel(q['jenis'] ?? q['type']),
-              const Color(0xFFFEF3C7),
-              AppColors.goldDark),
+              context.premium.softGold,
+              context.isDark ? AppColors.goldLight : AppColors.goldDark),
           if (stripHtmlInline(q['kesulitan']).isNotEmpty) ...[
             const SizedBox(width: 5),
             bankChip(Icons.speed_rounded, difficultyLabel(q['kesulitan']),
-                Colors.white, AppColors.textSecondary),
+                context.premium.surfaceAlt, context.premium.muted),
           ],
         ]),
         const SizedBox(height: 7),
         Text(stripHtml(q['soal'] ?? q['question']),
-            style: const TextStyle(
-                fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w700)),
+            style: TextStyle(
+                fontSize: AppSizes.fontCardTitle,
+                height: 1.35,
+                fontWeight: FontWeight.w700,
+                color: context.premium.onSurface)),
         for (final letter in ['a', 'b', 'c', 'd', 'e'])
           if (stripHtmlInline(q['opsi_$letter']).isNotEmpty)
             Padding(
@@ -752,20 +799,20 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
                     size: 15,
                     color: answer == letter.toUpperCase()
                         ? AppColors.emeraldMain
-                        : AppColors.textMuted),
+                        : context.premium.muted),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                       '${letter.toUpperCase()}. ${stripHtmlInline(q['opsi_$letter'])}',
                       style: TextStyle(
-                          fontSize: 11.8,
+                          fontSize: AppSizes.fontBody,
                           height: 1.3,
                           fontWeight: answer == letter.toUpperCase()
                               ? FontWeight.w900
                               : FontWeight.w500,
                           color: answer == letter.toUpperCase()
-                              ? AppColors.emeraldDeep
-                              : AppColors.textSecondary)),
+                              ? context.premium.iconFg
+                              : context.premium.muted)),
                 ),
               ]),
             ),
@@ -773,10 +820,12 @@ class _BankSoalDetailScreenState extends State<BankSoalDetailScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text('Kunci jawaban: $answer',
-                style: const TextStyle(
-                    fontSize: 11,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCaption,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.goldDark)),
+                    color: context.isDark
+                        ? AppColors.goldLight
+                        : AppColors.goldDark)),
           ),
       ]),
     );
@@ -995,16 +1044,19 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
     return Scaffold(
       appBar:
           premiumAppBar(title: _editing ? 'Edit Bank Soal' : 'Buat Bank Soal'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
             if (widget.preview) ...[
-              const Text('PRATINJAU DATA CONTOH',
+              Text('PRATINJAU DATA CONTOH',
                   style: TextStyle(
-                      fontSize: 10,
+                      fontSize: AppSizes.fontSmall,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.goldDark)),
+                      color: context.isDark
+                          ? AppColors.goldLight
+                          : AppColors.goldDark)),
               const SizedBox(height: 6),
             ],
             PremiumFormHeader(
@@ -1027,17 +1079,19 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
+                    color: context.premium.softGold,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppColors.goldLight)),
-                child: const Text(
+                child: Text(
                     'Daftar mapel ampunan belum termuat. Tarik daftar '
                     'Bank Soal untuk memuat ulang.',
-                    style:
-                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    style: TextStyle(
+                        fontSize: AppSizes.chipFont,
+                        fontWeight: FontWeight.w700,
+                        color: context.premium.onSurface)),
               )
             else
-              DropdownButtonFormField<int>(
+              PremiumDropdownField<int>(
                 value:
                     _subjects.any((s) => bankInt(s['subject_id']) == _subjectId)
                         ? _subjectId
@@ -1055,7 +1109,7 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
                           cleanField(s, ['subject_name', 'nama_mapel'], '-'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5)),
+                          style: const TextStyle(fontSize: AppSizes.fontCardTitle)),
                     ),
                 ],
                 onChanged: (v) => setState(() => _subjectId = v),
@@ -1092,34 +1146,32 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.fromLTRB(11, 10, 11, 11),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [
-                  Color(0xFFFFFBEB),
-                  Color(0xFFF2FAF5),
-                  Color(0xFFFFFFFF)
-                ]),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.goldLight),
-              ),
+              decoration: context.premium.cardDecoration(radius: 20),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(children: [
+                    Row(children: [
                       Icon(Icons.auto_awesome_rounded,
-                          size: 17, color: AppColors.goldDark),
-                      SizedBox(width: 6),
+                          size: 17,
+                          color: context.isDark
+                              ? AppColors.goldLight
+                              : AppColors.goldDark),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: Text('Bantuan AI (Gemini server sekolah)',
                             style: TextStyle(
-                                fontSize: 12.5, fontWeight: FontWeight.w900)),
+                                fontSize: AppSizes.fontCardTitle,
+                                fontWeight: FontWeight.w900,
+                                color: context.premium.onSurface)),
                       ),
                     ]),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                         'AI membuat draf soal + kunci jawaban. Guru wajib '
                         'memeriksa sebelum disimpan; AI bisa keliru.',
                         style: TextStyle(
-                            fontSize: 11, color: AppColors.textSecondary)),
+                            fontSize: AppSizes.fontCaption,
+                            color: context.premium.muted)),
                     const SizedBox(height: 9),
                     TextField(
                       controller: _topic,
@@ -1160,8 +1212,8 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
                         padding: const EdgeInsets.all(AppSizes.cardPadding),
                         decoration: BoxDecoration(
                           color: _aiStatusOk
-                              ? AppColors.emeraldSoft
-                              : const Color(0xFFFEF3C7),
+                              ? context.premium.softGreen
+                              : context.premium.softGold,
                           borderRadius:
                               BorderRadius.circular(AppSizes.cardRadius),
                           border: Border.all(
@@ -1180,16 +1232,18 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
                                           : Icons.info_rounded,
                                   size: 16,
                                   color: _aiStatusOk
-                                      ? AppColors.emeraldDeep
-                                      : AppColors.goldDark),
+                                      ? context.premium.iconFg
+                                      : (context.isDark
+                                          ? AppColors.goldLight
+                                          : AppColors.goldDark)),
                               const SizedBox(width: 7),
                               Expanded(
                                 child: Text(_aiStatus!,
-                                    style: const TextStyle(
-                                        fontSize: 11.5,
+                                    style: TextStyle(
+                                        fontSize: AppSizes.chipFont,
                                         height: 1.4,
                                         fontWeight: FontWeight.w800,
-                                        color: AppColors.textPrimary)),
+                                        color: context.premium.onSurface)),
                               ),
                             ]),
                       ),
@@ -1197,8 +1251,10 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
                     if (_aiQuestions.isNotEmpty) ...[
                       const SizedBox(height: 9),
                       Text('${_aiQuestions.length} soal draf AI:',
-                          style: const TextStyle(
-                              fontSize: 11.5, fontWeight: FontWeight.w900)),
+                          style: TextStyle(
+                              fontSize: AppSizes.chipFont,
+                              fontWeight: FontWeight.w900,
+                              color: context.premium.onSurface)),
                       for (var i = 0; i < _aiQuestions.length; i++)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -1206,7 +1262,9 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
                               '${i + 1}. ${_aiQuestionText(_aiQuestions[i])}',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11.5)),
+                              style: TextStyle(
+                                  fontSize: AppSizes.chipFont,
+                                  color: context.premium.onSurface)),
                         ),
                     ],
                   ]),
@@ -1220,7 +1278,7 @@ class _BankSoalFormScreenState extends State<BankSoalFormScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

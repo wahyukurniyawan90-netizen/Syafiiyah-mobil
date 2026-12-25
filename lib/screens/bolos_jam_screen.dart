@@ -18,6 +18,123 @@ class BolosJamScreen extends StatefulWidget {
   State<BolosJamScreen> createState() => _BolosJamScreenState();
 }
 
+/// Loading berlabel dalam kartu premium (bukan spinner telanjang).
+Widget _loadingCard(String label) => Builder(
+      builder: (context) {
+        final pal = context.premium;
+        return PremiumCard(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(
+              width: 34,
+              height: 34,
+              child: CircularProgressIndicator(
+                  strokeWidth: 3, color: AppColors.emeraldMain),
+            ),
+            const SizedBox(height: 12),
+            Text(label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCardTitle,
+                    fontWeight: FontWeight.w900,
+                    color: pal.onSurface)),
+            const SizedBox(height: 3),
+            Text('Sebentar, data asli sedang diambil dari server.',
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCaption,
+                    height: 1.35,
+                    color: pal.muted)),
+          ]),
+        );
+      },
+    );
+
+/// Chip status tint lembut terbaca terang+gelap.
+Widget _statusChip(String label, Color fg, {IconData? icon}) => Builder(
+      builder: (context) {
+        final pal = context.premium;
+        final tone = pal.dark ? Color.lerp(fg, Colors.white, 0.42)! : fg;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [
+              fg.withValues(alpha: pal.dark ? 0.32 : 0.14),
+              AppColors.goldMain.withValues(alpha: pal.dark ? 0.12 : 0.08),
+            ]),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: fg.withValues(alpha: 0.5)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[
+              Icon(icon, size: 13, color: tone),
+              const SizedBox(width: 4),
+            ],
+            Flexible(
+              child: Text(label,
+                  maxLines: 2,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontSmall,
+                      height: 1.2,
+                      fontWeight: FontWeight.w900,
+                      color: tone)),
+            ),
+          ]),
+        );
+      },
+    );
+
+/// Ubin aksi laporan premium, label utuh, sentuh >=48dp.
+Widget _reportTile({
+  required IconData icon,
+  required String label,
+  required Color color,
+  required VoidCallback onTap,
+}) =>
+    Builder(builder: (context) {
+      final pal = context.premium;
+      return Semantics(
+        button: true,
+        label: label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  color.withValues(alpha: pal.dark ? 0.30 : 0.13),
+                  AppColors.goldMain
+                      .withValues(alpha: pal.dark ? 0.12 : 0.07),
+                ]),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                    color: color.withValues(alpha: pal.dark ? 0.55 : 0.4)),
+              ),
+              child: Row(children: [
+                PremiumSoftIcon(icon: icon, color: color, size: 36),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(label,
+                      maxLines: 3,
+                      style: TextStyle(
+                          fontSize: AppSizes.fontCardTitle,
+                          height: 1.25,
+                          fontWeight: FontWeight.w900,
+                          color: pal.onSurface)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    });
+
 class _BolosJamScreenState extends State<BolosJamScreen> {
   bool _loading = true;
   String? _error;
@@ -78,7 +195,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
 
   Future<void> _pickDate() async {
     if (_preview) return;
-    final picked = await showDatePicker(
+    final picked = await showPremiumDatePicker(
       context: context,
       initialDate: _date,
       firstDate: DateTime(_date.year - 1),
@@ -92,14 +209,10 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
   @override
   Widget build(BuildContext context) {
     final dateLabel = fmtDateId(_preview ? _data['date'] : _iso);
+    final pal = context.premium;
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
-      appBar: AppBar(
-        backgroundColor: AppColors.emeraldDeep,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('Pantauan Bolos Jam',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+      appBar: premiumAppBar(
+        title: 'Pantauan Bolos Jam',
         actions: [
           IconButton(
             icon: const Icon(Icons.calendar_month_rounded),
@@ -107,12 +220,9 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
             onPressed: _pickDate,
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(3),
-          child: Container(height: 3, color: AppColors.goldMain),
-        ),
       ),
-      body: RefreshIndicator(
+      body: PremiumPageBackground(
+          child: RefreshIndicator(
         onRefresh: _preview ? () async {} : _load,
         color: AppColors.emeraldDeep,
         child: ListView(
@@ -122,11 +232,9 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
             const SizedBox(height: 10),
             if (_simple) ...[
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.only(top: 60),
-                  child: Center(
-                      child: CircularProgressIndicator(
-                          color: AppColors.emeraldDeep)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 24),
+                  child: _loadingCard('Memuat jam mengajar…'),
                 )
               else if (_error != null)
                 _empty(Icons.cloud_off_rounded,
@@ -142,42 +250,23 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                   ],
                 ]),
             ] else ...[
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(children: [
-                  for (final (v, label) in const [
-                    ('semua', 'Semua'),
-                    ('bolos', 'Bolos Jam'),
-                    ('belum', 'Belum Dicek'),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 7),
-                      child: ChoiceChip(
-                        label: Text(label),
-                        selected: _filter == v,
-                        onSelected: (_) => setState(() => _filter = v),
-                        selectedColor: AppColors.emeraldDeep,
-                        backgroundColor: Colors.white,
-                        side: const BorderSide(color: AppColors.borderLight),
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: _filter == v
-                              ? Colors.white
-                              : AppColors.textSecondary,
-                        ),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                ]),
-              ),
+              Wrap(spacing: 7, runSpacing: 7, children: [
+                for (final (v, label) in const [
+                  ('semua', 'Semua'),
+                  ('bolos', 'Bolos Jam'),
+                  ('belum', 'Belum Dicek'),
+                ])
+                  PremiumFilterChip(
+                    label: label,
+                    selected: _filter == v,
+                    onTap: () => setState(() => _filter = v),
+                  ),
+              ]),
               const SizedBox(height: 10),
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.only(top: 60),
-                  child: Center(
-                      child: CircularProgressIndicator(
-                          color: AppColors.emeraldDeep)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 24),
+                  child: _loadingCard('Memuat jam mengajar…'),
                 )
               else if (_error != null)
                 _empty(Icons.cloud_off_rounded,
@@ -192,14 +281,12 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                   const SizedBox(height: 12),
                 ],
                 if (_filter != 'bolos') ...[
-                  const Text('Belum Dicek Guru',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  const SizedBox(height: 2),
-                  const Text(
-                      'Gurunya belum presensi, jadi siswa TIDAK dianggap alfa.',
-                      style: TextStyle(
-                          fontSize: 11.5, color: AppColors.textSecondary)),
+                  PremiumSectionTitle(
+                    icon: Icons.hourglass_top_rounded,
+                    title: 'Belum Dicek Guru',
+                    subtitle:
+                        'Gurunya belum presensi, jadi siswa TIDAK dianggap alfa.',
+                  ),
                   const SizedBox(height: 8),
                   if (_unchecked.isEmpty)
                     _empty(Icons.fact_check_rounded,
@@ -218,21 +305,21 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                       'pada hari yang sama, tanpa izin disetujui. Peringatan '
                       'otomatis terkirim ke wali kelas, BK, dan OSIS saat '
                       'presensi guru tersimpan.',
-              style: const TextStyle(
-                  fontSize: 11.5, height: 1.4, color: AppColors.textMuted),
+              style: TextStyle(
+                  fontSize: AppSizes.fontBody, height: 1.4, color: pal.muted),
             ),
             if (_preview)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text('Render data contoh — di HP data asli server.',
                     style: TextStyle(
-                        fontSize: 11,
+                        fontSize: AppSizes.fontCaption,
                         fontWeight: FontWeight.w700,
                         color: AppColors.goldDark)),
               ),
           ],
         ),
-      ),
+          )),
     );
   }
 
@@ -311,7 +398,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                       style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w900,
-                          fontSize: 16),
+                          fontSize: AppSizes.fontTitle),
                     ),
                     const SizedBox(height: 1),
                     Text(
@@ -322,7 +409,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          color: Color(0xFFD1FAE5), fontSize: 11.5),
+                          color: Color(0xFFD1FAE5), fontSize: AppSizes.fontBody),
                     ),
                   ],
                 ),
@@ -350,9 +437,9 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(.13),
+            color: Colors.white.withValues(alpha: 0.13),
             borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: Colors.white.withOpacity(.22)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
           ),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icon, size: 14, color: AppColors.goldLight),
@@ -363,7 +450,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 10.5,
+                      fontSize: AppSizes.fontCaption,
                       fontWeight: FontWeight.w900)),
             ),
           ]),
@@ -375,8 +462,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         child: Column(children: [
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0)
-              const Divider(
-                  height: 1, indent: 62, color: AppColors.borderLight),
+              Divider(height: 1, indent: 62, color: context.premium.border),
             rows[i],
           ],
         ]),
@@ -407,19 +493,13 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
     return Wrap(spacing: 5, runSpacing: 5, children: [
       for (final e in tl)
         Builder(builder: (_) {
-          final (label, fg, bg) = _statusStyle('${e['status'] ?? '?'}');
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(
-                color: bg, borderRadius: BorderRadius.circular(99)),
-            child: Text(
-              detail
-                  ? 'Jam ${e['jam_ke']} $label'
-                      '${'${e['subject_name'] ?? ''}'.isEmpty ? '' : ' • ${e['subject_name']}'}'
-                  : 'J${e['jam_ke']} $label',
-              style: TextStyle(
-                  fontSize: 10.5, fontWeight: FontWeight.w900, color: fg),
-            ),
+          final (label, fg, _) = _statusStyle('${e['status'] ?? '?'}');
+          return _statusChip(
+            detail
+                ? 'Jam ${e['jam_ke']} $label'
+                    '${'${e['subject_name'] ?? ''}'.isEmpty ? '' : ' • ${e['subject_name']}'}'
+                : 'J${e['jam_ke']} $label',
+            fg,
           );
         }),
     ]);
@@ -442,25 +522,30 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w900, fontSize: 14)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: AppSizes.fontCardTitle,
+                        color: context.premium.onSurface)),
                 Text(
                   '${it['class_name'] ?? '-'} • bolos mulai jam '
                   '${it['bolos_from_jam'] ?? '-'}'
                   '${back == null ? '' : ' • kembali jam $back'}'
                   '${pattern > 1 ? ' • $pattern hari semester ini' : ''}',
-                  style: const TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontCaption,
+                      color: context.premium.muted),
                 ),
                 const SizedBox(height: 5),
                 _timeline(it),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded,
-              color: AppColors.textMuted, size: 20),
+          Icon(Icons.chevron_right_rounded,
+              color: context.premium.muted, size: 20),
         ]),
       ),
     );
@@ -494,21 +579,10 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                 const Color(0xFFFEE2E2),
                 Icons.person_off_rounded
               );
+    final pal = context.premium;
     return Container(
       padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.white, Color(0xFFF3FBF7), Color(0xFFFFFBEB)],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF1D48A)),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x12064E3B), blurRadius: 12, offset: Offset(0, 4))
-        ],
-      ),
+      decoration: pal.cardDecoration(radius: 20),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Column(children: [
           Container(
@@ -533,7 +607,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
             child: Text('J${s['jam_ke'] ?? '-'}',
                 style: const TextStyle(
                     fontWeight: FontWeight.w900,
-                    fontSize: 13,
+                    fontSize: AppSizes.fontCardTitle,
                     color: Colors.white)),
           ),
           const SizedBox(height: 4),
@@ -560,8 +634,10 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                     '$code • ${s['class_name'] ?? '-'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w900, fontSize: 14),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: AppSizes.fontCardTitle,
+                        color: pal.onSurface),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -571,33 +647,33 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                 Text(subject,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary)),
+                    style: TextStyle(
+                        fontSize: AppSizes.fontCaption, color: pal.muted)),
               const SizedBox(height: 6),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.emeraldSoft.withOpacity(.72),
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: const Color(0xFFCDEBDD)),
+                  color: pal.softGreen,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: pal.border),
                 ),
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.menu_book_rounded,
-                          size: 15, color: AppColors.emeraldDeep),
+                      Icon(Icons.menu_book_rounded,
+                          size: 15, color: pal.iconFg),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           'Materi: ${materi.isEmpty ? 'belum diisi di jurnal/modul ajar' : materi}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 11.5,
+                          style: TextStyle(
+                              fontSize: AppSizes.fontBody,
                               height: 1.3,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.emeraldDark),
+                              color: pal.onSurface),
                         ),
                       ),
                     ]),
@@ -620,7 +696,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
               else ...[
                 const Text('Tidak masuk',
                     style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: AppSizes.fontCaption,
                         fontWeight: FontWeight.w900,
                         letterSpacing: .4,
                         color: Color(0xFFB91C1C))),
@@ -636,53 +712,44 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
     );
   }
 
-  Widget _pill(String label, Color fg, Color bg, IconData icon) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration:
-            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 3),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 10, fontWeight: FontWeight.w900, color: fg)),
-        ]),
-      );
+  Widget _pill(String label, Color fg, Color bg, IconData icon) =>
+      _statusChip(label, fg, icon: icon);
 
   Widget _statusStrip(IconData icon, String text, Color fg, Color bg) =>
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        decoration:
-            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)),
-        child: Row(children: [
-          Icon(icon, size: 15, color: fg),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(text,
-                style: TextStyle(
-                    fontSize: 11.5, fontWeight: FontWeight.w900, color: fg)),
+      Builder(builder: (context) {
+        final pal = context.premium;
+        final tone = pal.dark ? Color.lerp(fg, Colors.white, 0.42)! : fg;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [
+              fg.withValues(alpha: pal.dark ? 0.30 : 0.13),
+              bg.withValues(alpha: pal.dark ? 0.18 : 0.55),
+            ]),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: fg.withValues(alpha: 0.4)),
           ),
-        ]),
-      );
+          child: Row(children: [
+            Icon(icon, size: 16, color: tone),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(text,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontBody,
+                      fontWeight: FontWeight.w900,
+                      color: tone)),
+            ),
+          ]),
+        );
+      });
 
   Widget _absentChip(Map<String, dynamic> a) {
     final status = '${a['status'] ?? 'Alfa'}';
     final isAlfa = status.toLowerCase().contains('alfa') || status == 'A';
     final fg = isAlfa ? const Color(0xFFB91C1C) : const Color(0xFF1D4ED8);
-    final bg = isAlfa ? const Color(0xFFFEE2E2) : const Color(0xFFDBEAFE);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.person_rounded, size: 13, color: fg),
-        const SizedBox(width: 3),
-        Text('${a['student_name']} • $status',
-            style: TextStyle(
-                fontSize: 10.5, fontWeight: FontWeight.w900, color: fg)),
-      ]),
-    );
+    return _statusChip('${a['student_name']} • $status', fg,
+        icon: Icons.person_rounded);
   }
 
   Widget _uncheckedRow(Map<String, dynamic> s) {
@@ -690,14 +757,10 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: const BoxDecoration(
-              color: AppColors.goldSoft, shape: BoxShape.circle),
-          child: const Icon(Icons.hourglass_top_rounded,
-              color: AppColors.goldDark, size: 20),
-        ),
+        const PremiumSoftIcon(
+            icon: Icons.hourglass_top_rounded,
+            color: AppColors.goldDark,
+            size: 40),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -705,16 +768,21 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
             children: [
               Text(
                   '${s['class_name'] ?? '-'} • Jam ${s['jam_label'] ?? s['jam_ke'] ?? '-'}',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 13.5)),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: AppSizes.fontCardTitle,
+                      color: context.premium.onSurface)),
               Text(
                 '${s['subject_name'] ?? '-'}'
                 '${teacher.isEmpty ? '' : ' • $teacher'}'
                 ' • belum dicek',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 11.5, color: AppColors.textSecondary),
+                style: TextStyle(
+                    fontSize: AppSizes.fontCaption,
+                    color: context.premium.muted),
               ),
             ],
           ),
@@ -731,13 +799,11 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         margin: const EdgeInsets.all(12),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.goldMain, width: 1.2),
-        ),
-        child: Column(
+        padding: EdgeInsets.fromLTRB(
+            16, 14, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        decoration: ctx.premium.cardDecoration(radius: 26),
+        child: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -752,20 +818,30 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${it['student_name'] ?? 'Siswa'}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w900, fontSize: 16)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: AppSizes.fontTitle,
+                            color: ctx.premium.onSurface)),
                     Text(
                         '${it['class_name'] ?? '-'} • bolos mulai jam '
                         '${it['bolos_from_jam'] ?? '-'}',
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontBody,
+                            color: ctx.premium.muted)),
                   ],
                 ),
               ),
             ]),
             const SizedBox(height: 12),
-            const Text('Presensi per jam hari ini',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+            Text('Presensi per jam hari ini',
+                style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: AppSizes.fontCardTitle,
+                    color: ctx.premium.onSurface)),
             const SizedBox(height: 6),
             _timeline(it, detail: true),
             const SizedBox(height: 12),
@@ -778,45 +854,29 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () =>
+                child: _reportTile(
+                  icon: Icons.flag_rounded,
+                  label: 'Lapor Pembina OSIS',
+                  color: AppColors.goldDark,
+                  onTap: () =>
                       _report(ctx, it, 'pembina', noteCtrl.text.trim()),
-                  icon: const Icon(Icons.flag_rounded, size: 17),
-                  label: const Text('Lapor Pembina OSIS',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.emeraldDeep,
-                    side: const BorderSide(color: AppColors.goldMain),
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () =>
+                child: _reportTile(
+                  icon: Icons.school_rounded,
+                  label: 'Lapor Kesiswaan',
+                  color: const Color(0xFF2563EB),
+                  onTap: () =>
                       _report(ctx, it, 'kesiswaan', noteCtrl.text.trim()),
-                  icon: const Icon(Icons.school_rounded, size: 17),
-                  label: const Text('Lapor Kesiswaan',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.emeraldDeep,
-                    side: const BorderSide(color: AppColors.goldMain),
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
                 ),
               ),
             ]),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -861,7 +921,7 @@ class _GoldRing extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border:
-              Border.all(color: AppColors.goldMain.withOpacity(.28), width: 10),
+              Border.all(color: AppColors.goldMain.withValues(alpha: 0.28), width: 10),
         ),
       );
 }

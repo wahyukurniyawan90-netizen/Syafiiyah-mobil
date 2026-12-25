@@ -1084,7 +1084,7 @@ class PremiumEmptyState extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                fontSize: 13.5,
+                fontSize: AppSizes.fontCardTitle,
                 fontWeight: FontWeight.w900,
                 color: pal.onSurface)),
         if (message != null && message!.isNotEmpty) ...[
@@ -1093,7 +1093,8 @@ class PremiumEmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, height: 1.4, color: pal.muted)),
+              style: TextStyle(
+                    fontSize: AppSizes.fontCaption, height: 1.4, color: pal.muted)),
         ],
         if (actionLabel != null && onAction != null) ...[
           const SizedBox(height: 12),
@@ -1225,6 +1226,620 @@ class PremiumPageBackground extends StatelessWidget {
             )),
         child,
       ]),
+    );
+  }
+}
+
+/// Dropdown premium hidup bersama (Sandi 2026-12-25: dropdown
+/// pilih data kaku tidak hidup hampir di semua form).
+/// Pengganti PremiumDropdownField di SEMUA form: ketuk membuka
+/// lembar pilihan bawah tenang rapi (judul ringkas, cari bila pilihan
+/// banyak, daftar berkelompok garis tipis, terpilih tint lembut + centang),
+/// bukan menu abu kaku bawaan. API sengaja sama (value/items/
+/// onChanged/decoration/validator) agar semua form ikut berubah.
+class PremiumDropdownField<T> extends StatefulWidget {
+  final T? value;
+  final List<DropdownMenuItem<T>>? items;
+  final ValueChanged<T?>? onChanged;
+  final InputDecoration? decoration;
+  final FormFieldValidator<T>? validator;
+  final bool isExpanded;
+  final TextStyle? style;
+  final Widget? hint;
+  final Color? accent;
+  final DropdownButtonBuilder? selectedItemBuilder;
+  const PremiumDropdownField({
+    super.key,
+    this.value,
+    this.items,
+    this.onChanged,
+    this.decoration,
+    this.validator,
+    this.isExpanded = true,
+    this.style,
+    this.hint,
+    this.accent,
+    this.selectedItemBuilder,
+  });
+  @override
+  State<PremiumDropdownField<T>> createState() =>
+      _PremiumDropdownFieldState<T>();
+}
+
+class _PremiumDropdownFieldState<T> extends State<PremiumDropdownField<T>> {
+  bool _open = false;
+
+  String _labelOf(DropdownMenuItem<T> item) {
+    final child = item.child;
+    if (child is Text && (child.data ?? '').trim().isNotEmpty) {
+      return child.data!.trim();
+    }
+    return '${item.value ?? ''}';
+  }
+
+  IconData get _icon {
+    final p = widget.decoration?.prefixIcon;
+    if (p is Icon && p.icon != null) return p.icon!;
+    return Icons.list_alt_rounded;
+  }
+
+  String get _title {
+    final label = widget.decoration?.labelText?.trim() ?? '';
+    return label.isEmpty ? 'Pilih data' : label.replaceAll('*', '').trim();
+  }
+
+  Future<void> _pick(FormFieldState<T> field) async {
+    final items = widget.items ?? const [];
+    if (items.isEmpty || widget.onChanged == null) return;
+    setState(() => _open = true);
+    final accent = widget.accent ?? AppColors.emeraldMain;
+    final picked = await showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _PremiumDropdownSheet<T>(
+        title: _title,
+        icon: _icon,
+        accent: accent,
+        items: items,
+        selected: widget.value,
+        labelOf: _labelOf,
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _open = false);
+    if (picked != null || items.any((e) => e.value == null)) {
+      // Nilai null yang memang dipilih (pilihan kosong) dibedakan
+      // dari tutup lembar: lembar mengembalikan sentinel lewat
+      // onChanged hanya bila baris diketuk, jadi di sini cukup
+      // teruskan hasil bukan-null.
+      if (picked != null) {
+        field.didChange(picked);
+        widget.onChanged?.call(picked);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    final accent = widget.accent ?? AppColors.emeraldMain;
+    final items = widget.items ?? <DropdownMenuItem<T>>[];
+    DropdownMenuItem<T>? selected;
+    for (final e in items) {
+      if (e.value == widget.value) selected = e;
+    }
+    final enabled = widget.onChanged != null && items.isNotEmpty;
+    return FormField<T>(
+      initialValue: widget.value,
+      validator: widget.validator,
+      builder: (field) {
+        final error = field.errorText;
+        final dec = widget.decoration ?? const InputDecoration();
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PressableScale(
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppSizes.inputRadius),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppSizes.inputRadius),
+                    onTap: enabled ? () => _pick(field) : null,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      constraints: const BoxConstraints(minHeight: 50),
+                      padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+                      decoration: BoxDecoration(
+                        color: pal.surface,
+                        borderRadius: BorderRadius.circular(AppSizes.inputRadius),
+                        border: Border.all(
+                            color: error != null
+                                ? Colors.red.shade400
+                                : (_open ? accent : pal.border),
+                            width: _open ? 1.2 : 1),
+                      ),
+                      child: Row(children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: pal.dark ? 0.20 : 0.10),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Icon(_icon, size: 16, color: accent),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if ((dec.labelText ?? '').trim().isNotEmpty)
+                                  Text(dec.labelText!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: AppSizes.fontSmall,
+                                          fontWeight: FontWeight.w600,
+                                          color: pal.muted)),
+                                Text(
+                                    selected == null
+                                        ? (dec.hintText ?? 'Ketuk untuk memilih')
+                                        : _labelOf(selected),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: AppSizes.inputFont,
+                                        height: 1.25,
+                                        fontWeight: FontWeight.w700,
+                                        color: selected == null
+                                            ? pal.muted
+                                            : pal.onSurface)),
+                              ]),
+                        ),
+                        AnimatedRotation(
+                          turns: _open ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 220),
+                          child: Icon(Icons.keyboard_arrow_down_rounded,
+                              size: 20,
+                              color: enabled ? pal.muted : pal.muted),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                  child: Text(error,
+                      style: TextStyle(
+                          fontSize: AppSizes.fontCaption, color: Colors.red.shade400)),
+                )
+              else if ((dec.helperText ?? '').trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                  child: Text(dec.helperText!,
+                      style: TextStyle(fontSize: AppSizes.fontSmall, color: pal.muted)),
+                ),
+            ]);
+      },
+    );
+  }
+}
+
+class _PremiumDropdownSheet<T> extends StatefulWidget {
+  final String title;
+  final IconData icon;
+  final Color accent;
+  final List<DropdownMenuItem<T>> items;
+  final T? selected;
+  final String Function(DropdownMenuItem<T>) labelOf;
+  const _PremiumDropdownSheet({
+    required this.title,
+    required this.icon,
+    required this.accent,
+    required this.items,
+    required this.selected,
+    required this.labelOf,
+  });
+  @override
+  State<_PremiumDropdownSheet<T>> createState() =>
+      _PremiumDropdownSheetState<T>();
+}
+
+class _PremiumDropdownSheetState<T> extends State<_PremiumDropdownSheet<T>> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    final q = _q.trim().toLowerCase();
+    final shown = widget.items
+        .where((e) => q.isEmpty || widget.labelOf(e).toLowerCase().contains(q))
+        .toList();
+    final maxH = MediaQuery.sizeOf(context).height * 0.78;
+    return SafeArea(
+      top: false,
+      child: Container(
+        constraints: BoxConstraints(maxHeight: maxH),
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+        decoration: BoxDecoration(
+          color: pal.surface,
+          borderRadius: BorderRadius.circular(AppSizes.sheetRadius),
+          border: Border.all(color: pal.border),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: pal.dark ? 0.35 : 0.10),
+                blurRadius: 24,
+                offset: const Offset(0, 8)),
+          ],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: pal.border,
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontTitle,
+                            fontWeight: FontWeight.w800,
+                            color: pal.onSurface)),
+                    const SizedBox(height: 1),
+                    Text('${widget.items.length} pilihan',
+                        style: TextStyle(fontSize: AppSizes.fontCaption, color: pal.muted)),
+                  ]),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.close_rounded, size: 19, color: pal.muted),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ]),
+          if (widget.items.length > 6) ...[
+            const SizedBox(height: 10),
+            TextField(
+              onChanged: (v) => setState(() => _q = v),
+              style: const TextStyle(fontSize: AppSizes.inputFont),
+              decoration: InputDecoration(
+                hintText: 'Cari pilihan…',
+                hintStyle: const TextStyle(fontSize: AppSizes.fontBody),
+                prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                isDense: true,
+                filled: true,
+                fillColor: pal.surface,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: pal.border)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: pal.border)),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: widget.accent, width: 1.2)),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Flexible(
+            child: shown.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 22),
+                    child: Text('Tidak ditemukan, coba kata lain.',
+                        style: TextStyle(fontSize: AppSizes.fontBody)))
+                : ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    itemCount: shown.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (ctx, i) {
+                      final item = shown[i];
+                      final isSel = item.value == widget.selected;
+                      final label = widget.labelOf(item);
+                      // Tiap pilihan kotak sendiri, tidak menyambung
+                      // (perintah Sandi): tepi tipis tenang, jarak
+                      // antar kotak jelas, terpilih tint lembut.
+                      return Material(
+                        color: isSel
+                            ? widget.accent
+                                .withValues(alpha: pal.dark ? 0.18 : 0.08)
+                            : (pal.dark
+                                ? Colors.white.withValues(alpha: 0.03)
+                                : const Color(0xFFFAFCFA)),
+                        borderRadius: BorderRadius.circular(AppSizes.inputRadius),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(AppSizes.inputRadius),
+                          onTap: () => Navigator.of(ctx).pop(item.value),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 52),
+                            padding:
+                                const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(AppSizes.inputRadius),
+                              border: Border.all(
+                                  color: isSel
+                                      ? widget.accent
+                                          .withValues(alpha: 0.55)
+                                      : pal.border,
+                                  width: isSel ? 1.2 : 1),
+                            ),
+                            child: Row(children: [
+                              Expanded(
+                                child: Text(label,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: AppSizes.inputFont,
+                                        height: 1.3,
+                                        fontWeight: isSel
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: isSel
+                                            ? widget.accent
+                                            : pal.onSurface)),
+                              ),
+                              if (isSel) ...[
+                                const SizedBox(width: 8),
+                                Icon(Icons.check_rounded,
+                                    size: 18, color: widget.accent),
+                              ],
+                            ]),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Tema kompak premium untuk pemilih tanggal/jam: hijau-emas
+/// adaptif terang/gelap (OSIS boleh accent ungu khasnya), sudut
+/// dialog AppSizes, tombol Batal/Pilih jelas target sentuh 48.
+/// Locale 'id' TIDAK dipasang: MaterialApp (main.dart) belum
+/// mendaftarkan supportedLocales, jadi teks Indonesia dipasang
+/// lewat helpText/cancelText/confirmText agar tidak assertion.
+ThemeData _premiumPickerTheme(BuildContext context, Color? accent) {
+  final base = Theme.of(context);
+  final pal = context.premium;
+  final primary = accent ??
+      (pal.dark ? AppColors.goldMain : AppColors.emeraldDeep);
+  final onPrimary = pal.dark && accent == null
+      ? AppColors.emeraldDark
+      : Colors.white;
+  final shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(AppSizes.pickerRadius),
+    side: BorderSide(
+        color: pal.dark ? AppColors.goldDark : AppColors.goldLight,
+        width: 1),
+  );
+  return base.copyWith(
+    colorScheme: base.colorScheme.copyWith(
+      primary: primary,
+      onPrimary: onPrimary,
+      secondary: AppColors.goldMain,
+      surface: pal.surface,
+      onSurface: pal.onSurface,
+    ),
+    dialogTheme: DialogTheme(
+      backgroundColor: pal.surface,
+      elevation: 0,
+      shape: shape,
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: pal.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: shape,
+      headerBackgroundColor:
+          accent ?? (pal.dark ? AppColors.darkCardAlt : AppColors.emeraldDeep),
+      headerForegroundColor: Colors.white,
+      headerHelpStyle: const TextStyle(
+          fontSize: AppSizes.fontCaption,
+          fontWeight: FontWeight.w800,
+          color: AppColors.goldLight),
+      headerHeadlineStyle: const TextStyle(
+          fontSize: AppSizes.fontTitle,
+          fontWeight: FontWeight.w900,
+          color: Colors.white),
+      weekdayStyle: TextStyle(
+          fontSize: AppSizes.fontCaption,
+          fontWeight: FontWeight.w800,
+          color: pal.muted),
+      dayStyle: const TextStyle(
+          fontSize: AppSizes.fontBody, fontWeight: FontWeight.w700),
+      yearStyle: const TextStyle(
+          fontSize: AppSizes.fontBody, fontWeight: FontWeight.w700),
+      todayForegroundColor: MaterialStateProperty.all(primary),
+      todayBorder: BorderSide(color: AppColors.goldMain, width: 1.2),
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: pal.surface,
+      elevation: 0,
+      shape: shape,
+      hourMinuteColor: pal.chipBg,
+      hourMinuteTextColor: pal.onSurface,
+      dayPeriodColor: pal.chipBg,
+      dayPeriodTextColor: pal.onSurface,
+      dialBackgroundColor: pal.surfaceAlt,
+      dialHandColor: primary,
+      dialTextColor: pal.onSurface,
+      entryModeIconColor: primary,
+      helpTextStyle: TextStyle(
+          fontSize: AppSizes.fontCaption,
+          fontWeight: FontWeight.w800,
+          color: pal.muted),
+      hourMinuteTextStyle: const TextStyle(
+          fontSize: 30, fontWeight: FontWeight.w900),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: primary,
+        minimumSize: const Size(64, 48),
+        padding: AppSizes.buttonPadding,
+        textStyle: const TextStyle(
+            fontSize: AppSizes.buttonFont, fontWeight: FontWeight.w900),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSizes.buttonRadius)),
+      ),
+    ),
+  );
+}
+
+/// Pemilih tanggal premium Indonesia bersama. Semua halaman
+/// WAJIB lewat sini, jangan showDatePicker langsung.
+Future<DateTime?> showPremiumDatePicker({
+  required BuildContext context,
+  required DateTime initialDate,
+  required DateTime firstDate,
+  required DateTime lastDate,
+  String helpText = 'Pilih tanggal',
+  Color? accent,
+}) {
+  // initialDate di luar rentang = assertion picker; rapikan.
+  var initial = initialDate;
+  if (initial.isBefore(firstDate)) initial = firstDate;
+  if (initial.isAfter(lastDate)) initial = lastDate;
+  return showDatePicker(
+    context: context,
+    initialDate: initial,
+    firstDate: firstDate,
+    lastDate: lastDate,
+    helpText: helpText,
+    cancelText: 'Batal',
+    confirmText: 'Pilih',
+    builder: (ctx, child) => Theme(
+      data: _premiumPickerTheme(ctx, accent),
+      child: child ?? const SizedBox.shrink(),
+    ),
+  );
+}
+
+/// Pemilih jam premium Indonesia bersama, format 24 jam.
+Future<TimeOfDay?> showPremiumTimePicker({
+  required BuildContext context,
+  required TimeOfDay initialTime,
+  String helpText = 'Pilih jam',
+  Color? accent,
+}) {
+  return showTimePicker(
+    context: context,
+    initialTime: initialTime,
+    helpText: helpText,
+    cancelText: 'Batal',
+    confirmText: 'Pilih',
+    hourLabelText: 'Jam',
+    minuteLabelText: 'Menit',
+    builder: (ctx, child) => Theme(
+      data: _premiumPickerTheme(ctx, accent),
+      child: MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child ?? const SizedBox.shrink(),
+      ),
+    ),
+  );
+}
+
+/// Keadaan memuat premium bersama: bukan spinner sendirian di
+/// ruang kosong. Kartu premium adaptif + lingkaran spinner
+/// hijau-emas + teks kecil jelas. [compact] untuk di dalam
+/// kartu/daftar yang sudah berbingkai.
+class PremiumLoading extends StatelessWidget {
+  final String message;
+  final String? subtitle;
+  final bool compact;
+  const PremiumLoading({
+    super.key,
+    this.message = 'Memuat…',
+    this.subtitle,
+    this.compact = false,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    final isi = Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: AppSizes.loadingIconBox,
+        height: AppSizes.loadingIconBox,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(colors: [
+            AppColors.emeraldMain.withValues(alpha: pal.dark ? 0.34 : 0.16),
+            AppColors.goldMain.withValues(alpha: pal.dark ? 0.22 : 0.12),
+          ], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          border: Border.all(
+              color: AppColors.goldMain.withValues(alpha: 0.55), width: 1),
+        ),
+        alignment: Alignment.center,
+        child: SizedBox(
+          width: AppSizes.loadingSpinner,
+          height: AppSizes.loadingSpinner,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: pal.dark ? AppColors.goldLight : AppColors.emeraldMain,
+          ),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Flexible(
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontCardTitle,
+                      fontWeight: FontWeight.w900,
+                      color: pal.onSurface)),
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: AppSizes.fontCaption,
+                        height: 1.35,
+                        color: pal.muted)),
+              ],
+            ]),
+      ),
+    ]);
+    return Semantics(
+      liveRegion: true,
+      label: message,
+      child: compact
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              child: Center(child: isi))
+          : PremiumCard(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              child: Center(child: isi),
+            ),
     );
   }
 }

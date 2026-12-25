@@ -3,6 +3,83 @@
 File ini untuk AI/bot dan siapa pun yang mengubah aplikasi ini berikutnya.
 Ikuti aturan ini setiap kali mengubah tampilan atau fitur.
 
+## ⛔ WAJIB DIBACA DULU — Aturan Baku Tampilan seperti CSS (Sandi, 2026-12-25)
+
+Setiap agen AI (Icol, Lisa, Gravi/Antigravity, agen lain) dan siapa pun
+yang membuat/mengubah halaman, menu, form, atau komponen WAJIB membaca
+bagian ini dulu sebelum menulis kode. Tampilan aplikasi ini satu
+kesatuan: ukuran, font, warna, dan komponen diatur dari SATU tempat
+seperti CSS. Halaman yang angkanya sendiri-sendiri = ditolak Sandi
+(kaku, polos, norak, tidak rapi — keluhan berulang 2026-12-25).
+
+### 1. Satu sumber ukuran & font: `AppSizes`
+- Semua ukuran/font/jarak/sudut HANYA dari `lib/core/app_sizes.dart`
+  (`AppSizes`): tombol 44/font 13, isian font 12.5, kartu sudut 20,
+  dialog/sheet sudut 26, font judul 14.5, judul langkah 16, judul
+  kartu 12.5, isi 12, keterangan 10.5, kecil 10, lencana 9.5.
+- DILARANG menulis `fontSize:`/padding/sudut angka lepas di halaman.
+  Butuh ukuran baru? Tambah token bernama di `AppSizes` dulu, baru pakai.
+  Mau mengubah ukuran global? Ubah `AppSizes` saja, semua ikut.
+- Font jangan terlalu besar, jangan di bawah 9.5. Kompak tapi jelas.
+
+### 2. Satu sumber warna & tema: `app_theme.dart`
+- Warna hanya dari `AppColors`/`AppPalette` di `lib/core/app_theme.dart`
+  (hijau emerald + emas; OSIS ungu Gen Z, BK hijau-emas resmi).
+- DILARANG warna putih/hitam terkunci (`Colors.white` sebagai latar
+  kartu/sheet/dialog): semua permukaan wajib adaptif terang/gelap
+  lewat tema/palet. Mode gelap kartu tidak boleh putih, judul pekat.
+- Tema global mengatur dialog, sheet, chip, isian, SnackBar, pemilih
+  tanggal/jam. Jangan timpa gaya polos per halaman.
+
+### 3. Komponen bersama wajib dipakai (jangan buat versi sendiri)
+Di `lib/widgets/premium_form.dart` (+ `premium_motion.dart`,
+`genz_premium.dart` untuk OSIS/PPL):
+- Kartu/daftar: `PremiumCard`, `PremiumListRow`, `PremiumKpiTile`,
+  `PremiumSoftIcon`, `PremiumPageBackground`, `PremiumEmptyState`
+  (kosong premium), loading berlabel dalam kartu (bukan spinner
+  sendirian, bukan teks "belum ada" polos).
+- Form: `PremiumDialog`/`PremiumSheetHeader`, `premiumFieldDecoration`,
+  `PremiumPrimaryButton`, `PremiumCancelButton`, kotak isian panjang
+  auto-tinggi mengikuti tulisan.
+- Dropdown/pilih data: HANYA `PremiumDropdownField` (lembar pilihan
+  berkotak per pilihan, tenang, cari bila >6). `DropdownButtonFormField`
+  bawaan DILARANG di `lib/` (kaku, keluhan Sandi 2026-12-25).
+- Tanggal/jam: HANYA helper pemilih premium bersama (kompak,
+  Indonesia, hijau-emas adaptif). `showDatePicker`/`showTimePicker`
+  langsung di halaman DILARANG.
+- AppBar sub-menu: `premiumAppBar` (OSIS ungu), dilarang AppBar datar.
+- Daftar banyak: satu wadah berkelompok, baris rapat garis tipis,
+  chip status terbaca (tidak pucat), cari/saring bila daftar panjang,
+  menu titik tiga untuk aksi baris (jangan deretan ikon menyempitkan
+  judul). Keadaan kosong/cari kosong jujur premium.
+- Gerak: `PressableScale`/`MotionEntrance`, hormati kurangi-animasi;
+  animasi tenang, tidak mencuri fokus, tidak memperlambat.
+
+### 4. Rasa tampilan yang disetujui Sandi
+- Premium, modern, rapi, luwes (sudut besar lembut), hidup tapi
+  TENANG: tidak kaku, tidak polos, TIDAK NORAK (tanpa gradasi besar/
+  bayangan mencolok/blok warna keras di form & dropdown).
+- Isi dalam menu sama premiumnya dengan halaman depan — yang dinilai
+  Sandi justru isi menunya. Setiap akun/peran sama rapi.
+- Label tombol selalu utuh (tidak terpotong titik-titik), target
+  sentuh ≥48dp, no overflow 320/360/412/600/800dp skala huruf 1.3,
+  menu bawah tidak menutup isi (ruang bawah `AppSizes.bottomNavClearance`).
+- Data mentah server (id, class_id, pending, permit, php_version)
+  dilarang tampil: terjemahkan label Indonesia yang mudah dipahami.
+
+### 5. Alur wajib sebelum push
+1. Baca file ini + cek komponen/token yang sudah ada sebelum membuat baru.
+2. `flutter analyze` bersih error baru; audit API Flutter baru
+   (Flutter Sandi 3.27.3 lebih lama: dilarang `activeThumbColor`,
+   `CardThemeData`/`DialogThemeData`, `WidgetState`, `fontSizeFactor`;
+   pakai `activeColor`, `CardTheme`/`DialogTheme`,
+   `MaterialStateProperty`). Tes overflow/golden terkait lulus.
+3. Screenshot hasil (render contoh BERLABEL bila bukan HP) dikirim ke
+   Sandi; push HANYA sesudah Sandi bilang bagus/kirim untuk paket itu.
+4. Fitur baru wajib tour mini per peran + topik Panduan (aturan di bawah).
+5. Login susunan awal jangan diubah; SPP dilarang tampil; fitur harus
+   benar-benar berfungsi data asli, belum ada API = jujur menunggu server.
+
 ## Responsif — semua halaman, semua menu
 
 - Semua halaman dan menu wajib responsif: Beranda, Jadwal, Tugas, Materi,

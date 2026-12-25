@@ -41,33 +41,12 @@ Widget pplDateField(
       onTap: () async {
         final initial =
             DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
-        final picked = await showDatePicker(
+        final picked = await showPremiumDatePicker(
           context: ctx,
-          locale: const Locale('id', 'ID'),
           helpText: 'Pilih tanggal',
-          cancelText: 'Batal',
-          confirmText: 'Pilih',
           initialDate: initial,
           firstDate: DateTime(2020),
           lastDate: DateTime(2100),
-          builder: (context, child) => Theme(
-            data: Theme.of(context).copyWith(
-              colorScheme: context.isDark
-                  ? const ColorScheme.dark(
-                      primary: AppColors.goldMain,
-                      onPrimary: AppColors.emeraldDark,
-                      secondary: AppColors.goldMain,
-                      surface: AppColors.darkCard,
-                    )
-                  : const ColorScheme.light(
-                      primary: AppColors.emeraldDeep,
-                      onPrimary: Colors.white,
-                      secondary: AppColors.goldMain,
-                      surface: Colors.white,
-                    ),
-            ),
-            child: child!,
-          ),
         );
         if (picked == null) return;
         setLocal(() {
@@ -83,7 +62,7 @@ Widget pplDateField(
               : fmtDateId(controller.text.trim()),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: AppSizes.buttonFont, fontWeight: FontWeight.w700),
         ),
       ),
     ),
@@ -421,7 +400,7 @@ class _PplScreenState extends State<PplScreen> {
               onPressed: () => _participantForm(),
               icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
               label: const Text('Tambah Peserta',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: AppSizes.fontBody)),
             )
           : null,
       body: PremiumPageBackground(
@@ -443,11 +422,20 @@ class _PplScreenState extends State<PplScreen> {
               if (_waiting != null && !_preview) _waitingBanner(),
               if (_loadError != null && !_preview) _loadErrorBanner(),
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.only(top: 36),
-                  child: Center(
-                      child: CircularProgressIndicator(
-                          color: AppColors.emeraldDeep)),
+                PremiumCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const CircularProgressIndicator(
+                        color: AppColors.emeraldMain),
+                    const SizedBox(height: 10),
+                    Text('Memuat data PPL…',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontBody,
+                            fontWeight: FontWeight.w800,
+                            color: context.premium.onSurface)),
+                  ]),
                 )
               else ...[
                 if (!_isPublicViewer) ...[
@@ -594,7 +582,7 @@ class _PplScreenState extends State<PplScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 13,
+                        fontSize: AppSizes.buttonFont,
                         fontWeight: FontWeight.w900,
                         color: context.premium.onSurface)),
               ),
@@ -610,7 +598,7 @@ class _PplScreenState extends State<PplScreen> {
                   : 'Peserta bimbingan Anda tampil di daftar bawah. '
                       'Ketuk peserta untuk bimbingan & penilaian.',
               style: TextStyle(
-                  fontSize: 11, height: 1.4, color: context.premium.muted),
+                  fontSize: AppSizes.fontCaption, height: 1.4, color: context.premium.muted),
             ),
           ]),
         ),
@@ -637,7 +625,7 @@ class _PplScreenState extends State<PplScreen> {
             'PRATINJAU DATA CONTOH — bukan data asli. '
             'Begini tampilan halaman PPL setelah tersambung server.',
             style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppSizes.chipFont,
                 fontWeight: FontWeight.w800,
                 color: AppColors.goldDark,
                 height: 1.4),
@@ -645,7 +633,7 @@ class _PplScreenState extends State<PplScreen> {
         ),
         TextButton(
           onPressed: _load,
-          child: const Text('Tutup', style: TextStyle(fontSize: 12)),
+          child: const Text('Tutup', style: TextStyle(fontSize: AppSizes.fontBody)),
         ),
       ]),
     );
@@ -663,7 +651,7 @@ class _PplScreenState extends State<PplScreen> {
             Expanded(
               child: Text('Menunggu sambungan server',
                   style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppSizes.buttonFont,
                       fontWeight: FontWeight.w900,
                       color: context.premium.onSurface)),
             ),
@@ -671,7 +659,7 @@ class _PplScreenState extends State<PplScreen> {
           const SizedBox(height: 6),
           Text(_waiting!,
               style: TextStyle(
-                  fontSize: 11.5, height: 1.45, color: context.premium.muted)),
+                  fontSize: AppSizes.chipFont, height: 1.45, color: context.premium.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             PremiumPrimaryButton(
@@ -702,7 +690,7 @@ class _PplScreenState extends State<PplScreen> {
             Expanded(
               child: Text('Data PPL gagal dimuat',
                   style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppSizes.buttonFont,
                       fontWeight: FontWeight.w900,
                       color: context.premium.onSurface)),
             ),
@@ -710,7 +698,7 @@ class _PplScreenState extends State<PplScreen> {
           const SizedBox(height: 6),
           Text(_loadError!,
               style: TextStyle(
-                  fontSize: 11.5, height: 1.45, color: context.premium.muted)),
+                  fontSize: AppSizes.chipFont, height: 1.45, color: context.premium.muted)),
           const SizedBox(height: 10),
           PremiumPrimaryButton(
             label: 'Coba Lagi',
@@ -760,7 +748,7 @@ class _PplScreenState extends State<PplScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppSizes.fontCardTitle,
                     fontWeight: FontWeight.w900,
                     color: context.premium.onSurface)),
           ),
@@ -828,7 +816,7 @@ class _PplScreenState extends State<PplScreen> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: AppSizes.chipFont,
                                   fontWeight: FontWeight.w900,
                                   color: context.premium.onSurface,
                                   height: 1.25)),
@@ -837,7 +825,7 @@ class _PplScreenState extends State<PplScreen> {
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 9.5,
+                                  fontSize: AppSizes.fontBadge,
                                   color: context.premium.muted,
                                   height: 1.3)),
                         ]),
@@ -907,7 +895,7 @@ class _PplScreenState extends State<PplScreen> {
     // Status apa adanya: completed=selesai, aktif=Aktif,
     // status lain tampil seperti dari server.
     final statusLabel = rawStatus.isEmpty
-        ? '-'
+        ? 'Status belum ada'
         : done
             ? 'Selesai'
             : status == 'aktif'
@@ -967,21 +955,31 @@ class _PplScreenState extends State<PplScreen> {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                          fontSize: 13,
+                                          fontSize: AppSizes.buttonFont,
                                           fontWeight: FontWeight.w900,
                                           color: context.premium.onSurface)),
                                   Text(
-                                      '${_s(p, ['university', 'campus'])}'
-                                      '${p['major'] != null ? ' • ${p['major']}' : ''}',
+                                      [
+                                        _s(p, ['university', 'campus'], '')
+                                                .isEmpty
+                                            ? 'Kampus belum ada di server'
+                                            : _s(p, ['university', 'campus']),
+                                        if ((p['major'] ?? '')
+                                            .toString()
+                                            .trim()
+                                            .isNotEmpty)
+                                          '${p['major']}',
+                                      ].join(' • '),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                          fontSize: 10.5,
+                                          fontSize: AppSizes.fontCaption,
                                           color: context.premium.muted,
                                           height: 1.35)),
                                 ]),
                           ),
-                          Container(
+                          Flexible(
+                            child: Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
@@ -1003,14 +1001,19 @@ class _PplScreenState extends State<PplScreen> {
                                 const GenZPulseDot(color: Colors.white),
                                 const SizedBox(width: 5),
                               ],
-                              Text(statusLabel,
-                                  style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w900,
-                                      color: done
-                                          ? AppColors.emeraldDark
-                                          : Colors.white)),
+                              Flexible(
+                                child: Text(statusLabel,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: AppSizes.fontSmall,
+                                        fontWeight: FontWeight.w900,
+                                        color: done
+                                            ? AppColors.emeraldDark
+                                            : Colors.white)),
+                              ),
                             ]),
+                            ),
                           ),
                         ]),
                     const SizedBox(height: 9),
@@ -1032,13 +1035,13 @@ class _PplScreenState extends State<PplScreen> {
                         Expanded(
                           child: Text('Progres PPL',
                               style: TextStyle(
-                                  fontSize: 10.5,
+                                  fontSize: AppSizes.fontCaption,
                                   fontWeight: FontWeight.w800,
                                   color: context.premium.muted)),
                         ),
                         Text('${progress.round()}%',
                             style: const TextStyle(
-                                fontSize: 10.5,
+                                fontSize: AppSizes.fontCaption,
                                 fontWeight: FontWeight.w900,
                                 color: AppColors.emeraldDeep)),
                       ]),
@@ -1063,14 +1066,14 @@ class _PplScreenState extends State<PplScreen> {
           width: 82,
           child: Text(label,
               style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppSizes.fontCaption,
                   fontWeight: FontWeight.w800,
                   color: context.premium.muted)),
         ),
         Expanded(
           child: Text(value,
               style: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppSizes.fontCaption,
                   fontWeight: FontWeight.w700,
                   color: context.premium.onSurface,
                   height: 1.35)),
@@ -1194,7 +1197,7 @@ class _PplScreenState extends State<PplScreen> {
               Text(
                 _moduleExplain(m.key),
                 style: TextStyle(
-                    fontSize: 12, height: 1.5, color: context.premium.muted),
+                    fontSize: AppSizes.fontBody, height: 1.5, color: context.premium.muted),
               ),
               const SizedBox(height: 16),
               PremiumPrimaryButton(
@@ -1282,13 +1285,13 @@ class _PplScreenState extends State<PplScreen> {
         Expanded(
           child: Text(gate.statusLabel,
               style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppSizes.buttonFont,
                   fontWeight: FontWeight.w900,
                   color: context.premium.onSurface)),
         ),
         Text('${gate.doneCount}/${gate.requirements.length}',
             style: const TextStyle(
-                fontSize: 11.5,
+                fontSize: AppSizes.chipFont,
                 fontWeight: FontWeight.w900,
                 color: AppColors.emeraldDeep)),
       ]),
@@ -1324,21 +1327,21 @@ class _PplScreenState extends State<PplScreen> {
                   children: [
                     Text(r.label,
                         style: TextStyle(
-                            fontSize: 12,
+                            fontSize: AppSizes.fontBody,
                             fontWeight: FontWeight.w900,
                             color: r.done
                                 ? context.premium.onSurface
                                 : context.premium.muted)),
                     Text(r.hint,
                         style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: AppSizes.fontCaption,
                             height: 1.35,
                             color: context.premium.muted)),
                   ]),
             ),
             Text(r.done ? 'Selesai' : 'Belum',
                 style: TextStyle(
-                    fontSize: 10,
+                    fontSize: AppSizes.fontSmall,
                     fontWeight: FontWeight.w900,
                     color:
                         r.done ? AppColors.emeraldDeep : AppColors.goldDark)),
@@ -1374,11 +1377,11 @@ class _PplScreenState extends State<PplScreen> {
                 ),
                 const SizedBox(height: 14),
                 if (_preview)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
                     child: Text('PRATINJAU DATA CONTOH — bukan data asli.',
                         style: TextStyle(
-                            fontSize: 11,
+                            fontSize: AppSizes.fontCaption,
                             fontWeight: FontWeight.w900,
                             color: AppColors.goldDark)),
                   ),
@@ -1403,7 +1406,7 @@ class _PplScreenState extends State<PplScreen> {
                             'Pengesahan atas delegasi tertulis di '
                             'sertifikat dan tercatat audit.',
                     style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: AppSizes.fontCaption,
                         height: 1.45,
                         fontWeight: FontWeight.w700,
                         color: AppColors.goldDark),
@@ -1431,7 +1434,7 @@ class _PplScreenState extends State<PplScreen> {
                         'syarat di atas selesai.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            fontSize: 10.5, color: context.premium.muted)),
+                            fontSize: AppSizes.fontCaption, color: context.premium.muted)),
                   ),
               ]),
         ),
@@ -1755,17 +1758,17 @@ class _PplScreenState extends State<PplScreen> {
                   const SizedBox(height: 12),
                   Text('Lihat modul peserta ini',
                       style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppSizes.fontBody,
                           fontWeight: FontWeight.w900,
                           color: context.premium.onSurface)),
                   const SizedBox(height: 8),
                   Wrap(spacing: 7, runSpacing: 7, children: [
                     for (final m in _modules)
-                      ActionChip(
-                        avatar: Icon(m.icon, size: 16, color: m.color),
-                        label:
-                            Text(m.label, style: const TextStyle(fontSize: 11)),
-                        onPressed: () {
+                      PremiumFilterChip(
+                        icon: m.icon,
+                        label: m.label,
+                        selected: false,
+                        onTap: () {
                           Navigator.pop(ctx);
                           _openModule(m, participant: p);
                         },
@@ -2119,7 +2122,7 @@ class _PplScreenState extends State<PplScreen> {
         const SizedBox(height: 10),
         if (teachers.isNotEmpty)
           StatefulBuilder(
-            builder: (ctx, setLocal) => DropdownButtonFormField<String>(
+            builder: (ctx, setLocal) => PremiumDropdownField<String>(
               value: teachers
                       .any((e) => e['id'].toString() == mentorId.text.trim())
                   ? mentorId.text.trim()
@@ -2177,7 +2180,7 @@ class _PplScreenState extends State<PplScreen> {
         ]),
         const SizedBox(height: 10),
         StatefulBuilder(
-          builder: (ctx, setLocal) => DropdownButtonFormField<String>(
+          builder: (ctx, setLocal) => PremiumDropdownField<String>(
             value: status == 'selesai' ? 'selesai' : 'aktif',
             isExpanded: true,
             decoration: premiumFieldDecoration(
@@ -2296,7 +2299,7 @@ class _PplScreenState extends State<PplScreen> {
                     const SizedBox(height: 10),
                     Text(error!,
                         style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: AppSizes.chipFont,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFFB91C1C))),
                   ],
@@ -2488,11 +2491,20 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 const SizedBox(height: 10),
               ],
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.only(top: 36),
-                  child: Center(
-                      child: CircularProgressIndicator(
-                          color: AppColors.emeraldDeep)),
+                PremiumCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const CircularProgressIndicator(
+                        color: AppColors.emeraldMain),
+                    const SizedBox(height: 10),
+                    Text('Memuat data PPL…',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontBody,
+                            fontWeight: FontWeight.w800,
+                            color: context.premium.onSurface)),
+                  ]),
                 )
               else if (_error != null)
                 PremiumEmptyState(
@@ -2599,7 +2611,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 14,
+                      fontSize: AppSizes.fontTitle,
                       fontWeight: FontWeight.w900,
                       color: context.premium.onSurface)),
               Text(
@@ -2609,7 +2621,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppSizes.fontCaption,
                       height: 1.35,
                       color: context.premium.muted)),
             ]),
@@ -2693,13 +2705,13 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
           Expanded(
             child: Text(gate.statusLabel,
                 style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppSizes.buttonFont,
                     fontWeight: FontWeight.w900,
                     color: context.premium.onSurface)),
           ),
           Text('${gate.doneCount}/${gate.requirements.length}',
               style: const TextStyle(
-                  fontSize: 11.5,
+                  fontSize: AppSizes.chipFont,
                   fontWeight: FontWeight.w900,
                   color: AppColors.emeraldDeep)),
         ]),
@@ -2719,7 +2731,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
               Expanded(
                 child: Text(r.label,
                     style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppSizes.chipFont,
                         fontWeight: FontWeight.w800,
                         color: r.done
                             ? context.premium.onSurface
@@ -2727,7 +2739,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
               ),
               Text(r.done ? 'Selesai' : 'Belum',
                   style: TextStyle(
-                      fontSize: 10,
+                      fontSize: AppSizes.fontSmall,
                       fontWeight: FontWeight.w900,
                       color:
                           r.done ? AppColors.emeraldDeep : AppColors.goldDark)),
@@ -2740,7 +2752,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
           Text(gate.endorsementLabel,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: AppSizes.fontCaption,
                   fontWeight: FontWeight.w800,
                   color: AppColors.goldDark)),
         ],
@@ -2770,7 +2782,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
         onPressed: _mentorTaskForm,
         icon: const Icon(Icons.assignment_rounded, size: 19),
         label: const Text('Beri Tugas PPL',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: AppSizes.fontBody)),
       );
     }
     if (!widget.isParticipant) return null;
@@ -2803,7 +2815,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
               : const Icon(Icons.fact_check_rounded, size: 19),
           label: Text(_checkingIn ? 'Memproses…' : 'Check-in Absensi',
               style:
-                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: AppSizes.fontBody)),
         );
       case 'journals':
         return FloatingActionButton.extended(
@@ -2812,7 +2824,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
           onPressed: _journalForm,
           icon: const Icon(Icons.edit_note_rounded, size: 19),
           label: const Text('Tulis Jurnal',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: AppSizes.fontBody)),
         );
       case 'documents':
       case 'reports':
@@ -2822,7 +2834,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
           onPressed: _uploadForm,
           icon: const Icon(Icons.upload_file_rounded, size: 19),
           label: const Text('Unggah',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: AppSizes.fontBody)),
         );
       default:
         return null;
@@ -2866,6 +2878,38 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
   };
 
   String _fieldLabel(String key) => _fieldLabels[key] ?? fieldLabelId(key);
+
+  /// Ikon per jenis field detail modul (bukan ikon modul yang
+  /// sama untuk semua baris tabel generik).
+  IconData _fieldIcon(String key) {
+    final k = key.toLowerCase();
+    if (k.contains('date') || k.endsWith('_at') || k == 'day') {
+      return Icons.event_rounded;
+    }
+    if (k.contains('time') || k.contains('jam')) {
+      return Icons.schedule_rounded;
+    }
+    if (k.contains('score') || k.contains('nilai')) {
+      return Icons.star_rounded;
+    }
+    if (k.contains('status')) return Icons.verified_rounded;
+    if (k.contains('file') || k.contains('document')) {
+      return Icons.description_rounded;
+    }
+    if (k.contains('teacher') || k.contains('mentor')) {
+      return Icons.support_agent_rounded;
+    }
+    if (k.contains('class')) return Icons.groups_rounded;
+    if (k.contains('subject')) return Icons.menu_book_rounded;
+    if (k.contains('certificate') || k.contains('verification')) {
+      return Icons.workspace_premium_rounded;
+    }
+    if (k.contains('deadline')) return Icons.timer_rounded;
+    if (k.contains('title') || k.contains('name') || k.contains('topic')) {
+      return Icons.title_rounded;
+    }
+    return widget.module.icon;
+  }
 
   String _fieldValue(String key, dynamic v) {
     if (v is List) {
@@ -2943,33 +2987,52 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 PremiumSheetHeader(icon: widget.module.icon, title: _title(it)),
                 const SizedBox(height: 12),
                 if (certLocked)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
                         'Sertifikat masih terkunci: nomor, kode validasi, QR, dan tanda tangan belum ditampilkan sampai pamong menyetujui + kepsek mengesahkan.',
                         style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: AppSizes.chipFont,
                             height: 1.45,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.goldDark)),
+                            color: context.isDark
+                                ? AppColors.goldLight
+                                : AppColors.goldDark)),
                   ),
-                PremiumCard(
-                  padding: const EdgeInsets.all(11),
-                  child: Column(children: [
-                    for (final e in it.entries)
-                      if (e.value != null &&
+                Builder(builder: (context) {
+                  final rows = it.entries
+                      .where((e) =>
+                          e.value != null &&
                           e.value.toString().trim().isNotEmpty &&
                           !isHiddenRawField(e.key) &&
                           !e.key.contains('token') &&
                           !e.key.contains('password') &&
                           !(certLocked && hiddenWhenLocked.contains(e.key)))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 7),
-                          child: Row(
+                      .toList();
+                  if (rows.isEmpty) {
+                    return const PremiumEmptyState(
+                      icon: Icons.info_outline_rounded,
+                      title: 'Detail belum ada',
+                      message:
+                          'Server belum mengirim rincian item ini.',
+                    );
+                  }
+                  return PremiumCard(
+                    padding: const EdgeInsets.all(11),
+                    child: Column(children: [
+                      for (var ri = 0; ri < rows.length; ri++) ...[
+                        if (ri > 0)
+                          Divider(
+                              height: 13,
+                              indent: 34,
+                              color: context.premium.border),
+                        Builder(builder: (context) {
+                          final e = rows[ri];
+                          return Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 PremiumSoftIcon(
-                                    icon: widget.module.icon,
+                                    icon: _fieldIcon(e.key),
                                     color: widget.module.color,
                                     size: 26),
                                 const SizedBox(width: 8),
@@ -2977,7 +3040,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                                   flex: 2,
                                   child: Text(_fieldLabel(e.key),
                                       style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: AppSizes.fontCaption,
                                           fontWeight: FontWeight.w800,
                                           color: context.premium.muted)),
                                 ),
@@ -2986,15 +3049,17 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                                   flex: 3,
                                   child: Text(_fieldValue(e.key, e.value),
                                       style: TextStyle(
-                                          fontSize: 11.5,
+                                          fontSize: AppSizes.chipFont,
                                           fontWeight: FontWeight.w700,
                                           color: context.premium.onSurface,
                                           height: 1.4)),
                                 ),
-                              ]),
-                        ),
-                  ]),
-                ),
+                              ]);
+                        }),
+                      ],
+                    ]),
+                  );
+                }),
                 // Tombol tugas sesuai status: kumpul hanya sebelum
                 // terkumpul, nilai hanya sesudah terkumpul & belum dinilai.
                 if (widget.module.key == 'tasks' &&
@@ -3015,12 +3080,12 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                     widget.isParticipant &&
                     taskSubmitted &&
                     !taskGraded)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
                     child: Text(
                         'Tugas sudah dikumpulkan, menunggu nilai guru pamong.',
                         style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: AppSizes.chipFont,
                             fontWeight: FontWeight.w700,
                             color: AppColors.emeraldDeep)),
                   ),
@@ -3040,11 +3105,11 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                   ),
                 ],
                 if (widget.module.key == 'tasks' && taskGraded)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
                     child: Text('Tugas sudah dinilai.',
                         style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: AppSizes.chipFont,
                             fontWeight: FontWeight.w700,
                             color: AppColors.emeraldDeep)),
                   ),
@@ -3118,26 +3183,75 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 decoration: premiumFieldDecoration(
                     label: 'Catatan pengumpulan', icon: Icons.notes_rounded)),
             const SizedBox(height: 10),
-            Row(children: [
-              Expanded(
-                child: Text(fileName ?? 'Berkas wajib dipilih *',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        TextStyle(fontSize: 11, color: context.premium.muted)),
-              ),
-              TextButton.icon(
-                onPressed: () async {
+            // Kotak unggah premium: seluruh kotak bisa diketuk,
+            // nama berkas terpilih jelas, sentuh >=48.
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppSizes.inputRadius),
+                onTap: () async {
                   final picked = await ImagePicker()
                       .pickImage(source: ImageSource.gallery);
                   if (picked == null) return;
                   bytes = await picked.readAsBytes();
                   setLocal(() => fileName = picked.name);
                 },
-                icon: const Icon(Icons.photo_library_rounded, size: 18),
-                label: const Text('Pilih Berkas'),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: fileName == null
+                        ? context.premium.softGold
+                        : context.premium.softGreen,
+                    borderRadius:
+                        BorderRadius.circular(AppSizes.inputRadius),
+                    border: Border.all(
+                        color: fileName == null
+                            ? AppColors.goldMain
+                            : AppColors.emeraldMain),
+                  ),
+                  child: Row(children: [
+                    PremiumSoftIcon(
+                        icon: fileName == null
+                            ? Icons.upload_file_rounded
+                            : Icons.check_circle_rounded,
+                        color: fileName == null
+                            ? AppColors.goldDark
+                            : AppColors.emeraldMain,
+                        size: 36),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                                fileName == null
+                                    ? 'Pilih Berkas *'
+                                    : 'Berkas terpilih',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: AppSizes.fontBody,
+                                    fontWeight: FontWeight.w900,
+                                    color: context.premium.onSurface)),
+                            Text(
+                                fileName ??
+                                    'Ketuk untuk memilih foto/berkas dari galeri',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: AppSizes.fontCaption,
+                                    color: context.premium.muted)),
+                          ]),
+                    ),
+                    Icon(Icons.photo_library_rounded,
+                        size: 19, color: context.premium.iconFg),
+                  ]),
+                ),
               ),
-            ]),
+            ),
           ]),
         ),
       ],
@@ -3257,7 +3371,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
       fields: [
         StatefulBuilder(
           builder: (ctx, setLocal) => Column(children: [
-            DropdownButtonFormField<String>(
+            PremiumDropdownField<String>(
               value: type,
               isExpanded: true,
               decoration: premiumFieldDecoration(
@@ -3285,26 +3399,75 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 decoration: premiumFieldDecoration(
                     label: 'Keterangan', icon: Icons.notes_rounded)),
             const SizedBox(height: 10),
-            Row(children: [
-              Expanded(
-                child: Text(fileName ?? 'Berkas wajib dipilih *',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        TextStyle(fontSize: 11, color: context.premium.muted)),
-              ),
-              TextButton.icon(
-                onPressed: () async {
+            // Kotak unggah premium: seluruh kotak bisa diketuk,
+            // nama berkas terpilih jelas, sentuh >=48.
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppSizes.inputRadius),
+                onTap: () async {
                   final picked = await ImagePicker()
                       .pickImage(source: ImageSource.gallery);
                   if (picked == null) return;
                   bytes = await picked.readAsBytes();
                   setLocal(() => fileName = picked.name);
                 },
-                icon: const Icon(Icons.photo_library_rounded, size: 18),
-                label: const Text('Pilih Berkas'),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: fileName == null
+                        ? context.premium.softGold
+                        : context.premium.softGreen,
+                    borderRadius:
+                        BorderRadius.circular(AppSizes.inputRadius),
+                    border: Border.all(
+                        color: fileName == null
+                            ? AppColors.goldMain
+                            : AppColors.emeraldMain),
+                  ),
+                  child: Row(children: [
+                    PremiumSoftIcon(
+                        icon: fileName == null
+                            ? Icons.upload_file_rounded
+                            : Icons.check_circle_rounded,
+                        color: fileName == null
+                            ? AppColors.goldDark
+                            : AppColors.emeraldMain,
+                        size: 36),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                                fileName == null
+                                    ? 'Pilih Berkas *'
+                                    : 'Berkas terpilih',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: AppSizes.fontBody,
+                                    fontWeight: FontWeight.w900,
+                                    color: context.premium.onSurface)),
+                            Text(
+                                fileName ??
+                                    'Ketuk untuk memilih foto/berkas dari galeri',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: AppSizes.fontCaption,
+                                    color: context.premium.muted)),
+                          ]),
+                    ),
+                    Icon(Icons.photo_library_rounded,
+                        size: 19, color: context.premium.iconFg),
+                  ]),
+                ),
               ),
-            ]),
+            ),
           ]),
         ),
       ],
@@ -3362,7 +3525,7 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                     const SizedBox(height: 10),
                     Text(error!,
                         style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: AppSizes.chipFont,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFFB91C1C))),
                   ],

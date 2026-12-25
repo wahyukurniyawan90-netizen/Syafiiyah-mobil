@@ -69,14 +69,16 @@ extension _TeacherView on _HomeDashboardScreenState {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 7),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.emeraldMain),
+          Icon(icon, size: 18, color: context.premium.iconFg),
           const SizedBox(width: 7),
           Expanded(
             child: Text(title,
-                style: const TextStyle(
-                    fontSize: 13.5,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: AppSizes.buttonFont,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
+                    color: context.premium.onSurface)),
           ),
           if (trailing != null) trailing,
         ],
@@ -84,25 +86,15 @@ extension _TeacherView on _HomeDashboardScreenState {
     );
   }
 
+  /// Kartu isi Beranda guru/admin: PremiumCard adaptif
+  /// terang/gelap (dulu putih terkunci — Jurnal Minggu Ini,
+  /// Jadwal Besok, Pengumuman & Agenda putih di Mode Gelap).
   Widget _tCard(Widget child,
           {EdgeInsets padding = const EdgeInsets.all(13)}) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.borderLight),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x0D053D2E),
-                  blurRadius: 10,
-                  offset: Offset(0, 3))
-            ],
-          ),
-          child: child,
-        ),
+      PremiumCard(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: padding,
+        child: child,
       );
 
 
@@ -139,7 +131,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: AppSizes.fontCardTitle,
                   fontWeight: FontWeight.w900,
                   color: AppColors.textPrimary)),
         ),
@@ -215,7 +207,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                 child: Text(label,
                     maxLines: 1,
                     style: const TextStyle(
-                        fontSize: 9.3,
+                        fontSize: AppSizes.fontBadge,
                         fontWeight: FontWeight.w900,
                         color: AppColors.emeraldDeep)),
               ),
@@ -262,7 +254,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                       ? 'Offline • menampilkan data terakhir'
                       : 'Offline • data terakhir ${DateFormat('d MMM HH:mm', 'id_ID').format(_cachedAt!)}',
                   style: const TextStyle(
-                      fontSize: 10.8,
+                      fontSize: AppSizes.fontCaption,
                       fontWeight: FontWeight.w800,
                       color: AppColors.goldDark),
                 ),
@@ -341,7 +333,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               children: [
                 Text(title,
                     style: const TextStyle(
-                        fontSize: 10.8,
+                        fontSize: AppSizes.fontCaption,
                         height: 1.2,
                         fontWeight: FontWeight.w900,
                         color: AppColors.textPrimary)),
@@ -350,7 +342,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 9.5,
+                        fontSize: AppSizes.fontBadge,
                         height: 1.2,
                         color: AppColors.textSecondary)),
               ],
@@ -610,7 +602,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 11.2,
+                            fontSize: AppSizes.chipFont,
                             fontWeight: FontWeight.w700,
                             height: 1.28)),
                     const SizedBox(height: 3),
@@ -686,11 +678,23 @@ extension _TeacherView on _HomeDashboardScreenState {
           ),
           if (_error != null) _errorBanner(_error!),
           if (_loading)
-            const Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: Center(
-                  child:
-                      CircularProgressIndicator(color: AppColors.emeraldMain)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: PremiumCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const CircularProgressIndicator(
+                      color: AppColors.emeraldMain),
+                  const SizedBox(height: 9),
+                  Text('Memuat Beranda guru…',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: AppSizes.fontBody,
+                          fontWeight: FontWeight.w800,
+                          color: context.premium.onSurface)),
+                ]),
+              ),
             ),
           // Strip Semangat mengisi gap di bawah header (guru:
           // Semangat Mengajar, wali kelas: Semangat Mendampingi,
@@ -775,13 +779,13 @@ extension _TeacherView on _HomeDashboardScreenState {
                           const SizedBox(width: 5),
                           const Text('Mengajar Hari Ini',
                               style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: AppSizes.fontCaption,
                                   fontWeight: FontWeight.w900,
                                   color: AppColors.textPrimary)),
                           const SizedBox(width: 5),
                           Text('${sessions.length} sesi',
                               style: const TextStyle(
-                                  fontSize: 9.3,
+                                  fontSize: AppSizes.fontBadge,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.emeraldMain)),
                           const Spacer(),
@@ -799,7 +803,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                             Text(
                                 '${sessions[i]['start_time'] ?? ''}–${sessions[i]['end_time'] ?? ''}',
                                 style: const TextStyle(
-                                    fontSize: 9.3,
+                                    fontSize: AppSizes.fontBadge,
                                     fontWeight: FontWeight.w900,
                                     color: AppColors.emeraldDeep)),
                             const SizedBox(width: 8),
@@ -809,7 +813,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontSize: 10.3,
+                                    fontSize: AppSizes.fontCaption,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.textPrimary),
                               ),
@@ -1055,16 +1059,16 @@ extension _TeacherView on _HomeDashboardScreenState {
                       Expanded(
                         child: Text(
                           '$_weekJournalFilled dari $_weekJournalTotal sesi minggu ini jurnalnya sudah diisi',
-                          style: const TextStyle(
-                              fontSize: 11.5,
+                          style: TextStyle(
+                              fontSize: AppSizes.chipFont,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary),
+                              color: context.premium.onSurface),
                         ),
                       ),
                       Text(
                         '${(_weekJournalFilled / _weekJournalTotal * 100).round()}%',
-                        style: const TextStyle(
-                            fontSize: 12,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontBody,
                             fontWeight: FontWeight.w900,
                             color: AppColors.emeraldMain),
                       ),
@@ -1076,7 +1080,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                     child: LinearProgressIndicator(
                       value: _weekJournalFilled / _weekJournalTotal,
                       minHeight: 8,
-                      backgroundColor: AppColors.emeraldSoft,
+                      backgroundColor: context.premium.softGreen,
                       valueColor:
                           const AlwaysStoppedAnimation(AppColors.emeraldMain),
                     ),
@@ -1085,8 +1089,8 @@ extension _TeacherView on _HomeDashboardScreenState {
                     const SizedBox(height: 7),
                     Text(
                       '${_weekJournalTotal - _weekJournalFilled} jurnal belum diisi. Ketuk untuk membuka Ruang Mengajar.',
-                      style: const TextStyle(
-                          fontSize: 10.8, color: AppColors.goldDark),
+                      style: TextStyle(
+                          fontSize: AppSizes.fontCaption, color: context.isDark ? AppColors.goldLight : AppColors.goldDark),
                     ),
                   ],
                 ],
@@ -1096,15 +1100,15 @@ extension _TeacherView on _HomeDashboardScreenState {
           if (_tomorrowLoaded && _teacherTomorrowSessions.isNotEmpty) ...[
             _tSection('Jadwal Besok', Icons.calendar_month_rounded,
                 trailing: Text('${_teacherTomorrowSessions.length} sesi',
-                    style: const TextStyle(
-                        fontSize: 10.8,
+                    style: TextStyle(
+                        fontSize: AppSizes.fontCaption,
                         fontWeight: FontWeight.w800,
                         color: AppColors.emeraldMain))),
             _tCard(
               Column(
                 children: [
                   for (var i = 0; i < _teacherTomorrowSessions.length; i++) ...[
-                    if (i > 0) const Divider(height: 16),
+                    if (i > 0) Divider(height: 16, color: context.premium.border),
                     Builder(builder: (context) {
                       final ses = _tMap(_teacherTomorrowSessions[i]);
                       return Row(
@@ -1113,15 +1117,15 @@ extension _TeacherView on _HomeDashboardScreenState {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 5),
                             decoration: BoxDecoration(
-                              color: AppColors.emeraldSoft,
+                              color: context.premium.softGreen,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
                               '${ses['start_time'] ?? ''} - ${ses['end_time'] ?? ''}',
-                              style: const TextStyle(
-                                  fontSize: 9.8,
+                              style: TextStyle(
+                                  fontSize: AppSizes.fontSmall,
                                   fontWeight: FontWeight.w900,
-                                  color: AppColors.emeraldDeep),
+                                  color: context.premium.iconFg),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -1134,15 +1138,15 @@ extension _TeacherView on _HomeDashboardScreenState {
                                             ses['nama_mapel'] ??
                                             '-')
                                         .toString(),
-                                    style: const TextStyle(
-                                        fontSize: 11.5,
+                                    style: TextStyle(
+                                        fontSize: AppSizes.chipFont,
                                         fontWeight: FontWeight.w800,
-                                        color: AppColors.textPrimary)),
+                                        color: context.premium.onSurface)),
                                 Text(
                                   '${ses['class_name'] ?? ses['nama_kelas'] ?? ''} • Jam ke-${(ses['periods'] as List?)?.join('-') ?? ''}',
-                                  style: const TextStyle(
-                                      fontSize: 10.3,
-                                      color: AppColors.textSecondary),
+                                  style: TextStyle(
+                                      fontSize: AppSizes.fontCaption,
+                                      color: context.premium.muted),
                                 ),
                               ],
                             ),
@@ -1159,23 +1163,23 @@ extension _TeacherView on _HomeDashboardScreenState {
           _tSection('Pengumuman & Agenda', Icons.campaign_rounded),
           _tCard(
             _announcements.isEmpty && agendaSorted.isEmpty
-                ? const Text('Belum ada pengumuman atau agenda mendatang.',
+                ? Text('Belum ada pengumuman atau agenda mendatang.',
                     style: TextStyle(
-                        fontSize: 11.5, color: AppColors.textSecondary))
+                        fontSize: AppSizes.chipFont, color: context.premium.muted))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (_announcements.isEmpty)
-                        const Text('Pengumuman: belum ada dari server.',
+                        Text('Pengumuman: belum ada dari server.',
                             style: TextStyle(
-                                fontSize: 11, color: AppColors.textSecondary)),
+                                fontSize: AppSizes.fontCaption, color: context.premium.muted)),
                       for (final a in _announcements.map(_tMap).take(2)) ...[
                         const SizedBox(height: 7),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.campaign_rounded,
-                                size: 16, color: AppColors.goldDark),
+                            Icon(Icons.campaign_rounded,
+                                size: 16, color: context.isDark ? AppColors.goldLight : AppColors.goldDark),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Column(
@@ -1184,19 +1188,19 @@ extension _TeacherView on _HomeDashboardScreenState {
                                   Text(
                                       cleanField(
                                           a, ['title', 'judul'], 'Pengumuman'),
-                                      style: const TextStyle(
-                                          fontSize: 11.5,
+                                      style: TextStyle(
+                                          fontSize: AppSizes.chipFont,
                                           fontWeight: FontWeight.w800,
-                                          color: AppColors.textPrimary)),
+                                          color: context.premium.onSurface)),
                                   if (cleanField(a, ['body', 'isi', 'excerpt'])
                                       .isNotEmpty)
                                     Text(
                                       cleanField(a, ['body', 'isi', 'excerpt']),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 10.3,
-                                          color: AppColors.textSecondary),
+                                      style: TextStyle(
+                                          fontSize: AppSizes.fontCaption,
+                                          color: context.premium.muted),
                                     ),
                                 ],
                               ),
@@ -1217,10 +1221,10 @@ extension _TeacherView on _HomeDashboardScreenState {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(cleanField(a, ['title', 'judul'], '-'),
-                                      style: const TextStyle(
-                                          fontSize: 11.5,
+                                      style: TextStyle(
+                                          fontSize: AppSizes.chipFont,
                                           fontWeight: FontWeight.w800,
-                                          color: AppColors.textPrimary)),
+                                          color: context.premium.onSurface)),
                                   Text(
                                     [
                                       formatDateId(
@@ -1229,9 +1233,9 @@ extension _TeacherView on _HomeDashboardScreenState {
                                     ].where((e) => e.isNotEmpty).join(' • '),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 10.3,
-                                        color: AppColors.textSecondary),
+                                    style: TextStyle(
+                                        fontSize: AppSizes.fontCaption,
+                                        color: context.premium.muted),
                                   ),
                                 ],
                               ),
@@ -1306,7 +1310,7 @@ extension _TeacherView on _HomeDashboardScreenState {
               onPressed: openHomeroom,
               child: const Text('Buka Kelas Saya',
                   style:
-                      TextStyle(fontSize: 10.8, fontWeight: FontWeight.w900)),
+                      TextStyle(fontSize: AppSizes.fontCaption, fontWeight: FontWeight.w900)),
             )),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1354,7 +1358,7 @@ extension _TeacherView on _HomeDashboardScreenState {
           !_homeroomLoaded
               ? const Text('Memuat data kelas wali…',
                   style:
-                      TextStyle(fontSize: 11.5, color: AppColors.textSecondary))
+                      TextStyle(fontSize: AppSizes.chipFont, color: AppColors.textSecondary))
               : Column(children: [
                   if (_homeroomFailed) ...[
                     _attentionRow(
@@ -1446,7 +1450,7 @@ extension _TeacherView on _HomeDashboardScreenState {
         Text(label,
             style: const TextStyle(
                 color: Colors.white,
-                fontSize: 9.3,
+                fontSize: AppSizes.fontBadge,
                 fontWeight: FontWeight.w800,
                 height: 1.1)),
       ]),
@@ -1547,7 +1551,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         style: TextStyle(
                             color: active ? Colors.white : Colors.white70,
                             fontWeight: FontWeight.w700,
-                            fontSize: 12.5)),
+                            fontSize: AppSizes.fontCardTitle)),
                   ),
                 ),
               );
@@ -1585,7 +1589,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                           style: TextStyle(
                               color: AppColors.goldLight,
                               fontWeight: FontWeight.w800,
-                              fontSize: 16,
+                              fontSize: AppSizes.fontStepTitle,
                               letterSpacing: 0.4)),
                     ),
                     Container(
@@ -1600,7 +1604,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                       child: Text('TA $tp',
                           style: const TextStyle(
                               color: AppColors.goldLight,
-                              fontSize: 11,
+                              fontSize: AppSizes.fontCaption,
                               fontWeight: FontWeight.w800)),
                     ),
                     IconButton(
@@ -1661,7 +1665,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         color: AppColors.goldLight,
-                        fontSize: 10.5,
+                        fontSize: AppSizes.fontCaption,
                         fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 9),
@@ -1973,7 +1977,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.goldLight.withValues(alpha: 0.92),
-                            fontSize: 10.6,
+                            fontSize: AppSizes.fontCaption,
                             height: 1.1,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.4,
@@ -1993,7 +1997,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                             maxLines: 1,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 15.2,
+                              fontSize: AppSizes.fontTitle,
                               fontWeight: FontWeight.w900,
                               height: 1.15,
                               letterSpacing: 0.2,
@@ -2008,7 +2012,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppColors.goldLight,
-                            fontSize: 10.6,
+                            fontSize: AppSizes.fontCaption,
                             fontWeight: FontWeight.w800,
                             height: 1.15,
                           ),
@@ -2036,7 +2040,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.92),
-                                  fontSize: 10,
+                                  fontSize: AppSizes.fontSmall,
                                   height: 1.15,
                                   fontWeight: FontWeight.w700),
                             ),
@@ -2176,7 +2180,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                 Icon(
                   icon,
                   size: 14,
-                  color: active ? AppColors.goldLight : AppColors.emeraldDark,
+                  color: active ? AppColors.goldLight : context.premium.iconFg,
                 ),
                 const SizedBox(width: 4),
                 Flexible(
@@ -2185,9 +2189,9 @@ extension _TeacherView on _HomeDashboardScreenState {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppSizes.fontCaption,
                       fontWeight: FontWeight.w800,
-                      color: active ? Colors.white : AppColors.textPrimary,
+                      color: active ? Colors.white : context.premium.onSurface,
                     ),
                   ),
                 ),
@@ -2356,7 +2360,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 12.6,
+                        fontSize: AppSizes.fontCardTitle,
                         height: 1.2,
                         fontWeight: FontWeight.w900,
                         color: AppColors.textPrimary),
@@ -2371,7 +2375,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 9.8,
+                        fontSize: AppSizes.fontSmall,
                         height: 1.25,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textSecondary),
@@ -2441,7 +2445,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                           ? current.end.difference(now)
                           : next!.start.difference(now)),
                       style: const TextStyle(
-                          fontSize: 12.5,
+                          fontSize: AppSizes.fontCardTitle,
                           height: 1.05,
                           fontWeight: FontWeight.w900,
                           color: AppColors.emeraldDeep,
@@ -2671,7 +2675,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       color: AppColors.textPrimary,
-                      fontSize: 10.8,
+                      fontSize: AppSizes.fontCaption,
                       fontWeight: FontWeight.w900,
                       height: 1.15),
                 ),
@@ -2872,7 +2876,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         maxLines: 1,
                         style: const TextStyle(
                             color: AppColors.emeraldDark,
-                            fontSize: 10.6,
+                            fontSize: AppSizes.fontCaption,
                             fontWeight: FontWeight.w900),
                       ),
                     ),
@@ -2895,7 +2899,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                         clock,
                         style: const TextStyle(
                             color: AppColors.emeraldDeep,
-                            fontSize: 9.8,
+                            fontSize: AppSizes.fontSmall,
                             fontWeight: FontWeight.w900),
                       ),
                     ]),
@@ -2915,16 +2919,29 @@ extension _TeacherView on _HomeDashboardScreenState {
               ),
               const SizedBox(height: 6),
               if (!_liveLoaded)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2.4, color: AppColors.emeraldMain),
-                    ),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: AppColors.emeraldMain),
+                        ),
+                        const SizedBox(width: 9),
+                        Flexible(
+                          child: Text('Memuat Live Jadwal…',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: AppSizes.fontCaption,
+                                  fontWeight: FontWeight.w800,
+                                  color: context.premium.onSurface)),
+                        ),
+                      ]),
                 )
               else if (rows.isEmpty)
                 Padding(
@@ -2933,9 +2950,9 @@ extension _TeacherView on _HomeDashboardScreenState {
                     _liveFailed
                         ? 'Live Jadwal gagal dimuat. Tarik untuk mencoba lagi.'
                         : 'Belum ada jadwal pelajaran dari server untuk hari ini.',
-                    style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 10.8,
+                    style: TextStyle(
+                        color: context.premium.muted,
+                        fontSize: AppSizes.fontCaption,
                         fontWeight: FontWeight.w700),
                   ),
                 )
@@ -3009,7 +3026,7 @@ extension _TeacherView on _HomeDashboardScreenState {
                   maxLines: 1,
                   style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 12.5,
+                      fontSize: AppSizes.fontCardTitle,
                       fontWeight: FontWeight.w900)),
             ]),
           ),
@@ -3051,14 +3068,14 @@ extension _TeacherView on _HomeDashboardScreenState {
               children: [
                 Text(title,
                     style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppSizes.chipFont,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary)),
                 Text(subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 10.3, color: AppColors.textSecondary)),
+                        fontSize: AppSizes.fontCaption, color: AppColors.textSecondary)),
               ],
             ),
           ),

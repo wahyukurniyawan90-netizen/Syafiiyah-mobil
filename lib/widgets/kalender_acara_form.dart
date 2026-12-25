@@ -82,14 +82,14 @@ class _KalenderAcaraSheetState extends State<_KalenderAcaraSheet> {
 
   Future<void> _pick(bool isStart) async {
     final initial = isStart ? _start : _end;
-    final date = await showDatePicker(
+    final date = await showPremiumDatePicker(
       context: context,
       initialDate: initial,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
     if (date == null || !mounted) return;
-    final time = await showTimePicker(
+    final time = await showPremiumTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(initial),
     );

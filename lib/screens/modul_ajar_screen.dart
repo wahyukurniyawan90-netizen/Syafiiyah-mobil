@@ -73,6 +73,10 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
   List<Map<String, dynamic>> _mapels = [];
   List<Map<String, dynamic>> _classes = [];
   bool _canMonitor = false;
+  String _query = '';
+  String _statusFilter = 'semua';
+  String _groupFilter = 'semua';
+  final _searchC = TextEditingController();
 
   @override
   void initState() {
@@ -108,6 +112,35 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
         _loading = false;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _searchC.dispose();
+    super.dispose();
+  }
+
+  String _groupOf(Map<String, dynamic> m) {
+    final mapel = '${m['nama_mapel'] ?? 'Mata pelajaran'}'.trim();
+    final kelas = '${m['nama_kelas'] ?? ''}'.trim();
+    return kelas.isEmpty ? mapel : '$mapel • $kelas';
+  }
+
+  List<Map<String, dynamic>> get _filtered {
+    final q = _query.trim().toLowerCase();
+    return _modules.where((m) {
+      if (_statusFilter != 'semua' && m['status'] != _statusFilter) {
+        return false;
+      }
+      if (_groupFilter != 'semua' && _groupOf(m) != _groupFilter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      final hay =
+          '${m['title']} ${m['nama_mapel']} ${m['nama_kelas']} ${m['nama_guru']}'
+              .toLowerCase();
+      return hay.contains(q);
+    }).toList();
   }
 
   Future<void> _openWizard([Map<String, dynamic>? existing]) async {
@@ -149,7 +182,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
         icon: Icons.delete_outline_rounded,
         title: 'Hapus Modul Ajar?',
         child: Text('Modul "${m['title']}" akan dihapus dari daftar.',
-            style: const TextStyle(fontSize: 12)),
+            style: const TextStyle(fontSize: AppSizes.fontBody)),
         primaryLabel: 'Hapus',
         primaryIcon: Icons.delete_rounded,
         danger: true,
@@ -177,7 +210,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded, size: 19),
         label: const Text('Buat Modul Ajar',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+            style: TextStyle(fontSize: AppSizes.fontBody, fontWeight: FontWeight.w900)),
       ),
       body: _loading
           ? const Center(
@@ -193,14 +226,14 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
                       padding: EdgeInsets.only(bottom: 8),
                       child: Text('Data contoh untuk pratinjau tampilan.',
                           style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: AppSizes.fontCaption,
                               fontStyle: FontStyle.italic,
                               color: AppColors.textMuted)),
                     ),
                   if (_error != null)
                     Text(_error!,
                         style: const TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary)),
+                            fontSize: AppSizes.fontBody, color: AppColors.textSecondary)),
                   if (_canMonitor && _monitor.isNotEmpty) ...[
                     const PremiumSectionTitle(
                         icon: Icons.fact_check_rounded,
@@ -209,16 +242,35 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
                     for (final t in _monitor) _monitorRow(t),
                     const SizedBox(height: 14),
                   ],
-                  const PremiumSectionTitle(
-                      icon: Icons.menu_book_rounded, title: 'Modul Ajar Saya'),
-                  const SizedBox(height: 7),
+                  PremiumSectionTitle(
+                      icon: Icons.menu_book_rounded,
+                      title: 'Modul Ajar Saya',
+                      subtitle: _modules.isEmpty
+                          ? null
+                          : '${_modules.length} modul • '
+                              '${_modules.where((m) => m['status'] == 'published').length} selesai • '
+                              '${_modules.where((m) => m['status'] != 'published').length} draf'),
+                  const SizedBox(height: 8),
+                  if (_modules.isNotEmpty) ...[
+                    _searchBar(),
+                    const SizedBox(height: 8),
+                    _filterChips(),
+                    const SizedBox(height: 10),
+                  ],
                   if (_modules.isEmpty)
                     const PremiumEmptyState(
                         icon: Icons.menu_book_rounded,
                         title: 'Belum ada modul ajar',
                         message:
-                            'Ketuk Buat Modul Ajar, ikuti langkahnya, drafnya dibantu otomatis.'),
-                  for (final m in _modules) _moduleCard(m),
+                            'Ketuk Buat Modul Ajar, ikuti langkahnya, drafnya dibantu otomatis.')
+                  else if (_filtered.isEmpty)
+                    const PremiumEmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: 'Tidak ditemukan',
+                        message:
+                            'Coba kata lain, atau hapus saringannya.')
+                  else
+                    ..._groupedModules(),
                 ],
               ),
             ),
@@ -241,74 +293,232 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style:
-                  const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                  const TextStyle(fontSize: AppSizes.fontBody, fontWeight: FontWeight.w800)),
         ),
         Text(sudah ? '${t['total']} modul' : 'Belum ada',
             style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppSizes.fontCaption,
                 fontWeight: FontWeight.w900,
                 color: sudah ? AppColors.emeraldMain : AppColors.goldDark)),
       ]),
     );
   }
 
-  Widget _moduleCard(Map<String, dynamic> m) {
-    final selesai = m['status'] == 'published';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      decoration: context.premium.cardDecoration(radius: 22),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-                colors: [AppColors.emeraldMain, AppColors.emeraldDeep]),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(Icons.menu_book_rounded,
-              color: AppColors.goldLight, size: 19),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${m['title']}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 12.3, fontWeight: FontWeight.w900, height: 1.25)),
-            const SizedBox(height: 2),
-            Text(
-                '${m['nama_mapel'] ?? ''} • ${m['nama_kelas'] ?? ''} • ${selesai ? 'Selesai' : 'Draf'}',
-                style: const TextStyle(
-                    fontSize: 10.5, color: AppColors.textSecondary)),
-            if (_canMonitor && (m['nama_guru'] ?? '').toString().isNotEmpty)
-              Text('${m['nama_guru']}',
-                  style: const TextStyle(
-                      fontSize: 10.5, color: AppColors.textMuted)),
+  Widget _searchBar() {
+    return TextField(
+      controller: _searchC,
+      onChanged: (v) => setState(() => _query = v),
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: AppSizes.fontCardTitle),
+      decoration: InputDecoration(
+        hintText: 'Cari judul, mapel, kelas, atau guru…',
+        hintStyle: const TextStyle(fontSize: AppSizes.fontBody),
+        prefixIcon: const Icon(Icons.search_rounded, size: 19),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Hapus pencarian',
+                onPressed: () {
+                  _searchC.clear();
+                  setState(() => _query = '');
+                },
+                icon: const Icon(Icons.close_rounded, size: 18),
+              ),
+        isDense: true,
+        filled: true,
+        fillColor: context.premium.surface,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: context.premium.border)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: context.premium.border)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide:
+                const BorderSide(color: AppColors.goldMain, width: 1.4)),
+      ),
+    );
+  }
+
+  Widget _filterChips() {
+    final groups = <String>{for (final m in _modules) _groupOf(m)}.toList()
+      ..sort();
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        PremiumFilterChip(
+            label: 'Semua (${_modules.length})',
+            selected: _statusFilter == 'semua' && _groupFilter == 'semua',
+            onTap: () => setState(() {
+                  _statusFilter = 'semua';
+                  _groupFilter = 'semua';
+                })),
+        const SizedBox(width: 6),
+        PremiumFilterChip(
+            label:
+                'Selesai (${_modules.where((m) => m['status'] == 'published').length})',
+            icon: Icons.check_circle_rounded,
+            selected: _statusFilter == 'published',
+            onTap: () => setState(() => _statusFilter =
+                _statusFilter == 'published' ? 'semua' : 'published')),
+        const SizedBox(width: 6),
+        PremiumFilterChip(
+            label:
+                'Draf (${_modules.where((m) => m['status'] != 'published').length})',
+            icon: Icons.edit_note_rounded,
+            selected: _statusFilter == 'draft',
+            onTap: () => setState(() =>
+                _statusFilter = _statusFilter == 'draft' ? 'semua' : 'draft')),
+        for (final g in groups) ...[
+          const SizedBox(width: 6),
+          PremiumFilterChip(
+              label: g,
+              selected: _groupFilter == g,
+              onTap: () => setState(
+                  () => _groupFilter = _groupFilter == g ? 'semua' : g)),
+        ],
+      ]),
+    );
+  }
+
+  List<Widget> _groupedModules() {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final m in _filtered) {
+      groups.putIfAbsent(_groupOf(m), () => []).add(m);
+    }
+    final keys = groups.keys.toList()..sort();
+    return [
+      for (final k in keys) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 2, 2, 6),
+          child: Row(children: [
+            const Icon(Icons.folder_open_rounded,
+                size: 16, color: AppColors.goldDark),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(k,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontBody,
+                      fontWeight: FontWeight.w900,
+                      color: context.premium.onSurface)),
+            ),
+            Text('${groups[k]!.length} modul',
+                style: TextStyle(
+                    fontSize: AppSizes.fontCaption,
+                    fontWeight: FontWeight.w800,
+                    color: context.premium.muted)),
           ]),
         ),
-        IconButton(
-          tooltip: 'Cetak / PDF',
-          onPressed: () => _print(m),
-          icon: const Icon(Icons.print_rounded,
-              size: 19, color: AppColors.emeraldMain),
+        PremiumCard(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Column(children: [
+            for (var i = 0; i < groups[k]!.length; i++) ...[
+              if (i > 0)
+                Divider(
+                    height: 1,
+                    indent: 52,
+                    color: context.premium.border.withValues(alpha: 0.7)),
+              _moduleRow(groups[k]![i]),
+            ],
+          ]),
         ),
-        IconButton(
-          tooltip: 'Ubah',
-          onPressed: () => _openWizard(m),
-          icon: const Icon(Icons.edit_rounded,
-              size: 18, color: AppColors.goldDark),
-        ),
-        IconButton(
-          tooltip: 'Hapus',
-          onPressed: () => _delete(m),
-          icon: const Icon(Icons.delete_outline_rounded,
-              size: 18, color: AppColors.textMuted),
-        ),
-      ]),
+      ],
+    ];
+  }
+
+  Widget _moduleRow(Map<String, dynamic> m) {
+    final selesai = m['status'] == 'published';
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => _openWizard(m),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: selesai
+                  ? const [AppColors.emeraldMain, AppColors.emeraldDeep]
+                  : const [Color(0xFFB45309), AppColors.goldMain]),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+                selesai
+                    ? Icons.menu_book_rounded
+                    : Icons.edit_note_rounded,
+                color: Colors.white,
+                size: 19),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${m['title']}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: AppSizes.fontCardTitle, fontWeight: FontWeight.w900, height: 1.25)),
+              const SizedBox(height: 3),
+              Wrap(spacing: 5, runSpacing: 3, children: [
+                _miniChip(selesai ? 'Selesai' : 'Draf',
+                    selesai ? AppColors.emeraldMain : AppColors.goldDark),
+                if (_canMonitor &&
+                    (m['nama_guru'] ?? '').toString().isNotEmpty)
+                  _miniChip('${m['nama_guru']}', AppColors.textSecondary),
+              ]),
+            ]),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Pilihan modul',
+            icon: const Icon(Icons.more_vert_rounded, size: 20),
+            onSelected: (v) {
+              if (v == 'cetak') _print(m);
+              if (v == 'ubah') _openWizard(m);
+              if (v == 'hapus') _delete(m);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                  value: 'ubah',
+                  child: ListTile(
+                      leading: Icon(Icons.edit_rounded),
+                      title: Text('Ubah modul'))),
+              PopupMenuItem(
+                  value: 'cetak',
+                  child: ListTile(
+                      leading: Icon(Icons.print_rounded),
+                      title: Text('Cetak / PDF'))),
+              PopupMenuItem(
+                  value: 'hapus',
+                  child: ListTile(
+                      leading: Icon(Icons.delete_outline_rounded),
+                      title: Text('Hapus modul'))),
+            ],
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _miniChip(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              fontSize: AppSizes.fontBadge, fontWeight: FontWeight.w900, color: color)),
     );
   }
 }
@@ -341,6 +551,7 @@ class _ModulWizardScreen extends StatefulWidget {
 
 class _ModulWizardScreenState extends State<_ModulWizardScreen> {
   int _step = 0;
+  int _fieldNo = 0;
   bool _saving = false;
   bool _aiLoading = false;
   bool _saranLoading = false;
@@ -641,14 +852,14 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Bingung mulai dari mana?',
                   style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppSizes.fontCardTitle,
                       fontWeight: FontWeight.w900,
                       color: AppColors.emeraldDeep)),
               Text(
                   'AI menyarankan urutan bab sesuai mapel dan kelas. '
                   'Ketuk satu, judul langsung terisi.',
                   style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: AppSizes.fontCaption,
                       height: 1.3,
                       color: AppColors.textSecondary)),
             ]),
@@ -666,7 +877,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
           const Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text('Pilih mata pelajaran dan kelas dulu ya.',
-                style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+                style: TextStyle(fontSize: AppSizes.fontCaption, color: AppColors.textMuted)),
           ),
         if (_saranTopik.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -686,7 +897,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                       ? 'Saran AI • $_mapelName • $_kelasName'
                       : 'Saran awal (AI belum tersedia) • ketuk untuk memakai',
                   style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: AppSizes.fontSmall,
                       fontWeight: FontWeight.w800,
                       color: AppColors.emeraldDeep)),
             ),
@@ -727,7 +938,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                           ),
                           child: Text('${_saranTopik[i]['urutan'] ?? i + 1}',
                               style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: AppSizes.fontCaption,
                                   fontWeight: FontWeight.w900,
                                   color: _saranTerpilih == i
                                       ? Colors.white
@@ -740,7 +951,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                               children: [
                                 Text('${_saranTopik[i]['title'] ?? ''}',
                                     style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: AppSizes.fontBody,
                                         height: 1.25,
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.textPrimary)),
@@ -749,7 +960,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                                     .isNotEmpty)
                                   Text('${_saranTopik[i]['alasan']}',
                                       style: const TextStyle(
-                                          fontSize: 10.5,
+                                          fontSize: AppSizes.fontCaption,
                                           height: 1.3,
                                           color: AppColors.textSecondary)),
                               ]),
@@ -771,7 +982,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
           const Text(
               'Sesudah memilih, ketuk Buatkan Draf dengan AI di bawah. '
               'Judul dan tujuan tetap bisa diubah.',
-              style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+              style: TextStyle(fontSize: AppSizes.fontCaption, color: AppColors.textMuted)),
         ],
       ]),
     );
@@ -913,34 +1124,87 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
     }
   }
 
+  /// Kartu isian ringkas bernomor (Sandi 2026-12-25): nomor
+  /// lingkaran gradasi, judul besar jelas, keterangan pendek,
+  /// isi singkat enak dibaca/diisi. Nomor urut semua isian.
   Widget _field(String key, String label, {int lines = 3, String? hint}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSizes.fieldGap),
-      child: TextField(
-        controller: _c[key],
-        maxLines: lines,
-        style: const TextStyle(fontSize: AppSizes.inputFont),
-        decoration: InputDecoration(
-          labelText: label,
-          helperText: hint,
-          helperStyle: const TextStyle(fontSize: 10),
-          labelStyle: const TextStyle(fontSize: AppSizes.inputLabelFont),
-          contentPadding: AppSizes.inputPadding,
-          isDense: true,
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSizes.inputRadius),
-              borderSide: const BorderSide(color: AppColors.borderLight)),
-          enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSizes.inputRadius),
-              borderSide: const BorderSide(color: AppColors.borderLight)),
-          focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSizes.inputRadius),
-              borderSide:
-                  const BorderSide(color: AppColors.goldMain, width: 1.4)),
+    final no = ++_fieldNo;
+    final pal = context.premium;
+    return PremiumCard(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+                colors: [AppColors.emeraldMain, AppColors.goldMain]),
+          ),
+          child: Text('$no',
+              style: const TextStyle(
+                  fontSize: AppSizes.fontBody,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white)),
         ),
-      ),
+        const SizedBox(width: 9),
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCardTitle,
+                    fontWeight: FontWeight.w900,
+                    height: 1.2,
+                    color: pal.onSurface)),
+            if (hint != null && hint.trim().isNotEmpty) ...[
+              const SizedBox(height: 1),
+              Text(hint,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontCaption, height: 1.3, color: pal.muted)),
+            ],
+            const SizedBox(height: 7),
+            // Kotak auto meninggi mengikuti tulisan (Sandi
+            // 2026-12-25): mulai ringkas, tumbuh halus tiap baris
+            // baru sampai semua tulisan terlihat, enak menulis.
+            AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: TextField(
+              controller: _c[key],
+              minLines: lines > 2 ? 2 : 1,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              textInputAction: TextInputAction.newline,
+              style: TextStyle(
+                  fontSize: AppSizes.fontCardTitle, height: 1.35, color: pal.onSurface),
+              decoration: InputDecoration(
+                hintText: 'Tulis singkat di sini…',
+                hintStyle: TextStyle(fontSize: AppSizes.fontCaption, color: pal.muted),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                isDense: true,
+                filled: true,
+                fillColor: pal.surface,
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: pal.border)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: pal.border)),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide:
+                        const BorderSide(color: AppColors.goldMain, width: 1.4)),
+              ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 
@@ -948,7 +1212,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
       ValueChanged<int?> onChanged) {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSizes.fieldGap),
-      child: DropdownButtonFormField<int>(
+      child: PremiumDropdownField<int>(
         value: options.any((o) => o.$1 == value) ? value : null,
         isExpanded: true,
         style: const TextStyle(
@@ -990,6 +1254,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _fieldNo = 0;
     const titles = [
       'Mapel & Kelas',
       'Topik & Tujuan',
@@ -1072,7 +1337,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
             child: Text(
                 'Penugasan mata pelajaran Anda belum ada di sistem. Hubungi admin agar mapel dan kelas yang Anda ampu diisi dulu.',
                 style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppSizes.fontCaption,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF92400E))),
           ),
@@ -1103,7 +1368,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                   'Sesudah lengkap, tombol Buatkan Draf dengan AI '
                   'dan Lanjut bisa diketuk.',
                   style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: AppSizes.fontCaption,
                       height: 1.35,
                       fontWeight: FontWeight.w700,
                       color: Color(0xFF92400E)),
@@ -1122,7 +1387,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         const SizedBox(height: 6),
         const Text(
             'AI membuat draf dari topik Anda. Bila AI belum tersedia, otomatis memakai draf template. Semua isian bisa diubah.',
-            style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+            style: TextStyle(fontSize: AppSizes.fontCaption, color: AppColors.textMuted)),
       ]),
       Column(children: [
         _field('learning_objectives', 'Tujuan Pembelajaran',
@@ -1169,14 +1434,14 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                 ? '(belum ada judul)'
                 : _c['title']!.text.trim(),
             style: const TextStyle(
-                fontSize: 14,
+                fontSize: AppSizes.fontTitle,
                 fontWeight: FontWeight.w900,
                 color: AppColors.emeraldDeep)),
         const SizedBox(height: 4),
         Text(
             '$_mapelName • status ${_status == 'published' ? 'Selesai' : 'Draf'}',
             style: const TextStyle(
-                fontSize: 11.5, color: AppColors.textSecondary)),
+                fontSize: AppSizes.fontBody, color: AppColors.textSecondary)),
         const SizedBox(height: 10),
         SegmentedButton<String>(
           segments: const [
@@ -1195,7 +1460,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         const SizedBox(height: 6),
         const Text(
             'Sesudah tersimpan, ketuk ikon cetak di daftar untuk berkas siap cetak/PDF seperti buku.',
-            style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+            style: TextStyle(fontSize: AppSizes.fontCaption, color: AppColors.textMuted)),
       ]),
     ];
 
@@ -1206,18 +1471,63 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppSizes.pagePaddingH, 10, AppSizes.pagePaddingH, 2),
+              AppSizes.pagePaddingH, 10, AppSizes.pagePaddingH, 4),
           child: Row(children: [
             for (var i = 0; i < titles.length; i++) ...[
-              if (i > 0) const SizedBox(width: 5),
-              Expanded(
-                child: Container(
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color:
-                        i <= _step ? AppColors.goldMain : AppColors.borderLight,
-                    borderRadius: BorderRadius.circular(3),
+              if (i > 0)
+                Expanded(
+                  child: Container(
+                    height: 3,
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: i <= _step
+                          ? AppColors.goldMain
+                          : context.premium.border,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
                   ),
+                ),
+              GestureDetector(
+                onTap: i < _step ? () => setState(() => _step = i) : null,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  width: i == _step ? 38 : 30,
+                  height: i == _step ? 38 : 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: i <= _step
+                        ? const LinearGradient(colors: [
+                            AppColors.emeraldMain,
+                            AppColors.goldMain
+                          ])
+                        : null,
+                    color: i <= _step ? null : context.premium.surface,
+                    border: Border.all(
+                        color: i == _step
+                            ? AppColors.goldLight
+                            : context.premium.border,
+                        width: i == _step ? 2 : 1),
+                    boxShadow: i == _step
+                        ? [
+                            BoxShadow(
+                                color: AppColors.goldMain
+                                    .withValues(alpha: 0.35),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4))
+                          ]
+                        : null,
+                  ),
+                  child: i < _step
+                      ? const Icon(Icons.check_rounded,
+                          size: 16, color: Colors.white)
+                      : Text('${i + 1}',
+                          style: TextStyle(
+                              fontSize: i == _step ? AppSizes.fontTitle : AppSizes.fontBody,
+                              fontWeight: FontWeight.w900,
+                              color: i == _step
+                                  ? Colors.white
+                                  : context.premium.muted)),
                 ),
               ),
             ],
@@ -1225,14 +1535,29 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppSizes.pagePaddingH, 2, AppSizes.pagePaddingH, 6),
+              AppSizes.pagePaddingH, 4, AppSizes.pagePaddingH, 8),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: Text('Langkah ${_step + 1} dari 5 • ${titles[_step]}',
-                style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.emeraldDeep)),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(titles[_step],
+                      style: TextStyle(
+                          fontSize: AppSizes.fontStepTitle,
+                          fontWeight: FontWeight.w900,
+                          height: 1.15,
+                          color: context.premium.onSurface)),
+                  Text(
+                      const [
+                        'Pilih mapel dan kelas, lalu judulnya.',
+                        'Tujuan dan kesiapan belajar, singkat saja.',
+                        'Awal, inti, dan penutup pembelajaran.',
+                        'Penilaian dan lampiran, seperlunya.',
+                        'Periksa, pilih status, lalu simpan.',
+                      ][_step],
+                      style: TextStyle(
+                          fontSize: AppSizes.fontBody, color: context.premium.muted)),
+                ]),
           ),
         ),
         Expanded(

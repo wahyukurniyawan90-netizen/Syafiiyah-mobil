@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../widgets/premium_form.dart';
 import 'modul_ajar_screen.dart';
 import 'teacher_work_screen.dart';
 
@@ -144,47 +145,39 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F7F0),
-      appBar: AppBar(
-        elevation: 0,
-        foregroundColor: Colors.white,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.emeraldDark, AppColors.emeraldMain]),
-            border: Border(
-                bottom: BorderSide(color: AppColors.goldMain, width: 1.4)),
-          ),
-        ),
-        title: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Pantauan Arah Mengajar',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              Text('Rencana bab • bukti jurnal • tugas',
-                  style: TextStyle(fontSize: 10.5, color: Colors.white70)),
-            ]),
-      ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFEAF5EE), Color(0xFFFFFBEB)]),
-        ),
+      appBar: premiumAppBar(title: 'Pantauan Arah Mengajar'),
+      body: PremiumPageBackground(
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: _loadingCard('Memuat pantauan arah…'),
+                ),
+              )
             : _error != null
-                ? _kosong(Icons.cloud_off_rounded, _error!)
+                ? ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 24, 14, 24),
+                    children: [
+                      _kosong(Icons.cloud_off_rounded, _error!,
+                          actionLabel: 'Muat Ulang',
+                          actionIcon: Icons.refresh_rounded,
+                          onAction: _load),
+                    ],
+                  )
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(13, 9, 13, 20),
                       children: [
                         if (widget.seedData != null) _labelContoh(),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text('Rencana bab • bukti jurnal • tugas',
+                              style: TextStyle(
+                                  fontSize: AppSizes.fontCaption,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.premium.muted)),
+                        ),
                         _ringkasan(),
                         if (_menungguServer) _bannerMenunggu(),
                         const SizedBox(height: 8),
@@ -214,103 +207,131 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
     );
   }
 
-  Widget _tombol(bool utama) => SizedBox(
-        height: 44,
-        child: utama
-            ? FilledButton.icon(
-                style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.emeraldDeep,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: AppColors.goldMain))),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const TeacherWorkScreen())),
-                icon: const Icon(Icons.edit_note_rounded, size: 17),
-                label: const Text('Isi Jurnal',
-                    style: TextStyle(fontWeight: FontWeight.w700)))
-            : OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white70,
-                    foregroundColor: AppColors.emeraldDeep,
-                    side: const BorderSide(color: AppColors.goldMain),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14))),
-                onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ModulAjarScreen())),
-                icon: const Icon(Icons.auto_stories_rounded, size: 17),
-                label: const Text('Modul Ajar',
-                    style: TextStyle(fontWeight: FontWeight.w700))),
+  Widget _tombol(bool utama) => Builder(builder: (context) {
+        final pal = context.premium;
+        final label = utama ? 'Isi Jurnal' : 'Modul Ajar';
+        return Semantics(
+          button: true,
+          label: label,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => utama
+                      ? const TeacherWorkScreen()
+                      : const ModulAjarScreen())),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 56),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: utama
+                        ? const [
+                            AppColors.emeraldDeep,
+                            AppColors.emeraldLight
+                          ]
+                        : [
+                            AppColors.goldDark
+                                .withValues(alpha: pal.dark ? 0.30 : 0.13),
+                            AppColors.goldMain
+                                .withValues(alpha: pal.dark ? 0.12 : 0.08),
+                          ],
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                      color: utama
+                          ? AppColors.goldLight.withValues(alpha: 0.8)
+                          : AppColors.goldDark
+                              .withValues(alpha: pal.dark ? 0.55 : 0.4)),
+                ),
+                child: Row(children: [
+                  if (utama)
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppColors.goldMain.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                            color: AppColors.goldLight.withValues(alpha: 0.7)),
+                      ),
+                      child: const Icon(Icons.edit_note_rounded,
+                          size: 18, color: AppColors.goldLight),
+                    )
+                  else
+                    const PremiumSoftIcon(
+                        icon: Icons.auto_stories_rounded,
+                        color: AppColors.goldDark,
+                        size: 36),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(label,
+                        maxLines: 2,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontCardTitle,
+                            height: 1.25,
+                            fontWeight: FontWeight.w900,
+                            color: utama ? Colors.white : pal.onSurface)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        );
+      });
+
+  Widget _judulBagian(String judul, String sub) => PremiumSectionTitle(
+        icon: Icons.route_rounded,
+        title: judul,
+        subtitle: sub,
       );
 
-  Widget _judulBagian(String judul, String sub) => Row(children: [
-        Container(
-            width: 4,
-            height: 30,
-            decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [AppColors.goldMain, AppColors.emeraldLight]),
-                borderRadius: BorderRadius.circular(99))),
-        const SizedBox(width: 8),
-        Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(judul,
-              style: const TextStyle(
-                  fontSize: 14,
+  BoxDecoration _kartu({bool mint = false}) =>
+      context.premium.cardDecoration(radius: 20);
+
+  Widget _labelContoh() => Builder(builder: (context) {
+        final pal = context.premium;
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+              color: pal.softGold,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(
+                  color: AppColors.goldMain
+                      .withValues(alpha: pal.dark ? 0.7 : 1))),
+          child: Text('PRATINJAU DATA CONTOH',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: AppSizes.fontBadge,
+                  letterSpacing: .6,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.emeraldDark)),
-          Text(sub,
-              style: const TextStyle(
-                  fontSize: 11, color: AppColors.textSecondary)),
-        ])),
-      ]);
-
-  BoxDecoration _kartu({bool mint = false}) => BoxDecoration(
-        gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: mint
-                ? const [Color(0xFFE9F6EF), Color(0xFFFFF8E1)]
-                : const [Colors.white, Color(0xFFF4FAF5)]),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE7C873), width: .9),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x14064E3B), blurRadius: 10, offset: Offset(0, 3))
-        ],
-      );
-
-  Widget _labelContoh() => Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-            color: AppColors.goldSoft,
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: AppColors.goldMain)),
-        child: const Text('PRATINJAU DATA CONTOH',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 9.5,
-                letterSpacing: .6,
-                fontWeight: FontWeight.w800,
-                color: AppColors.goldDark)),
-      );
+                  color: pal.dark ? AppColors.goldLight : AppColors.goldDark)),
+        );
+      });
 
   Widget _bannerMenunggu() => Container(
         margin: const EdgeInsets.only(top: 8),
         padding: const EdgeInsets.all(10),
         decoration: _kartu(mint: true),
-        child: const Row(children: [
-          Icon(Icons.hourglass_top_rounded,
-              size: 17, color: AppColors.goldDark),
-          SizedBox(width: 7),
+        child: Row(children: [
+          const PremiumSoftIcon(
+              icon: Icons.hourglass_top_rounded,
+              color: AppColors.goldDark,
+              size: 34),
+          const SizedBox(width: 9),
           Expanded(
               child: Text(
                   'Rencana Modul Ajar tampil. Bukti jurnal menunggu '
                   'jalur server pantauan dikirim.',
-                  style: TextStyle(fontSize: 11.5))),
+                  style: TextStyle(
+                      fontSize: AppSizes.fontBody,
+                      height: 1.35,
+                      color: context.premium.onSurface))),
         ]),
       );
 
@@ -328,7 +349,7 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
               width: 27,
               height: 27,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(.12),
+                color: Colors.white.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white24, width: .7),
               ),
@@ -344,7 +365,7 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
                       maxLines: 1,
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 16,
+                          fontSize: AppSizes.fontTitle,
                           height: 1,
                           fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),
@@ -352,7 +373,7 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          color: Colors.white70, fontSize: 9.5, height: 1.08)),
+                          color: Colors.white70, fontSize: AppSizes.fontBadge, height: 1.08)),
                 ],
               ),
             ),
@@ -394,7 +415,7 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                    color: AppColors.goldLight.withOpacity(.15), width: 11),
+                    color: AppColors.goldLight.withValues(alpha: 0.15), width: 11),
               ),
             ),
           ),
@@ -406,7 +427,7 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
               height: 86,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(.05),
+                color: Colors.white.withValues(alpha: 0.05),
               ),
             ),
           ),
@@ -438,7 +459,7 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 14,
+                                fontSize: AppSizes.fontTitle,
                                 height: 1.1,
                                 fontWeight: FontWeight.w800)),
                         SizedBox(height: 2),
@@ -447,7 +468,7 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 color: Colors.white70,
-                                fontSize: 10.5,
+                                fontSize: AppSizes.fontCaption,
                                 height: 1.1)),
                       ]),
                 ),
@@ -464,7 +485,7 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
                         value: rasioSiap,
                         strokeWidth: 6,
                         strokeCap: StrokeCap.round,
-                        backgroundColor: Colors.white.withOpacity(.14),
+                        backgroundColor: Colors.white.withValues(alpha: 0.14),
                         valueColor:
                             const AlwaysStoppedAnimation(AppColors.goldMain),
                       ),
@@ -473,13 +494,13 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
                       Text('$siap/$modul',
                           style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 17,
+                              fontSize: AppSizes.fontTitle,
                               height: 1,
                               fontWeight: FontWeight.w800)),
                       const SizedBox(height: 3),
                       const Text('modul siap',
                           style: TextStyle(
-                              color: Colors.white70, fontSize: 8.5, height: 1)),
+                              color: Colors.white70, fontSize: AppSizes.fontBadge, height: 1)),
                     ]),
                   ]),
                 ),
@@ -531,40 +552,53 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
               child: const Icon(Icons.history_rounded,
                   size: 15, color: Colors.white)),
           const SizedBox(width: 7),
-          const Expanded(
+          Expanded(
               child: Text('Terakhir Mengajar',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.emeraldDark))),
+                      fontSize: AppSizes.fontCardTitle,
+                      fontWeight: FontWeight.w900,
+                      color: context.premium.onSurface))),
           if (j != null)
             Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                    color: Colors.white70,
+                    color: context.premium.softGold,
                     borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: const Color(0xFFE7C873))),
+                    border: Border.all(color: context.premium.border)),
                 child: Text(_tanggal(j['date']),
-                    style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.goldDark))),
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: AppSizes.fontCaption,
+                        fontWeight: FontWeight.w800,
+                        color: context.premium.dark
+                            ? AppColors.goldLight
+                            : AppColors.goldDark))),
         ]),
         const SizedBox(height: 8),
         if (j == null)
-          const Text(
+          Text(
               'Belum ada jurnal tercatat. Sesudah mengajar, isi Jurnal '
               'supaya pembahasan terakhir selalu ingat di sini.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary))
+              style: TextStyle(
+                  fontSize: AppSizes.fontBody,
+                  height: 1.4,
+                  color: context.premium.muted))
         else ...[
           Text('${j['subject_name']} • ${j['class_name']}',
-              style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.emeraldDeep)),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: AppSizes.fontBody,
+                  fontWeight: FontWeight.w900,
+                  color: context.premium.iconFg)),
           const SizedBox(height: 2),
           Text('Pembahasan: ${j['material']}',
-              style: const TextStyle(fontSize: 12.5, height: 1.3)),
+              style: TextStyle(
+                  fontSize: AppSizes.fontCardTitle,
+                  height: 1.35,
+                  color: context.premium.onSurface)),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
             _pil(
@@ -584,21 +618,33 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
     );
   }
 
-  Widget _pil(IconData icon, String text, Color bg) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: const Color(0xFFE7C873), width: .7)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 13, color: AppColors.emeraldDeep),
-          const SizedBox(width: 4),
-          Flexible(
-              child: Text(text,
-                  style: const TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w600))),
-        ]),
-      );
+  Widget _pil(IconData icon, String text, Color bg) =>
+      Builder(builder: (context) {
+        final pal = context.premium;
+        final gold = bg == AppColors.goldSoft;
+        final tone = gold
+            ? (pal.dark ? AppColors.goldLight : AppColors.goldDark)
+            : pal.iconFg;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          decoration: BoxDecoration(
+              color: gold ? pal.softGold : pal.softGreen,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: pal.border)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 14, color: tone),
+            const SizedBox(width: 5),
+            Flexible(
+                child: Text(text,
+                    maxLines: 3,
+                    style: TextStyle(
+                        fontSize: AppSizes.fontCaption,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                        color: pal.onSurface))),
+          ]),
+        );
+      });
 
   Widget _itemCard(Map<String, dynamic> item) {
     final planned = _list(item['planned']);
@@ -631,7 +677,7 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
             child: Text(kode.isEmpty ? '•' : kode,
                 style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 10.5,
+                    fontSize: AppSizes.fontCaption,
                     fontWeight: FontWeight.w800)),
           ),
           const SizedBox(width: 9),
@@ -640,23 +686,28 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                 Text('${item['subject_name']}',
-                    style: const TextStyle(
-                        fontSize: 13,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: AppSizes.fontCardTitle,
                         height: 1.25,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.emeraldDark)),
+                        fontWeight: FontWeight.w900,
+                        color: context.premium.onSurface)),
                 const SizedBox(height: 3),
                 Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                        color: AppColors.emeraldSoft,
-                        borderRadius: BorderRadius.circular(99)),
+                        color: context.premium.softGreen,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: context.premium.border)),
                     child: Text('${item['class_name']}',
-                        style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.emeraldDeep))),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontCaption,
+                            fontWeight: FontWeight.w800,
+                            color: context.premium.iconFg))),
               ])),
           if (persen != null)
             SizedBox(
@@ -666,14 +717,14 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
                   CircularProgressIndicator(
                       value: persen,
                       strokeWidth: 4,
-                      backgroundColor: AppColors.emeraldSoft,
+                      backgroundColor: context.premium.softGreen,
                       valueColor:
                           const AlwaysStoppedAnimation(AppColors.goldMain)),
                   Text('${(persen * 100).round()}%',
-                      style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.emeraldDeep)),
+                      style: TextStyle(
+                          fontSize: AppSizes.fontCaption,
+                          fontWeight: FontWeight.w900,
+                          color: context.premium.iconFg)),
                 ])),
         ]),
         const SizedBox(height: 8),
@@ -719,55 +770,107 @@ class _TeachingProgressScreenState extends State<TeachingProgressScreen> {
   }
 
   Widget _baris(IconData icon, String label, String isi, bool akhir) =>
-      IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Column(children: [
-            Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                    color: akhir ? AppColors.goldSoft : AppColors.emeraldSoft,
-                    shape: BoxShape.circle,
-                    border:
-                        Border.all(color: const Color(0xFFE7C873), width: .7)),
-                child: Icon(icon,
-                    size: 13,
-                    color: akhir ? AppColors.goldDark : AppColors.emeraldDeep)),
-            if (!akhir)
-              Expanded(
-                  child: Container(
-                      width: 1.4,
-                      margin: const EdgeInsets.symmetric(vertical: 2),
-                      color: const Color(0xFFCFE3D6))),
-          ]),
-          const SizedBox(width: 8),
-          Expanded(
-              child: Padding(
-            padding: EdgeInsets.only(bottom: akhir ? 1 : 7, top: 0),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label.toUpperCase(),
-                  style: const TextStyle(
-                      fontSize: 9,
-                      letterSpacing: .7,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.goldDark)),
-              const SizedBox(height: 1),
-              Text(isi, style: const TextStyle(fontSize: 11.5, height: 1.3)),
+      Builder(builder: (context) {
+        final pal = context.premium;
+        return IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Column(children: [
+              Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                      color: akhir ? pal.softGold : pal.softGreen,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: pal.border, width: .8)),
+                  child: Icon(icon,
+                      size: 14,
+                      color: akhir
+                          ? (pal.dark
+                              ? AppColors.goldLight
+                              : AppColors.goldDark)
+                          : pal.iconFg)),
+              if (!akhir)
+                Expanded(
+                    child: Container(
+                        width: 1.4,
+                        margin: const EdgeInsets.symmetric(vertical: 2),
+                        color: pal.border)),
             ]),
-          )),
-        ]),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Padding(
+              padding: EdgeInsets.only(bottom: akhir ? 1 : 8, top: 0),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontBadge,
+                            letterSpacing: .7,
+                            fontWeight: FontWeight.w900,
+                            color: pal.dark
+                                ? AppColors.goldLight
+                                : AppColors.goldDark)),
+                    const SizedBox(height: 1),
+                    Text(isi,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontBody,
+                            height: 1.35,
+                            color: pal.onSurface)),
+                  ]),
+            )),
+          ]),
+        );
+      });
+
+  Widget _kosong(IconData icon, String text,
+          {String? actionLabel,
+          IconData actionIcon = Icons.add_rounded,
+          VoidCallback? onAction}) =>
+      PremiumEmptyState(
+        icon: icon,
+        title: text.split('.').first.trim().isEmpty
+            ? text
+            : '${text.split('.').first.trim()}.',
+        message: text.contains('.')
+            ? text.substring(text.indexOf('.') + 1).trim()
+            : null,
+        color: AppColors.goldDark,
+        actionLabel: actionLabel,
+        actionIcon: actionIcon,
+        onAction: onAction,
       );
 
-  Widget _kosong(IconData icon, String text) => Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(children: [
-          Icon(icon, size: 34, color: AppColors.textMuted),
-          const SizedBox(height: 8),
-          Text(text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 12, color: AppColors.textSecondary)),
-        ]),
-      );
+  Widget _loadingCard(String label) => Builder(builder: (context) {
+        final pal = context.premium;
+        return PremiumCard(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(
+              width: 34,
+              height: 34,
+              child: CircularProgressIndicator(
+                  strokeWidth: 3, color: AppColors.emeraldMain),
+            ),
+            const SizedBox(height: 12),
+            Text(label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCardTitle,
+                    fontWeight: FontWeight.w900,
+                    color: pal.onSurface)),
+            const SizedBox(height: 3),
+            Text('Sebentar, data asli sedang diambil dari server.',
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCaption,
+                    height: 1.35,
+                    color: pal.muted)),
+          ]),
+        );
+      });
 }

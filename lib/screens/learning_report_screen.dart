@@ -216,7 +216,8 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
 
     return Scaffold(
       appBar: premiumAppBar(title: 'Laporan Pembelajaran'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
@@ -224,28 +225,47 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
             padding: AppResponsive.pagePadding(context, bottom: 24),
             children: [
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: Center(
-                    child:
-                        CircularProgressIndicator(color: AppColors.emeraldMain),
-                  ),
+                PremiumCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const CircularProgressIndicator(
+                        color: AppColors.emeraldMain),
+                    const SizedBox(height: 10),
+                    Text('Memuat laporan pembelajaran…',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontBody,
+                            fontWeight: FontWeight.w800,
+                            color: context.premium.onSurface)),
+                    const SizedBox(height: 3),
+                    Text('Kehadiran, nilai, tugas, materi, dan ujian.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontCaption,
+                            color: context.premium.muted)),
+                  ]),
                 )
               else if (_error != null)
-                _card(
-                  child: Text(
-                    'Gagal memuat laporan: $_error',
-                    style: const TextStyle(
-                        fontSize: 10.8, color: AppColors.textSecondary),
-                  ),
+                PremiumEmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: 'Gagal memuat laporan',
+                  message: '$_error',
+                  color: const Color(0xFFDC2626),
+                  actionLabel: 'Muat Ulang',
+                  actionIcon: Icons.refresh_rounded,
+                  onAction: _load,
                 )
               else ...[
                 if (_failedParts.isNotEmpty) ...[
                   _card(
                     child: Text(
                       'Bagian ${_failedParts.join(', ')} gagal dimuat, kosong di bagian itu belum tentu data asli. Tarik ke bawah untuk coba lagi.',
-                      style: const TextStyle(
-                          fontSize: 11, color: Color(0xFF9A3412)),
+                      style: TextStyle(
+                          fontSize: AppSizes.fontCaption,
+                          color: context.isDark
+                              ? AppColors.goldLight
+                              : const Color(0xFF9A3412)),
                     ),
                   ),
                   const SizedBox(height: 9),
@@ -299,12 +319,12 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
                       ],
                       if (perMonth.isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'Hadir per bulan',
                           style: TextStyle(
-                            fontSize: 10.8,
+                            fontSize: AppSizes.fontCaption,
                             fontWeight: FontWeight.w900,
-                            color: AppColors.emeraldDark,
+                            color: context.premium.iconFg,
                           ),
                         ),
                         const SizedBox(height: 7),
@@ -349,42 +369,22 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 
   Widget _summaryChip(String label, String value) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.borderLight),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-                color: AppColors.emeraldDeep,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
+      child: PremiumKpiTile(
+        icon: label == 'Tugas'
+            ? Icons.assignment_rounded
+            : label == 'Materi'
+                ? Icons.menu_book_rounded
+                : Icons.event_rounded,
+        value: value,
+        label: label,
+        color:
+            label == 'Materi' ? AppColors.goldDark : AppColors.emeraldMain,
       ),
     );
   }
@@ -401,7 +401,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
           child: Text(
             text,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: AppSizes.fontBody,
               fontWeight: FontWeight.w900,
               color: context.premium.onSurface,
             ),
@@ -410,10 +410,12 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
         if (sub.isNotEmpty)
           Text(
             sub,
-            style: const TextStyle(
-              fontSize: 9.8,
+            style: TextStyle(
+              fontSize: AppSizes.fontSmall,
               fontWeight: FontWeight.w800,
-              color: AppColors.goldDark,
+              color: context.isDark
+                  ? AppColors.goldLight
+                  : AppColors.goldDark,
             ),
           ),
       ],
@@ -440,10 +442,10 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
               label,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 10.3,
+              style: TextStyle(
+                fontSize: AppSizes.fontCaption,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: context.premium.onSurface,
               ),
             ),
           ),
@@ -452,7 +454,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
             child: Container(
               height: 14,
               decoration: BoxDecoration(
-                color: AppColors.emeraldSoft,
+                color: context.premium.softGreen,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: FractionallySizedBox(
@@ -475,10 +477,10 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
             child: Text(
               valueLabel,
               textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontSize: 10.3,
+              style: TextStyle(
+                fontSize: AppSizes.fontCaption,
                 fontWeight: FontWeight.w900,
-                color: AppColors.emeraldDark,
+                color: context.premium.iconFg,
               ),
             ),
           ),

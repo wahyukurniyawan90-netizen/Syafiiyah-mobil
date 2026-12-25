@@ -2441,12 +2441,9 @@ class _OsisModuleScreenState extends State<_OsisModuleScreen> {
                         onTap: () async {
                           final initial =
                               parseServerDate(date.text) ?? DateTime.now();
-                          final picked = await showDatePicker(
+                          final picked = await showPremiumDatePicker(
                             context: ctx,
-                            locale: const Locale('id', 'ID'),
                             helpText: 'Pilih tanggal kegiatan',
-                            cancelText: 'Batal',
-                            confirmText: 'Pilih',
                             initialDate: initial,
                             firstDate: DateTime(2020),
                             lastDate: DateTime(2100),

@@ -109,9 +109,34 @@ abstract class _Load<T extends StatefulWidget> extends State<T> {
 
   Widget body(Widget child) {
     if (loading) {
-      return const PremiumPageBackground(
-        child: Center(
-            child: CircularProgressIndicator(color: AppColors.emeraldMain)),
+      return PremiumPageBackground(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppResponsive.pagePadding(context).copyWith(top: 64),
+          children: [
+            PremiumCard(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const CircularProgressIndicator(
+                    color: AppColors.emeraldMain),
+                const SizedBox(height: 10),
+                Text('Memuat data pengelolaan…',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: AppSizes.fontBody,
+                        fontWeight: FontWeight.w800,
+                        color: context.premium.onSurface)),
+                const SizedBox(height: 3),
+                Text('Data asli dari server sekolah.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: AppSizes.fontCaption,
+                        color: context.premium.muted)),
+              ]),
+            ),
+          ],
+        ),
       );
     }
     if (error != null) {
@@ -147,7 +172,7 @@ Future<bool> _confirm(BuildContext context, String title, String text,
       primaryLabel: ok,
       primaryIcon: Icons.check_rounded,
       onPrimary: () => Navigator.pop(context, true),
-      child: Text(text, style: const TextStyle(fontSize: 12.5, height: 1.45)),
+      child: Text(text, style: const TextStyle(fontSize: AppSizes.fontCardTitle, height: 1.45)),
     ),
   );
   return r ?? false;
@@ -314,7 +339,7 @@ class _IncompleteState extends _Load<AdminDataIncompleteScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: AppSizes.fontCardTitle,
                             fontWeight: FontWeight.w900,
                             color: pal.onSurface)),
                     trailing: Container(
@@ -336,7 +361,7 @@ class _IncompleteState extends _Load<AdminDataIncompleteScreen> {
                       child: Text('${g.$3.length}',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              fontSize: 12,
+                              fontSize: AppSizes.fontBody,
                               fontWeight: FontWeight.w900,
                               color: pal.dark
                                   ? Color.lerp(
@@ -852,7 +877,7 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
                 subtitle:
                     'PDF siap cetak atau PNG ukuran KTP, depan + belakang.'),
             const SizedBox(height: 12),
-            DropdownButtonFormField<Map<String, dynamic>>(
+            PremiumDropdownField<Map<String, dynamic>>(
               isExpanded: true,
               value: cls,
               decoration: _dec('Pilih Kelas', icon: Icons.meeting_room_rounded),
@@ -959,7 +984,7 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: AppSizes.chipFont,
                               fontWeight: FontWeight.w800,
                               color: context.premium.onSurface))),
                 ]),
@@ -999,7 +1024,7 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: AppSizes.buttonFont,
                                   fontWeight: FontWeight.w900,
                                   color: context.premium.onSurface)),
                           Text(
@@ -1009,12 +1034,12 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 11, color: context.premium.muted)),
+                                  fontSize: AppSizes.fontCaption, color: context.premium.muted)),
                           Text("SMK Salafiyah Syafi'iyah",
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: AppSizes.fontSmall,
                                   fontWeight: FontWeight.w800,
                                   color: context.premium.dark
                                       ? AppColors.goldLight
@@ -1090,7 +1115,7 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
     final count = affected.length;
     Widget drop(String label, Map<String, dynamic>? value,
             ValueChanged<Map<String, dynamic>?> onChanged) =>
-        DropdownButtonFormField<Map<String, dynamic>>(
+        PremiumDropdownField<Map<String, dynamic>>(
           isExpanded: true,
           value: value,
           decoration: _dec(label, icon: Icons.meeting_room_rounded),
@@ -1430,7 +1455,7 @@ class _ImportState extends State<AdminImportScreen> {
                           Expanded(
                             child: Text('Ada yang harus diperbaiki:',
                                 style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: AppSizes.fontCardTitle,
                                     fontWeight: FontWeight.w900,
                                     color: pal.dark
                                         ? const Color(0xFFFCA5A5)
@@ -1443,7 +1468,7 @@ class _ImportState extends State<AdminImportScreen> {
                             padding: const EdgeInsets.only(bottom: 4),
                             child: Text('\u2022 $e',
                                 style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: AppSizes.chipFont,
                                     height: 1.35,
                                     color: pal.onSurface)),
                           ),

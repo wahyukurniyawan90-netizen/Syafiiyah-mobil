@@ -779,11 +779,18 @@ class ProfileScreenState extends State<ProfileScreen> {
                     'Kontak Penting',
                     'WA & telepon kontak sekolah',
                     () => _open(const ImportantContactsScreen())),
-                _tile(
-                    Icons.search_rounded,
-                    'Cari Menu Cepat',
-                    'ketik nama menu, langsung terbuka',
-                    () => _open(const QuickMenuScreen())),
+                // Pencarian Cepat: baris premium sama seperti
+                // Beranda, adaptif terang/gelap (PremiumListRow
+                // + lencana emas), bukan ubin polos.
+                PremiumListRow(
+                  icon: Icons.search_rounded,
+                  iconColor: AppColors.goldDark,
+                  title: 'Cari Menu Cepat',
+                  subtitle: 'ketik nama menu, langsung terbuka',
+                  badge: 'Cari',
+                  badgeColor: AppColors.goldDark,
+                  onTap: () => _open(const QuickMenuScreen()),
+                ),
                 _anchor(
                     'mode_gelap',
                     _switchTile(

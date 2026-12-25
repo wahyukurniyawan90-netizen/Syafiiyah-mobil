@@ -1406,23 +1406,13 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
   // ---------- Form premium ungu (sheet) ----------
   Future<void> _pickDate(TextEditingController c) async {
     final initial = parseServerDate(c.text) ?? DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showPremiumDatePicker(
       context: context,
-      locale: const Locale('id', 'ID'),
       helpText: 'Pilih tanggal',
-      cancelText: 'Batal',
-      confirmText: 'Pilih',
       initialDate: initial,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
-      builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(
-          colorScheme: Theme.of(ctx)
-              .colorScheme
-              .copyWith(primary: _ungu, onPrimary: Colors.white),
-        ),
-        child: child ?? const SizedBox.shrink(),
-      ),
+      accent: _ungu,
     );
     if (picked != null) {
       c.text = '${picked.year.toString().padLeft(4, '0')}-'
@@ -1574,7 +1564,8 @@ class _OsisExpansionScreenState extends State<OsisExpansionScreen> {
         const SizedBox(height: 10),
         StatefulBuilder(
           builder: (ctx, setLocal) => Column(children: [
-            DropdownButtonFormField<String>(
+            PremiumDropdownField<String>(
+              accent: _ungu,
               value: category,
               isExpanded: true,
               decoration:

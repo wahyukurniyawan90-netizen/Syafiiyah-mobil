@@ -1303,7 +1303,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
             _banner(Icons.groups_rounded,
                 'Belum ada kelas guru dari server, presensi belum bisa diisi.')
           else
-            DropdownButtonFormField<int>(
+            PremiumDropdownField<int>(
               value: _classIndex,
               isExpanded: true,
               decoration: premiumFieldDecoration(
@@ -1333,7 +1333,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
               icon: Icons.calendar_month_rounded,
               selected: false,
               onTap: () async {
-                final picked = await showDatePicker(
+                final picked = await showPremiumDatePicker(
                   context: context,
                   initialDate: _attendanceDate,
                   firstDate: DateTime.now().subtract(const Duration(days: 365)),

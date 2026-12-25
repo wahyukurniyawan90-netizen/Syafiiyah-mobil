@@ -71,6 +71,27 @@ class AppSizes {
   static const double appBarTitle = 14.5; // dulu 15.5
   static const double appBarRadius = 18; // dulu 22
 
+  // ---- Font satu kesatuan (Sandi 2026-12-25: jangan terlalu besar)
+  static const double fontTitle = 14.5; // judul halaman/kartu besar
+  static const double fontStepTitle = 16; // judul langkah wizard
+  static const double fontCardTitle = 12.5; // judul kartu/baris
+  static const double fontBody = 12; // isi
+  static const double fontCaption = 10.5; // keterangan
+  static const double fontSmall = 10; // chip/label kecil
+  static const double fontBadge = 9.5; // lencana status
+  static const double fontMicro = 9; // label sangat kecil, jangan di bawah ini
+
+  // ---- SnackBar, pemilih tanggal/jam, loading ------------------
+  static const double snackRadius = 16; // luwes, senada tombol
+  static const double snackFont = fontBody;
+  static const EdgeInsets snackPadding =
+      EdgeInsets.symmetric(horizontal: 14, vertical: 11);
+  static const EdgeInsets snackMargin =
+      EdgeInsets.fromLTRB(12, 0, 12, 14);
+  static const double pickerRadius = dialogRadius;
+  static const double loadingSpinner = 22;
+  static const double loadingIconBox = 44;
+
   // ---- Chip ----------------------------------------------------
   static const double chipFont = 11.5; // dulu 12
   static const EdgeInsets chipPadding =

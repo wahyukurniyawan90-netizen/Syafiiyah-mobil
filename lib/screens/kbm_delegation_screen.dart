@@ -267,27 +267,49 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
         label: Text(_sessionsLoading ? 'Memuat jadwal…' : 'Titip KBM',
             style: const TextStyle(fontWeight: FontWeight.w900)),
       ),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,
           color: AppColors.emeraldDeep,
           child: _loading
-              ? const Center(
-                  child:
-                      CircularProgressIndicator(color: AppColors.emeraldDeep))
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: AppResponsive.pagePadding(context, top: 24),
+                  children: [
+                    PremiumCard(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 22),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        const CircularProgressIndicator(
+                            color: AppColors.emeraldMain),
+                        const SizedBox(height: 10),
+                        Text('Memuat titip KBM…',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: AppSizes.fontBody,
+                                fontWeight: FontWeight.w800,
+                                color: context.premium.onSurface)),
+                      ]),
+                    ),
+                  ],
+                )
               : _error != null
-                  ? ListView(padding: const EdgeInsets.all(12), children: [
-                      const SizedBox(height: 24),
-                      const Icon(Icons.cloud_off_rounded,
-                          size: 36, color: AppColors.textMuted),
-                      const SizedBox(height: 9),
-                      Text(_error!, textAlign: TextAlign.center),
-                      const SizedBox(height: 9),
-                      Center(
-                          child: ElevatedButton(
-                              onPressed: _load,
-                              child: const Text('Muat Ulang'))),
-                    ])
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: AppResponsive.pagePadding(context, top: 24),
+                      children: [
+                        PremiumEmptyState(
+                          icon: Icons.cloud_off_rounded,
+                          title: 'Titip KBM belum bisa dimuat',
+                          message: _error!,
+                          color: const Color(0xFFDC2626),
+                          actionLabel: 'Muat Ulang',
+                          actionIcon: Icons.refresh_rounded,
+                          onAction: _load,
+                        ),
+                      ],
+                    )
                   : _items.isEmpty
                       ? ListView(padding: const EdgeInsets.all(14), children: [
                           const SizedBox(height: 18),
@@ -317,7 +339,7 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
                           ),
                         ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -535,14 +557,11 @@ Widget kbmDelegationCard(
           ? const Color(0xFFB91C1C)
           : AppColors.goldDark;
 
-  return Container(
-    padding: const EdgeInsets.all(11),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: AppColors.borderLight),
-    ),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  return Builder(builder: (context) {
+    final pal = context.premium;
+    return PremiumCard(
+      padding: const EdgeInsets.all(11),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
           width: 38,
@@ -562,10 +581,10 @@ Widget kbmDelegationCard(
             Text(cls.isEmpty ? subject : '$subject • $cls',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontWeight: FontWeight.w900,
-                    fontSize: 13,
-                    color: AppColors.textPrimary)),
+                    fontSize: AppSizes.buttonFont,
+                    color: pal.onSurface)),
             const SizedBox(height: 3),
             Text(
               [
@@ -578,25 +597,25 @@ Widget kbmDelegationCard(
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style:
-                  const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  TextStyle(fontSize: AppSizes.fontCaption, color: pal.muted),
             ),
             if (reason.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text('Alasan: $reason',
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 11, color: AppColors.textSecondary)),
+                  style: TextStyle(
+                      fontSize: AppSizes.fontCaption, color: pal.muted)),
             ],
             if (task.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text('Tugas/pesan siswa: $task',
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 11,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontCaption,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.emeraldMain)),
+                      color: pal.iconFg)),
             ],
           ]),
         ),
@@ -605,7 +624,7 @@ Widget kbmDelegationCard(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
-              color: AppColors.goldSoft,
+              color: pal.softGold,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AppColors.goldLight),
             ),
@@ -614,7 +633,7 @@ Widget kbmDelegationCard(
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 9.8,
+                    fontSize: AppSizes.fontSmall,
                     fontWeight: FontWeight.w900,
                     color: statusColor)),
           ),
@@ -625,19 +644,19 @@ Widget kbmDelegationCard(
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: AppColors.goldSoft,
+            color: pal.softGold,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.goldLight),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Titip masuk ini menunggu keputusan Anda.',
                 style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppSizes.fontCaption,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.goldDark),
+                    color: pal.dark ? AppColors.goldLight : AppColors.goldDark),
               ),
               if (onDecision != null &&
                   (item['id'] ?? item['delegation_id']) != null) ...[
@@ -665,15 +684,16 @@ Widget kbmDelegationCard(
                 const SizedBox(height: 4),
                 const Text(
                   'Konfirmasi manual ke guru penitip/admin dulu.',
-                  style: TextStyle(fontSize: 10.8, height: 1.4),
+                  style: TextStyle(fontSize: AppSizes.fontCaption, height: 1.4),
                 ),
               ],
             ],
           ),
         ),
       ],
-    ]),
-  );
+      ]),
+    );
+  });
 }
 
 String kbmSessionLabel(Map<String, dynamic> s) {
@@ -997,7 +1017,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
             ),
             child: Text('$n',
                 style: const TextStyle(
-                    fontSize: 10,
+                    fontSize: AppSizes.fontSmall,
                     fontWeight: FontWeight.w900,
                     color: Colors.white)),
           ),
@@ -1006,10 +1026,10 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
             child: Text(text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 12,
+                style: TextStyle(
+                    fontSize: AppSizes.fontBody,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
+                    color: context.premium.onSurface)),
           ),
         ]),
       );
@@ -1039,7 +1059,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
-        color: selected ? AppColors.emeraldSoft : Colors.white,
+        color: selected ? context.premium.softGreen : context.premium.surface,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -1056,8 +1076,9 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                  color:
-                      selected ? AppColors.emeraldMain : AppColors.borderLight,
+                  color: selected
+                      ? AppColors.emeraldMain
+                      : context.premium.border,
                   width: selected ? 1.6 : 1),
             ),
             child: Row(children: [
@@ -1065,13 +1086,14 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color:
-                      selected ? AppColors.emeraldMain : AppColors.emeraldSoft,
+                  color: selected
+                      ? AppColors.emeraldMain
+                      : context.premium.softGreen,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Icons.calendar_month_rounded,
                     size: 17,
-                    color: selected ? Colors.white : AppColors.emeraldDeep),
+                    color: selected ? Colors.white : context.premium.iconFg),
               ),
               const SizedBox(width: 9),
               Expanded(
@@ -1083,16 +1105,19 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                         [date, if (cls.isNotEmpty) cls].join('  •  '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11.5, fontWeight: FontWeight.w900),
+                        style: TextStyle(
+                            fontSize: AppSizes.chipFont,
+                            fontWeight: FontWeight.w900,
+                            color: context.premium.onSurface),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         [if (time.isNotEmpty) time, subject].join('  •  '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 10.5, color: AppColors.textSecondary),
+                        style: TextStyle(
+                            fontSize: AppSizes.fontCaption,
+                            color: context.premium.muted),
                       ),
                     ]),
               ),
@@ -1102,7 +1127,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked_rounded,
                 size: 20,
-                color: selected ? AppColors.emeraldMain : AppColors.borderLight,
+                color: selected ? AppColors.emeraldMain : context.premium.border,
               ),
             ]),
           ),
@@ -1125,7 +1150,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
           'mengisi jadwal piket hari itu, atau pakai Titip Materi/Tugas.');
     }
     if (_pickerTeachers.isNotEmpty) {
-      return DropdownButtonFormField<dynamic>(
+      return PremiumDropdownField<dynamic>(
         value: _pickerTeachers
                 .any((t) => '${t['id'] ?? t['teacher_id']}' == '$value')
             ? value
@@ -1168,9 +1193,10 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     return Container(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.96),
-      decoration: const BoxDecoration(
-        color: Color(0xFFF4F8F5),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: context.premium.surface,
+        borderRadius:
+            const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Form(
         key: _formKey,
@@ -1182,7 +1208,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                    color: AppColors.borderLight,
+                    color: context.premium.border,
                     borderRadius: BorderRadius.circular(4)),
               ),
               const SizedBox(height: 8),
@@ -1220,7 +1246,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: AppSizes.buttonFont,
                                   fontWeight: FontWeight.w900,
                                   color: Colors.white)),
                           const SizedBox(height: 2),
@@ -1230,7 +1256,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 10, color: Color(0xFFD9EADF)),
+                                fontSize: AppSizes.fontSmall, color: Color(0xFFD9EADF)),
                           ),
                         ]),
                   ),
@@ -1288,7 +1314,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
-                            foregroundColor: AppColors.emeraldDeep,
+                            foregroundColor: context.premium.iconFg,
                             side:
                                 const BorderSide(color: AppColors.emeraldLight),
                             shape: RoundedRectangleBorder(
@@ -1301,7 +1327,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                  fontSize: AppSizes.chipFont, fontWeight: FontWeight.w800)),
                         ),
                       )
                     else
@@ -1382,12 +1408,12 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: context.premium.surfaceAlt,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.borderLight),
+                      border: Border.all(color: context.premium.border),
                     ),
                     child: Row(children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -1396,16 +1422,17 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w900)),
+                                      fontSize: AppSizes.chipFont,
+                                      fontWeight: FontWeight.w900,
+                                      color: context.premium.onSurface)),
                               SizedBox(height: 2),
                               Text(
                                   'Notifikasi otomatis dikirim ke HP santri di kelas',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                      fontSize: 10,
-                                      color: AppColors.textSecondary)),
+                                      fontSize: AppSizes.fontSmall,
+                                      color: context.premium.muted)),
                             ]),
                       ),
                       Switch(
@@ -1421,15 +1448,20 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFDECEC),
+                        color: const Color(0xFFDC2626).withValues(
+                            alpha: context.isDark ? 0.20 : 0.08),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFF3B8B8)),
+                        border: Border.all(
+                            color: const Color(0xFFDC2626)
+                                .withValues(alpha: 0.45)),
                       ),
                       child: Text(_error!,
-                          style: const TextStyle(
-                              fontSize: 11,
+                          style: TextStyle(
+                              fontSize: AppSizes.fontCaption,
                               height: 1.4,
-                              color: Color(0xFFB91C1C))),
+                              color: context.isDark
+                                  ? const Color(0xFFFCA5A5)
+                                  : const Color(0xFFB91C1C))),
                     ),
                   ],
                 ],
@@ -1438,9 +1470,10 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
           ),
           Container(
             padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + bottom),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.borderLight)),
+            decoration: BoxDecoration(
+              color: context.premium.surface,
+              border:
+                  Border(top: BorderSide(color: context.premium.border)),
             ),
             child: SizedBox(
               width: double.infinity,
@@ -1461,17 +1494,21 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
         width: double.infinity,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: AppColors.goldSoft,
+          color: context.premium.softGold,
           borderRadius: BorderRadius.circular(13),
           border: Border.all(color: AppColors.goldLight),
         ),
-        child: Text(text, style: const TextStyle(fontSize: 11, height: 1.4)),
+        child: Text(text,
+            style: TextStyle(
+                fontSize: AppSizes.fontCaption,
+                height: 1.4,
+                color: context.premium.onSurface)),
       );
 
   Widget _typeChip((String, String, IconData) t) {
     final selected = _type == t.$1;
     return Material(
-      color: selected ? AppColors.emeraldDeep : Colors.white,
+      color: selected ? AppColors.emeraldDeep : context.premium.surface,
       borderRadius: BorderRadius.circular(13),
       child: InkWell(
         borderRadius: BorderRadius.circular(13),
@@ -1482,21 +1519,21 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(13),
             border: Border.all(
-                color: selected ? AppColors.goldLight : AppColors.borderLight),
+                color: selected ? AppColors.goldLight : context.premium.border),
           ),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(t.$3,
                 size: 19,
-                color: selected ? AppColors.goldLight : AppColors.emeraldDeep),
+                color: selected ? AppColors.goldLight : context.premium.iconFg),
             const SizedBox(height: 3),
             Text(t.$2,
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: AppSizes.fontCaption,
                     fontWeight: FontWeight.w900,
-                    color: selected ? Colors.white : AppColors.textPrimary)),
+                    color: selected ? Colors.white : context.premium.onSurface)),
           ]),
         ),
       ),
@@ -1510,8 +1547,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
         child: OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
-            backgroundColor: AppColors.emeraldSoft,
-            foregroundColor: AppColors.emeraldDeep,
+            backgroundColor: context.premium.softGreen,
+            foregroundColor: context.premium.iconFg,
             side: const BorderSide(color: AppColors.emeraldLight),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
@@ -1522,7 +1559,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontSize: AppSizes.chipFont, fontWeight: FontWeight.w800)),
         ),
       );
     }
@@ -1530,27 +1567,29 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: AppColors.emeraldSoft,
+        color: context.premium.softGreen,
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: AppColors.emeraldLight),
       ),
       child: Row(children: [
-        const Icon(Icons.menu_book_rounded,
-            size: 20, color: AppColors.emeraldDeep),
+        Icon(Icons.menu_book_rounded,
+            size: 20, color: context.premium.iconFg),
         const SizedBox(width: 9),
         Expanded(
           child: Text(_materialTitle ?? 'Materi Ajar terpilih',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+              style: TextStyle(
+                  fontSize: AppSizes.chipFont,
+                  fontWeight: FontWeight.w900,
+                  color: context.premium.onSurface)),
         ),
         IconButton(
           tooltip: 'Ganti materi',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: _pickMaterial,
-          icon: const Icon(Icons.swap_horiz_rounded,
-              size: 20, color: AppColors.emeraldDeep),
+          icon: Icon(Icons.swap_horiz_rounded,
+              size: 20, color: context.premium.iconFg),
         ),
         IconButton(
           tooltip: 'Hapus materi',
@@ -1575,8 +1614,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
           child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.emeraldDeep,
+              backgroundColor: context.premium.surface,
+              foregroundColor: context.premium.iconFg,
               side: const BorderSide(color: AppColors.emeraldLight),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(13)),
@@ -1587,7 +1626,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: AppSizes.chipFont, fontWeight: FontWeight.w800)),
           ),
         )
       else
@@ -1595,7 +1634,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
-            color: AppColors.emeraldSoft,
+            color: context.premium.softGreen,
             borderRadius: BorderRadius.circular(13),
             border: Border.all(color: AppColors.emeraldLight),
           ),
@@ -1604,11 +1643,11 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.premium.surface,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(kbmFileIcon(_fileName!),
-                  size: 20, color: AppColors.emeraldDeep),
+                  size: 20, color: context.premium.iconFg),
             ),
             const SizedBox(width: 9),
             Expanded(
@@ -1619,23 +1658,26 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                     Text(_fileName!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11.5, fontWeight: FontWeight.w900)),
+                        style: TextStyle(
+                            fontSize: AppSizes.chipFont,
+                            fontWeight: FontWeight.w900,
+                            color: context.premium.onSurface)),
                     const SizedBox(height: 2),
                     Text(
                         '${_fileName!.split('.').last.toUpperCase()} • ${kbmFileSizeLabel(_fileBytes!.length)} • siap diunggah',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 10, color: AppColors.textSecondary)),
+                        style: TextStyle(
+                            fontSize: AppSizes.fontSmall,
+                            color: context.premium.muted)),
                   ]),
             ),
             IconButton(
               tooltip: 'Ganti berkas',
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               onPressed: _pickFile,
-              icon: const Icon(Icons.swap_horiz_rounded,
-                  size: 20, color: AppColors.emeraldDeep),
+              icon: Icon(Icons.swap_horiz_rounded,
+                  size: 20, color: context.premium.iconFg),
             ),
             IconButton(
               tooltip: 'Hapus berkas',
@@ -1655,11 +1697,11 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
         _fileError ??
             'PDF, gambar, Word, Excel, PowerPoint, teks, zip • maks 30 MB',
         style: TextStyle(
-            fontSize: 10,
+            fontSize: AppSizes.fontSmall,
             height: 1.35,
             color: _fileError != null
                 ? const Color(0xFFB91C1C)
-                : AppColors.textSecondary,
+                : context.premium.muted,
             fontWeight: _fileError != null ? FontWeight.w800 : FontWeight.w500),
       ),
     ]);

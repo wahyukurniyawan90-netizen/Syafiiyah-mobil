@@ -362,9 +362,20 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                     _semangat(name),
                     const SizedBox(height: 9),
                     if (_loading)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 36),
-                        child: Center(child: CircularProgressIndicator()),
+                      PremiumCard(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 22),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          const CircularProgressIndicator(
+                              color: AppColors.emeraldMain),
+                          const SizedBox(height: 10),
+                          Text('Memuat data anak…',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: AppSizes.fontBody,
+                                  fontWeight: FontWeight.w800,
+                                  color: context.premium.onSurface)),
+                        ]),
                       )
                     else if (_waiting != null) ...[
                       _banner(Icons.hourglass_top_rounded, _waiting!,
@@ -376,13 +387,21 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                         onPressed: _loadSample,
                       ),
                       const SizedBox(height: 8),
-                      SizedBox(
-                        height: 48,
-                        child: OutlinedButton.icon(
-                          onPressed: _load,
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Coba Lagi'),
-                        ),
+                      OutlinedButton.icon(
+                        onPressed: _load,
+                        style: OutlinedButton.styleFrom(
+                            minimumSize:
+                                const Size.fromHeight(AppSizes.buttonHeight),
+                            padding: AppSizes.buttonPadding,
+                            foregroundColor: context.premium.iconFg,
+                            side: const BorderSide(color: AppColors.goldMain),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                    AppSizes.buttonRadius))),
+                        icon: const Icon(Icons.refresh_rounded,
+                            size: AppSizes.buttonIcon),
+                        label: const Text('Coba Lagi',
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ] else ...[
                       if (_failedParts.isNotEmpty) ...[
@@ -511,7 +530,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: AppColors.goldLight,
-                          fontSize: 10.5,
+                          fontSize: AppSizes.fontCaption,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.6)),
                   Text(name,
@@ -519,7 +538,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 16,
+                          fontSize: AppSizes.fontStepTitle,
                           fontWeight: FontWeight.w900,
                           height: 1.2)),
                   Text(
@@ -530,7 +549,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 11),
+                        fontSize: AppSizes.fontCaption),
                   ),
                 ]),
           ),
@@ -564,14 +583,14 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         color: AppColors.goldLight,
-                        fontSize: 11.5,
+                        fontSize: AppSizes.chipFont,
                         fontWeight: FontWeight.w900)),
                 Text(SemangatMotivasi.quoteFor(SemangatMotivasi.orangTua, seed),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.92),
-                        fontSize: 10.3,
+                        fontSize: AppSizes.fontCaption,
                         fontStyle: FontStyle.italic,
                         height: 1.25)),
               ]),
@@ -601,7 +620,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
           padding: const EdgeInsets.only(top: 3),
           child: Text(text,
               style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: AppSizes.chipFont,
                   height: 1.35,
                   fontWeight: FontWeight.w700,
                   color: pal.dark ? pal.onSurface : fg)),
@@ -621,8 +640,17 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
         for (var i = 0; i < _children.length; i++)
           PremiumFilterChip(
             icon: Icons.school_rounded,
-            label:
-                '${_s(_children[i]['name'])} • ${_s(_children[i]['class_name'], '')}',
+            // Label jujur rapi: nama/kelas kosong tidak tampil
+            // '- • TKJ XII', tapi disebut belum ada di server.
+            label: [
+              _s(_children[i]['name'] ?? _children[i]['student_name'], '')
+                      .isEmpty
+                  ? 'Nama anak belum ada'
+                  : _s(_children[i]['name'] ?? _children[i]['student_name']),
+              _s(_children[i]['class_name'], '').isEmpty
+                  ? 'kelas belum ada'
+                  : _s(_children[i]['class_name']),
+            ].join(' • '),
             selected: i == _childIndex,
             onTap: () {
               setState(() => _childIndex = i);
@@ -665,16 +693,54 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (var i = 0; i < items.length; i++) ...[
         if (i > 0) const SizedBox(width: 7),
-        Expanded(
-          child: PremiumKpiTile(
-            icon: items[i].$1,
-            value: items[i].$2,
-            label: items[i].$3,
-            color: items[i].$4,
-          ),
-        ),
+        Expanded(child: _kpiTile(items[i])),
       ],
     ]);
+  }
+
+  /// Ubin KPI orang tua: nilai panjang seperti 'belum ada data'
+  /// tampil UTUH mengecil halus (FittedBox), tidak terpotong
+  /// ellipsis seperti PremiumKpiTile di kolom sempit.
+  Widget _kpiTile((IconData, String, String, Color) item) {
+    final pal = context.premium;
+    final color = item.$4;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [
+          color.withValues(alpha: pal.dark ? 0.30 : 0.14),
+          color.withValues(alpha: pal.dark ? 0.16 : 0.05),
+          AppColors.goldMain.withValues(alpha: pal.dark ? 0.10 : 0.06),
+        ], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(AppSizes.premiumCardRadius),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        PremiumSoftIcon(icon: item.$1, color: color, size: 34),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(item.$2,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: AppSizes.fontStepTitle,
+                  height: 1.05,
+                  fontWeight: FontWeight.w900,
+                  color: pal.onSurface)),
+        ),
+        const SizedBox(height: 2),
+        Text(item.$3,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: AppSizes.fontBadge,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+                color: pal.muted)),
+      ]),
+    );
   }
 
   Widget _card(Widget child) => PremiumCard(
@@ -740,7 +806,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
               alignment: Alignment.centerRight,
               child: TextButton.icon(
                 style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
+                    minimumSize: const Size(AppSizes.buttonHeight, AppSizes.buttonHeight),
                     foregroundColor: context.premium.iconFg),
                 onPressed: () => _showAll(title, icon, items, rowOf),
                 icon: const Icon(Icons.expand_more_rounded, size: 17),
@@ -811,19 +877,19 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                   subtitle: 'Riwayat izin ke wali kelas'),
             ),
             const SizedBox(width: 8),
-            SizedBox(
-              height: 48,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.emeraldMain,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14))),
-                onPressed: _requestPermission,
-                icon: const Icon(Icons.add_rounded, size: 17),
-                label: const Text('Ajukan'),
-              ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.emeraldMain,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, AppSizes.buttonHeight),
+                  padding: AppSizes.buttonPadding,
+                  shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(AppSizes.buttonRadius))),
+              onPressed: _requestPermission,
+              icon: const Icon(Icons.add_rounded, size: AppSizes.buttonIcon),
+              label: const Text('Ajukan',
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ]),
           const SizedBox(height: 4),
@@ -841,7 +907,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
+                      minimumSize: const Size(AppSizes.buttonHeight, AppSizes.buttonHeight),
                       foregroundColor: context.premium.iconFg),
                   onPressed: () => _showAll('Izin / Sakit Anak',
                       Icons.event_busy_rounded, _permissions, permRow),
@@ -908,10 +974,10 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
           const SizedBox(height: 8),
           Text(
               'Nomor WhatsApp atau alamat berubah? Usulkan perubahan di sini, wali kelas yang menyetujui. Nomor Anda hanya untuk wali kelas anak Anda.',
-              style: TextStyle(fontSize: 11, color: context.premium.muted)),
+              style: TextStyle(fontSize: AppSizes.fontCaption, color: context.premium.muted)),
           const SizedBox(height: AppSizes.sectionGap),
           const Text('Riwayat Usulan',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+              style: TextStyle(fontSize: AppSizes.chipFont, fontWeight: FontWeight.w900)),
           if (_proposalHistory.isNotEmpty)
             for (final m in _proposalHistory.take(5))
               _row(
@@ -943,7 +1009,6 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
           const SizedBox(height: 9),
           SizedBox(
             width: double.infinity,
-            height: 48,
             child: OutlinedButton.icon(
               onPressed: () async {
                 final child = Map<String, dynamic>.from(_child);
@@ -972,11 +1037,15 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                 }
               },
               style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                  padding: AppSizes.buttonPadding,
                   foregroundColor: context.premium.iconFg,
                   side: const BorderSide(color: AppColors.goldMain),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14))),
-              icon: const Icon(Icons.edit_note_rounded, size: 17),
+                      borderRadius:
+                          BorderRadius.circular(AppSizes.buttonRadius))),
+              icon: const Icon(Icons.edit_note_rounded,
+                  size: AppSizes.buttonIcon),
               label: const Text('Usul Ubah Nomor WA / Biodata',
                   maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
@@ -1005,8 +1074,9 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                     backgroundColor: AppColors.emeraldMain,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                    minimumSize: const Size.fromHeight(48)),
+                        borderRadius: BorderRadius.circular(AppSizes.buttonRadius)),
+                    minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                    padding: AppSizes.buttonPadding),
                 icon: const Icon(Icons.chat_rounded, size: 18),
                 label: const Text('WhatsApp',
                     maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -1020,8 +1090,9 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                     foregroundColor: context.premium.iconFg,
                     side: const BorderSide(color: AppColors.goldMain),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                    minimumSize: const Size.fromHeight(48)),
+                        borderRadius: BorderRadius.circular(AppSizes.buttonRadius)),
+                    minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                    padding: AppSizes.buttonPadding),
                 icon: const Icon(Icons.call_rounded, size: 18),
                 label: const Text('Telepon',
                     maxLines: 1, overflow: TextOverflow.ellipsis),

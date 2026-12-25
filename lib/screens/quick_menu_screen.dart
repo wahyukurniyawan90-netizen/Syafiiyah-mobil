@@ -11,6 +11,9 @@ import 'menu_registry.dart';
 /// hanya tampil beberapa menu penting per peran seperti
 /// Pencarian Cepat (keputusan Sandi 2026-12-22) — menu lain
 /// baru muncul saat mengetik, yang bukan haknya tidak tampil.
+/// Tampilan disamakan dengan Pencarian Cepat Beranda
+/// (smart_tools_screen.dart): latar premium, kartu premium,
+/// baris premium, adaptif terang/gelap.
 class QuickMenuScreen extends StatefulWidget {
   const QuickMenuScreen({super.key, this.accessOverride});
 
@@ -58,126 +61,87 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
     }
     return Scaffold(
       appBar: premiumAppBar(title: 'Cari Menu Cepat'),
-      body: ResponsiveContent(
-        child: ListView(
-          padding: AppResponsive.pagePadding(context, bottom: 32),
-          children: [
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              onChanged: (v) => setState(() => _q = v),
-              decoration: premiumFieldDecoration(
-                label: 'Cari menu',
-                hint: 'Ketik nama menu/fitur… misalnya jurnal, WA, RPP',
-                icon: Icons.search_rounded,
-                suffixIcon: q.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Hapus pencarian',
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        color: AppColors.emeraldDeep,
-                        onPressed: () => _setQuery(''),
-                      ),
+      body: PremiumPageBackground(
+        child: ResponsiveContent(
+          child: ListView(
+            padding: AppResponsive.pagePadding(context, bottom: 32),
+            children: [
+              TextField(
+                controller: _controller,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onChanged: (v) => setState(() => _q = v),
+                decoration: premiumFieldDecoration(
+                  label: 'Cari menu',
+                  hint: 'Ketik nama menu/fitur… misalnya jurnal, WA, RPP',
+                  icon: Icons.search_rounded,
+                  suffixIcon: q.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Hapus pencarian',
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          color: context.premium.iconFg,
+                          onPressed: () => _setQuery(''),
+                        ),
+                ),
               ),
-            ),
-            if (q.isEmpty) ...[
-              const SizedBox(height: 14),
-              _featuredSection(all.length, featured),
-            ] else ...[
-              const SizedBox(height: 10),
-              Text('${items.length} hasil untuk "$q"',
-                  style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.emeraldDeep)),
-              const SizedBox(height: 7),
-            ],
-            if (q.isNotEmpty && items.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: context.premium.cardDecoration(radius: 22),
-                child: const Text(
-                    'Menu tidak ditemukan. Coba kata lain, mis. jurnal, WA, RPP, izin.',
-                    style: TextStyle(
-                        fontSize: 11.5, color: AppColors.textSecondary)),
-              )
-            else
-              for (final group in groups.entries) ...[
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 5, top: 2),
-                  child: Row(children: [
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [
-                          AppColors.emeraldDeep,
-                          AppColors.emeraldLight
-                        ]),
-                        borderRadius: BorderRadius.circular(7),
-                        border: Border.all(
-                            color: AppColors.goldMain.withValues(alpha: 0.6)),
-                      ),
-                      child: const Icon(Icons.apps_rounded,
-                          color: Colors.white, size: 13),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(group.key,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.emeraldDeep)),
-                    ),
-                    Text('${group.value.length}',
-                        style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.goldDark)),
-                  ]),
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFFFFFFF),
-                        Color(0xFFF0F9F4),
-                        Color(0xFFFFF8E1)
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                        color: AppColors.goldMain.withValues(alpha: 0.45)),
-                    boxShadow: const [
-                      BoxShadow(
-                          color: Color(0x14053D2E),
-                          blurRadius: 10,
-                          offset: Offset(0, 3)),
-                    ],
-                  ),
-                  child: Column(children: [
-                    for (var i = 0; i < group.value.length; i++) ...[
-                      if (i > 0)
-                        const Divider(
-                            height: 1,
-                            indent: 52,
-                            color: AppColors.borderLight),
-                      _row(group.value[i]),
-                    ],
-                  ]),
-                ),
+              if (q.isEmpty) ...[
+                const SizedBox(height: 14),
+                _featuredSection(all.length, featured),
+              ] else ...[
                 const SizedBox(height: 10),
+                PremiumSectionTitle(
+                    icon: Icons.search_rounded,
+                    title: '${items.length} hasil untuk "$q"'),
+                const SizedBox(height: 7),
               ],
-          ],
+              if (q.isNotEmpty && items.isEmpty)
+                const PremiumEmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: 'Menu tidak ditemukan',
+                  message: 'Coba kata lain, mis. jurnal, WA, RPP, izin.',
+                )
+              else
+                for (final group in groups.entries) ...[
+                  _groupHeader(group.key, group.value.length),
+                  PremiumCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(children: [
+                      for (var i = 0; i < group.value.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                              height: 1,
+                              indent: 58,
+                              color: context.premium.border),
+                        _row(group.value[i]),
+                      ],
+                    ]),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+            ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _groupHeader(String title, int count) => Padding(
+        padding: const EdgeInsets.only(bottom: 6, top: 2),
+        child: Row(children: [
+          Expanded(
+            child:
+                PremiumSectionTitle(icon: Icons.apps_rounded, title: title),
+          ),
+          Text('$count',
+              style: TextStyle(
+                  fontSize: AppSizes.fontCaption,
+                  fontWeight: FontWeight.w800,
+                  color: context.isDark
+                      ? AppColors.goldLight
+                      : AppColors.goldDark)),
+        ]),
+      );
 
   /// Awal pencarian: beberapa menu penting per peran saja
   /// (maksimal 6 kartu ringkas), sisanya ketik baru muncul.
@@ -185,98 +149,54 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(
-                    color: AppColors.goldMain.withValues(alpha: 0.6)),
-              ),
-              child: const Icon(Icons.star_rounded,
-                  color: Color(0xFFFFD54F), size: 14),
-            ),
-            const SizedBox(width: 7),
             const Expanded(
-              child: Text('Menu Penting',
-                  style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.emeraldDeep)),
+              child: PremiumSectionTitle(
+                  icon: Icons.star_rounded,
+                  title: 'Menu Penting',
+                  subtitle:
+                      'Yang paling penting & sering dipakai untuk peranmu.'),
             ),
             Text('$menuCount menu',
-                style: const TextStyle(
-                    fontSize: 10.5,
+                style: TextStyle(
+                    fontSize: AppSizes.fontCaption,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.goldDark)),
+                    color: context.isDark
+                        ? AppColors.goldLight
+                        : AppColors.goldDark)),
           ]),
-          const SizedBox(height: 4),
-          const Text('Yang paling penting & sering dipakai untuk peranmu.',
-              style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
           const SizedBox(height: 10),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: featured.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              mainAxisExtent: 66,
-            ),
-            itemBuilder: (_, i) => _featuredCard(featured[i]),
-          ),
+          LayoutBuilder(builder: (context, c) {
+            final w = (c.maxWidth - 8) / 2;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in featured)
+                  SizedBox(width: w, child: _featuredCard(f)),
+              ],
+            );
+          }),
           const SizedBox(height: 12),
           Center(
             child: Text(
                 'Menu lain? Ketik namanya di atas — semua $menuCount menu '
                 'peranmu bisa dipanggil dari sini.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 11, height: 1.4, color: AppColors.textSecondary)),
+                style: TextStyle(
+                    fontSize: AppSizes.fontCaption,
+                    height: 1.4,
+                    color: context.premium.muted)),
           ),
         ],
       );
 
-  Widget _featuredCard(MenuFeature f) => InkWell(
+  Widget _featuredCard(MenuFeature f) => PremiumCard(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
         onTap: () => f.open(context, const MenuActions()),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFFFFFFF), Color(0xFFF0F9F4), Color(0xFFFFF8E1)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border:
-                Border.all(color: AppColors.goldMain.withValues(alpha: 0.5)),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x12053D2E),
-                  blurRadius: 8,
-                  offset: Offset(0, 3)),
-            ],
-          ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
           child: Row(children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
-                ),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                    color: AppColors.goldMain.withValues(alpha: 0.55)),
-              ),
-              child: Icon(f.icon, color: Colors.white, size: 18),
-            ),
+            PremiumSoftIcon(icon: f.icon, size: 36),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -286,17 +206,18 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
                   Text(f.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 11.5,
+                      style: TextStyle(
+                          fontSize: AppSizes.chipFont,
                           height: 1.15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.emeraldDeep)),
+                          fontWeight: FontWeight.w900,
+                          color: context.premium.onSurface)),
                   const SizedBox(height: 2),
                   Text(f.subtitle,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 9.6, color: AppColors.textSecondary)),
+                      style: TextStyle(
+                          fontSize: AppSizes.fontBadge,
+                          color: context.premium.muted)),
                 ],
               ),
             ),
@@ -304,48 +225,10 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
         ),
       );
 
-  Widget _row(MenuFeature f) => InkWell(
+  Widget _row(MenuFeature f) => PremiumListRow(
+        icon: f.icon,
+        title: f.title,
+        subtitle: f.subtitle,
         onTap: () => f.open(context, const MenuActions()),
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-          child: Row(children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
-                ),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                    color: AppColors.goldMain.withValues(alpha: 0.55)),
-              ),
-              child: Icon(f.icon, color: Colors.white, size: 18),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(f.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w800)),
-                  Text(f.subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 10.4, color: AppColors.textSecondary)),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded,
-                size: 18, color: AppColors.textSecondary),
-          ]),
-        ),
       );
 }

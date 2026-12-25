@@ -722,7 +722,7 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
   }
 
   Widget _pairPicker() {
-    return DropdownButtonFormField<String>(
+    return PremiumDropdownField<String>(
       value: _pair == null ? null : _keyOfPair(_pair!),
       isExpanded: true,
       decoration: premiumFieldDecoration(
@@ -3364,7 +3364,7 @@ class _BmChapterFormState extends State<_BmChapterForm>
           ),
         ),
         const SizedBox(height: AppSizes.fieldGap),
-        DropdownButtonFormField<int>(
+        PremiumDropdownField<int>(
           value: _lockMode,
           isExpanded: true,
           decoration: premiumFieldDecoration(

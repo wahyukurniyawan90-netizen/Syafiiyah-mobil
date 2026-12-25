@@ -211,30 +211,36 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
     final name =
         anon ? 'Anonim' : cleanField(m, ['sender_name', 'name'], 'Pengirim');
     final status = cleanField(m, ['status'], 'baru');
-    return Card(
+    final pal = context.premium;
+    return PremiumCard(
+      padding: const EdgeInsets.all(11),
       child: Padding(
-        padding: const EdgeInsets.all(11),
+        padding: EdgeInsets.zero,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
               child: Text(name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 12.5)),
+                  style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: AppSizes.fontCardTitle,
+                      color: pal.onSurface)),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: AppColors.goldSoft,
+                color: pal.softGold,
                 borderRadius: BorderRadius.circular(99),
                 border: Border.all(color: AppColors.goldLight),
               ),
               child: Text(status,
-                  style: const TextStyle(
-                      fontSize: 9.5,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontBadge,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.goldDark)),
+                      color: pal.dark
+                          ? AppColors.goldLight
+                          : AppColors.goldDark)),
             ),
           ]),
           const SizedBox(height: 3),
@@ -246,17 +252,20 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
             ].join(' • '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-                fontSize: 10.5,
+            style: TextStyle(
+                fontSize: AppSizes.fontCaption,
                 fontWeight: FontWeight.w700,
-                color: AppColors.emeraldMain),
+                color: pal.iconFg),
           ),
           const SizedBox(height: 5),
           Text(
               stripHtml(m['body']).isNotEmpty
                   ? stripHtml(m['body'])
                   : stripHtml(m['isi']),
-              style: const TextStyle(fontSize: 12, height: 1.45)),
+              style: TextStyle(
+                  fontSize: AppSizes.fontBody,
+                  height: 1.45,
+                  color: pal.onSurface)),
         ]),
       ),
     );
@@ -266,13 +275,15 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: premiumAppBar(title: 'Kotak Saran'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 24),
           children: [
-            Card(
+            PremiumCard(
+              padding: const EdgeInsets.all(13),
               child: Padding(
-                padding: const EdgeInsets.all(13),
+                padding: EdgeInsets.zero,
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -283,27 +294,21 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
                             'Untuk pembelajaran, fasilitas, kegiatan, atau pelayanan sekolah.',
                       ),
                       const SizedBox(height: 12),
-                      const Text('Kategori',
+                      Text('Kategori',
                           style: TextStyle(
-                              fontSize: 11.5, fontWeight: FontWeight.w900)),
+                              fontSize: AppSizes.chipFont,
+                              fontWeight: FontWeight.w900,
+                              color: context.premium.onSurface)),
                       const SizedBox(height: 6),
                       Wrap(spacing: 6, runSpacing: 6, children: [
                         for (final c in _categories)
-                          ChoiceChip(
-                            label:
-                                Text(c, style: const TextStyle(fontSize: 11)),
+                          PremiumFilterChip(
+                            label: c,
                             selected: _category == c,
-                            onSelected: (_) {
+                            onTap: () {
                               setState(() => _category = c);
                               _queueDraftSave();
                             },
-                            selectedColor: AppColors.emeraldDeep,
-                            labelStyle: TextStyle(
-                                color: _category == c
-                                    ? Colors.white
-                                    : AppColors.textSecondary,
-                                fontWeight: FontWeight.w800),
-                            visualDensity: VisualDensity.compact,
                           ),
                       ]),
                       const SizedBox(height: 10),
@@ -319,21 +324,16 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
                           icon: Icons.edit_note_rounded,
                         ),
                       ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
+                      PremiumSwitchRow(
+                        icon: Icons.visibility_off_rounded,
+                        title: 'Kirim sebagai anonim',
+                        subtitle:
+                            'Namamu tidak ditampilkan ke penerima saran.',
                         value: _anonymous,
                         onChanged: (v) {
                           setState(() => _anonymous = v);
                           _queueDraftSave();
                         },
-                        activeColor: AppColors.emeraldDeep,
-                        title: const Text('Kirim sebagai anonim',
-                            style: TextStyle(
-                                fontSize: 12.5, fontWeight: FontWeight.w800)),
-                        subtitle: const Text(
-                            'Namamu tidak ditampilkan ke penerima saran.',
-                            style: TextStyle(fontSize: 11)),
                       ),
                       if (_notice != null) ...[
                         OfflineBanner(label: _notice),
@@ -360,25 +360,37 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
               const SizedBox(height: 12),
               Row(children: [
                 const Expanded(
-                  child: Text('Saran Masuk',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                  child: PremiumSectionTitle(
+                      icon: Icons.mark_email_unread_rounded,
+                      title: 'Saran Masuk'),
                 ),
                 if (widget.seedSuggestions == null)
                   IconButton(
                     onPressed: _listLoading ? null : _loadList,
                     icon: const Icon(Icons.refresh_rounded, size: 20),
+                    color: context.premium.iconFg,
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
                     tooltip: 'Muat ulang daftar saran',
                   ),
               ]),
               const SizedBox(height: 6),
               if (_listLoading)
-                const Center(
-                    child: Padding(
-                  padding: EdgeInsets.all(18),
-                  child:
-                      CircularProgressIndicator(color: AppColors.emeraldDeep),
-                ))
+                PremiumCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const CircularProgressIndicator(
+                        color: AppColors.emeraldMain),
+                    const SizedBox(height: 10),
+                    Text('Memuat saran masuk…',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontBody,
+                            fontWeight: FontWeight.w800,
+                            color: context.premium.onSurface)),
+                  ]),
+                )
               else if (_listError != null)
                 OfflineBanner(label: _listError, onRetry: _loadList)
               else if (_suggestions.isEmpty)
@@ -395,7 +407,7 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
             ],
           ],
         ),
-      ),
+      )),
     );
   }
 }

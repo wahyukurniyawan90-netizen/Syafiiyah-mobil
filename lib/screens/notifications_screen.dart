@@ -61,6 +61,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
   DateTime? _savedAt;
   List<dynamic> _ann = [], _agenda = [];
   String _query = '';
+  final _searchCtrl = TextEditingController();
   String _filterAnn = 'Semua'; // Semua/Berita/Pengumuman
   String _filterAgenda = 'Mendatang'; // Mendatang/Lampau/Semua
 
@@ -82,6 +83,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     _tab.dispose();
     super.dispose();
   }
@@ -258,7 +260,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
                       ],
                       Text(body.isEmpty ? 'Tidak ada isi tambahan.' : body,
                           style: TextStyle(
-                              fontSize: 12,
+                              fontSize: AppSizes.fontBody,
                               height: 1.55,
                               color: ctx.premium.onSurface)),
                     ]),
@@ -338,7 +340,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
         const SizedBox(width: 7),
         Text(label.toUpperCase(),
             style: TextStyle(
-                fontSize: 9.5,
+                fontSize: AppSizes.fontBadge,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.0,
                 color: context.premium.iconFg)),
@@ -571,7 +573,7 @@ class NotificationsScreenState extends State<NotificationsScreen>
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: Colors.white,
-                              fontSize: 13,
+                              fontSize: AppSizes.buttonFont,
                               height: 1.15,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.2)),
@@ -606,35 +608,63 @@ class NotificationsScreenState extends State<NotificationsScreen>
                   child: SizedBox(
                     height: 48,
                     child: Center(
+                      // Kotak cari sama keluarga premiumFieldDecoration
+                      // (radius/padding/ikon/font AppSizes, tepi emas),
+                      // versi ringkas di header: label jadi hint agar
+                      // header tetap ramping, sentuh tetap 48.
                       child: TextField(
+                        controller: _searchCtrl,
+                        textInputAction: TextInputAction.search,
                         onChanged: (v) => setState(() => _query = v.trim()),
                         style: TextStyle(
-                            fontSize: 10.5, color: context.premium.onSurface),
+                            fontSize: AppSizes.inputFont,
+                            color: context.premium.onSurface),
                         decoration: InputDecoration(
                           hintText: 'Cari kabar…',
                           hintStyle: TextStyle(
-                              fontSize: 10, color: context.premium.muted),
-                          prefixIcon: const Icon(Icons.search_rounded,
-                              size: 15, color: AppColors.emeraldMain),
+                              fontSize: AppSizes.inputFont,
+                              color: context.premium.muted),
+                          prefixIcon: Icon(Icons.search_rounded,
+                              size: AppSizes.inputIcon,
+                              color: context.premium.iconFg),
                           prefixIconConstraints:
-                              const BoxConstraints(minWidth: 32, minHeight: 32),
+                              const BoxConstraints(minWidth: 36, minHeight: 36),
+                          suffixIcon: _query.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Hapus pencarian',
+                                  icon: const Icon(Icons.close_rounded,
+                                      size: 16),
+                                  color: context.premium.iconFg,
+                                  constraints: const BoxConstraints(
+                                      minWidth: 40, minHeight: 40),
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    setState(() => _query = '');
+                                  },
+                                ),
+                          suffixIconConstraints:
+                              const BoxConstraints(minWidth: 40, minHeight: 40),
                           isDense: true,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 9),
+                          contentPadding: AppSizes.inputPadding,
                           filled: true,
                           fillColor:
                               context.premium.surface.withValues(alpha: 0.97),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.inputRadius),
                             borderSide: BorderSide.none,
                           ),
                           enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.inputRadius),
                             borderSide: const BorderSide(
                                 color: AppColors.goldLight, width: 0.9),
                           ),
                           focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.inputRadius),
                             borderSide: const BorderSide(
                                 color: AppColors.goldMain, width: 1.4),
                           ),
@@ -675,13 +705,13 @@ class NotificationsScreenState extends State<NotificationsScreen>
                             .textTheme
                             .titleSmall
                             ?.copyWith(
-                                fontSize: 9.5, fontWeight: FontWeight.w900),
+                                fontSize: AppSizes.fontBadge, fontWeight: FontWeight.w900),
                         labelPadding: EdgeInsets.zero,
                         unselectedLabelStyle: Theme.of(context)
                             .textTheme
                             .titleSmall
                             ?.copyWith(
-                                fontSize: 9.5, fontWeight: FontWeight.w700),
+                                fontSize: AppSizes.fontBadge, fontWeight: FontWeight.w700),
                         tabs: const [
                           Tab(
                               height: 31,
@@ -736,9 +766,31 @@ class NotificationsScreenState extends State<NotificationsScreen>
                 ),
               Expanded(
                 child: _loading
-                    ? const Center(
-                        child: CircularProgressIndicator(
-                            color: AppColors.emeraldDeep))
+                    ? Padding(
+                        padding: AppResponsive.pagePadding(context, top: 16),
+                        child: PremiumCard(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 22),
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                            const CircularProgressIndicator(
+                                color: AppColors.emeraldMain),
+                            const SizedBox(height: 10),
+                            Text('Memuat kabar sekolah…',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    fontSize: AppSizes.fontBody,
+                                    fontWeight: FontWeight.w800,
+                                    color: context.premium.onSurface)),
+                            const SizedBox(height: 3),
+                            Text('Pengumuman, berita, dan agenda.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    fontSize: AppSizes.fontCaption,
+                                    color: context.premium.muted)),
+                          ]),
+                        ),
+                      )
                     : TabBarView(
                         controller: _tab,
                         children: [_list(false), _list(true)]),
