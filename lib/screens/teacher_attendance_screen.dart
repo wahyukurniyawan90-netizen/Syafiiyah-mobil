@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api_client.dart';
 import '../core/app_theme.dart';
+import '../widgets/premium_form.dart';
 import '../core/app_tour.dart';
 import '../core/reminder_service.dart';
 import '../widgets/menu_tour.dart';
@@ -82,7 +83,8 @@ class LessonSessionInfo {
   static LessonSessionInfo? fromMap(Map<dynamic, dynamic> m, DateTime day) {
     final subject =
         _txt(m, ['subject_name', 'nama_mapel', 'subject'], 'Mengajar');
-    if (subject.toUpperCase().contains('ISTIRAHAT') || jsonBool(m['is_break'])) {
+    if (subject.toUpperCase().contains('ISTIRAHAT') ||
+        jsonBool(m['is_break'])) {
       return null;
     }
     final start = _at(_txt(m, ['start_time', 'jam_mulai', 'mulai']), day);
@@ -1090,17 +1092,19 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     final rekap = rekapRaw is List
         ? rekapRaw.map(_mapOf).toList()
         : <Map<String, dynamic>>[];
+    bool terjadwal(Map<String, dynamic> r) =>
+        r['scheduled_today'] == true || r['terjadwal_hari_ini'] == true;
+    final adaFlagTerjadwal = rekap.any((r) =>
+        r.containsKey('scheduled_today') ||
+        r.containsKey('terjadwal_hari_ini'));
+    final guruTerjadwal =
+        adaFlagTerjadwal ? rekap.where(terjadwal).toList() : rekap;
     final sudah =
-        rekap.where((r) => _jamOf(r['check_in_at']).isNotEmpty).length;
+        guruTerjadwal.where((r) => _jamOf(r['check_in_at']).isNotEmpty).length;
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
-      appBar: AppBar(
-        backgroundColor: AppColors.emeraldDeep,
-        foregroundColor: Colors.white,
-        title: const Text('Absensi Guru',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-      ),
-      body: RefreshIndicator(
+      appBar: premiumAppBar(title: 'Absensi Guru'),
+      body: PremiumPageBackground(
+          child: RefreshIndicator(
         onRefresh: widget.previewData != null ? () async {} : _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -1154,7 +1158,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                      'Rekap Hari Ini • $sudah dari ${rekap.length} guru sudah absen',
+                      'Rekap Guru Terjadwal Hari Ini • $sudah dari ${guruTerjadwal.length} sudah absen',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1163,7 +1167,19 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                           color: AppColors.textPrimary)),
                 ),
               ]),
-              const SizedBox(height: 7),
+              const Padding(
+                padding: EdgeInsets.only(top: 3, bottom: 7),
+                child: Text(
+                  'Dihitung dari guru yang terjadwal mengajar hari ini. '
+                  'Guru tidak terjadwal tidak dihitung belum absen; '
+                  'yang datang karena acara tetap tampil.',
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.35,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary),
+                ),
+              ),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
@@ -1197,8 +1213,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                         Text(
                           _jamOf(rekap[i]['check_in_at']).isEmpty
                               ? 'Belum absen'
-                              : 'Masuk ${_jamOf(rekap[i]['check_in_at'])}'
-                                  '${_jamOf(rekap[i]['check_out_at']).isEmpty ? '' : ' • Pulang ${_jamOf(rekap[i]['check_out_at'])}'}',
+                              : (adaFlagTerjadwal && !terjadwal(rekap[i])
+                                  ? 'Acara • Masuk ${_jamOf(rekap[i]['check_in_at'])}'
+                                      '${_jamOf(rekap[i]['check_out_at']).isEmpty ? '' : ' • Pulang ${_jamOf(rekap[i]['check_out_at'])}'}'
+                                  : 'Masuk ${_jamOf(rekap[i]['check_in_at'])}'
+                                      '${_jamOf(rekap[i]['check_out_at']).isEmpty ? '' : ' • Pulang ${_jamOf(rekap[i]['check_out_at'])}'}'),
                           style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -1228,7 +1247,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
             ],
           ],
         ),
-      ),
+      )),
     );
   }
 }

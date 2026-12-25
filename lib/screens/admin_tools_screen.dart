@@ -77,12 +77,6 @@ bool _inClass(Map<String, dynamic> x, Map<String, dynamic> cls) {
   return cname.isNotEmpty && _classOf(x) == cname;
 }
 
-Widget _card(BuildContext context, Widget child) => Container(
-      padding: const EdgeInsets.all(11),
-      decoration: context.premium.cardDecoration(radius: 16),
-      child: child,
-    );
-
 PreferredSizeWidget _bar(String title) => premiumAppBar(title: title);
 
 InputDecoration _dec(String label,
@@ -115,24 +109,31 @@ abstract class _Load<T extends StatefulWidget> extends State<T> {
 
   Widget body(Widget child) {
     if (loading) {
-      return const Center(
-          child: CircularProgressIndicator(color: AppColors.emeraldMain));
+      return const PremiumPageBackground(
+        child: Center(
+            child: CircularProgressIndicator(color: AppColors.emeraldMain)),
+      );
     }
     if (error != null) {
-      return ListView(padding: AppResponsive.pagePadding(context), children: [
-        _card(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Data belum bisa dimuat',
-              style: TextStyle(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          Text(error!,
-              style: TextStyle(
-                  fontSize: 11.5, color: context.premium.muted)),
-          const SizedBox(height: 10),
-          ElevatedButton(onPressed: load, child: const Text('Coba Lagi')),
-        ])),
-      ]);
+      return PremiumPageBackground(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppResponsive.pagePadding(context).copyWith(top: 64),
+          children: [
+            PremiumEmptyState(
+              icon: Icons.cloud_off_rounded,
+              title: 'Data belum bisa dimuat',
+              message: error,
+              color: AppColors.goldDark,
+              actionLabel: 'Coba Lagi',
+              actionIcon: Icons.refresh_rounded,
+              onAction: load,
+            ),
+          ],
+        ),
+      );
     }
-    return child;
+    return PremiumPageBackground(child: child);
   }
 }
 
@@ -146,8 +147,7 @@ Future<bool> _confirm(BuildContext context, String title, String text,
       primaryLabel: ok,
       primaryIcon: Icons.check_rounded,
       onPrimary: () => Navigator.pop(context, true),
-      child: Text(text,
-          style: const TextStyle(fontSize: 12.5, height: 1.45)),
+      child: Text(text, style: const TextStyle(fontSize: 12.5, height: 1.45)),
     ),
   );
   return r ?? false;
@@ -191,9 +191,7 @@ class _IncompleteState extends _Load<AdminDataIncompleteScreen> {
       (
         'Siswa tanpa foto',
         Icons.image_not_supported_rounded,
-        students
-            .where((x) => PersonAvatar.photoOf(x).trim().isEmpty)
-            .toList()
+        students.where((x) => PersonAvatar.photoOf(x).trim().isEmpty).toList()
       ),
       (
         'Siswa tanpa NIS',
@@ -225,6 +223,7 @@ class _IncompleteState extends _Load<AdminDataIncompleteScreen> {
       ),
     ];
     final total = groups.fold<int>(0, (a, g) => a + g.$3.length);
+    final pal = context.premium;
     return Scaffold(
       appBar: _bar('Cek Data Belum Lengkap'),
       body: ResponsiveContent(
@@ -234,59 +233,145 @@ class _IncompleteState extends _Load<AdminDataIncompleteScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
             children: [
-              _card(context, Row(children: [
-                const Icon(Icons.fact_check_rounded,
-                    color: AppColors.emeraldMain, size: 26),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: Text(
-                        students.isEmpty && teachers.isEmpty
-                            ? 'Data siswa & guru belum ada dari server, kelengkapan belum bisa dipastikan.'
-                            : total == 0
-                                ? 'Semua data utama sudah lengkap.'
-                                : '$total data belum lengkap dari ${students.length} siswa + ${teachers.length} guru. Ketuk kelompok untuk melihat namanya.',
-                        style: const TextStyle(
-                            fontSize: 11.8, fontWeight: FontWeight.w800))),
-              ])),
+              const PremiumSectionTitle(
+                  icon: Icons.fact_check_rounded,
+                  title: 'Kelengkapan Data',
+                  subtitle: 'Ketuk kelompok untuk melihat namanya.'),
               const SizedBox(height: 10),
-              for (final g in groups) ...[
-                _card(context, ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  leading: Icon(g.$2,
-                      color: g.$3.isEmpty
-                          ? AppColors.emeraldMain
-                          : const Color(0xFFD97706)),
-                  title: Text(g.$1,
-                      style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w900)),
-                  trailing: Text('${g.$3.length}',
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: g.$3.isEmpty
+              if (students.isEmpty && teachers.isEmpty)
+                const PremiumEmptyState(
+                  icon: Icons.fact_check_rounded,
+                  title: 'Data belum ada dari server',
+                  message:
+                      'Data siswa & guru belum ada dari server, kelengkapan belum bisa dipastikan.',
+                  color: AppColors.goldDark,
+                )
+              else ...[
+                Row(children: [
+                  Expanded(
+                      child: PremiumKpiTile(
+                          icon: Icons.warning_amber_rounded,
+                          value: '$total',
+                          label: 'Belum Lengkap',
+                          color: total == 0
                               ? AppColors.emeraldMain
                               : const Color(0xFFD97706))),
-                  children: [
-                    if (g.$3.isEmpty)
-                      const ListTile(
-                          dense: true, title: Text('Sudah lengkap semua.'))
-                    else
-                      for (final x in g.$3.take(60))
-                        ListTile(
-                          dense: true,
-                          title: Text(_name(x),
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(
-                              [
-                                if (_classOf(x).isNotEmpty) _classOf(x),
-                                if (_s(x, ['nis']).isNotEmpty)
-                                  'NIS ${_s(x, ['nis'])}',
-                              ].join(' • '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis),
-                        ),
-                  ],
-                )),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: PremiumKpiTile(
+                          icon: Icons.groups_rounded,
+                          value: '${students.length}',
+                          label: 'Siswa',
+                          color: AppColors.emeraldMain)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: PremiumKpiTile(
+                          icon: Icons.badge_rounded,
+                          value: '${teachers.length}',
+                          label: 'Guru',
+                          color: const Color(0xFF2563EB))),
+                ]),
+                const SizedBox(height: 8),
+                PremiumCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                  radius: 20,
+                  child: PremiumListRow(
+                    icon: total == 0
+                        ? Icons.verified_rounded
+                        : Icons.fact_check_rounded,
+                    iconColor:
+                        total == 0 ? AppColors.emeraldMain : AppColors.goldDark,
+                    title: total == 0
+                        ? 'Semua data utama sudah lengkap.'
+                        : '$total data belum lengkap',
+                    subtitle: total == 0
+                        ? 'Tidak ada kelompok yang perlu dilengkapi.'
+                        : 'Dari ${students.length} siswa + ${teachers.length} guru.',
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              for (final g in groups) ...[
+                PremiumCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 2),
+                  radius: 20,
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    iconColor: pal.muted,
+                    collapsedIconColor: pal.muted,
+                    leading: PremiumSoftIcon(
+                        icon: g.$2,
+                        color: g.$3.isEmpty
+                            ? AppColors.emeraldMain
+                            : const Color(0xFFD97706),
+                        size: 38),
+                    title: Text(g.$1,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: pal.onSurface)),
+                    trailing: Container(
+                      constraints: const BoxConstraints(minWidth: 34),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: (g.$3.isEmpty
+                                ? AppColors.emeraldMain
+                                : const Color(0xFFD97706))
+                            .withValues(alpha: pal.dark ? 0.28 : 0.13),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                            color: (g.$3.isEmpty
+                                    ? AppColors.emeraldMain
+                                    : const Color(0xFFD97706))
+                                .withValues(alpha: 0.5)),
+                      ),
+                      child: Text('${g.$3.length}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: pal.dark
+                                  ? Color.lerp(
+                                      g.$3.isEmpty
+                                          ? AppColors.emeraldMain
+                                          : const Color(0xFFD97706),
+                                      Colors.white,
+                                      0.4)
+                                  : (g.$3.isEmpty
+                                      ? AppColors.emeraldMain
+                                      : const Color(0xFFD97706)))),
+                    ),
+                    children: [
+                      if (g.$3.isEmpty)
+                        const PremiumListRow(
+                          icon: Icons.verified_rounded,
+                          title: 'Sudah lengkap semua.',
+                        )
+                      else
+                        for (final x in g.$3.take(60))
+                          PremiumListRow(
+                            leading: PersonAvatar(
+                                name: _name(x),
+                                photo: PersonAvatar.photoOf(x),
+                                size: 36),
+                            title: _name(x),
+                            subtitle: [
+                              if (_classOf(x).isNotEmpty) _classOf(x),
+                              if (_s(x, ['nis']).isNotEmpty)
+                                'NIS ${_s(x, ['nis'])}',
+                            ].join(' \u2022 '),
+                          ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 8),
               ],
             ],
@@ -364,8 +449,7 @@ class _ReportState extends _Load<AdminReportScreen> {
             [
               _name(x),
               _classOf(x),
-              formatDateId(
-                  x['date'] ?? x['attendance_date'] ?? x['created_at'],
+              formatDateId(x['date'] ?? x['attendance_date'] ?? x['created_at'],
                   withTime: false),
               statusLabelId(_s(x, ['status', 'attendance_status']))
             ]
@@ -414,53 +498,49 @@ class _ReportState extends _Load<AdminReportScreen> {
         child: body(ListView(
           padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
           children: [
-            Text(
-                'Laporan dibuat dari data asli server dalam bentuk CSV. '
-                'File CSV bisa dibuka di Excel / Google Sheets.',
-                style:
-                    TextStyle(fontSize: 11.5, color: context.premium.muted)),
+            const PremiumSectionTitle(
+                icon: Icons.table_chart_rounded,
+                title: 'Laporan CSV',
+                subtitle:
+                    'Dari data asli server, bisa dibuka di Excel / Google Sheets.'),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final t in const [
-                ('siswa', 'Daftar Siswa'),
-                ('guru', 'Daftar Guru'),
-                ('kehadiran', 'Kehadiran'),
-                ('pengguna', 'Pengguna'),
+                ('siswa', 'Daftar Siswa', Icons.groups_rounded),
+                ('guru', 'Daftar Guru', Icons.badge_rounded),
+                ('kehadiran', 'Kehadiran', Icons.fact_check_rounded),
+                ('pengguna', 'Pengguna', Icons.people_alt_rounded),
               ])
-                ChoiceChip(
-                  label: Text(t.$2),
+                PremiumFilterChip(
+                  label: t.$2,
+                  icon: t.$3,
                   selected: type == t.$1,
-                  selectedColor: context.premium.chipSelectedBg,
-                  backgroundColor: context.premium.chipBg,
-                  side: BorderSide(
-                      color: type == t.$1
-                          ? AppColors.goldMain
-                          : context.premium.border),
-                  labelStyle: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: type == t.$1
-                          ? context.premium.chipSelectedFg
-                          : context.premium.chipFg),
-                  onSelected: (_) => setState(() => type = t.$1),
+                  onTap: () => setState(() => type = t.$1),
                 ),
             ]),
             const SizedBox(height: 12),
-            _card(context, Row(children: [
-              const Icon(Icons.table_chart_rounded,
-                  color: AppColors.emeraldMain, size: 26),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: Text('$count baris siap diunduh.',
-                      style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w900))),
-            ])),
+            PremiumCard(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              radius: 20,
+              child: PremiumListRow(
+                icon: Icons.table_chart_rounded,
+                title: '$count baris siap diunduh.',
+                subtitle: count == 0
+                    ? 'Belum ada data untuk laporan ini dari server.'
+                    : 'Ketuk tombol di bawah untuk membagikan file CSV.',
+                badge: '$count',
+                badgeColor: AppColors.goldDark,
+              ),
+            ),
             const SizedBox(height: 14),
-            ElevatedButton.icon(
+            PremiumPrimaryButton(
+              label: 'Unduh / Bagikan CSV',
+              icon: Icons.download_rounded,
               onPressed: count == 0
                   ? null
                   : () async {
                       try {
-                        final bytes = utf8.encode('﻿${_csv()}');
+                        final bytes = utf8.encode('\uFEFF${_csv()}');
                         await Share.shareXFiles([
                           XFile.fromData(Uint8List.fromList(bytes),
                               name: 'laporan-$type.csv', mimeType: 'text/csv')
@@ -471,26 +551,29 @@ class _ReportState extends _Load<AdminReportScreen> {
                         }
                       }
                     },
-              icon: const Icon(Icons.download_rounded),
-              label: const Text('Unduh / Bagikan CSV',
-                  style: TextStyle(fontWeight: FontWeight.w900)),
             ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: count == 0
-                  ? null
-                  : () async {
-                      try {
-                        await Clipboard.setData(ClipboardData(text: _csv()));
-                        if (context.mounted) _snack(context, 'CSV disalin.');
-                      } catch (e) {
-                        if (context.mounted) {
-                          _snack(context, 'Gagal menyalin CSV: $e');
+            const SizedBox(height: 10),
+            PremiumCard(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              radius: 20,
+              child: PremiumListRow(
+                icon: Icons.copy_rounded,
+                iconColor: AppColors.goldDark,
+                title: 'Salin Isi CSV',
+                subtitle: 'Tempel langsung ke Excel / Google Sheets.',
+                onTap: count == 0
+                    ? null
+                    : () async {
+                        try {
+                          await Clipboard.setData(ClipboardData(text: _csv()));
+                          if (context.mounted) _snack(context, 'CSV disalin.');
+                        } catch (e) {
+                          if (context.mounted) {
+                            _snack(context, 'Gagal menyalin CSV: $e');
+                          }
                         }
-                      }
-                    },
-              icon: const Icon(Icons.copy_rounded),
-              label: const Text('Salin Isi CSV'),
+                      },
+              ),
             ),
           ],
         )),
@@ -755,16 +838,24 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
     final list = cls == null
         ? students
         : students.where((x) => _inClass(x, cls!)).toList();
+    final className = _s(cls ?? {}, ['name', 'class_name']);
+    final noPhoto = list.where((x) => !_hasPhoto(x)).length;
     return Scaffold(
       appBar: _bar('Kartu Pelajar Massal'),
       body: ResponsiveContent(
         child: body(ListView(
           padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
           children: [
+            const PremiumSectionTitle(
+                icon: Icons.badge_rounded,
+                title: 'Kartu per Kelas',
+                subtitle:
+                    'PDF siap cetak atau PNG ukuran KTP, depan + belakang.'),
+            const SizedBox(height: 12),
             DropdownButtonFormField<Map<String, dynamic>>(
               isExpanded: true,
               value: cls,
-              decoration: _dec('Pilih Kelas'),
+              decoration: _dec('Pilih Kelas', icon: Icons.meeting_room_rounded),
               items: [
                 for (final c in classes)
                   DropdownMenuItem(
@@ -775,127 +866,171 @@ class _BulkCardsState extends _Load<AdminBulkCardsScreen> {
               onChanged: (v) => setState(() => cls = v),
             ),
             const SizedBox(height: 10),
-            Text(
-                '${list.length} kartu siswa kelas ${_s(cls ?? {}, [
-                      'name',
-                      'class_name'
-                    ])}. '
-                'Untuk percetakan pilih PDF siap cetak atau gambar PNG '
-                'ukuran KTP (1011x638), depan + belakang tiap siswa. '
-                '${list.where((x) => !_hasPhoto(x)).length} siswa fotonya '
-                'belum tersedia dari server, tampil ikon orang.',
-                style: TextStyle(
-                    fontSize: 11.5, color: context.premium.muted)),
+            Row(children: [
+              Expanded(
+                  child: PremiumKpiTile(
+                      icon: Icons.badge_rounded,
+                      value: '${list.length}',
+                      label: 'Kartu $className',
+                      color: AppColors.emeraldMain)),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: PremiumKpiTile(
+                      icon: Icons.image_not_supported_rounded,
+                      value: '$noPhoto',
+                      label: 'Foto Belum Ada',
+                      color: AppColors.goldDark)),
+            ]),
+            const SizedBox(height: 10),
+            PremiumCard(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              radius: 20,
+              child: PremiumListRow(
+                icon: Icons.print_rounded,
+                iconColor: AppColors.goldDark,
+                title:
+                    '${list.length} kartu siswa kelas $className siap dicetak.',
+                subtitle:
+                    'Untuk percetakan pilih PDF siap cetak atau gambar PNG ukuran KTP (1011x638), depan + belakang tiap siswa. $noPhoto siswa fotonya belum tersedia dari server, tampil ikon orang.',
+              ),
+            ),
             const SizedBox(height: 12),
-            ElevatedButton.icon(
+            PremiumPrimaryButton(
+              label: 'Unduh PDF Siap Cetak (Semua Siswa)',
+              icon: Icons.picture_as_pdf_rounded,
+              loading: _exporting,
               onPressed:
                   list.isEmpty || _exporting ? null : () => _exportPdf(list),
-              icon: const Icon(Icons.picture_as_pdf_rounded),
-              label: const Text('Unduh PDF Siap Cetak (Semua Siswa)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(height: 10),
+            PremiumCard(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              radius: 20,
+              child: PremiumListRow(
+                icon: Icons.folder_zip_rounded,
+                iconColor: const Color(0xFF2563EB),
+                title: 'Unduh Gambar PNG Semua (ZIP)',
+                subtitle: 'Satu berkas ZIP berisi PNG tiap siswa.',
+                onTap:
+                    list.isEmpty || _exporting ? null : () => _exportZip(list),
+              ),
             ),
             const SizedBox(height: 8),
-            ElevatedButton.icon(
-              onPressed:
-                  list.isEmpty || _exporting ? null : () => _exportZip(list),
-              icon: const Icon(Icons.folder_zip_rounded),
-              label: const Text('Unduh Gambar PNG Semua (ZIP)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w900)),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: list.isEmpty || _exporting
-                  ? null
-                  : () async {
-                      try {
-                        await Share.share(
-                      'Kartu Pelajar ${_s(cls ?? {}, ['name', 'class_name'])}\n'
-                      '${list.map((x) => '${_name(x)} • NIS ${_s(x, [
-                                'nis'
-                              ])}').join('\n')}',
-                            subject: 'Kartu Pelajar Massal');
-                      } catch (e) {
-                        if (context.mounted) {
-                          _snack(context, 'Gagal membagikan daftar: $e');
+            PremiumCard(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              radius: 20,
+              child: PremiumListRow(
+                icon: Icons.share_rounded,
+                iconColor: const Color(0xFF0F766E),
+                title: 'Bagikan Daftar Cetak',
+                subtitle: 'Daftar nama + NIS kelas ini.',
+                onTap: list.isEmpty || _exporting
+                    ? null
+                    : () async {
+                        try {
+                          await Share.share(
+                              'Kartu Pelajar $className\n'
+                              '${list.map((x) => '${_name(x)} \u2022 NIS ${_s(x, [
+                                        'nis'
+                                      ])}').join('\n')}',
+                              subject: 'Kartu Pelajar Massal');
+                        } catch (e) {
+                          if (context.mounted) {
+                            _snack(context, 'Gagal membagikan daftar: $e');
+                          }
                         }
-                      }
-                    },
-              icon: const Icon(Icons.share_rounded),
-              label: const Text('Bagikan Daftar Cetak',
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                      },
+              ),
             ),
             if (_progress.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Row(children: [
-                const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2)),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: Text(_progress,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11.5, fontWeight: FontWeight.w800))),
-              ]),
+              PremiumCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                radius: 20,
+                child: Row(children: [
+                  const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: Text(_progress,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: context.premium.onSurface))),
+                ]),
+              ),
             ],
             const SizedBox(height: 12),
             if (list.isEmpty)
-              _card(context, const Text('Belum ada siswa di kelas ini dari server.'))
+              const PremiumEmptyState(
+                icon: Icons.badge_rounded,
+                title: 'Belum ada siswa',
+                message: 'Belum ada siswa di kelas ini dari server.',
+                color: AppColors.goldDark,
+              )
             else
               for (final x in list) ...[
-                _card(context, Row(children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.goldMain)),
-                    child: QrImageView(
-                      data: _s(x, ['nis', 'id', 'username']),
-                      size: 52,
+                PremiumCard(
+                  padding: const EdgeInsets.all(11),
+                  radius: 20,
+                  child: Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.goldMain)),
+                      child: QrImageView(
+                        data: _s(x, ['nis', 'id', 'username']),
+                        size: 52,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        Text(_name(x),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w900)),
-                        Text(
-                            'NIS ${_s(x, [
-                                  'nis'
-                                ])} • ${_classOf(x).isEmpty ? _s(cls ?? {}, [
-                                    'name',
-                                    'class_name'
-                                  ]) : _classOf(x)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 11, color: context.premium.muted)),
-                        const Text('SMK Salafiyah Syafi\'iyah',
-                            style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.emeraldMain)),
-                      ])),
-                  IconButton(
-                    tooltip:
-                        'Unduh gambar kartu siswa ini (PNG depan+belakang)',
-                    onPressed: _exporting ? null : () => _exportOne(x),
-                    icon: const Icon(Icons.download_rounded,
-                        color: AppColors.emeraldMain),
-                  ),
-                ])),
+                    const SizedBox(width: 11),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(_name(x),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  color: context.premium.onSurface)),
+                          Text(
+                              'NIS ${_s(x, [
+                                    'nis'
+                                  ])} \u2022 ${_classOf(x).isEmpty ? className : _classOf(x)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11, color: context.premium.muted)),
+                          Text("SMK Salafiyah Syafi'iyah",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: context.premium.dark
+                                      ? AppColors.goldLight
+                                      : AppColors.emeraldMain)),
+                        ])),
+                    IconButton(
+                      tooltip:
+                          'Unduh gambar kartu siswa ini (PNG depan+belakang)',
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      onPressed: _exporting ? null : () => _exportOne(x),
+                      icon: const Icon(Icons.download_rounded,
+                          color: AppColors.emeraldMain),
+                    ),
+                  ]),
+                ),
                 const SizedBox(height: 8),
               ],
           ],
@@ -958,7 +1093,7 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
         DropdownButtonFormField<Map<String, dynamic>>(
           isExpanded: true,
           value: value,
-          decoration: _dec(label),
+          decoration: _dec(label, icon: Icons.meeting_room_rounded),
           items: [
             for (final c in classes)
               DropdownMenuItem(
@@ -974,11 +1109,21 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
         child: body(ListView(
           padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
           children: [
-            _card(context, const Text(
-                'Naikkan satu kelas sekaligus ke kelas berikutnya. '
-                'Periksa dulu jumlah siswanya, lalu konfirmasi. '
-                'Proses akhir dijalankan server sekolah.',
-                style: TextStyle(fontSize: 11.5, height: 1.35))),
+            const PremiumSectionTitle(
+                icon: Icons.trending_up_rounded,
+                title: 'Naikkan Satu Kelas',
+                subtitle: 'Periksa jumlah siswanya, lalu konfirmasi.'),
+            const SizedBox(height: 12),
+            const PremiumCard(
+              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              radius: 20,
+              child: PremiumListRow(
+                icon: Icons.school_rounded,
+                title: 'Satu kelas sekaligus ke kelas berikutnya.',
+                subtitle:
+                    'Proses akhir dijalankan server sekolah sesudah konfirmasi.',
+              ),
+            ),
             const SizedBox(height: 12),
             drop('Dari Kelas (wajib pilih)', from,
                 (v) => setState(() => from = v)),
@@ -991,32 +1136,32 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
               decoration: _dec('Tahun Ajaran Baru', hint: '2027/2028'),
             ),
             const SizedBox(height: 12),
-            _card(context, Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    const Icon(Icons.groups_rounded,
-                        color: AppColors.emeraldMain, size: 26),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: Text(
-                            from == null
-                                ? 'Pilih kelas asal dulu untuk melihat siswa yang terdampak.'
-                                : '$count siswa akan dinaikkan.',
-                            style: const TextStyle(
-                                fontSize: 12.5, fontWeight: FontWeight.w900))),
-                  ]),
-                  if (affected.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      affected.map(_name).where((n) => n.isNotEmpty).join(', '),
-                      style: TextStyle(
-                          fontSize: 11, color: context.premium.muted),
-                    ),
-                  ],
-                ])),
+            PremiumCard(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              radius: 20,
+              child: Column(children: [
+                PremiumListRow(
+                  icon: Icons.groups_rounded,
+                  iconColor: AppColors.goldDark,
+                  title: from == null
+                      ? 'Pilih kelas asal dulu'
+                      : '$count siswa akan dinaikkan.',
+                  subtitle: from == null
+                      ? 'Untuk melihat siswa yang terdampak.'
+                      : affected
+                          .map(_name)
+                          .where((n) => n.isNotEmpty)
+                          .join(', '),
+                  badge: from == null ? null : '$count',
+                  badgeColor: AppColors.goldDark,
+                ),
+              ]),
+            ),
             const SizedBox(height: 14),
-            ElevatedButton.icon(
+            PremiumPrimaryButton(
+              label: 'Proses Kenaikan Kelas',
+              icon: Icons.trending_up_rounded,
+              loading: _sending,
               onPressed: _sending || from == null || to == null || count == 0
                   ? null
                   : () async {
@@ -1062,9 +1207,6 @@ class _PromotionState extends _Load<AdminPromotionScreen> {
                         if (mounted) setState(() => _sending = false);
                       }
                     },
-              icon: const Icon(Icons.trending_up_rounded),
-              label: const Text('Proses Kenaikan Kelas',
-                  style: TextStyle(fontWeight: FontWeight.w900)),
             ),
           ],
         )),
@@ -1153,8 +1295,9 @@ class _ImportState extends State<AdminImportScreen> {
   void _parse() {
     // Buang BOM (sering ikut dari Excel) agar kolom pertama terbaca.
     final text = _text.text.replaceAll('\uFEFF', '');
-    final firstLine = text.split('\n').firstWhere((e) => e.trim().isNotEmpty,
-        orElse: () => '');
+    final firstLine = text
+        .split('\n')
+        .firstWhere((e) => e.trim().isNotEmpty, orElse: () => '');
     final sep = firstLine.contains(';') ? ';' : ',';
     final lines = _parseCsv(text, sep);
     rows = [];
@@ -1191,156 +1334,185 @@ class _ImportState extends State<AdminImportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.premium;
     return Scaffold(
       appBar: _bar('Impor dari Excel / CSV'),
-      body: ResponsiveContent(
-        child: ListView(
-          padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
-          children: [
-            Text(
-                'Di Excel: File → Save As → CSV. Lalu buka file CSV, '
-                'salin isinya, tempel di bawah. Kata sandi awal dibuat '
-                'server dan wajib diganti pengguna saat pertama masuk.',
-                style:
-                    TextStyle(fontSize: 11.5, color: context.premium.muted)),
-            const SizedBox(height: 12),
-            Wrap(spacing: 8, children: [
-              ChoiceChip(
-                  label: const Text('Siswa'),
+      body: PremiumPageBackground(
+        child: ResponsiveContent(
+          child: ListView(
+            padding: AppResponsive.pagePadding(context).copyWith(bottom: 32),
+            children: [
+              const PremiumSectionTitle(
+                  icon: Icons.upload_file_rounded,
+                  title: 'Impor Akun dari CSV',
+                  subtitle: 'Periksa datanya dulu, baru kirim ke server.'),
+              const SizedBox(height: 12),
+              const PremiumCard(
+                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                radius: 20,
+                child: PremiumListRow(
+                  icon: Icons.table_chart_rounded,
+                  iconColor: AppColors.goldDark,
+                  title: 'Dari Excel: File \u2192 Save As \u2192 CSV.',
+                  subtitle:
+                      'Buka file CSV, salin isinya, tempel di bawah. Kata sandi awal dibuat server dan wajib diganti pengguna saat pertama masuk.',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                PremiumFilterChip(
+                  label: 'Siswa',
+                  icon: Icons.groups_rounded,
                   selected: role == 'siswa',
-                  selectedColor: context.premium.chipSelectedBg,
-                  backgroundColor: context.premium.chipBg,
-                  side: BorderSide(
-                      color: role == 'siswa'
-                          ? AppColors.goldMain
-                          : context.premium.border),
-                  labelStyle: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: role == 'siswa'
-                          ? context.premium.chipSelectedFg
-                          : context.premium.chipFg),
-                  onSelected: (_) {
+                  onTap: () {
                     setState(() => role = 'siswa');
                     _resetParsed();
-                  }),
-              ChoiceChip(
-                  label: const Text('Guru'),
+                  },
+                ),
+                PremiumFilterChip(
+                  label: 'Guru',
+                  icon: Icons.badge_rounded,
                   selected: role == 'guru',
-                  selectedColor: context.premium.chipSelectedBg,
-                  backgroundColor: context.premium.chipBg,
-                  side: BorderSide(
-                      color: role == 'guru'
-                          ? AppColors.goldMain
-                          : context.premium.border),
-                  labelStyle: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: role == 'guru'
-                          ? context.premium.chipSelectedFg
-                          : context.premium.chipFg),
-                  onSelected: (_) {
+                  onTap: () {
                     setState(() => role = 'guru');
                     _resetParsed();
-                  }),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  try {
-                    await Clipboard.setData(ClipboardData(
-                        text: role == 'siswa' ? templateSiswa : templateGuru));
-                    if (context.mounted) {
-                      _snack(context, 'Contoh format disalin.');
+                  },
+                ),
+                PremiumFilterChip(
+                  label: 'Salin Contoh Format',
+                  icon: Icons.copy_rounded,
+                  selected: false,
+                  onTap: () async {
+                    try {
+                      await Clipboard.setData(ClipboardData(
+                          text:
+                              role == 'siswa' ? templateSiswa : templateGuru));
+                      if (context.mounted) {
+                        _snack(context, 'Contoh format disalin.');
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        _snack(context, 'Gagal menyalin contoh: $e');
+                      }
                     }
-                  } catch (e) {
-                    if (context.mounted) {
-                      _snack(context, 'Gagal menyalin contoh: $e');
-                    }
-                  }
-                },
-                icon: const Icon(Icons.copy_rounded, size: 16),
-                label: const Text('Salin Contoh Format'),
+                  },
+                ),
+              ]),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _text,
+                maxLines: 8,
+                onChanged: (_) => _resetParsed(),
+                decoration: _dec('Tempel data CSV di sini',
+                    hint: role == 'siswa' ? templateSiswa : templateGuru,
+                    icon: Icons.content_paste_rounded),
               ),
-            ]),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _text,
-              maxLines: 8,
-              onChanged: (_) => _resetParsed(),
-              decoration: _dec('Tempel data CSV di sini',
-                  hint: role == 'siswa' ? templateSiswa : templateGuru),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: _parse,
-              icon: const Icon(Icons.fact_check_rounded),
-              label: const Text('Periksa Data Dulu',
-                  style: TextStyle(fontWeight: FontWeight.w900)),
-            ),
-            if (errors.isNotEmpty) ...[
               const SizedBox(height: 12),
-              _card(context, Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Ada yang harus diperbaiki:',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFFDC2626))),
-                    const SizedBox(height: 6),
-                    for (final e in errors.take(20))
-                      Text('• $e', style: const TextStyle(fontSize: 11.5)),
-                  ])),
-            ],
-            if (rows.isNotEmpty && errors.isEmpty) ...[
-              const SizedBox(height: 12),
-              _card(context, Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${rows.length} baris siap diimpor sebagai $role:',
-                        style: const TextStyle(fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 6),
+              PremiumPrimaryButton(
+                label: 'Periksa Data Dulu',
+                icon: Icons.fact_check_rounded,
+                onPressed: _parse,
+              ),
+              if (errors.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                PremiumCard(
+                  padding: const EdgeInsets.all(11),
+                  radius: 20,
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          const PremiumSoftIcon(
+                              icon: Icons.error_outline_rounded,
+                              color: Color(0xFFDC2626),
+                              size: 36),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text('Ada yang harus diperbaiki:',
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: pal.dark
+                                        ? const Color(0xFFFCA5A5)
+                                        : const Color(0xFFDC2626))),
+                          ),
+                        ]),
+                        const SizedBox(height: 8),
+                        for (final e in errors.take(20))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text('\u2022 $e',
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.35,
+                                    color: pal.onSurface)),
+                          ),
+                      ]),
+                ),
+              ],
+              if (rows.isNotEmpty && errors.isEmpty) ...[
+                const SizedBox(height: 12),
+                PremiumCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                  radius: 20,
+                  child: Column(children: [
+                    PremiumListRow(
+                      icon: Icons.verified_rounded,
+                      title: '${rows.length} baris siap diimpor sebagai $role:',
+                      badge: '${rows.length}',
+                    ),
                     for (final r in rows.take(20))
-                      Text(
-                          '• ${r['nama'] ?? r['name'] ?? ''} (@${r['username'] ?? ''})',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11.5)),
+                      PremiumListRow(
+                        leading: PersonAvatar(
+                            name: r['nama'] ?? r['name'] ?? '', size: 34),
+                        title: r['nama'] ?? r['name'] ?? '',
+                        subtitle: '@${r['username'] ?? ''}',
+                      ),
                     if (rows.length > 20)
-                      Text('…dan ${rows.length - 20} lainnya.',
-                          style: const TextStyle(fontSize: 11.5)),
-                  ])),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: _sending
-                    ? null
-                    : () async {
-                        final ok = await _confirm(
-                            context,
-                            'Impor ${rows.length} $role?',
-                            'Akun baru akan dibuat di server dari data '
-                                'yang sudah diperiksa. Pastikan tidak ada '
-                                'nama/username yang salah.',
-                            ok: 'Ya, Impor');
-                        if (!ok || !context.mounted) return;
-                        setState(() => _sending = true);
-                        try {
-                          await ApiClient.instance
-                              .importAdminUsers(role: role, rows: rows);
-                          if (context.mounted) {
-                            _snack(context, 'Impor berhasil.');
+                      PremiumListRow(
+                        icon: Icons.more_horiz_rounded,
+                        iconColor: AppColors.goldDark,
+                        title: '\u2026dan ${rows.length - 20} lainnya.',
+                      ),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                PremiumPrimaryButton(
+                  label: 'Impor ke Server',
+                  icon: Icons.upload_file_rounded,
+                  loading: _sending,
+                  onPressed: _sending
+                      ? null
+                      : () async {
+                          final ok = await _confirm(
+                              context,
+                              'Impor ${rows.length} $role?',
+                              'Akun baru akan dibuat di server dari data '
+                                  'yang sudah diperiksa. Pastikan tidak ada '
+                                  'nama/username yang salah.',
+                              ok: 'Ya, Impor');
+                          if (!ok || !context.mounted) return;
+                          setState(() => _sending = true);
+                          try {
+                            await ApiClient.instance
+                                .importAdminUsers(role: role, rows: rows);
+                            if (context.mounted) {
+                              _snack(context, 'Impor berhasil.');
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              _snack(context,
+                                  'Server belum menjalankan impor: $e');
+                            }
+                          } finally {
+                            if (mounted) setState(() => _sending = false);
                           }
-                        } catch (e) {
-                          if (context.mounted) {
-                            _snack(
-                                context, 'Server belum menjalankan impor: $e');
-                          }
-                        } finally {
-                          if (mounted) setState(() => _sending = false);
-                        }
-                      },
-                icon: const Icon(Icons.upload_file_rounded),
-                label: const Text('Impor ke Server',
-                    style: TextStyle(fontWeight: FontWeight.w900)),
-              ),
+                        },
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

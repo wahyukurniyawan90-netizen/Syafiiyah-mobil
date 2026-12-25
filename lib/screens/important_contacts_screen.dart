@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
-import '../core/app_sizes.dart';
 import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
 import '../core/phone_number.dart';
@@ -49,7 +48,15 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
   DateTime? _savedAt;
   bool _serverReady = false;
   String _query = '';
+  String _filter = 'Semua'; // Semua / Ada Nomor / Belum Ada Nomor
+  final _searchCtrl = TextEditingController();
   List<_Contact> _contacts = [];
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   static const _placeholders = [
     _Contact('Tata Usaha / Admin Sekolah', 'Administrasi sekolah', ''),
@@ -258,22 +265,29 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
     return Uri.parse('tel:+$digits');
   }
 
-  Widget _action(IconData icon, String label, VoidCallback? onTap) {
+  Widget _action(
+      IconData icon, String label, Color color, VoidCallback? onTap) {
+    final pal = context.premium;
     return Expanded(
-      child: OutlinedButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon, size: 16),
-        label: Text(label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          foregroundColor: AppColors.emeraldDeep,
-          side: const BorderSide(color: AppColors.goldLight),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      child: SizedBox(
+        height: 48,
+        child: OutlinedButton.icon(
+          onPressed: onTap,
+          icon: Icon(icon, size: 16),
+          label: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style:
+                  const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            foregroundColor:
+                pal.dark ? Color.lerp(color, Colors.white, 0.35) : color,
+            backgroundColor: color.withValues(alpha: pal.dark ? 0.20 : 0.08),
+            side: BorderSide(color: color.withValues(alpha: 0.55)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
         ),
       ),
     );
@@ -285,80 +299,56 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
     final hasPhone = c.hasAnyNumber;
     final waInvalid = c.waNumber.isNotEmpty && wa == null;
     final telInvalid = c.phone.isNotEmpty && tel == null;
+    final pal = context.premium;
     return PremiumCard(
-      padding: const EdgeInsets.all(11),
-      child: Padding(
-        padding: EdgeInsets.zero,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      padding: const EdgeInsets.all(10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PremiumListRow(
+          leading: PersonAvatar(
+            name: c.name,
+            photo: c.photo,
+            size: 42,
+            fallbackIcon: Icons.contact_phone_rounded,
+          ),
+          title: c.name,
+          subtitle: [
+            if (c.role.isNotEmpty) c.role,
+            hasPhone
+                ? PhoneNumber.format(c.phone.isNotEmpty ? c.phone : c.whatsapp)
+                : 'Nomor belum diisi server',
+          ].join(' • '),
+          badge: hasPhone ? 'Ada nomor' : 'Belum ada',
+          badgeColor: hasPhone ? AppColors.emeraldMain : AppColors.goldDark,
+        ),
+        if (waInvalid || telInvalid) ...[
+          const SizedBox(height: 6),
           Row(children: [
-            PersonAvatar(
-              name: c.name,
-              photo: c.photo,
-              size: 38,
-              fallbackIcon: Icons.contact_phone_rounded,
-            ),
-            const SizedBox(width: 9),
+            const PremiumSoftIcon(
+                icon: Icons.warning_amber_rounded,
+                color: AppColors.goldDark,
+                size: 30),
+            const SizedBox(width: 8),
             Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(c.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w900, fontSize: 12.5)),
-                    Text(
-                      [
-                        if (c.role.isNotEmpty) c.role,
-                        hasPhone
-                            ? PhoneNumber.format(
-                                c.phone.isNotEmpty ? c.phone : c.whatsapp)
-                            : 'Nomor belum diisi',
-                      ].join(' • '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 10.5, color: context.premium.muted),
-                    ),
-                  ]),
+              child: Text(
+                [
+                  if (waInvalid)
+                    'Nomor WhatsApp tidak valid, tombol WhatsApp mati.',
+                  if (telInvalid)
+                    'Nomor telepon tidak valid, tombol Telepon mati.',
+                ].join(' '),
+                style:
+                    TextStyle(fontSize: 10.8, height: 1.35, color: pal.muted),
+              ),
             ),
           ]),
-          if (waInvalid || telInvalid) ...[
-            const SizedBox(height: 6),
-            Text(
-              [
-                if (waInvalid)
-                  'Nomor WhatsApp tidak valid, tombol WhatsApp mati.',
-                if (telInvalid)
-                  'Nomor telepon tidak valid, tombol Telepon mati.',
-              ].join(' '),
-              style: const TextStyle(fontSize: 10.5, color: AppColors.goldDark),
-            ),
-          ],
-          if (!hasPhone) ...[
-            const SizedBox(height: AppSizes.sectionGap),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.goldSoft,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.goldLight),
-              ),
-              child: const Text('Nomor belum diisi',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.goldDark)),
-            ),
-          ] else ...[
-            const SizedBox(height: 8),
-            Row(children: [
-              _action(
-                  Icons.chat_rounded,
+        ],
+        if (hasPhone) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            _action(
+                Icons.chat_rounded,
                 'WhatsApp',
+                AppColors.emeraldMain,
                 wa == null
                     ? null
                     : () =>
@@ -367,41 +357,38 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
             _action(
                 Icons.call_rounded,
                 'Telepon',
+                const Color(0xFF0F766E),
                 tel == null
                     ? null
                     : () => _open(tel, 'Telepon tidak bisa dibuka.')),
             const SizedBox(width: 6),
-            _action(
-                Icons.copy_rounded,
-                'Salin',
-                hasPhone
-                    ? () async {
-                        await Clipboard.setData(ClipboardData(
-                            text: PhoneNumber.format(
-                                c.phone.isNotEmpty ? c.phone : c.whatsapp)));
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Nomor kontak disalin.')));
-                        }
-                      }
-                    : null),
-            ]),
-          ],
-        ]),
-      ),
+            _action(Icons.copy_rounded, 'Salin', AppColors.goldDark, () async {
+              await Clipboard.setData(ClipboardData(
+                  text: PhoneNumber.format(
+                      c.phone.isNotEmpty ? c.phone : c.whatsapp)));
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Nomor kontak disalin.')));
+              }
+            }),
+          ]),
+        ],
+      ]),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
-    final items = _contacts
-        .where((c) =>
-            q.isEmpty ||
-            c.name.toLowerCase().contains(q) ||
-            c.role.toLowerCase().contains(q))
-        .toList();
+    final items = _contacts.where((c) {
+      final cocokCari = q.isEmpty ||
+          c.name.toLowerCase().contains(q) ||
+          c.role.toLowerCase().contains(q);
+      final cocokFilter = _filter == 'Semua' ||
+          (_filter == 'Ada Nomor' ? c.hasAnyNumber : !c.hasAnyNumber);
+      return cocokCari && cocokFilter;
+    }).toList();
+    final adaNomor = _contacts.where((c) => c.hasAnyNumber).length;
     return Scaffold(
       appBar: premiumAppBar(
         title: 'Kontak Penting',
@@ -413,42 +400,83 @@ class _ImportantContactsScreenState extends State<ImportantContactsScreen> {
           ),
         ],
       ),
-      body: ResponsiveContent(
-        child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.emeraldDeep))
-            : ListView(
-                padding: AppResponsive.pagePadding(context, bottom: 24),
-                children: [
-                  if (_offline)
-                    OfflineBanner(savedAt: _savedAt, onRetry: _load),
-                  if (!_serverReady && widget.seedContacts == null)
-                    const OfflineBanner(
-                      label: 'Daftar kontak resmi sekolah masih disiapkan '
-                          'server (API_REQUEST butir 21). Yang tampil adalah '
-                          'data yang sudah ada; nomor kosong berarti belum '
-                          'diisi, bukan error.',
+      body: PremiumPageBackground(
+        child: ResponsiveContent(
+          child: _loading
+              ? const Center(
+                  child:
+                      CircularProgressIndicator(color: AppColors.emeraldDeep))
+              : ListView(
+                  padding: AppResponsive.pagePadding(context, bottom: 24),
+                  children: [
+                    if (_offline)
+                      OfflineBanner(savedAt: _savedAt, onRetry: _load),
+                    if (!_serverReady && widget.seedContacts == null)
+                      const OfflineBanner(
+                        label: 'Daftar kontak resmi sekolah masih disiapkan '
+                            'server (API_REQUEST butir 21). Yang tampil adalah '
+                            'data yang sudah ada; nomor kosong berarti belum '
+                            'diisi, bukan error.',
+                      ),
+                    PremiumSectionTitle(
+                      icon: Icons.contact_phone_rounded,
+                      title: 'Kontak Sekolah',
+                      subtitle: _contacts.isEmpty
+                          ? 'Nomor resmi sekolah untuk dihubungi'
+                          : '${_contacts.length} kontak • $adaNomor ada nomornya',
                     ),
-                  TextField(
-                    onChanged: (v) => setState(() => _query = v),
-                    decoration: premiumFieldDecoration(
-                      label: 'Cari kontak',
-                      hint: 'Ketik nama atau jabatan…',
-                      icon: Icons.search_rounded,
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _searchCtrl,
+                      onChanged: (v) => setState(() => _query = v),
+                      decoration: premiumFieldDecoration(
+                        label: 'Cari kontak',
+                        hint: 'Ketik nama atau jabatan…',
+                        icon: Icons.search_rounded,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 10),
-                  if (items.isEmpty)
-                    Text('Kontak tidak ditemukan.',
-                        style: TextStyle(
-                            fontSize: 11.5, color: context.premium.muted))
-                  else
-                    for (final c in items) ...[
-                      _card(c),
-                      const SizedBox(height: 6),
-                    ],
-                ],
-              ),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 7, runSpacing: 7, children: [
+                      for (final f in const [
+                        'Semua',
+                        'Ada Nomor',
+                        'Belum Ada Nomor'
+                      ])
+                        PremiumFilterChip(
+                          label: f,
+                          icon: f == 'Semua'
+                              ? Icons.contacts_rounded
+                              : f == 'Ada Nomor'
+                                  ? Icons.phone_in_talk_rounded
+                                  : Icons.phone_disabled_rounded,
+                          selected: _filter == f,
+                          onTap: () => setState(() => _filter = f),
+                        ),
+                    ]),
+                    const SizedBox(height: 10),
+                    if (items.isEmpty)
+                      PremiumEmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: 'Kontak tidak ditemukan',
+                        message: _query.isNotEmpty
+                            ? 'Tidak ada kontak untuk "$_query". Coba kata lain atau tampilkan semua.'
+                            : 'Tidak ada kontak pada saringan ini.',
+                        actionLabel: 'Tampilkan Semua',
+                        actionIcon: Icons.contacts_rounded,
+                        onAction: () => setState(() {
+                          _query = '';
+                          _searchCtrl.clear();
+                          _filter = 'Semua';
+                        }),
+                      )
+                    else
+                      for (final c in items) ...[
+                        _card(c),
+                        const SizedBox(height: 8),
+                      ],
+                  ],
+                ),
+        ),
       ),
     );
   }

@@ -122,17 +122,70 @@ class SearchEntry {
 
 PreferredSizeWidget _toolsAppBar(String title) => premiumAppBar(title: title);
 
-Widget _toolsCard(Widget child) => Container(
-      padding: const EdgeInsets.all(AppCompact.cardPadding),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x0D053D2E), blurRadius: 10, offset: Offset(0, 3)),
-        ],
+/// Chip premium dengan area sentuh 48dp.
+Widget _chipSentuh({
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+  IconData? icon,
+}) =>
+    GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          child: IgnorePointer(
+            child: PremiumFilterChip(
+                label: label, selected: selected, onTap: onTap, icon: icon),
+          ),
+        ),
       ),
+    );
+
+/// Legenda kategori adaptif terang/gelap.
+Widget _legendaKalender(BuildContext context) {
+  final pal = context.premium;
+  return Wrap(
+    spacing: 4,
+    runSpacing: 4,
+    alignment: WrapAlignment.center,
+    children: [
+      for (final k in KalenderKategori.semua)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: k.color.withValues(alpha: pal.dark ? 0.24 : 0.10),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: k.color.withValues(alpha: 0.40)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: k.color,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.1),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(k.label,
+                style: TextStyle(
+                    fontSize: 8.8,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    color: pal.onSurface)),
+          ]),
+        ),
+    ],
+  );
+}
+
+Widget _toolsCard(Widget child) => PremiumCard(
+      padding: const EdgeInsets.all(12),
       child: child,
     );
 
@@ -201,7 +254,8 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
 
     return Scaffold(
       appBar: _toolsAppBar('Kalender Sekolah'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
@@ -209,7 +263,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
               _countdownCard(penting.first),
               const SizedBox(height: AppCompact.sectionGap),
             ],
-            KalenderKacaCard(
+            PremiumCard(
               padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
               child: Column(
                 children: [
@@ -227,10 +281,10 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                             textAlign: TextAlign.center,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w900,
-                                color: AppColors.emeraldDark),
+                                color: context.premium.onSurface),
                           ),
                           const SizedBox(height: 3),
                           Container(
@@ -272,8 +326,10 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                                   fontSize: 10,
                                   fontWeight: FontWeight.w900,
                                   color: d == 'Min'
-                                      ? AppColors.goldDark
-                                      : AppColors.emeraldMain)),
+                                      ? (context.isDark
+                                          ? AppColors.goldLight
+                                          : AppColors.goldDark)
+                                      : context.premium.iconFg)),
                         ),
                     ],
                   ),
@@ -294,7 +350,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                         for (final f in _filters)
                           Padding(
                             padding: const EdgeInsets.only(right: 6),
-                            child: KalenderChipPremium(
+                            child: _chipSentuh(
                               label: f,
                               selected: _filter == f,
                               onTap: () => setState(() => _filter = f),
@@ -304,7 +360,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const KalenderLegenda(),
+                  _legendaKalender(context),
                   if (widget.canManage) ...[
                     const SizedBox(height: 10),
                     PremiumPrimaryButton(
@@ -317,9 +373,10 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
               ),
             ),
             const SizedBox(height: AppCompact.sectionGap),
-            KalenderJudulBagian(
+            PremiumSectionTitle(
               title: DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_selected),
               icon: Icons.today_rounded,
+              subtitle: 'Jadwal, ujian, tugas & agenda hari ini',
             ),
             const SizedBox(height: 5),
             if (dayEvents.isEmpty)
@@ -331,8 +388,10 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                 const SizedBox(height: 5),
               ],
             const SizedBox(height: 6),
-            const KalenderJudulBagian(
-                title: 'Terdekat', icon: Icons.upcoming_rounded),
+            const PremiumSectionTitle(
+                title: 'Terdekat',
+                icon: Icons.upcoming_rounded,
+                subtitle: 'Kegiatan mendatang terdekat'),
             const SizedBox(height: 5),
             if (upcoming.isEmpty)
               _kosongKalender('Belum ada kegiatan mendatang dari server.')
@@ -343,7 +402,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
               ],
           ],
         ),
-      ),
+      )),
     );
   }
 
@@ -357,6 +416,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
   }
 
   Widget _navBulan(IconData icon, String tooltip, VoidCallback onTap) {
+    final pal = context.premium;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -364,41 +424,32 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
         borderRadius: BorderRadius.circular(999),
         child: Tooltip(
           message: tooltip,
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [Colors.white, AppColors.emeraldSoft]),
-              shape: BoxShape.circle,
-              border: Border.all(color: KalenderWarna.tepiEmas),
-              boxShadow: const [
-                BoxShadow(
-                    color: Color(0x14053D2E),
-                    blurRadius: 6,
-                    offset: Offset(0, 2)),
-              ],
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: pal.surfaceAlt,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                      color: AppColors.goldMain.withValues(alpha: 0.55)),
+                ),
+                child: Icon(icon, color: pal.iconFg, size: 20),
+              ),
             ),
-            child: Icon(icon, color: AppColors.emeraldDeep, size: 20),
           ),
         ),
       ),
     );
   }
 
-  Widget _kosongKalender(String teks) => KalenderKacaCard(
-        child: Row(children: [
-          const KalenderIkonGradasi(
-              icon: Icons.event_busy_rounded,
-              color: AppColors.emeraldMain,
-              size: 36),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(teks,
-                style: const TextStyle(
-                    fontSize: 11.5, color: AppColors.textSecondary)),
-          ),
-        ]),
+  Widget _kosongKalender(String teks) => PremiumEmptyState(
+        icon: Icons.event_busy_rounded,
+        title: 'Tidak ada acara',
+        message: teks,
       );
 
   Future<void> _tandai([CalendarEvent? e]) async {
@@ -449,7 +500,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
 
   Widget _dayCell(int day, DateTime today) {
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    if (day < 1 || day > daysInMonth) return const SizedBox(height: 44);
+    if (day < 1 || day > daysInMonth) return const SizedBox(height: 48);
     final date = DateTime(_month.year, _month.month, day);
     final dayEvents = _filtered.where((e) => e.coversDay(date)).toList();
     // Warna titik unik per kategori/jenis, maks 3, tetap berwarna
@@ -469,7 +520,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: 48),
         margin: const EdgeInsets.all(1.5),
         decoration: kalenderSelDecoration(
             selected: selected, isToday: isToday, libur: libur),
@@ -484,7 +535,7 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
                         ? Colors.white
                         : (libur || minggu)
                             ? const Color(0xFFDC2626)
-                            : AppColors.textPrimary)),
+                            : context.premium.onSurface)),
             const SizedBox(height: 2),
             SizedBox(
               height: 8,
@@ -507,97 +558,25 @@ class _CombinedCalendarScreenState extends State<CombinedCalendarScreen> {
     final dateText = DateFormat('EEE, d MMM', 'id_ID').format(e.date);
     final bisaEdit =
         widget.canManage && e.kind == 'Agenda' && e.agendaId != null;
-    return KalenderKacaCard(
+    final meta = [
+      e.kategori?.label ?? e.kind,
+      if (showDate) dateText,
+      time,
+      if (e.endDate != null && !_sameDay(e.date, e.endDate!))
+        's.d. ${DateFormat('d MMM', 'id_ID').format(e.endDate!)}',
+      if (e.subtitle.isNotEmpty) e.subtitle,
+    ].join(' • ');
+    return PremiumCard(
       padding: EdgeInsets.zero,
-      child: InkWell(
+      onTap: bisaEdit ? () => _tandai(e) : e.onTap,
+      child: PremiumListRow(
+        icon: e.icon,
+        iconColor: e.color,
+        title: e.title,
+        subtitle: meta,
+        badge: e.kategori?.label ?? e.kind,
+        badgeColor: e.color,
         onTap: bisaEdit ? () => _tandai(e) : e.onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            children: [
-              Container(
-                width: 3,
-                height: 32,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [e.color, AppColors.goldMain],
-                  ),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-              const SizedBox(width: 7),
-              KalenderIkonGradasi(icon: e.icon, color: e.color, size: 30),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      KalenderPilKategori(
-                          label: e.kategori?.label ?? e.kind, color: e.color),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          [
-                            if (showDate) dateText,
-                            time,
-                            if (e.endDate != null &&
-                                !_sameDay(e.date, e.endDate!))
-                              's.d. ${DateFormat('d MMM', 'id_ID').format(e.endDate!)}',
-                          ].join(' • '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 9.3,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.goldDark),
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: 2),
-                    Text(e.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11.5,
-                            height: 1.15,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.emeraldDark)),
-                    if (e.subtitle.isNotEmpty)
-                      Text(e.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 9.6,
-                              height: 1.15,
-                              color: AppColors.textSecondary)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [Colors.white, AppColors.emeraldSoft]),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: KalenderWarna.tepiEmas),
-                ),
-                child: Icon(
-                  bisaEdit
-                      ? Icons.edit_calendar_rounded
-                      : Icons.chevron_right_rounded,
-                  color: AppColors.emeraldDeep,
-                  size: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -671,7 +650,8 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
     }
     return Scaffold(
       appBar: _toolsAppBar('Pencarian Cepat'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
@@ -689,7 +669,7 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
                     : IconButton(
                         tooltip: 'Hapus pencarian',
                         icon: const Icon(Icons.close_rounded, size: 18),
-                        color: AppColors.emeraldDeep,
+                        color: context.premium.iconFg,
                         onPressed: () => _setQuery(''),
                       ),
               ),
@@ -709,49 +689,29 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
                 ]),
               ),
               const SizedBox(height: 10),
-              Text('${results.length} hasil untuk "$q"',
-                  style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.emeraldDeep)),
+              PremiumSectionTitle(
+                  icon: Icons.search_rounded,
+                  title: '${results.length} hasil untuk "$q"'),
               const SizedBox(height: 7),
             ],
             if (q.isNotEmpty && results.isEmpty)
-              _toolsCard(const Text(
-                  'Tidak ditemukan. Coba kata lain, mis. jurnal, WA, RPP, izin.',
-                  style: TextStyle(
-                      fontSize: 11.5, color: AppColors.textSecondary)))
+              const PremiumEmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'Tidak ditemukan',
+                message: 'Coba kata lain, mis. jurnal, WA, RPP, izin.',
+              )
             else
               for (final group in groups.entries) ...[
                 _groupHeader(group.key, group.value.length),
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFFFFFFF),
-                        Color(0xFFF0F9F4),
-                        Color(0xFFFFF8E1)
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                        color: AppColors.goldMain.withValues(alpha: 0.45)),
-                    boxShadow: const [
-                      BoxShadow(
-                          color: Color(0x14053D2E),
-                          blurRadius: 10,
-                          offset: Offset(0, 3)),
-                    ],
-                  ),
+                PremiumCard(
+                  padding: EdgeInsets.zero,
                   child: Column(children: [
                     for (var i = 0; i < group.value.length; i++) ...[
                       if (i > 0)
-                        const Divider(
+                        Divider(
                             height: 1,
-                            indent: 52,
-                            color: AppColors.borderLight),
+                            indent: 58,
+                            color: context.premium.border),
                       _resultRow(group.value[i]),
                     ],
                   ]),
@@ -760,7 +720,7 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
               ],
           ],
         ),
-      ),
+      )),
     );
   }
 
@@ -773,102 +733,56 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(children: [
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-              borderRadius: BorderRadius.circular(7),
-              border:
-                  Border.all(color: AppColors.goldMain.withValues(alpha: 0.6)),
-            ),
-            child: const Icon(Icons.star_rounded,
-                color: Color(0xFFFFD54F), size: 14),
-          ),
-          const SizedBox(width: 7),
           const Expanded(
-            child: Text('Menu Penting',
-                style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.emeraldDeep)),
+            child: PremiumSectionTitle(
+                icon: Icons.star_rounded,
+                title: 'Menu Penting',
+                subtitle:
+                    'Yang paling penting & sering dipakai untuk peranmu.'),
           ),
           Text('$menuCount menu',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.goldDark)),
+                  color: context.isDark
+                      ? AppColors.goldLight
+                      : AppColors.goldDark)),
         ]),
-        const SizedBox(height: 4),
-        const Text('Yang paling penting & sering dipakai untuk peranmu.',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
         const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: featured.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
-            mainAxisExtent: 66,
-          ),
-          itemBuilder: (_, i) => _featuredCard(featured[i]),
-        ),
+        LayoutBuilder(builder: (context, c) {
+          final w = (c.maxWidth - 8) / 2;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final e in featured)
+                SizedBox(width: w, child: _featuredCard(e)),
+            ],
+          );
+        }),
         const SizedBox(height: 12),
         Center(
           child: Text(
               'Menu lain? Ketik namanya di atas — semua $menuCount menu '
               'peranmu bisa dipanggil dari sini.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 11, height: 1.4, color: AppColors.textSecondary)),
+              style: TextStyle(
+                  fontSize: 11, height: 1.4, color: context.premium.muted)),
         ),
       ],
     );
   }
 
-  Widget _featuredCard(SearchEntry e) => InkWell(
+  Widget _featuredCard(SearchEntry e) => PremiumCard(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
         onTap: () {
           Navigator.of(context).pop();
           e.onTap();
         },
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFFFFFFF), Color(0xFFF0F9F4), Color(0xFFFFF8E1)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border:
-                Border.all(color: AppColors.goldMain.withValues(alpha: 0.5)),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x12053D2E),
-                  blurRadius: 8,
-                  offset: Offset(0, 3)),
-            ],
-          ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
           child: Row(children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
-                ),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                    color: AppColors.goldMain.withValues(alpha: 0.55)),
-              ),
-              child: Icon(e.icon, color: Colors.white, size: 18),
-            ),
+            PremiumSoftIcon(icon: e.icon, size: 36),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -878,17 +792,17 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
                   Text(e.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11.5,
                           height: 1.15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.emeraldDeep)),
+                          fontWeight: FontWeight.w900,
+                          color: context.premium.onSurface)),
                   const SizedBox(height: 2),
                   Text(e.subtitle,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 9.6, color: AppColors.textSecondary)),
+                      style: TextStyle(
+                          fontSize: 9.6, color: context.premium.muted)),
                 ],
               ),
             ),
@@ -896,117 +810,38 @@ class _QuickSearchScreenState extends State<QuickSearchScreen> {
         ),
       );
 
-  Widget _filterChip(String label) {
-    final selected = _filter == label;
-    return InkWell(
-      onTap: () => setState(() => _filter = label),
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(
-          gradient: selected
-              ? const LinearGradient(
-                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight])
-              : null,
-          color: selected ? null : AppColors.emeraldSoft,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-              color: selected
-                  ? AppColors.goldMain
-                  : AppColors.goldMain.withValues(alpha: 0.35)),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 10.8,
-                fontWeight: FontWeight.w800,
-                color: selected ? Colors.white : AppColors.emeraldDeep)),
-      ),
-    );
-  }
+  Widget _filterChip(String label) => _chipSentuh(
+        label: label,
+        selected: _filter == label,
+        onTap: () => setState(() => _filter = label),
+      );
 
   Widget _groupHeader(String title, int count) => Padding(
-        padding: const EdgeInsets.only(bottom: 5, top: 2),
+        padding: const EdgeInsets.only(bottom: 6, top: 2),
         child: Row(children: [
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-              borderRadius: BorderRadius.circular(7),
-              border:
-                  Border.all(color: AppColors.goldMain.withValues(alpha: 0.6)),
-            ),
-            child:
-                const Icon(Icons.apps_rounded, color: Colors.white, size: 13),
-          ),
-          const SizedBox(width: 7),
           Expanded(
-            child: Text(title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.emeraldDeep)),
+            child: PremiumSectionTitle(icon: Icons.apps_rounded, title: title),
           ),
           Text('$count',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.goldDark)),
+                  color: context.isDark
+                      ? AppColors.goldLight
+                      : AppColors.goldDark)),
         ]),
       );
 
-  Widget _resultRow(SearchEntry e) => InkWell(
+  Widget _resultRow(SearchEntry e) => PremiumListRow(
+        icon: e.icon,
+        title: e.title,
+        subtitle:
+            e.category == 'Menu' ? e.subtitle : '${e.category} • ${e.subtitle}',
+        badge: e.category == 'Menu' ? null : e.category,
         onTap: () {
           Navigator.of(context).pop();
           e.onTap();
         },
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-          child: Row(children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
-                ),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                    color: AppColors.goldMain.withValues(alpha: 0.55)),
-              ),
-              child: Icon(e.icon, color: Colors.white, size: 18),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(e.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w800)),
-                  Text(
-                      e.category == 'Menu'
-                          ? e.subtitle
-                          : '${e.category} • ${e.subtitle}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 10.4, color: AppColors.textSecondary)),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded,
-                size: 18, color: AppColors.textSecondary),
-          ]),
-        ),
       );
 }
 
@@ -1192,154 +1027,38 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
     ));
   }
 
-  Widget _switchRow(
-          String title, String sub, bool value, ValueChanged<bool> onChanged) =>
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 2),
-                Text(sub,
-                    style: const TextStyle(
-                        fontSize: 10.4, color: AppColors.textSecondary)),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            activeColor: AppColors.emeraldMain,
-            onChanged: onChanged,
-          ),
-        ],
-      );
+  Widget _switchRow(IconData icon, String title, String sub, bool value,
+          ValueChanged<bool> onChanged) =>
+      PremiumSwitchRow(
+          icon: icon,
+          title: title,
+          subtitle: sub,
+          value: value,
+          onChanged: onChanged);
 
   Widget _sectionTitle(IconData icon, String title, [String? badge]) => Padding(
         padding: const EdgeInsets.only(top: 14, bottom: 7),
-        child: Row(
-          children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    colors: [AppColors.emeraldMain, AppColors.emeraldLight]),
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(
-                    color: AppColors.goldMain.withOpacity(0.6), width: 0.8),
-              ),
-              child: Icon(icon, size: 13, color: Colors.white),
-            ),
-            const SizedBox(width: 7),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w900)),
-            if (badge != null) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.goldSoft,
-                  borderRadius: BorderRadius.circular(999),
-                  border:
-                      Border.all(color: AppColors.goldMain.withOpacity(0.55)),
-                ),
-                child: Text(badge,
-                    style: const TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.goldDark)),
-              ),
-            ],
-          ],
-        ),
+        child: PremiumSectionTitle(icon: icon, title: title, subtitle: badge),
       );
 
   Widget _itemRow(ReminderItem item, DateTime now) {
     final (label, icon, color) = _metaFor(item.kind);
     final kalender = _isKalenderItem(item);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 5),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.white, Color(0xFFF2FAF5), Color(0xFFFFFBEB)],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: PremiumCard(
+        padding: EdgeInsets.zero,
+        child: PremiumListRow(
+          icon: icon,
+          iconColor: color,
+          title: _cleanText(item.title),
+          subtitle:
+              '${DateFormat('EEE d MMM HH:mm', 'id_ID').format(item.when)} • ${_relativeLabel(item.when, now)} • ${_cleanText(item.body)}',
+          badge: kalender
+              ? (item.title.startsWith('Besok:') ? 'H-1 19.00' : 'Hari H 06.00')
+              : label,
+          badgeColor: color,
         ),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: AppColors.goldMain.withOpacity(0.35)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [
-                color.withOpacity(0.85),
-                color,
-              ]),
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(
-                  color: AppColors.goldMain.withOpacity(0.5), width: 0.8),
-            ),
-            child: Icon(icon, color: Colors.white, size: 16),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_cleanText(item.title),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11.5, fontWeight: FontWeight.w800)),
-                Text(
-                  '${DateFormat('EEE d MMM HH:mm', 'id_ID').format(item.when)} • ${_cleanText(item.body)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 9.6, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  kalender
-                      ? (item.title.startsWith('Besok:')
-                          ? 'H-1 19.00'
-                          : 'Hari H 06.00')
-                      : label,
-                  style: TextStyle(
-                      fontSize: 8.4, fontWeight: FontWeight.w900, color: color),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(_relativeLabel(item.when, now),
-                  style: const TextStyle(
-                      fontSize: 8.8,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.goldDark)),
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -1381,7 +1100,8 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
 
     return Scaffold(
       appBar: _toolsAppBar('Pengingat'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
@@ -1398,7 +1118,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                     AppColors.emeraldMain
                   ],
                 ),
-                borderRadius: BorderRadius.circular(17),
+                borderRadius: BorderRadius.circular(22),
                 border: Border.all(
                     color: AppColors.goldMain.withOpacity(0.65), width: 1),
                 boxShadow: const [
@@ -1429,16 +1149,19 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Text(
+                            Flexible(
+                                child: Text(
                               _enabled
                                   ? 'PENGINGAT AKTIF • ${upcoming.length} TERPASANG'
                                   : 'PENGINGAT MATI',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.7,
                                   color: AppColors.goldLight),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -1492,21 +1215,25 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                   ),
                   if (next != null) ...[
                     const SizedBox(width: 10),
-                    Column(
-                      children: [
-                        const Icon(Icons.timer_rounded,
-                            color: AppColors.goldLight, size: 18),
-                        const SizedBox(height: 2),
-                        Text(_relativeLabel(next.when, now),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white)),
-                        const Text('lagi berbunyi',
-                            style: TextStyle(
-                                fontSize: 8.4, color: Color(0xFFD1FAE5))),
-                      ],
+                    SizedBox(
+                      width: 76,
+                      child: Column(
+                        children: [
+                          const Icon(Icons.timer_rounded,
+                              color: AppColors.goldLight, size: 18),
+                          const SizedBox(height: 2),
+                          Text(_relativeLabel(next.when, now),
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white)),
+                          const Text('lagi berbunyi',
+                              style: TextStyle(
+                                  fontSize: 8.4, color: Color(0xFFD1FAE5))),
+                        ],
+                      ),
                     ),
                   ],
                 ],
@@ -1522,69 +1249,49 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                       : 'Notifikasi Jadwal Pagi',
                   'jam 06.00'),
               for (final item in pagi.take(2))
-                Container(
-                  margin: const EdgeInsets.only(bottom: 5),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFFFFBEB),
-                        Color(0xFFFEF3C7),
-                        Color(0xFFECFDF5)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: PremiumCard(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const PremiumSoftIcon(
+                            icon: Icons.wb_sunny_rounded,
+                            size: 36,
+                            color: AppColors.goldDark),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_cleanText(item.title),
+                                  style: TextStyle(
+                                      fontSize: 11.8,
+                                      fontWeight: FontWeight.w900,
+                                      color: context.premium.onSurface)),
+                              const SizedBox(height: 2),
+                              Text(_cleanText(item.body),
+                                  style: TextStyle(
+                                      fontSize: 10.2,
+                                      height: 1.25,
+                                      color: context.premium.muted)),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${DateFormat('EEEE d MMM', 'id_ID').format(item.when)} • berbunyi ${DateFormat('HH:mm').format(item.when)} • ketuk membuka Beranda',
+                                style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: context.isDark
+                                        ? AppColors.goldLight
+                                        : AppColors.goldDark),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(
-                        color: AppColors.goldMain.withOpacity(0.65)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [
-                            AppColors.goldMain,
-                            AppColors.emeraldMain
-                          ]),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.white, width: 1),
-                        ),
-                        child: const Icon(Icons.wb_sunny_rounded,
-                            color: Colors.white, size: 18),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(_cleanText(item.title),
-                                style: const TextStyle(
-                                    fontSize: 11.8,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.emeraldDeep)),
-                            const SizedBox(height: 2),
-                            Text(_cleanText(item.body),
-                                style: const TextStyle(
-                                    fontSize: 10.2,
-                                    height: 1.25,
-                                    color: Color(0xFF475569))),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${DateFormat('EEEE d MMM', 'id_ID').format(item.when)} • berbunyi ${DateFormat('HH:mm').format(item.when)} • ketuk membuka Beranda',
-                              style: const TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.goldDark),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
                 ),
             ],
@@ -1595,29 +1302,27 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                   '${jurnal.length} jurnal'),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [
-                    Color(0xFFFFFBEB),
-                    Color(0xFFFEF3C7),
-                  ]),
-                  borderRadius: BorderRadius.circular(13),
-                  border:
-                      Border.all(color: AppColors.goldMain.withOpacity(0.6)),
+                  color: context.premium.softGold,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                      color: AppColors.goldMain.withValues(alpha: 0.6)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.warning_amber_rounded,
-                        color: AppColors.goldDark, size: 19),
+                    const PremiumSoftIcon(
+                        icon: Icons.warning_amber_rounded,
+                        size: 34,
+                        color: AppColors.goldDark),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${jurnal.length} jurnal belum diisi. Pengingat berbunyi 10 menit sesudah sesi selesai: ${jurnal.first.title.replaceFirst('Jurnal belum diisi: ', '')}.',
-                        style: const TextStyle(
-                            fontSize: 10.4,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF92400E)),
-                      ),
+                          '${jurnal.length} jurnal belum diisi. Pengingat berbunyi 10 menit sesudah sesi selesai: ${jurnal.first.title.replaceFirst('Jurnal belum diisi: ', '')}.',
+                          style: TextStyle(
+                              fontSize: 10.4,
+                              fontWeight: FontWeight.w700,
+                              color: context.premium.onSurface)),
                     ),
                   ],
                 ),
@@ -1647,21 +1352,10 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                   ])
                     Padding(
                       padding: const EdgeInsets.only(right: 5),
-                      child: ChoiceChip(
-                        label: Text(f, style: const TextStyle(fontSize: 10)),
+                      child: _chipSentuh(
+                        label: f,
                         selected: effectiveFilter == f,
-                        selectedColor: AppColors.emeraldMain,
-                        backgroundColor: Colors.white,
-                        side: BorderSide(
-                            color: AppColors.goldMain.withOpacity(0.45)),
-                        labelStyle: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: effectiveFilter == f
-                                ? Colors.white
-                                : AppColors.emeraldDeep),
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) => setState(() => _filter = f),
+                        onTap: () => setState(() => _filter = f),
                       ),
                     ),
                 ],
@@ -1669,12 +1363,13 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
             ),
             const SizedBox(height: 7),
             if (shown.isEmpty)
-              _toolsCard(Text(
-                  _isTeacher
-                      ? 'Belum ada pengingat jenis ini. Jadwal, ujian, tugas, dan acara kalender mendatang akan muncul di sini.'
-                      : 'Belum ada pengingat jenis ini. Jadwal dan acara kalender mendatang akan muncul di sini.',
-                  style:
-                      TextStyle(fontSize: 11, color: AppColors.textSecondary)))
+              PremiumEmptyState(
+                icon: Icons.alarm_off_rounded,
+                title: 'Belum ada pengingat',
+                message: _isTeacher
+                    ? 'Belum ada pengingat jenis ini. Jadwal, ujian, tugas, dan acara kalender mendatang akan muncul di sini.'
+                    : 'Belum ada pengingat jenis ini. Jadwal dan acara kalender mendatang akan muncul di sini.',
+              )
             else
               for (final item in shown) _itemRow(item, now),
 
@@ -1683,6 +1378,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
             _toolsCard(Column(
               children: [
                 _switchRow(
+                  Icons.notifications_active_rounded,
                   'Pengingat di HP',
                   _isTeacher
                       ? 'Ringkasan pagi jam 06.00 bila ada jadwal mengajar, 15 menit sebelum, tepat mulai, istirahat, masuk lagi & selesai. Juga ujian/tugas & acara kalender, walau internet mati.'
@@ -1694,8 +1390,9 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                     await _apply();
                   },
                 ),
-                const Divider(height: 14),
+                Divider(height: 14, color: context.premium.border),
                 _switchRow(
+                  Icons.volume_up_rounded,
                   'Bunyi jingle vokal',
                   'Tiap jenis beda nada dan suara. Matikan bila hanya ingin getar.',
                   _sound,
@@ -1731,21 +1428,16 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                         ('masuk_lagi', 'Masuk Lagi'),
                         ('tugas', 'Tugas'),
                       ])
-                        ActionChip(
-                          avatar: const Icon(Icons.play_arrow_rounded,
-                              size: 14, color: AppColors.emeraldMain),
-                          label: Text(label,
-                              style: const TextStyle(fontSize: 9.8)),
-                          backgroundColor: AppColors.emeraldSoft,
-                          side: BorderSide(
-                              color: AppColors.goldMain.withOpacity(0.45)),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _testSound(kind, label),
+                        _chipSentuh(
+                          label: label,
+                          icon: Icons.play_arrow_rounded,
+                          selected: false,
+                          onTap: () => _testSound(kind, label),
                         ),
                     ],
                   ),
                 ),
-                const Divider(height: 16),
+                Divider(height: 16, color: context.premium.border),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -1760,21 +1452,10 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                   spacing: 6,
                   children: [
                     for (final m in [5, 10, 15, 30])
-                      ChoiceChip(
-                        label: Text('$m menit',
-                            style: const TextStyle(fontSize: 10.5)),
+                      _chipSentuh(
+                        label: '$m menit',
                         selected: _minutes == m,
-                        selectedColor: AppColors.emeraldMain,
-                        backgroundColor: Colors.white,
-                        side: BorderSide(
-                            color: AppColors.goldMain.withOpacity(0.45)),
-                        labelStyle: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: _minutes == m
-                                ? Colors.white
-                                : AppColors.emeraldDeep),
-                        showCheckmark: false,
-                        onSelected: (_) async {
+                        onTap: () async {
                           setState(() => _minutes = m);
                           await ReminderService.setMinutesBefore(m);
                           if (_enabled) await _apply();
@@ -1785,28 +1466,18 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
+                  child: PremiumPrimaryButton(
+                    label: _busy ? 'Memasang...' : 'Pasang Ulang Pengingat',
+                    icon: Icons.notifications_active_rounded,
+                    loading: _busy,
                     onPressed: _busy ? null : _apply,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.emeraldDeep,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                          side: BorderSide(
-                              color: AppColors.goldMain.withOpacity(0.6))),
-                    ),
-                    icon: const Icon(Icons.notifications_active_rounded,
-                        size: 17),
-                    label:
-                        Text(_busy ? 'Memasang...' : 'Pasang Ulang Pengingat'),
                   ),
                 ),
               ],
             )),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -1920,16 +1591,17 @@ class _TeachingTimerCardState extends State<TeachingTimerCard> {
 
     return InkWell(
       onTap: widget.onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(22),
       child: Container(
-        padding: const EdgeInsets.all(AppCompact.cardPadding),
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [AppColors.emeraldDark, AppColors.emeraldMain],
           ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: AppColors.goldMain.withValues(alpha: 0.55)),
           boxShadow: const [
             BoxShadow(
@@ -1989,12 +1661,18 @@ class _TeachingTimerCardState extends State<TeachingTimerCard> {
                   const Icon(Icons.timer_rounded,
                       color: AppColors.goldLight, size: 20),
                   const SizedBox(height: 3),
-                  Text(big,
-                      style: const TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          fontFeatures: [FontFeature.tabularFigures()])),
+                  SizedBox(
+                    width: 86,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(big,
+                          style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              fontFeatures: [FontFeature.tabularFigures()])),
+                    ),
+                  ),
                 ],
               ),
           ],

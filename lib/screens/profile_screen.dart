@@ -158,12 +158,18 @@ class ProfileScreenState extends State<ProfileScreen> {
               subtitle: 'HP yang terhubung ke akun ini untuk push.'),
           const SizedBox(height: 10),
           if (err != null)
-            Text('Gagal memuat perangkat: $err',
-                style: const TextStyle(fontSize: 12))
+            PremiumEmptyState(
+              icon: Icons.cloud_off_rounded,
+              title: 'Gagal memuat perangkat',
+              message: err,
+            )
           else if (devices.isEmpty)
-            const Text(
-                'Belum ada perangkat terdaftar di server. Buka aplikasi di HP dan izinkan notifikasi agar terdaftar.',
-                style: TextStyle(fontSize: 12, height: 1.45))
+            const PremiumEmptyState(
+              icon: Icons.devices_rounded,
+              title: 'Belum ada perangkat terdaftar',
+              message:
+                  'Buka aplikasi di HP dan izinkan notifikasi agar terdaftar di server.',
+            )
           else
             Flexible(
               child: SingleChildScrollView(
@@ -179,19 +185,15 @@ class ProfileScreenState extends State<ProfileScreen> {
                       final plat = (d['platform'] ?? '').toString();
                       final last = (d['last_seen_at'] ?? d['updated_at'] ?? '')
                           .toString();
-                      return ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.phone_android_rounded,
-                            color: AppColors.emeraldMain),
-                        title: Text(name,
-                            style: const TextStyle(
-                                fontSize: 12.5, fontWeight: FontWeight.w800)),
-                        subtitle: Text(
-                            [
-                              if (plat.isNotEmpty) plat,
-                              if (last.isNotEmpty) 'terakhir $last'
-                            ].join(' \u2022 '),
-                            style: const TextStyle(fontSize: 11)),
+                      return PremiumListRow(
+                        icon: Icons.phone_android_rounded,
+                        iconColor: AppColors.emeraldMain,
+                        title: name,
+                        subtitle: [
+                          if (plat.isNotEmpty) plat,
+                          if (last.isNotEmpty) 'terakhir $last'
+                        ].join(' • '),
+                        badge: plat.isEmpty ? null : plat,
                       );
                     }),
                 ]),
@@ -297,31 +299,41 @@ class ProfileScreenState extends State<ProfileScreen> {
   void _showPhotoSourceSheet() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(13),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        decoration: ctx.premium.cardDecoration(radius: 28),
+        child: SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Ubah Foto Profil',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              const SizedBox(height: 10),
-              ListTile(
-                leading: const Icon(Icons.camera_alt_rounded,
-                    color: AppColors.emeraldDeep),
-                title: const Text('Ambil dari Kamera'),
+              const PremiumSheetHeader(
+                icon: Icons.camera_alt_rounded,
+                title: 'Ubah Foto Profil',
+                subtitle: 'Foto tampil di Profil dan kartu digitalmu.',
+              ),
+              const SizedBox(height: 8),
+              PremiumListRow(
+                icon: Icons.camera_alt_rounded,
+                iconColor: AppColors.emeraldMain,
+                title: 'Ambil dari Kamera',
+                subtitle: 'Foto langsung pakai kamera HP',
                 onTap: () {
                   Navigator.pop(ctx);
                   _pickAndUploadPhoto(ImageSource.camera);
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.photo_library_rounded,
-                    color: AppColors.emeraldDeep),
-                title: const Text('Pilih dari Galeri'),
+              Divider(
+                  height: 1,
+                  indent: 58,
+                  color: ctx.premium.border.withValues(alpha: 0.6)),
+              PremiumListRow(
+                icon: Icons.photo_library_rounded,
+                iconColor: AppColors.goldDark,
+                title: 'Pilih dari Galeri',
+                subtitle: 'Ambil foto yang sudah ada di HP',
                 onTap: () {
                   Navigator.pop(ctx);
                   _pickAndUploadPhoto(ImageSource.gallery);
@@ -494,6 +506,7 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _tileSeq = 0;
     final user = ApiClient.instance.currentUser ?? {};
     final role = ApiClient.instance.currentRole;
     final isTeacher = role == 'guru';
@@ -582,7 +595,8 @@ class ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       appBar: premiumAppBar(title: 'Profil & Akun'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _refreshMe,
           color: AppColors.emeraldDeep,
@@ -699,60 +713,49 @@ class ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 10),
 
               _section('Data Diri'),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: _cardDeco(),
+              PremiumCard(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 child: Column(
                   children: [
                     for (var i = 0; i < dataDiri.length; i++) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: Text(dataDiri[i].$1,
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: context.premium.muted)),
-                            ),
-                            Expanded(
-                              flex: 3,
-                              child: Text(dataDiri[i].$2,
-                                  style: const TextStyle(
-                                      fontSize: 11.6,
-                                      fontWeight: FontWeight.w700)),
-                            ),
-                          ],
-                        ),
+                      PremiumListRow(
+                        icon: _dataIcon(dataDiri[i].$1),
+                        iconColor: _tileColor(i),
+                        title: dataDiri[i].$2,
+                        subtitle: dataDiri[i].$1,
                       ),
                       if (i < dataDiri.length - 1)
-                        const Divider(height: 1, color: AppColors.borderLight),
+                        Divider(
+                            height: 1,
+                            indent: 58,
+                            color:
+                                context.premium.border.withValues(alpha: 0.6)),
                     ],
                   ],
                 ),
               ),
 
               const SizedBox(height: 8),
-              _anchor('edit', _group([
-                _tile(
-                    Icons.edit_note_rounded,
-                    'Edit Data Diri',
-                    'email & no. HP bisa diubah; data resmi sekolah terkunci',
-                    () => _open(EditProfileScreen(
-                          name: name,
-                          roleLabel: roleLabel,
-                          email: (teacher['email'] ?? user['email'] ?? '')
-                              .toString(),
-                          phone: (teacher['phone'] ?? user['phone'] ?? '')
-                              .toString(),
-                          locked: dataDiri
-                              .where((e) => e.$1 != 'Email' && e.$1 != 'No. HP')
-                              .toList(),
-                        ))),
-              ])),
+              _anchor(
+                  'edit',
+                  _group([
+                    _tile(
+                        Icons.edit_note_rounded,
+                        'Edit Data Diri',
+                        'email & no. HP bisa diubah; data resmi sekolah terkunci',
+                        () => _open(EditProfileScreen(
+                              name: name,
+                              roleLabel: roleLabel,
+                              email: (teacher['email'] ?? user['email'] ?? '')
+                                  .toString(),
+                              phone: (teacher['phone'] ?? user['phone'] ?? '')
+                                  .toString(),
+                              locked: dataDiri
+                                  .where((e) =>
+                                      e.$1 != 'Email' && e.$1 != 'No. HP')
+                                  .toList(),
+                            ))),
+                  ])),
 
               const SizedBox(height: 8),
               _group([
@@ -781,14 +784,16 @@ class ProfileScreenState extends State<ProfileScreen> {
                     'Cari Menu Cepat',
                     'ketik nama menu, langsung terbuka',
                     () => _open(const QuickMenuScreen())),
-                _anchor('mode_gelap', _switchTile(
-                    Icons.dark_mode_rounded,
-                    'Mode Gelap Premium',
-                    'hijau-emas gelap, nyaman di mata',
-                    ThemeController.instance.dark, (v) async {
-                  await ThemeController.instance.setDark(v);
-                  if (mounted) setState(() {});
-                })),
+                _anchor(
+                    'mode_gelap',
+                    _switchTile(
+                        Icons.dark_mode_rounded,
+                        'Mode Gelap Premium',
+                        'hijau-emas gelap, nyaman di mata',
+                        ThemeController.instance.dark, (v) async {
+                      await ThemeController.instance.setDark(v);
+                      if (mounted) setState(() {});
+                    })),
               ]),
 
               if (isTeacher) ...[
@@ -1061,9 +1066,13 @@ class ProfileScreenState extends State<ProfileScreen> {
                               : 'Bunyi kustom mati, pakai bunyi bawaan HP');
                         },
                       ),
-                      _anchor('tes_bunyi', _tile(Icons.volume_up_rounded,
-                          'Tes Bunyi Notifikasi',
-                          'dengarkan bunyi pengingat sekarang', _testSound)),
+                      _anchor(
+                          'tes_bunyi',
+                          _tile(
+                              Icons.volume_up_rounded,
+                              'Tes Bunyi Notifikasi',
+                              'dengarkan bunyi pengingat sekarang',
+                              _testSound)),
                       _tile(
                           Icons.notifications_rounded,
                           'Pengumuman & Notifikasi',
@@ -1071,29 +1080,31 @@ class ProfileScreenState extends State<ProfileScreen> {
                           () => _open(const NotificationsScreen())),
                       _tile(Icons.devices_rounded, 'Perangkat Terdaftar',
                           'HP terhubung untuk notifikasi dorong', _showDevices),
-                      _anchor('push', ValueListenableBuilder<String>(
-                        valueListenable: FcmService.statusListenable,
-                        builder: (context, status, _) => _tile(
-                            Icons.cloud_done_rounded,
-                            'Notifikasi Dorong (Push)',
-                            status, () async {
-                          if (FcmService.permissionDenied) {
-                            // Ditolak permanen: buka Pengaturan
-                            // Notifikasi aplikasi, bukan toast saja.
-                            final ok =
-                                await FcmService.openNotificationSettings();
-                            _snack(ok
-                                ? 'Aktifkan Notifikasi Syafiiyah Mobile, lalu kembali ke aplikasi'
-                                : 'Buka Pengaturan HP > Aplikasi > Syafiiyah Mobile > Notifikasi');
-                          } else if (FcmService.permissionNotDetermined) {
-                            await FcmService.requestPermission();
-                            _snack('Push: ${FcmService.status}');
-                          } else {
-                            await FcmService.start();
-                            _snack('Push: ${FcmService.status}');
-                          }
-                        }),
-                      )),
+                      _anchor(
+                          'push',
+                          ValueListenableBuilder<String>(
+                            valueListenable: FcmService.statusListenable,
+                            builder: (context, status, _) => _tile(
+                                Icons.cloud_done_rounded,
+                                'Notifikasi Dorong (Push)',
+                                status, () async {
+                              if (FcmService.permissionDenied) {
+                                // Ditolak permanen: buka Pengaturan
+                                // Notifikasi aplikasi, bukan toast saja.
+                                final ok =
+                                    await FcmService.openNotificationSettings();
+                                _snack(ok
+                                    ? 'Aktifkan Notifikasi Syafiiyah Mobile, lalu kembali ke aplikasi'
+                                    : 'Buka Pengaturan HP > Aplikasi > Syafiiyah Mobile > Notifikasi');
+                              } else if (FcmService.permissionNotDetermined) {
+                                await FcmService.requestPermission();
+                                _snack('Push: ${FcmService.status}');
+                              } else {
+                                await FcmService.start();
+                                _snack('Push: ${FcmService.status}');
+                              }
+                            }),
+                          )),
                     ]),
                     Padding(
                       padding: const EdgeInsets.only(top: 7),
@@ -1107,16 +1118,11 @@ class ProfileScreenState extends State<ProfileScreen> {
                           const Text('Ingatkan sebelum:',
                               style: TextStyle(fontSize: 11.4)),
                           for (final m in [5, 10, 15, 30])
-                            ChoiceChip(
-                              label: Text('$m mnt',
-                                  style: const TextStyle(fontSize: 11)),
-                              labelPadding:
-                                  const EdgeInsets.symmetric(horizontal: 2),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 6),
+                            PremiumFilterChip(
+                              label: '$m mnt',
+                              icon: Icons.alarm_rounded,
                               selected: _minutesBefore == m,
-                              visualDensity: VisualDensity.compact,
-                              onSelected: (_) async {
+                              onTap: () async {
                                 await ReminderService.setMinutesBefore(m);
                                 if (mounted) setState(() => _minutesBefore = m);
                               },
@@ -1140,26 +1146,35 @@ class ProfileScreenState extends State<ProfileScreen> {
               _accordion(
                   'Akun & Keamanan',
                   _group([
-                    _anchor('biometrik', _switchTile(
-                      _bioKind == BiometricKind.face
-                          ? Icons.face_retouching_natural_rounded
-                          : Icons.fingerprint_rounded,
-                      'Login ${_bioKind.label}',
-                      'masuk tanpa kata sandi pakai ${_bioKind.label} HP ini',
-                      _biometricOn,
-                      _toggleBiometric,
-                    )),
-                    _anchor('foto', _tile(Icons.camera_alt_outlined,
-                        'Ubah Foto Profil', 'dari kamera atau galeri',
-                        _showPhotoSourceSheet)),
-                    _anchor('ganti_sandi', _tile(Icons.lock_reset_rounded,
-                        'Ganti Kata Sandi', 'perbarui keamanan akun',
-                        _showChangePasswordDialog)),
-                    _anchor('ganti_username', _tile(
-                        Icons.alternate_email_rounded,
-                        'Ganti Username',
-                        'username masuk: @$_username',
-                        _showChangeUsernameDialog)),
+                    _anchor(
+                        'biometrik',
+                        _switchTile(
+                          _bioKind == BiometricKind.face
+                              ? Icons.face_retouching_natural_rounded
+                              : Icons.fingerprint_rounded,
+                          'Login ${_bioKind.label}',
+                          'masuk tanpa kata sandi pakai ${_bioKind.label} HP ini',
+                          _biometricOn,
+                          _toggleBiometric,
+                        )),
+                    _anchor(
+                        'foto',
+                        _tile(Icons.camera_alt_outlined, 'Ubah Foto Profil',
+                            'dari kamera atau galeri', _showPhotoSourceSheet)),
+                    _anchor(
+                        'ganti_sandi',
+                        _tile(
+                            Icons.lock_reset_rounded,
+                            'Ganti Kata Sandi',
+                            'perbarui keamanan akun',
+                            _showChangePasswordDialog)),
+                    _anchor(
+                        'ganti_username',
+                        _tile(
+                            Icons.alternate_email_rounded,
+                            'Ganti Username',
+                            'username masuk: @$_username',
+                            _showChangeUsernameDialog)),
                     _tile(
                         Icons.language_rounded,
                         'Portal Web SyafiiyahCBT',
@@ -1175,12 +1190,14 @@ class ProfileScreenState extends State<ProfileScreen> {
               _accordion(
                   'Aplikasi',
                   _group([
-                    _anchor('cek_pembaruan', _tile(
-                        Icons.system_update_rounded, 'Cek Pembaruan',
-                        'versi terpasang $_versionLabel', _checkUpdate)),
-                    _anchor('tentang', _tile(Icons.info_outline_rounded,
-                        'Tentang & Bantuan', 'info aplikasi, WhatsApp admin',
-                        _showAbout)),
+                    _anchor(
+                        'cek_pembaruan',
+                        _tile(Icons.system_update_rounded, 'Cek Pembaruan',
+                            'versi terpasang $_versionLabel', _checkUpdate)),
+                    _anchor(
+                        'tentang',
+                        _tile(Icons.info_outline_rounded, 'Tentang & Bantuan',
+                            'info aplikasi, WhatsApp admin', _showAbout)),
                     _tile(
                         Icons.explore_rounded,
                         'Panduan Aplikasi',
@@ -1190,24 +1207,17 @@ class ProfileScreenState extends State<ProfileScreen> {
                   ])),
 
               const SizedBox(height: 12),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFDC2626),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
+              PremiumPrimaryButton(
+                label: 'Keluar Akun',
+                icon: Icons.logout_rounded,
+                danger: true,
                 onPressed: _confirmLogout,
-                icon: const Icon(Icons.logout_rounded, size: 19),
-                label: const Text('Keluar Akun',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
               ),
               SizedBox(height: 6),
               Center(
                 child: Text('Syafiiyah Mobile $_versionLabel • Golden Edition',
-                    style: TextStyle(
-                        fontSize: 10, color: context.premium.muted)),
+                    style:
+                        TextStyle(fontSize: 10, color: context.premium.muted)),
               ),
               // Ruang aman menu bawah: baris terakhir + sakelar
               // Mode Gelap tidak tertutup (tes Vivo).
@@ -1215,143 +1225,89 @@ class ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 
-  BoxDecoration _cardDeco() =>
-      context.premium.cardDecoration(radius: 16);
+  static const _tileColors = [
+    AppColors.emeraldMain,
+    AppColors.goldDark,
+    Color(0xFF0F766E),
+    Color(0xFF2563EB),
+    Color(0xFF7C3AED),
+    Color(0xFFDB2777),
+  ];
+  Color _tileColor(int i) => _tileColors[i % _tileColors.length];
+
+  IconData _dataIcon(String label) => switch (label) {
+        'Nama' => Icons.person_rounded,
+        'Username' => Icons.alternate_email_rounded,
+        'Peran' || 'Jabatan Sekolah' => Icons.badge_rounded,
+        'Kode Guru' => Icons.pin_rounded,
+        'NUPTK' => Icons.numbers_rounded,
+        'Status Kepegawaian' || 'Status Aktif' => Icons.verified_rounded,
+        'Wali Kelas' => Icons.groups_rounded,
+        'Kelas' => Icons.school_rounded,
+        'NIS' => Icons.credit_card_rounded,
+        'Guru Pamong PPL' => Icons.support_agent_rounded,
+        'OSIS' => Icons.flag_rounded,
+        'Email' => Icons.mail_rounded,
+        'No. HP' => Icons.phone_rounded,
+        _ => Icons.info_rounded,
+      };
 
   /// Bagian bisa dibuka/ditutup (accordion), awalnya tertutup
   /// supaya Profil tidak kepanjangan ke bawah. Data Diri tetap
   /// terbuka otomatis (tidak memakai accordion).
   Widget _accordion(String title, Widget child) => _AccordionSection(
       title: title,
-      initiallyOpen:
-          _sectionAccordion[widget.initialSection] == title,
+      initiallyOpen: _sectionAccordion[widget.initialSection] == title,
       child: child);
 
   Widget _section(String title) => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 6),
-        child: Row(children: [
-          Container(
-              width: 4, height: 16,
-              decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [
-                    AppColors.goldMain, AppColors.emeraldMain]),
-                  borderRadius: BorderRadius.circular(99))),
-          SizedBox(width: 7),
-          Expanded(child: Text(title,
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: 12.6,
-                  fontWeight: FontWeight.w900,
-                  color: context.premium.dark
-                      ? AppColors.goldLight
-                      : AppColors.emeraldDeep))),
-        ]),
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: PremiumSectionTitle(
+            icon: Icons.badge_rounded,
+            title: title,
+            subtitle: 'Data asli dari server sekolah'),
       );
 
-  Widget _group(List<Widget> tiles) => Container(
-        decoration: _cardDeco(),
+  Widget _group(List<Widget> tiles) => PremiumCard(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Column(
           children: [
             for (var i = 0; i < tiles.length; i++) ...[
               tiles[i],
               if (i < tiles.length - 1)
-                const Divider(
-                    height: 1, indent: 52, color: AppColors.borderLight),
+                Divider(
+                    height: 1,
+                    indent: 58,
+                    color: context.premium.border.withValues(alpha: 0.6)),
             ],
           ],
         ),
       );
 
+  int _tileSeq = 0;
   Widget _tile(
       IconData icon, String title, String subtitle, VoidCallback onTap) {
-    return PressableScale(
-      pressedScale: 0.985,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [
-                      context.premium.iconBox,
-                      context.premium.softGold]),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                        color: AppColors.goldLight.withValues(alpha: 0.7)),
-                  ),
-                  child: Icon(icon, size: 19, color: context.premium.iconFg),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          style: TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 12.6)),
-                      Text(subtitle,
-                          style: TextStyle(
-                              fontSize: 10.4, color: context.premium.muted)),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded,
-                    size: 19, color: context.premium.muted),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return PremiumListRow(
+      icon: icon,
+      iconColor: _tileColor(_tileSeq++),
+      title: title,
+      subtitle: subtitle,
+      onTap: onTap,
     );
   }
 
   Widget _switchTile(IconData icon, String title, String subtitle, bool value,
       ValueChanged<bool> onChanged) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [AppColors.goldLight, AppColors.goldMain]),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 19, color: AppColors.emeraldDark),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 12.6)),
-                Text(subtitle,
-                    style: TextStyle(
-                        fontSize: 10.4, color: context.premium.muted)),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeColor: AppColors.emeraldMain,
-          ),
-        ],
-      ),
+    return PremiumSwitchRow(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      value: value,
+      onChanged: onChanged,
     );
   }
 }
@@ -1426,7 +1382,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: premiumAppBar(title: 'Edit Data Diri'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: Form(
           key: _formKey,
           child: ListView(
@@ -1467,11 +1424,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text('Bisa Diubah Sendiri',
-                  style: TextStyle(
-                      fontSize: 12.6,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.emeraldDeep)),
+              const PremiumSectionTitle(
+                  icon: Icons.edit_note_rounded,
+                  title: 'Bisa Diubah Sendiri',
+                  subtitle: 'Email dan nomor HP / WhatsApp kamu'),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _emailCtrl,
@@ -1513,50 +1469,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 onPressed: _saving ? null : _save,
               ),
               const SizedBox(height: 16),
-              const Text('Data Resmi Sekolah (Terkunci)',
-                  style: TextStyle(
-                      fontSize: 12.6,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.emeraldDeep)),
+              const PremiumSectionTitle(
+                  icon: Icons.lock_rounded,
+                  title: 'Data Resmi Sekolah (Terkunci)',
+                  subtitle: 'Diubah lewat admin sekolah'),
               const SizedBox(height: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.borderLight),
-                ),
+              PremiumCard(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 child: Column(
                   children: [
                     for (var i = 0; i < widget.locked.length; i++) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(Icons.lock_outline_rounded,
-                                size: 14, color: context.premium.muted),
-                            const SizedBox(width: 7),
-                            Expanded(
-                              flex: 2,
-                              child: Text(widget.locked[i].$1,
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: context.premium.muted)),
-                            ),
-                            Expanded(
-                              flex: 3,
-                              child: Text(widget.locked[i].$2,
-                                  style: const TextStyle(
-                                      fontSize: 11.6,
-                                      fontWeight: FontWeight.w700)),
-                            ),
-                          ],
-                        ),
+                      PremiumListRow(
+                        icon: Icons.lock_outline_rounded,
+                        iconColor: AppColors.goldDark,
+                        title: widget.locked[i].$2,
+                        subtitle: widget.locked[i].$1,
+                        badge: 'Terkunci',
+                        badgeColor: AppColors.goldDark,
                       ),
                       if (i < widget.locked.length - 1)
-                        const Divider(height: 1, color: AppColors.borderLight),
+                        Divider(
+                            height: 1,
+                            indent: 58,
+                            color:
+                                context.premium.border.withValues(alpha: 0.6)),
                     ],
                   ],
                 ),
@@ -1574,7 +1510,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -1593,43 +1529,93 @@ class _AccordionSection extends StatefulWidget {
 class _AccordionSectionState extends State<_AccordionSection> {
   late bool _open = widget.initiallyOpen;
 
+  IconData get _icon => switch (widget.title) {
+        'Menu Guru' => Icons.cast_for_education_rounded,
+        'Menu Siswa' => Icons.school_rounded,
+        'Menu Orang Tua' => Icons.family_restroom_rounded,
+        'Menu Kepala Sekolah' => Icons.monitor_heart_rounded,
+        'Menu Wali Kelas' => Icons.groups_rounded,
+        'Menu Admin' => Icons.admin_panel_settings_rounded,
+        'Menu BK' => Icons.favorite_rounded,
+        'Menu Guru Pamong' => Icons.support_agent_rounded,
+        'Menu OSIS' => Icons.flag_rounded,
+        'Informasi Sekolah' => Icons.info_rounded,
+        'Notifikasi' => Icons.notifications_rounded,
+        'Akun & Keamanan' => Icons.shield_rounded,
+        'Aplikasi' => Icons.apps_rounded,
+        _ => Icons.widgets_rounded,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final pal = context.premium;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => setState(() => _open = !_open),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(widget.title,
-                        style: const TextStyle(
-                            fontSize: 12.6,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.emeraldDeep)),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: PressableScale(
+            pressedScale: 0.985,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => setState(() => _open = !_open),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [
+                      pal.softGreen,
+                      pal.softGold,
+                    ], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                        color: AppColors.goldMain.withValues(alpha: 0.45)),
                   ),
-                  Text(_open ? 'Tutup' : 'Buka',
-                      style: TextStyle(
-                          fontSize: 10.6,
-                          fontWeight: FontWeight.w700,
-                          color: context.premium.muted)),
-                  AnimatedRotation(
-                    turns: _open ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: const Icon(Icons.expand_more_rounded,
-                        size: 20, color: AppColors.emeraldDeep),
-                  ),
-                ],
+                  child: Row(children: [
+                    PremiumSoftIcon(
+                        icon: _icon, color: AppColors.emeraldMain, size: 36),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12.8,
+                              fontWeight: FontWeight.w900,
+                              color: pal.onSurface)),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: pal.chipBg,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                            color: AppColors.goldMain.withValues(alpha: 0.5)),
+                      ),
+                      child: Text(_open ? 'Tutup' : 'Buka',
+                          style: TextStyle(
+                              fontSize: 10.4,
+                              fontWeight: FontWeight.w900,
+                              color: pal.chipFg)),
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: _open ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(Icons.expand_more_rounded,
+                          size: 20, color: pal.iconFg),
+                    ),
+                  ]),
+                ),
               ),
             ),
           ),
         ),
+        const SizedBox(height: 7),
         AnimatedCrossFade(
           firstChild: const SizedBox(width: double.infinity),
           secondChild: widget.child,

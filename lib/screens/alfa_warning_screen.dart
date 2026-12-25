@@ -67,21 +67,16 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
     }
   }
 
-  static int _count(Map<String, dynamic> it) =>
-      it['alfa_days'] is num
-          ? (it['alfa_days'] as num).toInt()
-          : int.tryParse('${it['alfa_days']}') ?? 0;
+  static int _count(Map<String, dynamic> it) => it['alfa_days'] is num
+      ? (it['alfa_days'] as num).toInt()
+      : int.tryParse('${it['alfa_days']}') ?? 0;
 
   static (String, Color, Color) _level(int n) {
     if (n >= 7) {
       return ('Perlu BK', const Color(0xFFB91C1C), const Color(0xFFFEE2E2));
     }
     if (n >= 5) {
-      return (
-        'Peringatan 2',
-        const Color(0xFFC2410C),
-        const Color(0xFFFFEDD5)
-      );
+      return ('Peringatan 2', const Color(0xFFC2410C), const Color(0xFFFFEDD5));
     }
     if (n >= 3) {
       return ('Peringatan 1', AppColors.goldDark, AppColors.goldSoft);
@@ -100,11 +95,9 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
         };
       }).toList();
 
-  bool get _isOsisViewer =>
-      _preview
-          ? _roleLabel.toLowerCase().contains('osis')
-          : ApiClient.instance.canAccessOsis &&
-              !ApiClient.instance.canAccessBk;
+  bool get _isOsisViewer => _preview
+      ? _roleLabel.toLowerCase().contains('osis')
+      : ApiClient.instance.canAccessOsis && !ApiClient.instance.canAccessBk;
 
   @override
   Widget build(BuildContext context) {
@@ -164,8 +157,7 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded,
-                      color: AppColors.textMuted),
+                  Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
                 ]),
               ),
             ),
@@ -217,24 +209,12 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                   'Tidak ada siswa alfa 2 hari atau lebih.\nAlhamdulillah, kehadiran aman.')
             else
               Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFF1D48A)),
-                  boxShadow: const [
-                    BoxShadow(
-                        color: Color(0x14064E3B),
-                        blurRadius: 14,
-                        offset: Offset(0, 5))
-                  ],
-                ),
+                decoration: context.premium.cardDecoration(radius: 22),
                 child: Column(children: [
                   for (var i = 0; i < _shown.length; i++) ...[
                     if (i > 0)
                       const Divider(
-                          height: 1,
-                          indent: 62,
-                          color: AppColors.borderLight),
+                          height: 1, indent: 62, color: AppColors.borderLight),
                     _row(_shown[i]),
                   ],
                 ]),
@@ -304,8 +284,8 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
               Text(
                 'Perlu BK $perluBk • Peringatan $peringatan • '
                 'ambang 3 hari alfa/semester',
-                style: const TextStyle(
-                    color: Color(0xFFD1FAE5), fontSize: 11.5),
+                style:
+                    const TextStyle(color: Color(0xFFD1FAE5), fontSize: 11.5),
               ),
             ],
           ),
@@ -314,17 +294,17 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
     );
   }
 
-  Widget _empty(IconData icon, String text) => Padding(
-        padding: const EdgeInsets.only(top: 56),
-        child: Column(children: [
-          Icon(icon, size: 52, color: AppColors.emeraldMain),
-          const SizedBox(height: 12),
-          Text(text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  color: AppColors.textSecondary, height: 1.45)),
-        ]),
-      );
+  Widget _empty(IconData icon, String text) {
+    final parts = text.split('\n');
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: PremiumEmptyState(
+        icon: icon,
+        title: parts.first,
+        message: parts.length > 1 ? parts.sublist(1).join(' ') : null,
+      ),
+    );
+  }
 
   Widget _row(Map<String, dynamic> it) {
     final n = _count(it);
@@ -337,8 +317,7 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(children: [
-          PersonAvatar(
-              name: name, photo: '${it['photo_url'] ?? ''}', size: 40),
+          PersonAvatar(name: name, photo: '${it['photo_url'] ?? ''}', size: 40),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -388,8 +367,7 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                       fontSize: 18, fontWeight: FontWeight.w900, color: fg)),
             ),
             const Text('hari alfa',
-                style:
-                    TextStyle(fontSize: 9.5, color: AppColors.textMuted)),
+                style: TextStyle(fontSize: 9.5, color: AppColors.textMuted)),
           ]),
         ]),
       ),
@@ -432,15 +410,15 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                     Text('${it['student_name'] ?? 'Siswa'}',
                         style: const TextStyle(
                             fontWeight: FontWeight.w900, fontSize: 16)),
-                    Text('${it['class_name'] ?? '-'} • $n hari alfa semester ini',
+                    Text(
+                        '${it['class_name'] ?? '-'} • $n hari alfa semester ini',
                         style: const TextStyle(
                             fontSize: 12, color: AppColors.textSecondary)),
                   ],
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
                     color: bg, borderRadius: BorderRadius.circular(99)),
                 child: Text(label,
@@ -487,8 +465,8 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                       _report(ctx, it, 'pembina', noteCtrl.text.trim()),
                   icon: const Icon(Icons.flag_rounded, size: 17),
                   label: const Text('Lapor Pembina OSIS',
-                      style: TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w900)),
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.emeraldDeep,
                     side: const BorderSide(color: AppColors.goldMain),
@@ -505,8 +483,8 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
                       _report(ctx, it, 'kesiswaan', noteCtrl.text.trim()),
                   icon: const Icon(Icons.school_rounded, size: 17),
                   label: const Text('Lapor Kesiswaan',
-                      style: TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w900)),
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.emeraldDeep,
                     side: const BorderSide(color: AppColors.goldMain),
@@ -553,8 +531,8 @@ class _AlfaWarningScreenState extends State<AlfaWarningScreen> {
     final label = target == 'pembina' ? 'pembina OSIS' : 'guru kesiswaan';
     if (_preview) {
       Navigator.pop(sheetCtx);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Contoh: laporan ke $label terkirim.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Contoh: laporan ke $label terkirim.')));
       return;
     }
     try {

@@ -19,6 +19,32 @@ import '../widgets/premium_form.dart';
 /// Konstruktor pratinjau ([previewSessions] dkk) hanya untuk
 /// screenshot/golden: berlabel "PRATINJAU DATA CONTOH", tidak
 /// memanggil API, tidak mengirim apa pun. Bawaan = API asli.
+/// Chip premium dengan area sentuh 48dp (visual chip tetap ringkas).
+Widget _chipSentuh({
+  required String label,
+  required bool selected,
+  required VoidCallback? onTap,
+  IconData? icon,
+}) =>
+    GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          child: IgnorePointer(
+            child: PremiumFilterChip(
+                label: label,
+                selected: selected,
+                onTap: onTap ?? () {},
+                icon: icon),
+          ),
+        ),
+      ),
+    );
+
 class TeacherWorkScreen extends StatefulWidget {
   final List<Map<String, dynamic>>? previewSessions;
   final List<Map<String, dynamic>>? previewClasses;
@@ -232,7 +258,9 @@ String teacherWorkDateLabel(DateTime d) =>
 
 int? _sessionMinutes(dynamic v) {
   final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch('${v ?? ''}');
-  return m == null ? null : int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+  return m == null
+      ? null
+      : int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
 }
 
 /// Sesi ini benar-benar sesi HARI INI (tanggal HP)? Field
@@ -249,9 +277,8 @@ bool teacherSessionIsToday(Map<String, dynamic> s, DateTime now) {
     if (rawDate.length >= 10) return rawDate.substring(0, 10) == _isoDate(now);
   }
   final dayRaw = s['day_id'] ?? s['id_hari'] ?? s['hari_id'] ?? s['weekday'];
-  final dayId = dayRaw is num
-      ? dayRaw.toInt()
-      : int.tryParse('${dayRaw ?? ''}'.trim());
+  final dayId =
+      dayRaw is num ? dayRaw.toInt() : int.tryParse('${dayRaw ?? ''}'.trim());
   if (dayId != null && dayId >= 1 && dayId <= 7) {
     return dayId == now.weekday;
   }
@@ -284,10 +311,12 @@ int? teacherTodaySessionIndex(
   ];
   if (today.isEmpty) return null;
   final nowMin = now.hour * 60 + now.minute;
-  int? startOf(int i) => _sessionMinutes(
-      sessions[i]['start_time'] ?? sessions[i]['jam_mulai'] ?? sessions[i]['start']);
-  int? endOf(int i) => _sessionMinutes(
-      sessions[i]['end_time'] ?? sessions[i]['jam_selesai'] ?? sessions[i]['end']);
+  int? startOf(int i) => _sessionMinutes(sessions[i]['start_time'] ??
+      sessions[i]['jam_mulai'] ??
+      sessions[i]['start']);
+  int? endOf(int i) => _sessionMinutes(sessions[i]['end_time'] ??
+      sessions[i]['jam_selesai'] ??
+      sessions[i]['end']);
   for (final i in today) {
     final a = startOf(i);
     final b = endOf(i);
@@ -306,8 +335,8 @@ int? teacherTodaySessionIndex(
 
 /// Indeks kelas presensi yang cocok dengan sesi terpilih
 /// (id kelas dulu, nama kelas cadangan).
-int? teacherClassIndexForSession(List<Map<String, dynamic>> classes,
-    Map<String, dynamic>? session) {
+int? teacherClassIndexForSession(
+    List<Map<String, dynamic>> classes, Map<String, dynamic>? session) {
   if (session == null || classes.isEmpty) return null;
   final sessionClassId =
       '${session['class_id'] ?? _mapOf(session['class'])['id'] ?? ''}';
@@ -319,9 +348,10 @@ int? teacherClassIndexForSession(List<Map<String, dynamic>> classes,
   final sessionClass = teacherSessionClass(session).trim().toLowerCase();
   if (sessionClass.isEmpty) return null;
   for (var i = 0; i < classes.length; i++) {
-    final name = cleanField(classes[i], ['class_name', 'name', 'nama_kelas', 'kelas'])
-        .trim()
-        .toLowerCase();
+    final name =
+        cleanField(classes[i], ['class_name', 'name', 'nama_kelas', 'kelas'])
+            .trim()
+            .toLowerCase();
     if (name.isNotEmpty && name == sessionClass) return i;
   }
   return null;
@@ -462,8 +492,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
       }
     }
     if (!_classChosenByUser) {
-      final session = _sessionIndex != null &&
-              _sessionIndex! < _sessions.length
+      final session = _sessionIndex != null && _sessionIndex! < _sessions.length
           ? _sessions[_sessionIndex!]
           : null;
       _classIndex = teacherClassIndexForSession(_classes, session) ??
@@ -715,8 +744,8 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
     // terakhir lewat, atau sesi pertama kelas ini.
     Map<String, dynamic>? session;
     if (date == _isoDate(DateTime.now())) {
-      final mine = _sessions.where((x) =>
-          '${x['class_id'] ?? _mapOf(x['class'])['id']}' == '$classId');
+      final mine = _sessions.where(
+          (x) => '${x['class_id'] ?? _mapOf(x['class'])['id']}' == '$classId');
       final nowMin = DateTime.now().hour * 60 + DateTime.now().minute;
       int? mins(dynamic v) {
         final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch('${v ?? ''}');
@@ -819,7 +848,8 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
         _preview ? (widget.previewQueueItems?.length ?? 0) : _queue.length;
     return Scaffold(
       appBar: premiumAppBar(title: 'Jurnal & Presensi Guru'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: Column(
           children: [
             Padding(
@@ -862,7 +892,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 
@@ -875,12 +905,19 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
         queueCount > 0 ? 'Antrean ($queueCount)' : 'Antrean Offline'
       ),
     ];
+    final pal = context.premium;
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.goldLight),
+        color: pal.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: pal.border),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.emeraldDeep.withValues(alpha: 0.08),
+              blurRadius: 14,
+              offset: const Offset(0, 5)),
+        ],
       ),
       child: Row(
         children: [
@@ -889,10 +926,10 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                   onTap: () => setState(() => _tab = i),
                   child: Container(
-                    constraints: const BoxConstraints(minHeight: 42),
+                    constraints: const BoxConstraints(minHeight: 48),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                     decoration: BoxDecoration(
@@ -902,7 +939,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                               AppColors.emeraldLight
                             ])
                           : null,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -921,9 +958,8 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                                 style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w900,
-                                    color: _tab == i
-                                        ? Colors.white
-                                        : AppColors.textSecondary))),
+                                    color:
+                                        _tab == i ? Colors.white : pal.muted))),
                       ],
                     ),
                   ),
@@ -935,97 +971,59 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
     );
   }
 
-  Widget _card(Widget child) => Container(
+  Widget _card(Widget child) => SizedBox(
         width: double.infinity,
-        padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFFFFFFF), Color(0xFFFFFBEB)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.goldLight),
-          boxShadow: const [
-            BoxShadow(
-                color: Color(0x0D053D2E), blurRadius: 10, offset: Offset(0, 3))
-          ],
-        ),
-        child: child,
+        child: PremiumCard(padding: const EdgeInsets.all(12), child: child),
       );
 
-  Widget _banner(IconData icon, String text, {bool gold = false}) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(
-          color: gold ? AppColors.goldSoft : AppColors.emeraldSoft,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-              color: gold ? AppColors.goldLight : AppColors.emeraldLight),
-        ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon,
-              size: 19,
-              color: gold ? AppColors.goldDark : AppColors.emeraldMain),
-          const SizedBox(width: 8),
-          Expanded(
+  Widget _banner(IconData icon, String text, {bool gold = false}) {
+    final pal = context.premium;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: gold ? pal.softGold : pal.softGreen,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+            color: (gold ? AppColors.goldMain : AppColors.emeraldLight)
+                .withValues(alpha: 0.45)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PremiumSoftIcon(
+            icon: icon,
+            size: 34,
+            color: gold ? AppColors.goldDark : AppColors.emeraldMain),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 3),
             child: Text(text,
-                style: const TextStyle(fontSize: 11.5, height: 1.45)),
+                style: TextStyle(
+                    fontSize: 11.5, height: 1.45, color: pal.onSurface)),
           ),
-        ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _emptyState(IconData icon, String text) => PremiumEmptyState(
+        icon: icon,
+        title: 'Belum ada data',
+        message: text,
       );
 
-  Widget _emptyState(IconData icon, String text) => _card(Column(
-        children: [
-          const SizedBox(height: 10),
-          Icon(icon, size: 46, color: AppColors.textMuted),
-          const SizedBox(height: 8),
-          Text(text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 12, height: 1.5, color: AppColors.textSecondary)),
-          const SizedBox(height: 10),
-        ],
-      ));
-
-  Widget _compactHeader(IconData icon, String title, String subtitle) => Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: AppColors.goldLight),
-            ),
-            child: Icon(icon, color: Colors.white, size: 19),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(title,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w900)),
-                Text(subtitle,
-                    style: const TextStyle(
-                        fontSize: 10.5,
-                        height: 1.3,
-                        color: AppColors.textSecondary)),
-              ])),
-        ],
-      );
+  Widget _compactHeader(IconData icon, String title, String subtitle) =>
+      PremiumSectionTitle(icon: icon, title: title, subtitle: subtitle);
 
   Widget _fieldLabel(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 5),
         child: Text(text,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w900,
-                color: AppColors.emeraldDeep)),
+                color: context.isDark
+                    ? AppColors.goldLight
+                    : AppColors.emeraldDeep)),
       );
 
   Widget _journalField({
@@ -1044,33 +1042,32 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
           minLines: 1,
           maxLines: maxLines,
           maxLength: maxLength,
-          style: const TextStyle(fontSize: 13),
+          style: TextStyle(fontSize: 13, color: context.premium.onSurface),
           decoration: InputDecoration(
             hintText: hint,
             counterText: '',
-            hintStyle:
-                const TextStyle(fontSize: 12, color: AppColors.textMuted),
-            prefixIcon: Icon(icon, size: 18, color: AppColors.emeraldMain),
+            hintStyle: TextStyle(fontSize: 12, color: context.premium.muted),
+            prefixIcon: Icon(icon, size: 18, color: context.premium.iconFg),
             isDense: true,
             filled: true,
-            fillColor: const Color(0xFFF8FAFC),
+            fillColor: context.premium.surfaceAlt,
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: const BorderSide(color: AppColors.borderLight)),
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: context.premium.border)),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: const BorderSide(color: AppColors.borderLight)),
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: context.premium.border)),
             focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(16),
                 borderSide:
-                    const BorderSide(color: AppColors.emeraldDeep, width: 1.5)),
+                    const BorderSide(color: AppColors.goldMain, width: 1.5)),
             errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(16),
                 borderSide: const BorderSide(color: Color(0xFFDC2626))),
             focusedErrorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(16),
                 borderSide:
                     const BorderSide(color: Color(0xFFDC2626), width: 1.5)),
           ),
@@ -1141,10 +1138,10 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                       '${teacherSessionSubject(selected)}'
                       '${teacherSessionClass(selected).isEmpty ? '' : ' • ${teacherSessionClass(selected)}'}'
                       ' • ${teacherJournalFilled(selected) ? 'jurnal sudah terisi' : 'jurnal belum diisi'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           height: 1.35,
-                          color: AppColors.textSecondary),
+                          color: context.premium.muted),
                     ),
                   ),
                 ]),
@@ -1185,18 +1182,10 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                 ('ongoing', 'Masih berlangsung'),
                 ('not_completed', 'Belum selesai'),
               ])
-                ChoiceChip(
-                  label: Text(label),
+                _chipSentuh(
+                  label: label,
                   selected: _journalStatus == value,
-                  onSelected: (_) => setState(() => _journalStatus = value),
-                  visualDensity: VisualDensity.compact,
-                  selectedColor: AppColors.emeraldDeep,
-                  labelStyle: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: _journalStatus == value
-                          ? Colors.white
-                          : AppColors.textSecondary),
+                  onTap: () => setState(() => _journalStatus = value),
                 ),
             ]),
             const SizedBox(height: 12),
@@ -1224,7 +1213,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => setState(() {
           _sessionChosenByUser = true;
           _sessionIndex = i;
@@ -1233,9 +1222,8 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
           // Kelas presensi ikut sesi yang dipilih guru, selama
           // kelas presensi belum dipilih sendiri.
           if (!_classChosenByUser) {
-            _classIndex =
-                teacherClassIndexForSession(_classes, _sessions[i]) ??
-                    _classIndex;
+            _classIndex = teacherClassIndexForSession(_classes, _sessions[i]) ??
+                _classIndex;
           }
         }),
         child: Container(
@@ -1246,10 +1234,10 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                 ? const LinearGradient(
                     colors: [AppColors.emeraldDeep, AppColors.emeraldLight])
                 : null,
-            color: active ? null : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(13),
+            color: active ? null : context.premium.chipBg,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-                color: active ? AppColors.goldMain : AppColors.borderLight,
+                color: active ? AppColors.goldMain : context.premium.border,
                 width: active ? 1.4 : 1),
           ),
           child: Column(
@@ -1265,7 +1253,8 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                     style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w900,
-                        color: active ? Colors.white : AppColors.textPrimary)),
+                        color:
+                            active ? Colors.white : context.premium.onSurface)),
                 const SizedBox(width: 5),
                 Icon(
                     filled
@@ -1283,7 +1272,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                   style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
-                      color: active ? Colors.white : AppColors.textSecondary)),
+                      color: active ? Colors.white : context.premium.muted)),
             ],
           ),
         ),
@@ -1339,11 +1328,11 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
             ),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            ActionChip(
-              avatar: const Icon(Icons.calendar_month_rounded,
-                  size: 16, color: AppColors.emeraldMain),
-              label: Text(teacherWorkDateLabel(_attendanceDate)),
-              onPressed: () async {
+            _chipSentuh(
+              label: teacherWorkDateLabel(_attendanceDate),
+              icon: Icons.calendar_month_rounded,
+              selected: false,
+              onTap: () async {
                 final picked = await showDatePicker(
                   context: context,
                   initialDate: _attendanceDate,
@@ -1359,11 +1348,11 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                 }
               },
             ),
-            ActionChip(
-              avatar: const Icon(Icons.done_all_rounded,
-                  size: 16, color: AppColors.emeraldMain),
-              label: const Text('Semua Hadir'),
-              onPressed: _students.isEmpty
+            _chipSentuh(
+              label: 'Semua Hadir',
+              icon: Icons.done_all_rounded,
+              selected: false,
+              onTap: _students.isEmpty
                   ? null
                   : () => setState(() {
                         for (final k in _marks.keys.toList()) {
@@ -1378,13 +1367,28 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(children: [
                 for (final (value, label) in teacherAttendanceStatuses) ...[
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('$label ${counts[value] ?? 0}',
-                        style: const TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w800)),
+                  SizedBox(
+                    width: 82,
+                    child: PremiumKpiTile(
+                      icon: switch (value) {
+                        'permit' => Icons.assignment_turned_in_rounded,
+                        'sick' => Icons.healing_rounded,
+                        'absent' => Icons.person_off_rounded,
+                        'late' => Icons.schedule_rounded,
+                        _ => Icons.check_circle_rounded,
+                      },
+                      value: '${counts[value] ?? 0}',
+                      label: label,
+                      color: switch (value) {
+                        'permit' => const Color(0xFF2563EB),
+                        'sick' => const Color(0xFF7C3AED),
+                        'absent' => const Color(0xFFDC2626),
+                        'late' => const Color(0xFFD97706),
+                        _ => AppColors.emeraldMain,
+                      },
+                    ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 7),
                 ],
               ]),
             ),
@@ -1447,38 +1451,43 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
           Semantics(
             button: true,
             label: 'Lihat foto $name',
-            child: GestureDetector(
-              onTap: () => showPersonPhotoPreview(
-                context,
-                name: name,
-                subtitle: nis.isEmpty ? '' : 'NIS $nis',
-                photo: PersonAvatar.photoOf(student),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: GestureDetector(
+                    onTap: () => showPersonPhotoPreview(
+                          context,
+                          name: name,
+                          subtitle: nis.isEmpty ? '' : 'NIS $nis',
+                          photo: PersonAvatar.photoOf(student),
+                        ),
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      PersonAvatar(
+                          name: name,
+                          photo: PersonAvatar.photoOf(student),
+                          size: 38),
+                      Positioned(
+                        right: -3,
+                        bottom: -3,
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: AppColors.emeraldDeep,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: AppColors.goldLight, width: 1),
+                          ),
+                          child: const Icon(Icons.zoom_in_rounded,
+                              size: 9, color: Colors.white),
+                        ),
+                      ),
+                    ])),
               ),
-              child: Stack(clipBehavior: Clip.none, children: [
-                PersonAvatar(
-                    name: name,
-                    photo: PersonAvatar.photoOf(student),
-                    size: 32),
-                Positioned(
-                  right: -3,
-                  bottom: -3,
-                  child: Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: AppColors.emeraldDeep,
-                      shape: BoxShape.circle,
-                      border:
-                          Border.all(color: AppColors.goldLight, width: 1),
-                    ),
-                    child: const Icon(Icons.zoom_in_rounded,
-                        size: 9, color: Colors.white),
-                  ),
-                ),
-              ]),
             ),
           ),
-          const SizedBox(width: 9),
+          const SizedBox(width: 6),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1492,8 +1501,8 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                   Text('NIS $nis',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 10.8, color: AppColors.textSecondary)),
+                      style: TextStyle(
+                          fontSize: 10.8, color: context.premium.muted)),
               ],
             ),
           ),
@@ -1503,26 +1512,12 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             for (final (value, label) in teacherAttendanceStatuses) ...[
-              ChoiceChip(
-                label: Text(label),
+              _chipSentuh(
+                label: label,
                 selected: selected == value,
-                onSelected: id == null
+                onTap: id == null
                     ? null
-                    : (_) => setState(() => _marks['$id'] = value),
-                visualDensity: VisualDensity.compact,
-                selectedColor: switch (value) {
-                  'permit' => const Color(0xFF2563EB),
-                  'sick' => const Color(0xFF7C3AED),
-                  'absent' => const Color(0xFFDC2626),
-                  'late' => const Color(0xFFD97706),
-                  _ => AppColors.emeraldDeep,
-                },
-                labelStyle: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: selected == value
-                        ? Colors.white
-                        : AppColors.textSecondary),
+                    : () => setState(() => _marks['$id'] = value),
               ),
               const SizedBox(width: 6),
             ],
@@ -1570,21 +1565,13 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
 
   Widget _queueCard(OfflineQueueItem item) {
     final status = item.status;
-    final (Color chipBg, Color chipFg) = switch (status) {
-      OfflineQueueStatus.menungguServer => (
-          AppColors.goldSoft,
-          AppColors.goldDark
-        ),
-      OfflineQueueStatus.gagal => (
-          const Color(0xFFFEF2F2),
-          const Color(0xFFB91C1C)
-        ),
-      OfflineQueueStatus.mengirim => (
-          AppColors.emeraldSoft,
-          AppColors.emeraldMain
-        ),
-      _ => (AppColors.emeraldSoft, AppColors.emeraldDeep),
+    final pal = context.premium;
+    final Color chipFg = switch (status) {
+      OfflineQueueStatus.menungguServer => AppColors.goldDark,
+      OfflineQueueStatus.gagal => const Color(0xFFDC2626),
+      _ => AppColors.emeraldMain,
     };
+    final chipBg = chipFg.withValues(alpha: pal.dark ? 0.24 : 0.12);
     final kindLabel = switch (item.kind) {
       OfflineQueueKind.jurnal => 'Jurnal',
       OfflineQueueKind.presensi => 'Presensi',
@@ -1593,20 +1580,11 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
     return _card(Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-                colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Icon(
-              item.kind == OfflineQueueKind.presensi
-                  ? Icons.fact_check_rounded
-                  : Icons.menu_book_rounded,
-              color: Colors.white,
-              size: 22),
+        PremiumSoftIcon(
+          icon: item.kind == OfflineQueueKind.presensi
+              ? Icons.fact_check_rounded
+              : Icons.menu_book_rounded,
+          size: 42,
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -1624,8 +1602,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                 '${item.attempts > 0 ? ' • dicoba ${item.attempts}x' : ''}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 11, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: 11, color: pal.muted),
               ),
               if (status == OfflineQueueStatus.menungguServer) ...[
                 const SizedBox(height: 4),
@@ -1643,10 +1620,8 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                 Text(item.lastError,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11,
-                        height: 1.4,
-                        color: AppColors.textSecondary)),
+                    style:
+                        TextStyle(fontSize: 11, height: 1.4, color: pal.muted)),
               ],
               const SizedBox(height: 6),
               Container(
@@ -1662,7 +1637,9 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
                     style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
-                        color: chipFg)),
+                        color: pal.dark
+                            ? Color.lerp(chipFg, Colors.white, 0.45)
+                            : chipFg)),
               ),
             ],
           ),
@@ -1670,8 +1647,7 @@ class _TeacherWorkScreenState extends State<TeacherWorkScreen> {
         IconButton(
           tooltip: 'Hapus antrean',
           onPressed: _preview ? null : () => _confirmRemove(item),
-          icon: const Icon(Icons.delete_outline_rounded,
-              color: AppColors.textMuted),
+          icon: Icon(Icons.delete_outline_rounded, color: pal.muted),
         ),
       ],
     ));

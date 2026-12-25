@@ -104,6 +104,53 @@ Map<String, String> _templates(Map<String, dynamic> s, String className) {
   };
 }
 
+/// Chip premium dengan area sentuh 48dp.
+Widget _chipSentuh({
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+  IconData? icon,
+}) =>
+    GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          child: IgnorePointer(
+            child: PremiumFilterChip(
+                label: label, selected: selected, onTap: onTap, icon: icon),
+          ),
+        ),
+      ),
+    );
+
+/// Tombol aksi lembut hijau-emas (bukan putih polos), sentuh >=48dp.
+ButtonStyle _aksiLembut(BuildContext context, {bool gold = false}) {
+  final pal = context.premium;
+  return OutlinedButton.styleFrom(
+    minimumSize: const Size(0, 48),
+    backgroundColor: gold ? pal.softGold : pal.softGreen,
+    foregroundColor: pal.dark ? AppColors.goldLight : AppColors.emeraldDeep,
+    side: BorderSide(
+        color: (gold ? AppColors.goldMain : AppColors.emeraldMain)
+            .withValues(alpha: 0.55)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
+  );
+}
+
+ButtonStyle _aksiUtama() => FilledButton.styleFrom(
+      minimumSize: const Size(0, 48),
+      backgroundColor: AppColors.emeraldDeep,
+      foregroundColor: Colors.white,
+      side: const BorderSide(color: AppColors.goldMain),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
+    );
+
 class HomeroomParentContactsScreen extends StatefulWidget {
   final bool previewSample;
 
@@ -496,13 +543,15 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
             Expanded(
                 flex: 2,
                 child: Text(label,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary))),
+                    style:
+                        TextStyle(fontSize: 11, color: context.premium.muted))),
             Expanded(
                 flex: 3,
                 child: Text(value.isEmpty ? 'belum terisi' : value,
-                    style: const TextStyle(
-                        fontSize: 11.5, fontWeight: FontWeight.w800))),
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: context.premium.onSurface))),
           ]),
         );
     showModalBottomSheet<void>(
@@ -561,10 +610,10 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                   const SizedBox(height: 8),
                   Wrap(spacing: 7, runSpacing: 7, children: [
                     for (final t in templates.keys)
-                      ChoiceChip(
-                        label: Text(t),
+                      _chipSentuh(
+                        label: t,
                         selected: selected == t,
-                        onSelected: (_) => setSheet(() => selected = t),
+                        onTap: () => setSheet(() => selected = t),
                       ),
                   ]),
                   const SizedBox(height: 9),
@@ -572,23 +621,28 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(11),
                     decoration: BoxDecoration(
-                      color: AppColors.emeraldSoft,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.goldLight),
+                      color: context.premium.softGreen,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                          color: AppColors.goldMain.withValues(alpha: 0.45)),
                     ),
                     child: Text(templates[selected]!,
-                        style: const TextStyle(fontSize: 12, height: 1.35)),
+                        style: TextStyle(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: context.premium.onSurface)),
                   ),
                   if (!_hasWa(s)) ...[
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                         'Nomor WA belum terisi. Isi dulu lewat tombol Isi/Edit Data, atau salin pesannya.',
                         style: TextStyle(
-                            fontSize: 11, color: AppColors.textSecondary)),
+                            fontSize: 11, color: context.premium.muted)),
                   ],
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     FilledButton.icon(
+                      style: _aksiUtama(),
                       onPressed: _hasWa(s)
                           ? () => _open(Uri.parse(PhoneNumber.waLink(phone,
                               message: templates[selected])!))
@@ -597,6 +651,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                       label: const Text('Chat WA'),
                     ),
                     OutlinedButton.icon(
+                      style: _aksiLembut(context),
                       onPressed: _hasWa(s)
                           ? () => _open(
                               Uri.parse('tel:+${PhoneNumber.normalize(phone)}'))
@@ -605,6 +660,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                       label: const Text('Telepon'),
                     ),
                     OutlinedButton.icon(
+                      style: _aksiLembut(context),
                       onPressed: () async {
                         await Clipboard.setData(
                             ClipboardData(text: templates[selected]!));
@@ -624,6 +680,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                         label: const Text('Salin Nomor'),
                       ),
                     OutlinedButton.icon(
+                      style: _aksiLembut(context),
                       onPressed: () {
                         Navigator.of(ctx).pop();
                         _markContacted(s);
@@ -632,6 +689,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                       label: const Text('Tandai Dihubungi'),
                     ),
                     OutlinedButton.icon(
+                      style: _aksiLembut(context),
                       onPressed: () {
                         Navigator.of(ctx).pop();
                         _editForm(s);
@@ -652,21 +710,22 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
     final total = _students.length;
     return Scaffold(
       appBar: premiumAppBar(title: 'Lengkapi Data Orang Tua'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: _loading
             ? const Center(
                 child: CircularProgressIndicator(color: AppColors.emeraldMain))
             : _error != null && _students.isEmpty
-                ? ListView(padding: const EdgeInsets.all(24), children: [
-                    const SizedBox(height: 48),
-                    const Icon(Icons.cloud_off_rounded,
-                        size: 48, color: AppColors.textMuted),
-                    const SizedBox(height: 10),
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    Center(
-                        child: ElevatedButton(
-                            onPressed: _load, child: const Text('Muat Ulang'))),
+                ? ListView(padding: const EdgeInsets.all(16), children: [
+                    const SizedBox(height: 36),
+                    PremiumEmptyState(
+                      icon: Icons.cloud_off_rounded,
+                      title: 'Data belum bisa dimuat',
+                      message: _error,
+                      actionLabel: 'Muat Ulang',
+                      actionIcon: Icons.refresh_rounded,
+                      onAction: _load,
+                    ),
                   ])
                 : RefreshIndicator(
                     onRefresh: _load,
@@ -701,9 +760,10 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                         ],
                         if (_proposals.isNotEmpty) ...[
                           const SizedBox(height: 12),
-                          const Text('Usulan Ubah Data dari Orang Tua',
-                              style: TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w900)),
+                          const PremiumSectionTitle(
+                              icon: Icons.mark_email_unread_rounded,
+                              title: 'Usulan Ubah Data dari Orang Tua',
+                              subtitle: 'Setujui atau tolak usulan orang tua'),
                           const SizedBox(height: 7),
                           for (final p in _proposals) _proposalCard(p),
                         ] else if (_proposalsError != null &&
@@ -752,33 +812,33 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                           ),
                         ],
                         const SizedBox(height: 8),
-                        Wrap(spacing: 7, runSpacing: 7, children: [
-                          ChoiceChip(
-                            label: Text('Semua ($total)'),
+                        Wrap(spacing: 7, runSpacing: 4, children: [
+                          _chipSentuh(
+                            label: 'Semua ($total)',
                             selected: _filter == 'semua',
-                            onSelected: (_) =>
-                                setState(() => _filter = 'semua'),
+                            onTap: () => setState(() => _filter = 'semua'),
                           ),
-                          ChoiceChip(
-                            label: Text('Belum Ada WA (${total - _waCount})'),
+                          _chipSentuh(
+                            label: 'Belum Ada WA (${total - _waCount})',
+                            icon: Icons.chat_bubble_outline_rounded,
                             selected: _filter == 'belum_wa',
-                            onSelected: (_) =>
-                                setState(() => _filter = 'belum_wa'),
+                            onTap: () => setState(() => _filter = 'belum_wa'),
                           ),
-                          ChoiceChip(
-                            label: Text('Sudah Lengkap ($_completeCount)'),
+                          _chipSentuh(
+                            label: 'Sudah Lengkap ($_completeCount)',
+                            icon: Icons.verified_rounded,
                             selected: _filter == 'lengkap',
-                            onSelected: (_) =>
-                                setState(() => _filter = 'lengkap'),
+                            onTap: () => setState(() => _filter = 'lengkap'),
                           ),
                         ]),
                         const SizedBox(height: 10),
                         if (_shown.isEmpty)
-                          const Text(
-                              'Tidak ada siswa yang cocok dengan pencarian/saringan.',
-                              style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppColors.textSecondary))
+                          const PremiumEmptyState(
+                            icon: Icons.search_off_rounded,
+                            title: 'Tidak ada siswa cocok',
+                            message:
+                                'Tidak ada siswa yang cocok dengan pencarian/saringan.',
+                          )
                         else
                           for (final s in _shown) ...[
                             _studentCard(s),
@@ -787,25 +847,32 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                       ],
                     ),
                   ),
-      ),
+      )),
     );
   }
 
-  Widget _banner(IconData icon, String text, Color bg, Color fg) => Container(
-        padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: fg.withValues(alpha: 0.35)),
-        ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, size: 18, color: fg),
-          const SizedBox(width: 8),
-          Expanded(
-              child: Text(text,
-                  style: TextStyle(fontSize: 11.5, height: 1.35, color: fg))),
-        ]),
-      );
+  Widget _banner(IconData icon, String text, Color bg, Color fg) {
+    final pal = context.premium;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: fg.withValues(alpha: pal.dark ? 0.20 : 0.10),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: fg.withValues(alpha: 0.40)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PremiumSoftIcon(icon: icon, size: 34, color: fg),
+        const SizedBox(width: 9),
+        Expanded(
+            child: Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Text(text,
+              style:
+                  TextStyle(fontSize: 11.5, height: 1.4, color: pal.onSurface)),
+        )),
+      ]),
+    );
+  }
 
   Widget _progressCard(int total) {
     final pct = total == 0 ? 0.0 : _completeCount / total;
@@ -814,7 +881,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
             colors: [AppColors.emeraldDark, AppColors.emeraldMain]),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: AppColors.goldLight),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -846,19 +913,12 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Wrap(spacing: 14, runSpacing: 4, children: [
-          Text('WA terisi $_waCount/$total',
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800)),
-          Text('Lengkap $_completeCount/$total',
-              style: const TextStyle(
-                  color: AppColors.goldLight,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w900)),
-          Text('Belum ada WA ${total - _waCount}',
-              style: const TextStyle(color: Colors.white, fontSize: 11.5)),
+        Row(children: [
+          _progressStat('WA terisi', '$_waCount/$total'),
+          const SizedBox(width: 7),
+          _progressStat('Lengkap', '$_completeCount/$total'),
+          const SizedBox(width: 7),
+          _progressStat('Belum WA', '${total - _waCount}'),
         ]),
         const SizedBox(height: 4),
         const Text(
@@ -868,14 +928,39 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
     );
   }
 
+  Widget _progressStat(String label, String value) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(14),
+            border:
+                Border.all(color: AppColors.goldLight.withValues(alpha: 0.4)),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900)),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(color: AppColors.goldLight, fontSize: 9.5)),
+          ]),
+        ),
+      );
+
   /// Pengumuman yang relevan kelas wali dari daftar pengumuman
   /// server: sasaran kelas/semua/siswa/orang tua, atau nama kelas
   /// cocok. Sasaran guru saja tidak ditampilkan di sini.
   List<Map<String, dynamic>> get _classAnnouncements {
     final cls = _className.toLowerCase();
     final rows = _announcements.where((a) {
-      final audience =
-          _s(a, ['audience', 'target', 'sasaran']).toLowerCase();
+      final audience = _s(a, ['audience', 'target', 'sasaran']).toLowerCase();
       final annClass = _s(a, ['class_name', 'nama_kelas', 'kelas']);
       if (annClass.isNotEmpty) {
         return cls.isEmpty || annClass.toLowerCase() == cls;
@@ -898,64 +983,95 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
       padding: const EdgeInsets.all(AppSizes.cardPadding),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.campaign_rounded,
-              size: 18, color: AppColors.emeraldMain),
-          const SizedBox(width: 7),
           const Expanded(
-            child: Text('Pengumuman Kelas',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+            child: PremiumSectionTitle(
+                icon: Icons.campaign_rounded,
+                title: 'Pengumuman Kelas',
+                subtitle: 'Info terbaru untuk kelas Anda'),
           ),
-          Text('${rows.length}',
-              style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.goldDark)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.goldMain.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(999),
+              border:
+                  Border.all(color: AppColors.goldMain.withValues(alpha: 0.5)),
+            ),
+            child: Text('${rows.length}',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: context.isDark
+                        ? AppColors.goldLight
+                        : AppColors.goldDark)),
+          ),
         ]),
         const SizedBox(height: 5),
         if (_announcementsError != null)
           Text('Pengumuman gagal dimuat: $_announcementsError',
-              style: const TextStyle(fontSize: 11, color: AppColors.goldDark))
+              style: TextStyle(
+                  fontSize: 11,
+                  color: context.isDark
+                      ? AppColors.goldLight
+                      : AppColors.goldDark))
         else if (rows.isEmpty)
-          const Text('Belum ada pengumuman kelas dari server.',
-              style:
-                  TextStyle(fontSize: 11, color: AppColors.textSecondary))
+          Text('Belum ada pengumuman kelas dari server.',
+              style: TextStyle(fontSize: 11, color: context.premium.muted))
         else
           for (final a in shown)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                        stripHtmlInline(a['title'] ?? a['judul']).isEmpty
-                            ? 'Pengumuman'
-                            : stripHtmlInline(a['title'] ?? a['judul']),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w800)),
-                    if (stripHtmlInline(a['body'] ?? a['isi']).isNotEmpty)
-                      Text(stripHtmlInline(a['body'] ?? a['isi']),
-                          maxLines: 3,
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: context.premium.surfaceAlt,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: context.premium.border),
+              ),
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const PremiumSoftIcon(
+                    icon: Icons.campaign_rounded,
+                    size: 32,
+                    color: AppColors.goldDark),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(
+                          stripHtmlInline(a['title'] ?? a['judul']).isEmpty
+                              ? 'Pengumuman'
+                              : stripHtmlInline(a['title'] ?? a['judul']),
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 11,
-                              height: 1.3,
-                              color: AppColors.textSecondary)),
-                    if (_s(a, ['created_at', 'published_at', 'date'])
-                        .isNotEmpty)
-                      Text(
-                          _s(a, ['created_at', 'published_at', 'date'])
-                              .split('T')
-                              .first,
-                          style: const TextStyle(
-                              fontSize: 10, color: AppColors.goldDark)),
-                  ]),
+                              fontSize: 12, fontWeight: FontWeight.w800)),
+                      if (stripHtmlInline(a['body'] ?? a['isi']).isNotEmpty)
+                        Text(stripHtmlInline(a['body'] ?? a['isi']),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 11,
+                                height: 1.35,
+                                color: context.premium.muted)),
+                      if (_s(a, ['created_at', 'published_at', 'date'])
+                          .isNotEmpty)
+                        Text(
+                            _s(a, ['created_at', 'published_at', 'date'])
+                                .split('T')
+                                .first,
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: context.isDark
+                                    ? AppColors.goldLight
+                                    : AppColors.goldDark)),
+                    ])),
+              ]),
             ),
         if (rows.length > 5)
           TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
             onPressed: () => setState(
                 () => _announcementsExpanded = !_announcementsExpanded),
             child: Text(_announcementsExpanded
@@ -963,9 +1079,10 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
                 : 'Lihat semua pengumuman (${rows.length})'),
           ),
         const SizedBox(height: 2),
-        const Text(
+        Text(
             'Edit/hapus pengumuman kelas belum tersedia dari server, daftar ini hanya untuk dilihat. Buat pengumuman baru lewat menu Pengumuman Kelas Saya.',
-            style: TextStyle(fontSize: 10.5, height: 1.3, color: AppColors.textSecondary)),
+            style: TextStyle(
+                fontSize: 10.5, height: 1.35, color: context.premium.muted)),
       ]),
     );
   }
@@ -1017,40 +1134,51 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
       final newVal = _s(proposed, [e.key]);
       if (newVal.isEmpty) continue;
       final oldVal = _s(current, [e.key]);
-      rows.add(Padding(
-        padding: const EdgeInsets.only(top: 3),
+      rows.add(Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+        decoration: BoxDecoration(
+          color: context.premium.surfaceAlt,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.premium.border),
+        ),
         child: Text(
           '${e.value}: ${oldVal.isEmpty ? '(belum terisi)' : fmtVal(e.key, oldVal)} → ${fmtVal(e.key, newVal)}',
-          style: const TextStyle(
-              fontSize: 11, color: AppColors.textSecondary, height: 1.35),
+          style: TextStyle(
+              fontSize: 11, color: context.premium.muted, height: 1.35),
         ),
       ));
     }
     final deciding = _decidingProposals.contains('${p['id'] ?? p.hashCode}');
-    return Container(
+    return PremiumCard(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.goldLight),
-      ),
+      padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(
-            '${_s(p, ['student_name'], 'Siswa')} — ${_s(p, [
-                  'parent_name',
-                  'father_name',
-                  'mother_name',
-                  'guardian_name'
-                ], 'Orang tua')}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+        Row(children: [
+          const PremiumSoftIcon(
+              icon: Icons.mark_email_unread_rounded,
+              size: 34,
+              color: AppColors.goldDark),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(
+                  '${_s(p, ['student_name'], 'Siswa')} — ${_s(p, [
+                        'parent_name',
+                        'father_name',
+                        'mother_name',
+                        'guardian_name'
+                      ], 'Orang tua')}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w900))),
+        ]),
         if (rows.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 3),
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
             child: Text('Isi usulan tidak terbaca dari server.',
-                style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                style: TextStyle(fontSize: 11, color: context.premium.muted)),
           )
         else
           ...rows,
@@ -1058,6 +1186,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
         Row(children: [
           Expanded(
             child: OutlinedButton.icon(
+              style: _aksiLembut(context, gold: true),
               onPressed: deciding ? null : () => _decideProposal(p, 'rejected'),
               icon: const Icon(Icons.close_rounded, size: 16),
               label: const Text('Tolak',
@@ -1067,6 +1196,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: FilledButton.icon(
+              style: _aksiUtama(),
               onPressed: deciding ? null : () => _decideProposal(p, 'approved'),
               icon: deciding
                   ? const SizedBox(
@@ -1088,89 +1218,94 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
     final name = _s(s, ['student_name', 'name'], '-');
     final complete = _isComplete(s);
     final hasWa = _hasWa(s);
-    return Container(
+    final pal = context.premium;
+    return PremiumCard(
       padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         InkWell(
           onTap: () => _detailSheet(s),
-          borderRadius: BorderRadius.circular(10),
-          child: Row(children: [
-            PersonAvatar(name: name, photo: PersonAvatar.photoOf(s), size: 38),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12.5, fontWeight: FontWeight.w900)),
-                    Text(
-                        'NIS ${_s(s, ['nis'], '-')}'
-                        '${_classOf(s).isEmpty ? '' : ' • ${_classOf(s)}'}'
-                        ' • ${_parentName(s).isEmpty ? 'orang tua belum terisi' : _parentName(s)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 10.5, color: AppColors.textSecondary)),
-                    Text(
-                        hasWa
-                            ? 'WA ${PhoneNumber.format(_waOf(s))}'
-                            : 'Belum ada nomor WA',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: hasWa
-                                ? AppColors.emeraldDeep
-                                : const Color(0xFFDC2626))),
-                    if (_updatedText(s).isNotEmpty)
-                      Text(_updatedText(s),
-                          maxLines: 1,
+          borderRadius: BorderRadius.circular(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(children: [
+              PersonAvatar(
+                  name: name, photo: PersonAvatar.photoOf(s), size: 38),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 10, color: AppColors.textSecondary)),
-                    if (_s(s, ['last_contacted_at']).isNotEmpty)
+                              fontSize: 12.5, fontWeight: FontWeight.w900)),
                       Text(
-                          'Terakhir dihubungi ${_s(s, [
-                                'last_contacted_at'
-                              ]).split('T').first}',
-                          style: const TextStyle(
-                              fontSize: 10, color: AppColors.textSecondary)),
-                  ]),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color:
-                    complete ? AppColors.emeraldSoft : const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                    color:
-                        complete ? AppColors.emeraldMain : AppColors.goldMain),
+                          'NIS ${_s(s, ['nis'], '-')}'
+                          '${_classOf(s).isEmpty ? '' : ' • ${_classOf(s)}'}'
+                          ' • ${_parentName(s).isEmpty ? 'orang tua belum terisi' : _parentName(s)}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, color: pal.muted)),
+                      Text(
+                          hasWa
+                              ? 'WA ${PhoneNumber.format(_waOf(s))}'
+                              : 'Belum ada nomor WA',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: hasWa
+                                  ? (pal.dark
+                                      ? AppColors.emeraldLight
+                                      : AppColors.emeraldDeep)
+                                  : const Color(0xFFDC2626))),
+                      if (_updatedText(s).isNotEmpty)
+                        Text(_updatedText(s),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10, color: pal.muted)),
+                      if (_s(s, ['last_contacted_at']).isNotEmpty)
+                        Text(
+                            'Terakhir dihubungi ${_s(s, [
+                                  'last_contacted_at'
+                                ]).split('T').first}',
+                            style: TextStyle(fontSize: 10, color: pal.muted)),
+                    ]),
               ),
-              child: Text(complete ? 'Lengkap' : 'Belum Lengkap',
-                  style: TextStyle(
-                      fontSize: 9.8,
-                      fontWeight: FontWeight.w900,
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: complete ? pal.softGreen : pal.softGold,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
                       color: complete
-                          ? AppColors.emeraldDeep
-                          : AppColors.goldDark)),
-            ),
-          ]),
+                          ? AppColors.emeraldMain
+                          : AppColors.goldMain),
+                ),
+                child: Text(complete ? 'Lengkap' : 'Belum',
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 9.8,
+                        fontWeight: FontWeight.w900,
+                        color: complete
+                            ? (pal.dark
+                                ? AppColors.emeraldLight
+                                : AppColors.emeraldDeep)
+                            : (pal.dark
+                                ? AppColors.goldLight
+                                : AppColors.goldDark))),
+              ),
+            ]),
+          ),
         ),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
             child: OutlinedButton.icon(
+              style: _aksiLembut(context),
               onPressed: hasWa ? () => _detailSheet(s) : null,
               icon: const Icon(Icons.chat_rounded, size: 16),
               label: const Text('Chat WA',
@@ -1180,6 +1315,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
           const SizedBox(width: 7),
           Expanded(
             child: OutlinedButton.icon(
+              style: _aksiLembut(context, gold: true),
               onPressed: hasWa
                   ? () => _open(
                       Uri.parse('tel:+${PhoneNumber.normalize(_waOf(s))}'))
@@ -1192,6 +1328,7 @@ class _HomeroomParentContactsState extends State<HomeroomParentContactsScreen> {
           const SizedBox(width: 7),
           Expanded(
             child: FilledButton.icon(
+              style: _aksiUtama(),
               onPressed: () => _editForm(s),
               icon: const Icon(Icons.edit_note_rounded, size: 16),
               label: Text(hasWa ? 'Edit Data' : 'Isi Data',
@@ -1297,8 +1434,7 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
 
   void _formSnack(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _save() async {
@@ -1358,7 +1494,7 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
       int maxLines = 1,
       String? Function(String?)? validator}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.only(bottom: 9),
       child: TextFormField(
         controller: _c[key],
         keyboardType: keyboard,
@@ -1383,14 +1519,16 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
     if (!allowed) {
       return Scaffold(
         appBar: premiumAppBar(title: 'Data Orang Tua'),
-        body: const Center(
+        body: PremiumPageBackground(
           child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Tidak berhak. Siswa tidak boleh mengubah/menghapus '
-              'data orang tua. Orang tua hanya bisa mengusulkan '
-              'perubahan; wali kelas/admin yang menyimpan.',
-              textAlign: TextAlign.center,
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: PremiumEmptyState(
+                icon: Icons.lock_rounded,
+                title: 'Tidak berhak',
+                message: 'Siswa tidak boleh mengubah/menghapus data orang tua. '
+                    'Orang tua hanya bisa mengusulkan perubahan; wali kelas/admin yang menyimpan.',
+              ),
             ),
           ),
         ),
@@ -1401,7 +1539,8 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
           title: widget.proposalMode
               ? 'Usul Ubah Data Orang Tua'
               : 'Data Orang Tua — $name'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: Form(
           key: _form,
           child: ListView(
@@ -1416,65 +1555,108 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
                     ? 'Usulan berlaku setelah wali kelas menyetujui. Nomor hanya untuk wali kelas anak Anda.'
                     : 'Kelas ${widget.className.isEmpty ? 'wali Anda' : widget.className}. Nomor hanya terlihat wali kelasnya, tercatat siapa yang mengubah.',
               ),
-              const SizedBox(height: 14),
-              _field('father_name', 'Nama ayah', Icons.man_rounded,
-                  hint: 'Nama lengkap ayah'),
-              _field('mother_name', 'Nama ibu', Icons.woman_rounded,
-                  hint: 'Nama lengkap ibu'),
-              _field('guardian_name', 'Nama wali (bila ada)',
-                  Icons.supervisor_account_rounded,
-                  hint: 'Bila anak diasuh wali, bukan orang tua'),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 11),
-                child: DropdownButtonFormField<String>(
-                  value: _relation,
-                  isExpanded: true,
-                  decoration: premiumFieldDecoration(
-                    label: 'Hubungan wali dengan anak',
-                    icon: Icons.people_rounded,
-                  ),
-                  items: [
-                    for (final r in _relations)
-                      DropdownMenuItem(
-                          value: r,
-                          child: Text(r.isEmpty ? '— pilih bila ada wali —' : r,
-                              maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: (v) => setState(() => _relation = v ?? ''),
-                ),
+              const SizedBox(height: 12),
+              PremiumCard(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const PremiumSectionTitle(
+                          icon: Icons.family_restroom_rounded,
+                          title: 'Keluarga',
+                          subtitle: 'Ayah, ibu, dan wali bila ada'),
+                      const SizedBox(height: 10),
+                      _field('father_name', 'Nama ayah', Icons.man_rounded,
+                          hint: 'Nama lengkap ayah'),
+                      _field('mother_name', 'Nama ibu', Icons.woman_rounded,
+                          hint: 'Nama lengkap ibu'),
+                      _field('guardian_name', 'Nama wali (bila ada)',
+                          Icons.supervisor_account_rounded,
+                          hint: 'Bila anak diasuh wali, bukan orang tua'),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: DropdownButtonFormField<String>(
+                          value: _relation,
+                          isExpanded: true,
+                          decoration: premiumFieldDecoration(
+                            label: 'Hubungan wali dengan anak',
+                            icon: Icons.people_rounded,
+                          ),
+                          items: [
+                            for (final r in _relations)
+                              DropdownMenuItem(
+                                  value: r,
+                                  child: Text(
+                                      r.isEmpty ? '— pilih bila ada wali —' : r,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis)),
+                          ],
+                          onChanged: (v) => setState(() => _relation = v ?? ''),
+                        ),
+                      ),
+                    ]),
               ),
-              _field(
-                  'parent_phone', 'Nomor WhatsApp utama *', Icons.chat_rounded,
-                  hint: '0812-3456-7890',
-                  keyboard: TextInputType.phone,
-                  validator: (v) => PhoneNumber.validate(v, required: true)),
-              _field('parent_phone_alt', 'Nomor WA cadangan',
-                  Icons.phone_iphone_rounded,
-                  hint: 'Boleh kosong',
-                  keyboard: TextInputType.phone, validator: (v) {
-                final err = PhoneNumber.validate(v);
-                if (err != null) return err;
-                final a = PhoneNumber.normalize(v);
-                final b = PhoneNumber.normalize(_c['parent_phone']!.text);
-                if (a != null && a == b) {
-                  return 'Nomor cadangan sama dengan nomor utama';
-                }
-                return null;
-              }),
-              _field(
-                  'parent_address', 'Alamat orang tua/wali', Icons.home_rounded,
-                  hint: 'Dusun/desa, kecamatan, kabupaten', maxLines: 2),
-              _field('father_job', 'Pekerjaan ayah', Icons.work_rounded),
-              _field('mother_job', 'Pekerjaan ibu', Icons.work_rounded),
-              _field('guardian_job', 'Pekerjaan wali (bila ada)',
-                  Icons.work_rounded),
-              _field('contact_note', 'Catatan tindak lanjut',
-                  Icons.note_alt_rounded,
-                  hint: 'Mis. lebih mudah dihubungi sore hari', maxLines: 2),
-              const Text(
+              const SizedBox(height: 9),
+              PremiumCard(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const PremiumSectionTitle(
+                          icon: Icons.contact_phone_rounded,
+                          title: 'Kontak & Alamat',
+                          subtitle: 'Nomor WA untuk wali kelas'),
+                      const SizedBox(height: 10),
+                      _field('parent_phone', 'Nomor WhatsApp utama *',
+                          Icons.chat_rounded,
+                          hint: '0812-3456-7890',
+                          keyboard: TextInputType.phone,
+                          validator: (v) =>
+                              PhoneNumber.validate(v, required: true)),
+                      _field('parent_phone_alt', 'Nomor WA cadangan',
+                          Icons.phone_iphone_rounded,
+                          hint: 'Boleh kosong',
+                          keyboard: TextInputType.phone, validator: (v) {
+                        final err = PhoneNumber.validate(v);
+                        if (err != null) return err;
+                        final a = PhoneNumber.normalize(v);
+                        final b =
+                            PhoneNumber.normalize(_c['parent_phone']!.text);
+                        if (a != null && a == b) {
+                          return 'Nomor cadangan sama dengan nomor utama';
+                        }
+                        return null;
+                      }),
+                      _field('parent_address', 'Alamat orang tua/wali',
+                          Icons.home_rounded,
+                          hint: 'Dusun/desa, kecamatan, kabupaten',
+                          maxLines: 2),
+                    ]),
+              ),
+              const SizedBox(height: 9),
+              PremiumCard(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const PremiumSectionTitle(
+                          icon: Icons.work_rounded,
+                          title: 'Pekerjaan & Catatan',
+                          subtitle: 'Boleh dilengkapi bertahap'),
+                      const SizedBox(height: 10),
+                      _field(
+                          'father_job', 'Pekerjaan ayah', Icons.work_rounded),
+                      _field('mother_job', 'Pekerjaan ibu', Icons.work_rounded),
+                      _field('guardian_job', 'Pekerjaan wali (bila ada)',
+                          Icons.work_rounded),
+                      _field('contact_note', 'Catatan tindak lanjut',
+                          Icons.note_alt_rounded,
+                          hint: 'Mis. lebih mudah dihubungi sore hari',
+                          maxLines: 2),
+                    ]),
+              ),
+              const SizedBox(height: 10),
+              Text(
                   '* Wajib. Nomor 08… otomatis disimpan baku 628… untuk WhatsApp. Isi minimal satu nama ayah/ibu/wali.',
-                  style:
-                      TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                  style: TextStyle(
+                      fontSize: 11, height: 1.4, color: context.premium.muted)),
               const SizedBox(height: 14),
               Row(children: [
                 PremiumCancelButton(
@@ -1511,7 +1693,7 @@ class _ParentContactFormState extends State<ParentContactFormScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

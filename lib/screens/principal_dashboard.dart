@@ -4,12 +4,94 @@ part of 'home_dashboard_screen.dart';
 double _principalNumDari(dynamic v) =>
     v is num ? v.toDouble() : double.tryParse('${v ?? ''}'.trim()) ?? 0;
 
+int? _principalIntOrNull(dynamic v) =>
+    v is num ? v.round() : int.tryParse('${v ?? ''}'.trim());
+
+/// Kehadiran guru = guru terjadwal mengajar hari itu (Sandi
+/// 2026-12-25): guru tidak terjadwal tidak dihitung belum/alpa.
+/// Penyebut terjadwal belum dikirim server = jujur menunggu,
+/// jangan mengarang dari total semua guru.
+String _guruTerjadwalSubtitleKepsek(Map<String, dynamic> attT) {
+  if (attT.isEmpty) return 'Belum termuat dari server.';
+  final hadir = _principalIntOrNull(attT['hadir'] ?? attT['present']);
+  int? terjadwal;
+  for (final k in const [
+    'scheduled_total',
+    'total_terjadwal',
+    'terjadwal',
+    'scheduled',
+    'guru_terjadwal',
+    'scheduled_teachers',
+    'total_scheduled',
+  ]) {
+    terjadwal = _principalIntOrNull(attT[k]);
+    if (terjadwal != null) break;
+  }
+  if (terjadwal == null) {
+    return 'Hadir ${hadir ?? '-'} \u2022 menunggu data terjadwal '
+        'server; guru tidak terjadwal tidak dihitung belum/alpa.';
+  }
+  final tercatat = (hadir ?? 0) +
+      (_principalIntOrNull(attT['izin'] ?? attT['permit']) ?? 0) +
+      (_principalIntOrNull(attT['sakit'] ?? attT['sick']) ?? 0) +
+      (_principalIntOrNull(attT['alpa'] ?? attT['absent']) ?? 0);
+  var belum = _principalIntOrNull(attT['belum']) ?? (terjadwal - tercatat);
+  if (belum < 0) belum = 0;
+  return 'Hadir ${hadir ?? '-'} dari $terjadwal guru terjadwal '
+      '\u2022 belum $belum \u2022 guru tidak terjadwal tidak dihitung';
+}
+
 /// Dashboard Kepala Sekolah: terdeteksi dari teacher.school_role ==
 /// 'kepala_sekolah' pada /auth/me. Pantau jurnal semua guru +
 /// kehadiran semua kelas dari /principal/* (hidup 2026-12-18),
 /// buat pengumuman POST /principal/announcements, ditambah
 /// /school-schedule, /teacher/duty, /agenda, /announcements.
 extension _PrincipalView on _HomeDashboardScreenState {
+  /// KPI kepsek premium (pengganti kotak pastel polos): gradasi
+  /// lembut berwarna + ikon lembut, adaptif terang/gelap.
+  Widget _principalKpi({
+    required IconData icon,
+    required String value,
+    required String label,
+    required Color bg,
+    required Color fg,
+    VoidCallback? onTap,
+  }) =>
+      Expanded(
+        child: PremiumKpiTile(
+            icon: icon, value: value, label: label, color: fg, onTap: onTap),
+      );
+
+  /// Judul bagian kepsek premium (pengganti judul polos).
+  Widget _principalSection(String title, IconData icon, {Widget? trailing}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Row(children: [
+        Expanded(child: PremiumSectionTitle(icon: icon, title: title)),
+        if (trailing != null) ...[const SizedBox(width: 8), trailing],
+      ]),
+    );
+  }
+
+  /// Kartu isi kepsek premium (pengganti kartu putih polos).
+  Widget _principalCard(Widget child,
+          {EdgeInsets padding = const EdgeInsets.all(12)}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: PremiumCard(padding: padding, radius: 22, child: child),
+      );
+
+  /// Baris Perlu Perhatian premium adaptif terang/gelap.
+  Widget _principalAttentionRow(
+          IconData icon, String title, String subtitle, VoidCallback onTap) =>
+      PremiumListRow(
+        icon: icon,
+        iconColor: AppColors.goldDark,
+        title: title,
+        subtitle: subtitle,
+        onTap: onTap,
+      );
+
   bool get _isPrincipal {
     final teacher = _user['teacher'];
     return teacher is Map &&
@@ -126,12 +208,12 @@ extension _PrincipalView on _HomeDashboardScreenState {
             child: _smartToolsRow(),
           ),
           // Ringkasan sekolah hari ini (data asli KBM + piket).
-          _tSection('Ringkasan Sekolah Hari Ini', Icons.school_rounded),
+          _principalSection('Ringkasan Sekolah Hari Ini', Icons.school_rounded),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                _kpiBox(
+                _principalKpi(
                     icon: Icons.groups_rounded,
                     value: '${_principalSummary['students_total'] ?? '-'}',
                     label: 'Siswa',
@@ -142,7 +224,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                 // Hitungan dari jadwal hari ini TIDAK dilabeli total:
                 // labelnya jujur "Guru Hari Ini" bila total server
                 // belum termuat.
-                _kpiBox(
+                _principalKpi(
                     icon: Icons.badge_rounded,
                     value:
                         '${_principalSummary['teachers_total'] ?? (lessons.isEmpty ? '-' : teachersToday.length)}',
@@ -153,7 +235,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     fg: const Color(0xFF2563EB),
                     onTap: () => open(const PrincipalMonitorScreen())),
                 const SizedBox(width: 8),
-                _kpiBox(
+                _principalKpi(
                     icon: Icons.meeting_room_rounded,
                     value:
                         '${_principalSummary['classes_total'] ?? (lessons.isEmpty ? '-' : classEntries.length)}',
@@ -164,7 +246,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     fg: AppColors.goldDark,
                     onTap: widget.onOpenScheduleTab),
                 const SizedBox(width: 8),
-                _kpiBox(
+                _principalKpi(
                     icon: Icons.event_busy_rounded,
                     value: '${_principalSummary['permissions_pending'] ?? '-'}',
                     label: 'Izin Menunggu',
@@ -181,19 +263,29 @@ extension _PrincipalView on _HomeDashboardScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppColors.goldSoft,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.goldLight),
+                  gradient: LinearGradient(colors: [
+                    context.premium.softGold,
+                    AppColors.goldMain
+                        .withValues(alpha: context.premium.dark ? 0.16 : 0.10),
+                  ]),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                      color: AppColors.goldMain.withValues(
+                          alpha: context.premium.dark ? 0.6 : 0.45)),
                 ),
-                child: const Row(children: [
-                  Icon(Icons.cloud_off_rounded,
-                      size: 16, color: AppColors.goldDark),
-                  SizedBox(width: 7),
+                child: Row(children: [
+                  const PremiumSoftIcon(
+                      icon: Icons.cloud_off_rounded,
+                      color: AppColors.goldDark,
+                      size: 34),
+                  const SizedBox(width: 9),
                   Expanded(
                     child: Text(
                       'Ringkasan pantau sekolah belum termuat, angka bertanda - belum tentu kosong. Tarik ke bawah untuk memuat ulang.',
                       style: TextStyle(
-                          fontSize: 10.8, color: AppColors.textSecondary),
+                          fontSize: 10.8,
+                          height: 1.35,
+                          color: context.premium.onSurface),
                     ),
                   ),
                 ]),
@@ -201,13 +293,13 @@ extension _PrincipalView on _HomeDashboardScreenState {
             ),
           // Grafik pelajaran per kelas hari ini.
           if (classEntries.isNotEmpty) ...[
-            _tSection('Pelajaran per Kelas', Icons.bar_chart_rounded,
+            _principalSection('Pelajaran per Kelas', Icons.bar_chart_rounded,
                 trailing: Text('${lessons.length} pelajaran',
                     style: const TextStyle(
                         fontSize: 10.8,
                         fontWeight: FontWeight.w800,
                         color: AppColors.emeraldMain))),
-            _tCard(InkWell(
+            _principalCard(InkWell(
               onTap: widget.onOpenScheduleTab,
               child: Column(
                 children: [
@@ -220,10 +312,10 @@ extension _PrincipalView on _HomeDashboardScreenState {
                           child: Text(classEntries[i].key,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w900,
-                                  color: AppColors.textPrimary)),
+                                  color: context.premium.onSurface)),
                         ),
                         Expanded(
                           child: ClipRRect(
@@ -231,7 +323,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                             child: LinearProgressIndicator(
                               value: classEntries[i].value / maxLessons,
                               minHeight: 10,
-                              backgroundColor: AppColors.emeraldSoft,
+                              backgroundColor: context.premium.softGreen,
                               valueColor: AlwaysStoppedAnimation(i.isEven
                                   ? AppColors.emeraldMain
                                   : AppColors.goldMain),
@@ -240,10 +332,12 @@ extension _PrincipalView on _HomeDashboardScreenState {
                         ),
                         const SizedBox(width: 8),
                         Text('${classEntries[i].value}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w900,
-                                color: AppColors.emeraldDeep)),
+                                color: context.premium.dark
+                                    ? AppColors.goldLight
+                                    : AppColors.emeraldDeep)),
                       ],
                     ),
                   ],
@@ -253,7 +347,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     child: Text(
                       'Ketuk untuk membuka Jadwal Sekolah lengkap.',
                       style: TextStyle(
-                          fontSize: 10.3, color: AppColors.textSecondary),
+                          fontSize: 10.3, color: context.premium.muted),
                     ),
                   ),
                 ],
@@ -262,14 +356,17 @@ extension _PrincipalView on _HomeDashboardScreenState {
           ],
           // Pantau jurnal semua guru + kehadiran semua kelas +
           // grafik mingguan dari /principal/*.
-          _tSection('Pantau Jurnal & Kehadiran', Icons.fact_check_rounded),
-          _tCard(
+          _principalSection(
+              'Pantau Jurnal & Kehadiran', Icons.fact_check_rounded),
+          _principalCard(
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(
                 children: [
-                  const Icon(Icons.edit_note_rounded,
-                      size: 18, color: AppColors.emeraldMain),
-                  const SizedBox(width: 8),
+                  const PremiumSoftIcon(
+                      icon: Icons.edit_note_rounded,
+                      color: AppColors.emeraldMain,
+                      size: 36),
+                  const SizedBox(width: 9),
                   Expanded(
                     child: Text(
                       _principalSummary['journals'] is Map
@@ -290,8 +387,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
                                       as Map)['total_sessions'] ??
                                   0) !=
                               0
-                      ? _principalNumDari(
-                              (_principalSummary['journals'] as Map)['filled']) /
+                      ? _principalNumDari((_principalSummary['journals']
+                              as Map)['filled']) /
                           _principalNumDari((_principalSummary['journals']
                               as Map)['total_sessions'])
                       : (sessions.isEmpty
@@ -299,79 +396,112 @@ extension _PrincipalView on _HomeDashboardScreenState {
                           : (sessions.length - journalPending) /
                               sessions.length),
                   minHeight: 9,
-                  backgroundColor: AppColors.emeraldSoft,
+                  backgroundColor: context.premium.softGreen,
                   valueColor:
                       const AlwaysStoppedAnimation(AppColors.emeraldMain),
                 ),
               ),
-              const Divider(height: 20),
+              const SizedBox(height: 6),
+              PremiumListRow(
+                icon: Icons.badge_rounded,
+                iconColor: const Color(0xFF2563EB),
+                title: 'Kehadiran guru terjadwal hari ini',
+                subtitle: _guruTerjadwalSubtitleKepsek(
+                    _tMap(_principalSummary['attendance_teachers'])),
+                onTap: () => open(const PrincipalMonitorScreen()),
+              ),
+              Divider(height: 20, color: context.premium.border),
               if (!_principalAttendanceLoaded)
-                const Text('Memuat kehadiran kelas…',
+                Text('Memuat kehadiran kelas…',
                     style:
-                        TextStyle(fontSize: 11, color: AppColors.textSecondary))
+                        TextStyle(fontSize: 11, color: context.premium.muted))
               else if (_principalAttendanceToday.isEmpty)
                 Text(
                     monitorFailed
                         ? 'Kehadiran kelas gagal dimuat dari server. Tarik ke bawah untuk mencoba lagi.'
                         : 'Kehadiran kelas belum ada data dari server hari ini.',
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary))
+                    style:
+                        TextStyle(fontSize: 11, color: context.premium.muted))
               else
                 for (var i = 0; i < _principalAttendanceToday.length; i++) ...[
                   if (i > 0) const SizedBox(height: 9),
                   InkWell(
                     onTap: () => open(const PrincipalMonitorScreen()),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 62,
-                          child: Text(
-                              '${_principalAttendanceToday[i]['class_name']}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 11, fontWeight: FontWeight.w900)),
-                        ),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(
-                              value: (_principalAttendanceToday[i]['total'] ??
-                                          0) ==
-                                      0
-                                  ? 0
-                                  : (_principalAttendanceToday[i]['present'] ??
-                                          0) /
-                                      (_principalAttendanceToday[i]['total']),
-                              minHeight: 10,
-                              backgroundColor: AppColors.emeraldSoft,
-                              valueColor: AlwaysStoppedAnimation(i.isEven
-                                  ? AppColors.emeraldMain
-                                  : AppColors.goldMain),
+                    borderRadius: BorderRadius.circular(14),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 62,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: context.premium.softGreen.withValues(
+                                  alpha: context.premium.dark ? 0.55 : 0.75),
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                  color: context.premium.border
+                                      .withValues(alpha: 0.7)),
+                            ),
+                            child: Text(
+                                '${_principalAttendanceToday[i]['class_name']}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: context.premium.onSurface)),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: (_principalAttendanceToday[i]['total'] ??
+                                            0) ==
+                                        0
+                                    ? 0
+                                    : (_principalAttendanceToday[i]
+                                                ['present'] ??
+                                            0) /
+                                        (_principalAttendanceToday[i]['total']),
+                                minHeight: 10,
+                                backgroundColor: context.premium.softGreen,
+                                valueColor: AlwaysStoppedAnimation(i.isEven
+                                    ? AppColors.emeraldMain
+                                    : AppColors.goldMain),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                            '${_principalAttendanceToday[i]['present']}/${_principalAttendanceToday[i]['total']} hadir',
-                            style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.emeraldDeep)),
-                      ],
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                                '${_principalAttendanceToday[i]['present']}/${_principalAttendanceToday[i]['total']} hadir',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: context.premium.dark
+                                        ? AppColors.goldLight
+                                        : AppColors.emeraldDeep)),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(left: 62, top: 2),
+                    padding: const EdgeInsets.only(left: 70, top: 2),
                     child: Text(
                       'Sakit ${_principalAttendanceToday[i]['sick']} • Izin ${_principalAttendanceToday[i]['permit']} • Alpa ${_principalAttendanceToday[i]['absent']}',
-                      style: const TextStyle(
-                          fontSize: 10, color: AppColors.textSecondary),
+                      style:
+                          TextStyle(fontSize: 10, color: context.premium.muted),
                     ),
                   ),
                 ],
               if (_principalWeekAttendance.isNotEmpty) ...[
-                const Divider(height: 20),
+                Divider(height: 20, color: context.premium.border),
                 const Text('Grafik kehadiran minggu ini',
                     style:
                         TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
@@ -417,9 +547,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
                             Text(
                               DateFormat('EEE', 'id_ID')
                                   .format(d['date'] as DateTime),
-                              style: const TextStyle(
-                                  fontSize: 9.5,
-                                  color: AppColors.textSecondary),
+                              style: TextStyle(
+                                  fontSize: 9.5, color: context.premium.muted),
                             ),
                           ],
                         ),
@@ -430,10 +559,10 @@ extension _PrincipalView on _HomeDashboardScreenState {
             ]),
           ),
           // Perlu perhatian pimpinan.
-          _tSection('Perlu Perhatian', Icons.priority_high_rounded),
-          _tCard(Column(
+          _principalSection('Perlu Perhatian', Icons.priority_high_rounded),
+          _principalCard(Column(
             children: [
-              _attentionRow(
+              _principalAttentionRow(
                 Icons.shield_rounded,
                 dutyTeam.isEmpty
                     ? 'Tim piket hari ini belum ada data'
@@ -445,8 +574,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
                         .join(', '),
                 () => _openModule(AcademicModuleType.teacherDuty, 'Piket Guru'),
               ),
-              const Divider(height: 18),
-              _attentionRow(
+              Divider(height: 14, color: context.premium.border),
+              _principalAttentionRow(
                 Icons.forward_to_inbox_rounded,
                 requests.isEmpty
                     ? 'Tidak ada titip KBM'
@@ -455,8 +584,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
                 () =>
                     _openModule(AcademicModuleType.kbmDelegations, 'Titip KBM'),
               ),
-              const Divider(height: 18),
-              _attentionRow(
+              Divider(height: 14, color: context.premium.border),
+              _principalAttentionRow(
                 Icons.event_note_rounded,
                 principalUpcoming.isEmpty
                     ? 'Belum ada agenda mendatang'
@@ -474,8 +603,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
                       ].where((e) => e.isNotEmpty).join(' • '),
                 () => _openModule(AcademicModuleType.agenda, 'Agenda Sekolah'),
               ),
-              const Divider(height: 18),
-              _attentionRow(
+              Divider(height: 14, color: context.premium.border),
+              _principalAttentionRow(
                 Icons.edit_note_rounded,
                 sessions.isEmpty
                     ? (_error != null
@@ -491,8 +620,8 @@ extension _PrincipalView on _HomeDashboardScreenState {
             ],
           )),
           // Layanan kepala sekolah: semua membuka halaman asli.
-          _tSection('Layanan Kepala Sekolah', Icons.apps_rounded),
-          _tCard(
+          _principalSection('Layanan Kepala Sekolah', Icons.apps_rounded),
+          _principalCard(
               _menuGrid([
                 _quickMenuTile(
                     'Pantau Sekolah',
@@ -581,12 +710,12 @@ extension _PrincipalView on _HomeDashboardScreenState {
               padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
           // Data guru & piket (dari /teacher/duty).
-          _tSection('Guru & Piket', Icons.groups_rounded),
+          _principalSection('Guru & Piket', Icons.groups_rounded),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                _kpiBox(
+                _principalKpi(
                     icon: Icons.groups_rounded,
                     value: _teacherDuty.isEmpty ? '-' : '$allTeachers',
                     label: 'Guru Terdaftar',
@@ -595,7 +724,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     onTap: () => _openModule(
                         AcademicModuleType.teacherDuty, 'Piket Guru')),
                 const SizedBox(width: 8),
-                _kpiBox(
+                _principalKpi(
                     icon: Icons.calendar_view_week_rounded,
                     value: '${dutyStats['total_roster'] ?? '-'}',
                     label: 'Jadwal Piket',
@@ -604,7 +733,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     onTap: () => _openModule(
                         AcademicModuleType.teacherDuty, 'Piket Guru')),
                 const SizedBox(width: 8),
-                _kpiBox(
+                _principalKpi(
                     icon: Icons.campaign_rounded,
                     value: _error != null && _announcements.isEmpty
                         ? '-'
@@ -614,7 +743,7 @@ extension _PrincipalView on _HomeDashboardScreenState {
                     fg: AppColors.goldDark,
                     onTap: widget.onOpenNotificationsTab),
                 const SizedBox(width: 8),
-                _kpiBox(
+                _principalKpi(
                     icon: Icons.event_rounded,
                     value: _error != null && _agenda.isEmpty
                         ? '-'
@@ -628,83 +757,52 @@ extension _PrincipalView on _HomeDashboardScreenState {
             ),
           ),
           // Pengumuman & agenda.
-          _tSection('Pengumuman & Agenda', Icons.campaign_rounded),
-          _tCard(
+          _principalSection('Pengumuman & Agenda', Icons.campaign_rounded),
+          _principalCard(
             _announcements.isEmpty && agendaSorted.isEmpty
-                ? Text(
-                    _error != null
-                        ? 'Pengumuman & agenda gagal dimuat. Tarik ke bawah untuk mencoba lagi.'
+                ? PremiumListRow(
+                    icon: Icons.campaign_rounded,
+                    iconColor: AppColors.goldDark,
+                    title: _error != null
+                        ? 'Pengumuman & agenda gagal dimuat'
+                        : 'Belum ada pengumuman atau agenda',
+                    subtitle: _error != null
+                        ? 'Tarik ke bawah untuk mencoba lagi.'
                         : 'Belum ada pengumuman atau agenda mendatang.',
-                    style: const TextStyle(
-                        fontSize: 11.5, color: AppColors.textSecondary))
+                  )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (_announcements.isEmpty)
-                        const Text('Pengumuman: belum ada dari server.',
-                            style: TextStyle(
-                                fontSize: 11, color: AppColors.textSecondary)),
-                      for (final a in _announcements.map(_tMap).take(2)) ...[
-                        const SizedBox(height: 7),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(Icons.campaign_rounded,
-                                size: 16, color: AppColors.goldDark),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                  cleanField(
-                                      a, ['title', 'judul'], 'Pengumuman'),
-                                  style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.textPrimary)),
-                            ),
-                          ],
+                        const PremiumListRow(
+                          icon: Icons.campaign_rounded,
+                          iconColor: AppColors.goldDark,
+                          title: 'Pengumuman: belum ada dari server.',
                         ),
-                      ],
-                      for (final a in agendaSorted.take(3)) ...[
-                        const SizedBox(height: 7),
-                        InkWell(
+                      for (final a in _announcements.map(_tMap).take(2))
+                        PremiumListRow(
+                          icon: Icons.campaign_rounded,
+                          iconColor: AppColors.goldDark,
+                          title:
+                              cleanField(a, ['title', 'judul'], 'Pengumuman'),
+                          badge: 'Info',
+                          badgeColor: AppColors.goldDark,
+                        ),
+                      for (final a in agendaSorted.take(3))
+                        PremiumListRow(
+                          icon: Icons.event_rounded,
+                          title: cleanField(a, ['title', 'judul'], '-'),
+                          subtitle: [
+                            formatDateId(dateOfFields(a, agendaDateKeys)),
+                            cleanField(a, ['location', 'tempat']),
+                          ].where((e) => e.isNotEmpty).join(' \u2022 '),
+                          badge: 'Agenda',
                           onTap: () => _openModule(
                               AcademicModuleType.agenda, 'Agenda Sekolah'),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(Icons.event_rounded,
-                                  size: 16, color: AppColors.emeraldMain),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(cleanField(a, ['title', 'judul'], '-'),
-                                        style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: AppColors.textPrimary)),
-                                    Text(
-                                      [
-                                        formatDateId(
-                                            dateOfFields(a, agendaDateKeys)),
-                                        cleanField(a, ['location', 'tempat']),
-                                      ].where((e) => e.isNotEmpty).join(' • '),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 10.3,
-                                          color: AppColors.textSecondary),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
-                      ],
                     ],
                   ),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           ),
         ],
       ),

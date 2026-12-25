@@ -289,18 +289,13 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
                               child: const Text('Muat Ulang'))),
                     ])
                   : _items.isEmpty
-                      ? ListView(padding: const EdgeInsets.all(12), children: [
-                          const SizedBox(height: 24),
-                          const Icon(Icons.forward_to_inbox_rounded,
-                              size: 36, color: AppColors.textMuted),
-                          const SizedBox(height: 9),
-                          const Text(
-                            'Belum ada titip KBM.\nTekan tombol Titip KBM di bawah untuk menitipkan jam mengajar ke guru pengganti.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 11.5,
-                                height: 1.45),
+                      ? ListView(padding: const EdgeInsets.all(14), children: [
+                          const SizedBox(height: 18),
+                          const PremiumEmptyState(
+                            icon: Icons.forward_to_inbox_rounded,
+                            title: 'Belum ada titip KBM',
+                            message:
+                                'Tekan tombol Titip KBM di bawah untuk menitipkan jam mengajar ke guru pengganti.',
                           ),
                         ])
                       : ListView.separated(
@@ -360,23 +355,30 @@ Map<int, List<Map<String, dynamic>>> kbmDutyByWeekday(dynamic res) {
     final m = Map<String, dynamic>.from(raw);
     final nested = m['teacher'] ?? m['user'] ?? m['guru'];
     final base = nested is Map ? Map<String, dynamic>.from(nested) : m;
-    final name = (base['name'] ?? base['nama'] ?? m['teacher_name'] ??
-            m['nama_guru'] ?? m['name'] ?? '')
+    final name = (base['name'] ??
+            base['nama'] ??
+            m['teacher_name'] ??
+            m['nama_guru'] ??
+            m['name'] ??
+            '')
         .toString()
         .trim();
     if (name.isEmpty) return;
     final roleRaw =
         '${m['duty_role'] ?? m['role'] ?? m['type'] ?? m['jenis'] ?? roleHint}'
             .toLowerCase();
-    final role = (roleRaw.contains('pendamping') ||
-            roleRaw.contains('companion'))
-        ? 'Pendamping'
-        : 'Piket';
-    final id = base['teacher_id'] ?? base['id'] ?? m['teacher_id'] ??
-        m['user_id'] ?? m['id'];
+    final role =
+        (roleRaw.contains('pendamping') || roleRaw.contains('companion'))
+            ? 'Pendamping'
+            : 'Piket';
+    final id = base['teacher_id'] ??
+        base['id'] ??
+        m['teacher_id'] ??
+        m['user_id'] ??
+        m['id'];
     final list = out.putIfAbsent(day, () => []);
-    if (list.any((e) =>
-        (id != null && '${e['id']}' == '$id') || e['name'] == name)) {
+    if (list.any(
+        (e) => (id != null && '${e['id']}' == '$id') || e['name'] == name)) {
       return;
     }
     list.add({'id': id, 'name': name, 'duty_role': role});
@@ -395,14 +397,21 @@ Map<int, List<Map<String, dynamic>>> kbmDutyByWeekday(dynamic res) {
         day;
     var foundNested = false;
     for (final k in [
-      'teachers', 'members', 'team', 'duty_teachers', 'piket',
-      'pendamping', 'companions', 'today_team', 'roster', 'assignments'
+      'teachers',
+      'members',
+      'team',
+      'duty_teachers',
+      'piket',
+      'pendamping',
+      'companions',
+      'today_team',
+      'roster',
+      'assignments'
     ]) {
       if (node[k] is List) {
         foundNested = true;
-        scan(node[k], d, k == 'pendamping' || k == 'companions'
-            ? 'pendamping'
-            : roleHint);
+        scan(node[k], d,
+            k == 'pendamping' || k == 'companions' ? 'pendamping' : roleHint);
       }
     }
     if (d != null && d >= 1 && d <= 7 && !foundNested) {
@@ -697,9 +706,26 @@ String kbmSessionLabel(Map<String, dynamic> s) {
 /// Ekstensi lampiran Titip KBM yang diterima pemilih berkas.
 /// Batas ukuran klien 30 MB; berkas lebih besar pakai tautan.
 const kbmAttachmentExtensions = <String>[
-  'pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif',
-  'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
-  'txt', 'csv', 'odt', 'ods', 'odp', 'zip', 'mp3', 'mp4',
+  'pdf',
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'gif',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'txt',
+  'csv',
+  'odt',
+  'ods',
+  'odp',
+  'zip',
+  'mp3',
+  'mp4',
 ];
 const kbmAttachmentMaxBytes = 30 * 1024 * 1024;
 
@@ -854,8 +880,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     final picked = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
         builder: (_) => MaterialPickerScreen(
-          subjectName:
-              (s?['subject_name'] ?? s?['nama_mapel'])?.toString(),
+          subjectName: (s?['subject_name'] ?? s?['nama_mapel'])?.toString(),
           className: (s?['class_name'] ?? s?['nama_kelas'])?.toString(),
         ),
       ),
@@ -1031,9 +1056,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                  color: selected
-                      ? AppColors.emeraldMain
-                      : AppColors.borderLight,
+                  color:
+                      selected ? AppColors.emeraldMain : AppColors.borderLight,
                   width: selected ? 1.6 : 1),
             ),
             child: Row(children: [
@@ -1041,9 +1065,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: selected
-                      ? AppColors.emeraldMain
-                      : AppColors.emeraldSoft,
+                  color:
+                      selected ? AppColors.emeraldMain : AppColors.emeraldSoft,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Icons.calendar_month_rounded,
@@ -1079,9 +1102,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked_rounded,
                 size: 20,
-                color: selected
-                    ? AppColors.emeraldMain
-                    : AppColors.borderLight,
+                color: selected ? AppColors.emeraldMain : AppColors.borderLight,
               ),
             ]),
           ),
@@ -1105,8 +1126,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
     }
     if (_pickerTeachers.isNotEmpty) {
       return DropdownButtonFormField<dynamic>(
-        value: _pickerTeachers.any(
-                (t) => '${t['id'] ?? t['teacher_id']}' == '$value')
+        value: _pickerTeachers
+                .any((t) => '${t['id'] ?? t['teacher_id']}' == '$value')
             ? value
             : null,
         isExpanded: true,
@@ -1119,7 +1140,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
               child: Text(
                   '${(t['name'] ?? t['nama'] ?? 'Guru')}'
                   '${t['duty_role'] == null ? '' : ' • ${t['duty_role']} hari sesi'}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
             ),
         ],
         validator:
@@ -1267,8 +1289,8 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: AppColors.emeraldDeep,
-                            side: const BorderSide(
-                                color: AppColors.emeraldLight),
+                            side:
+                                const BorderSide(color: AppColors.emeraldLight),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(13)),
                           ),
@@ -1279,8 +1301,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800)),
+                                  fontSize: 11.5, fontWeight: FontWeight.w800)),
                         ),
                       )
                     else
@@ -1296,7 +1317,11 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                   TextFormField(
                     controller: _reasonCtrl,
                     maxLength: 300,
-                    buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                    buildCounter: (_,
+                            {required currentLength,
+                            required isFocused,
+                            maxLength}) =>
+                        null,
                     decoration: premiumFieldDecoration(
                         label: 'Alasan titip',
                         icon: Icons.info_outline_rounded,
@@ -1310,7 +1335,11 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                     maxLines: 3,
                     minLines: 2,
                     maxLength: 1000,
-                    buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                    buildCounter: (_,
+                            {required currentLength,
+                            required isFocused,
+                            maxLength}) =>
+                        null,
                     decoration: premiumFieldDecoration(
                         label: _type == 'titip_materi'
                             ? 'Instruksi materi untuk santri'
@@ -1382,8 +1411,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                       Switch(
                         value: _notifyStudents,
                         activeColor: AppColors.emeraldMain,
-                        onChanged: (v) =>
-                            setState(() => _notifyStudents = v),
+                        onChanged: (v) => setState(() => _notifyStudents = v),
                       ),
                     ]),
                   ),
@@ -1395,8 +1423,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                       decoration: BoxDecoration(
                         color: const Color(0xFFFDECEC),
                         borderRadius: BorderRadius.circular(12),
-                        border:
-                            Border.all(color: const Color(0xFFF3B8B8)),
+                        border: Border.all(color: const Color(0xFFF3B8B8)),
                       ),
                       child: Text(_error!,
                           style: const TextStyle(
@@ -1421,8 +1448,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                 label: 'Kirim Permintaan Titip KBM',
                 icon: Icons.send_rounded,
                 loading: _sending,
-                onPressed:
-                    _sending || widget.sessions.isEmpty ? null : _submit,
+                onPressed: _sending || widget.sessions.isEmpty ? null : _submit,
               ),
             ),
           ),
@@ -1439,8 +1465,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
           borderRadius: BorderRadius.circular(13),
           border: Border.all(color: AppColors.goldLight),
         ),
-        child: Text(text,
-            style: const TextStyle(fontSize: 11, height: 1.4)),
+        child: Text(text, style: const TextStyle(fontSize: 11, height: 1.4)),
       );
 
   Widget _typeChip((String, String, IconData) t) {
@@ -1457,8 +1482,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(13),
             border: Border.all(
-                color:
-                    selected ? AppColors.goldLight : AppColors.borderLight),
+                color: selected ? AppColors.goldLight : AppColors.borderLight),
           ),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(t.$3,
@@ -1563,8 +1587,7 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style:
-                    TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
           ),
         )
       else
@@ -1634,8 +1657,9 @@ class _KbmDelegationFormState extends State<KbmDelegationForm> {
         style: TextStyle(
             fontSize: 10,
             height: 1.35,
-            color:
-                _fileError != null ? const Color(0xFFB91C1C) : AppColors.textSecondary,
+            color: _fileError != null
+                ? const Color(0xFFB91C1C)
+                : AppColors.textSecondary,
             fontWeight: _fileError != null ? FontWeight.w800 : FontWeight.w500),
       ),
     ]);

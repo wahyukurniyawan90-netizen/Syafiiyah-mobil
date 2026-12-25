@@ -371,15 +371,7 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
       );
 
   Widget _card(List<Widget> rows) => Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFF1D48A)),
-          boxShadow: const [
-            BoxShadow(
-                color: Color(0x14064E3B), blurRadius: 14, offset: Offset(0, 5))
-          ],
-        ),
+        decoration: context.premium.cardDecoration(radius: 22),
         child: Column(children: [
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0)
@@ -390,17 +382,17 @@ class _BolosJamScreenState extends State<BolosJamScreen> {
         ]),
       );
 
-  Widget _empty(IconData icon, String text) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 28),
-        child: Column(children: [
-          Icon(icon, size: 44, color: AppColors.emeraldMain),
-          const SizedBox(height: 10),
-          Text(text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  color: AppColors.textSecondary, height: 1.45)),
-        ]),
-      );
+  Widget _empty(IconData icon, String text) {
+    final parts = text.split('\n');
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: PremiumEmptyState(
+        icon: icon,
+        title: parts.first,
+        message: parts.length > 1 ? parts.sublist(1).join(' ') : null,
+      ),
+    );
+  }
 
   static (String, Color, Color) _statusStyle(String st) => switch (st) {
         'H' => ('Hadir', AppColors.emeraldDeep, AppColors.emeraldSoft),

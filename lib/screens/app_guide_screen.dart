@@ -167,8 +167,7 @@ void openGuideRoute(BuildContext context, GuideTopic topic) {
       break;
     case GuideRoute.osisLanjutan:
       push(OsisExpansionScreen(
-        onCreate: (m, b) =>
-            ApiClient.instance.createOsisExpansionItem(m, b),
+        onCreate: (m, b) => ApiClient.instance.createOsisExpansionItem(m, b),
         onAction: (m, id, b) =>
             ApiClient.instance.actOsisExpansionItem(m, id, b),
       ));
@@ -362,8 +361,8 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
     final deep = topic.purple ? const Color(0xFF4C1D95) : AppColors.emeraldDeep;
     return PressableScale(
       child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
@@ -376,10 +375,8 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
             constraints: const BoxConstraints(minHeight: 64),
             padding: const EdgeInsets.fromLTRB(11, 10, 10, 10),
             decoration: BoxDecoration(
-              // Warna isi wajib ada agar seluruh kartu bisa
-              // diketuk, bukan hanya teks/ikonnya.
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              gradient: context.premium.cardGradient,
+              borderRadius: BorderRadius.circular(22),
               border: Border.all(
                   color: topic.purple
                       ? const Color(0xFFDDD6FE)
@@ -546,7 +543,7 @@ class AppGuideDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < topic.steps.length; i++) ...[
-            _stepRow(i + 1, topic.steps[i], main, deep),
+            _stepRow(context, i + 1, topic.steps[i], main, deep),
             if (i != topic.steps.length - 1) const SizedBox(height: 7),
           ],
           if (topic.note.isNotEmpty) ...[
@@ -665,12 +662,13 @@ class AppGuideDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _stepRow(int number, String text, Color main, Color deep) {
+  Widget _stepRow(
+      BuildContext context, int number, String text, Color main, Color deep) {
     return Container(
       padding: const EdgeInsets.fromLTRB(11, 10, 12, 10),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        gradient: context.premium.cardGradient,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
             color:
                 topic.purple ? const Color(0xFFDDD6FE) : AppColors.goldLight),

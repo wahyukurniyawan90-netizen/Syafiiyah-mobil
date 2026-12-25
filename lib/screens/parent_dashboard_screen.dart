@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
-import '../core/app_sizes.dart';
 import '../core/app_theme.dart';
 import '../core/semangat_motivasi.dart';
 import '../core/text_clean.dart';
@@ -122,9 +121,12 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
       safe('jadwal', ApiClient.instance.getParentChildSchedule(id), _schedule),
       safe('nilai', ApiClient.instance.getParentChildGrades(id), _grades),
       safe('tugas', ApiClient.instance.getParentChildTasks(id), _tasks),
-      safe('izin', ApiClient.instance.getParentChildPermissions(id), _permissions),
-      safe('pengumuman', ApiClient.instance.getParentAnnouncements(), _announcements),
-      safe('kehadiran', ApiClient.instance.getParentChildAttendance(id), _attendance),
+      safe('izin', ApiClient.instance.getParentChildPermissions(id),
+          _permissions),
+      safe('pengumuman', ApiClient.instance.getParentAnnouncements(),
+          _announcements),
+      safe('kehadiran', ApiClient.instance.getParentChildAttendance(id),
+          _attendance),
     ]);
     if (!mounted || gen != _loadGen) return;
     setState(() {
@@ -280,10 +282,13 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
               alignment: Alignment.centerLeft,
               child: Wrap(spacing: 7, children: [
                 for (final t in const ['izin', 'sakit'])
-                  ChoiceChip(
-                    label: Text(t == 'izin' ? 'Izin' : 'Sakit'),
+                  PremiumFilterChip(
+                    label: t == 'izin' ? 'Izin' : 'Sakit',
+                    icon: t == 'izin'
+                        ? Icons.event_busy_rounded
+                        : Icons.sick_rounded,
                     selected: type == t,
-                    onSelected: (_) => setLocal(() => type = t),
+                    onTap: () => setLocal(() => type = t),
                   ),
               ]),
             ),
@@ -334,7 +339,8 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
       body: RefreshIndicator(
         onRefresh: _sample ? () async {} : _load,
         color: AppColors.emeraldDeep,
-        child: ListView(
+        child: PremiumPageBackground(
+            child: ListView(
           padding: EdgeInsets.zero,
           children: [
             _header(name),
@@ -364,16 +370,19 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                       _banner(Icons.hourglass_top_rounded, _waiting!,
                           AppColors.goldSoft, AppColors.goldDark),
                       const SizedBox(height: 10),
-                      OutlinedButton.icon(
+                      PremiumPrimaryButton(
+                        label: 'Lihat Pratinjau Contoh',
+                        icon: Icons.visibility_rounded,
                         onPressed: _loadSample,
-                        icon: const Icon(Icons.visibility_rounded),
-                        label: const Text('Lihat Pratinjau Contoh'),
                       ),
                       const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: _load,
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Coba Lagi'),
+                      SizedBox(
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Coba Lagi'),
+                        ),
                       ),
                     ] else ...[
                       if (_failedParts.isNotEmpty) ...[
@@ -388,38 +397,76 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                       const SizedBox(height: 9),
                       _kpiRow(),
                       const SizedBox(height: 9),
-                      _section(
-                          'Jadwal Anak Hari Ini',
-                          Icons.schedule_rounded,
-                          _schedule,
-                          (m) => _row(_s(m['subject_name'] ?? m['nama_mapel']),
-                              '${_s(m['start_time'] ?? m['jam_mulai'], '')}–${_s(m['end_time'] ?? m['jam_selesai'], '')} • ${_s(m['teacher_name'] ?? m['guru'], '')}')),
+                      _section('Jadwal Anak Hari Ini', Icons.schedule_rounded,
+                          _schedule, (m) {
+                        final mulai = _s(m['start_time'] ?? m['jam_mulai'], '');
+                        final selesai =
+                            _s(m['end_time'] ?? m['jam_selesai'], '');
+                        final jam = [
+                          if (mulai.isNotEmpty) mulai,
+                          if (selesai.isNotEmpty) selesai,
+                        ].join('–');
+                        final guru = _s(m['teacher_name'] ?? m['guru'], '');
+                        return _row(
+                          _s(m['subject_name'] ?? m['nama_mapel']),
+                          [
+                            if (jam.isNotEmpty) jam,
+                            if (guru.isNotEmpty) guru,
+                          ].join(' • '),
+                          icon: Icons.menu_book_rounded,
+                          color: AppColors.emeraldMain,
+                          badge: mulai.isEmpty ? null : mulai,
+                        );
+                      }),
                       _section(
                           'Nilai Terbaru',
                           Icons.grade_rounded,
                           _grades,
-                          (m) => _row(_s(m['subject_name'] ?? m['nama_mapel']),
-                              'Nilai ${gradeValueOf(m) ?? '-'}')),
+                          (m) => _row(
+                                _s(m['subject_name'] ?? m['nama_mapel']),
+                                'Nilai terbaru dari server sekolah',
+                                icon: Icons.workspace_premium_rounded,
+                                color: AppColors.goldDark,
+                                badge: '${gradeValueOf(m) ?? '-'}',
+                                badgeColor: AppColors.goldDark,
+                              )),
                       _section(
                           'Tugas Anak',
                           Icons.assignment_rounded,
                           _tasks,
-                          (m) => _row(_s(m['title'] ?? m['judul']),
-                              '${_s(m['subject_name'], '')} • Tenggat ${formatDateId(m['deadline'] ?? m['due_date'])} • ${_s(m['status'], 'belum')}')),
+                          (m) => _row(
+                                _s(m['title'] ?? m['judul']),
+                                [
+                                  _s(m['subject_name'], ''),
+                                  'Tenggat ${formatDateId(m['deadline'] ?? m['due_date'])}',
+                                ].where((e) => e.isNotEmpty).join(' • '),
+                                icon: Icons.assignment_rounded,
+                                color: const Color(0xFF0F766E),
+                                badge: statusLabelId(m['status'] ?? 'belum'),
+                                badgeColor: const Color(0xFF0F766E),
+                              )),
                       _section(
                           'Riwayat Kehadiran Anak',
                           Icons.fact_check_rounded,
                           _attendance,
                           (m) => _row(
-                              formatDateId(m['date'] ?? m['tanggal'], withTime: false),
-                              'Status: ${_s(m['status'] ?? m['keterangan'], '-')}')),
+                                formatDateId(m['date'] ?? m['tanggal'],
+                                    withTime: false),
+                                'Catatan kehadiran anak di sekolah',
+                                icon: Icons.fact_check_rounded,
+                                color: AppColors.emeraldMain,
+                                badge: statusLabelId(
+                                    m['status'] ?? m['keterangan'] ?? '-'),
+                              )),
                       _permissionsCard(),
                       _section(
                           'Pengumuman Sekolah',
                           Icons.campaign_rounded,
                           _announcements,
                           (m) => _row(_s(m['title'] ?? m['judul']),
-                              _s(m['body'] ?? m['isi'], ''))),
+                              _s(m['body'] ?? m['isi'], ''),
+                              icon: Icons.campaign_rounded,
+                              color: AppColors.goldDark)),
                       _proposalCard(),
                       _contactCard(),
                     ],
@@ -428,7 +475,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -534,88 +581,96 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
   }
 
   Widget _banner(IconData icon, String text, Color bg, Color fg) {
+    final pal = context.premium;
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: fg.withValues(alpha: 0.4))),
+          gradient: LinearGradient(colors: [
+            pal.dark ? pal.softGold : bg,
+            pal.dark ? pal.surfaceAlt : bg.withValues(alpha: 0.65),
+          ]),
+          borderRadius: BorderRadius.circular(18),
+          border:
+              Border.all(color: AppColors.goldMain.withValues(alpha: 0.55))),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: fg, size: 19),
-        const SizedBox(width: 8),
+        PremiumSoftIcon(icon: icon, color: AppColors.goldDark, size: 34),
+        const SizedBox(width: 9),
         Expanded(
-            child: Text(text,
-                style: TextStyle(fontSize: 11.5, height: 1.3, color: fg))),
+            child: Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Text(text,
+              style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.35,
+                  fontWeight: FontWeight.w700,
+                  color: pal.dark ? pal.onSurface : fg)),
+        )),
       ]),
     );
   }
 
   Widget _childPicker() {
-    return Wrap(spacing: 7, runSpacing: 7, children: [
-      for (var i = 0; i < _children.length; i++)
-        ChoiceChip(
-          avatar: PersonAvatar(
-              name: _s(_children[i]['name']),
-              photo: PersonAvatar.photoOf(_children[i]),
-              size: 22,
-              fallbackIcon: Icons.school_rounded),
-          label: Text(
-              '${_s(_children[i]['name'])} • ${_s(_children[i]['class_name'], '')}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
-          selected: i == _childIndex,
-          // Warna chip dari tema bersama (terbaca terang+gelap).
-          onSelected: (_) {
-            setState(() => _childIndex = i);
-            if (!_sample) _loadChild();
-          },
-        ),
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const PremiumSectionTitle(
+          icon: Icons.family_restroom_rounded,
+          title: 'Anak Saya',
+          subtitle: 'Pilih anak yang ingin dipantau'),
+      const SizedBox(height: 8),
+      Wrap(spacing: 7, runSpacing: 7, children: [
+        for (var i = 0; i < _children.length; i++)
+          PremiumFilterChip(
+            icon: Icons.school_rounded,
+            label:
+                '${_s(_children[i]['name'])} • ${_s(_children[i]['class_name'], '')}',
+            selected: i == _childIndex,
+            onTap: () {
+              setState(() => _childIndex = i);
+              if (!_sample) _loadChild();
+            },
+          ),
+      ]),
     ]);
   }
 
   Widget _kpiRow() {
     final today = _s(_summary['attendance_today'] ?? _child['attendance_today'],
         'belum ada data');
-    final items = <(IconData, String, String)>[
-      (Icons.fact_check_rounded, today, 'Hadir Hari Ini'),
+    final items = <(IconData, String, String, Color)>[
+      (
+        Icons.fact_check_rounded,
+        today,
+        'Hadir Hari Ini',
+        AppColors.emeraldMain
+      ),
       (
         Icons.percent_rounded,
         '${_s(_summary['attendance_percent'], '-')}%',
-        'Kehadiran'
+        'Kehadiran',
+        const Color(0xFF0F766E)
       ),
-      (Icons.grade_rounded, _s(_summary['average_grade']), 'Rata-rata Nilai'),
+      (
+        Icons.grade_rounded,
+        _s(_summary['average_grade']),
+        'Rata-rata Nilai',
+        AppColors.goldDark
+      ),
       (
         Icons.assignment_late_rounded,
         _s(_summary['pending_tasks'], '${_tasks.length}'),
-        'Tugas Belum'
+        'Tugas Belum',
+        const Color(0xFF7C3AED)
       ),
     ];
-    return Row(children: [
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (var i = 0; i < items.length; i++) ...[
-        if (i > 0) SizedBox(width: 7),
+        if (i > 0) const SizedBox(width: 7),
         Expanded(
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 74),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-            decoration: context.premium.cardDecoration(radius: 16),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(items[i].$1, size: 19, color: AppColors.emeraldMain),
-              const SizedBox(height: 4),
-              Text(items[i].$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 12.5, fontWeight: FontWeight.w900)),
-              Text(items[i].$3,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 9.5,
-                      color: context.premium.muted,
-                      height: 1.15)),
-            ]),
+          child: PremiumKpiTile(
+            icon: items[i].$1,
+            value: items[i].$2,
+            label: items[i].$3,
+            color: items[i].$4,
           ),
         ),
       ],
@@ -627,80 +682,71 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
         child: child,
       );
 
-  Widget _row(String title, String subtitle) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(children: [
-          Container(
-              width: 22, height: 22,
-              decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [
-                    AppColors.emeraldDeep, AppColors.emeraldLight]),
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: AppColors.goldLight)),
-              child: const Icon(Icons.check_rounded,
-                  size: 13, color: Colors.white)),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w800)),
-                  if (subtitle.trim().isNotEmpty)
-                    Text(subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 10.5,
-                            color: context.premium.muted,
-                            height: 1.25)),
-                ]),
-          ),
-        ]),
+  Widget _row(String title, String subtitle,
+          {IconData icon = Icons.check_rounded,
+          Color color = AppColors.emeraldMain,
+          String? badge,
+          Color? badgeColor}) =>
+      PremiumListRow(
+        icon: icon,
+        iconColor: color,
+        title: title,
+        subtitle: subtitle,
+        badge: badge,
+        badgeColor: badgeColor ?? color,
       );
 
   Widget _section(String title, IconData icon, List<dynamic> items,
       Widget Function(Map<String, dynamic>) rowOf) {
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PremiumSectionTitle(icon: icon, title: title),
+              const SizedBox(height: 8),
+              PremiumEmptyState(
+                icon: icon,
+                title: 'Belum ada ${title.toLowerCase()}',
+                message: 'Data dari server sekolah akan tampil di sini '
+                    'begitu tersedia.',
+              ),
+            ]),
+      );
+    }
+    final shown = items.take(5).toList();
     return _card(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(children: [
-            Icon(icon, size: 18, color: AppColors.emeraldMain),
-            const SizedBox(width: 7),
-            Expanded(
-                child: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w900))),
-          ]),
+          PremiumSectionTitle(
+              icon: icon,
+              title: title,
+              subtitle: '${items.length} data dari server sekolah'),
           const SizedBox(height: 4),
-          if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(children: [
-                Icon(icon, size: 16, color: AppColors.goldDark),
-                SizedBox(width: 7),
-                Expanded(
-                    child: Text('Belum ada ${title.toLowerCase()} dari server.',
-                        style: TextStyle(
-                            fontSize: 11, color: context.premium.muted))),
-              ]),
-            )
-          else ...[
-            for (final raw in items.take(5))
-              if (raw is Map) rowOf(Map<String, dynamic>.from(raw)),
-            if (items.length > 5)
-              TextButton(
-                onPressed: () => _showAll(title, icon, items, rowOf),
-                child: Text('Lihat semua (${items.length})'),
-              ),
+          for (var i = 0; i < shown.length; i++) ...[
+            if (shown[i] is Map)
+              rowOf(Map<String, dynamic>.from(shown[i] as Map)),
+            if (i < shown.length - 1)
+              Divider(
+                  height: 1,
+                  indent: 58,
+                  color: context.premium.border.withValues(alpha: 0.6)),
           ],
+          if (items.length > 5)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: context.premium.iconFg),
+                onPressed: () => _showAll(title, icon, items, rowOf),
+                icon: const Icon(Icons.expand_more_rounded, size: 17),
+                label: Text('Lihat semua (${items.length})'),
+              ),
+            ),
         ]));
   }
 
@@ -712,8 +758,8 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-          borderRadius:
-              BorderRadius.vertical(top: Radius.circular(AppSizes.sheetRadius))),
+          borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppSizes.sheetRadius))),
       builder: (ctx) => ConstrainedBox(
         constraints:
             BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
@@ -745,46 +791,65 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
   }
 
   Widget _permissionsCard() {
+    Widget permRow(Map<String, dynamic> m) => _row(
+          '${statusLabelId(m['type'] ?? 'izin')} • ${_s(m['date'] ?? m['start_date'])}',
+          'Izin anak ke wali kelas',
+          icon: Icons.event_busy_rounded,
+          color: AppColors.goldDark,
+          badge: statusLabelId(m['status'] ?? 'menunggu'),
+          badgeColor: AppColors.goldDark,
+        );
     return _card(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(children: [
-            const Icon(Icons.event_busy_rounded,
-                size: 18, color: AppColors.emeraldMain),
-            const SizedBox(width: 7),
             const Expanded(
-                child: Text('Izin / Sakit Anak',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
-            TextButton.icon(
-              onPressed: _requestPermission,
-              icon: Icon(Icons.add_rounded, size: 17),
-              label: Text('Ajukan'),
+              child: PremiumSectionTitle(
+                  icon: Icons.event_busy_rounded,
+                  title: 'Izin / Sakit Anak',
+                  subtitle: 'Riwayat izin ke wali kelas'),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.emeraldMain,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14))),
+                onPressed: _requestPermission,
+                icon: const Icon(Icons.add_rounded, size: 17),
+                label: const Text('Ajukan'),
+              ),
             ),
           ]),
+          const SizedBox(height: 4),
           if (_permissions.isEmpty)
-            Text('Belum ada riwayat izin.',
-                style: TextStyle(fontSize: 11, color: context.premium.muted))
-          else
+            const PremiumEmptyState(
+              icon: Icons.event_available_rounded,
+              title: 'Belum ada riwayat izin',
+              message: 'Ketuk Ajukan bila anak perlu izin atau sakit.',
+            )
+          else ...[
             for (final raw in _permissions.take(5))
-              if (raw is Map)
-                _row(
-                    '${statusLabelId(raw['type'] ?? 'izin')} • ${_s(raw['date'] ?? raw['start_date'])}',
-                    'Status: ${statusLabelId(raw['status'] ?? 'menunggu')}'),
-          if (_permissions.length > 5)
-            TextButton(
-              onPressed: () => _showAll(
-                  'Izin / Sakit Anak',
-                  Icons.event_busy_rounded,
-                  _permissions,
-                  (m) => _row(
-                      '${statusLabelId(m['type'] ?? 'izin')} • ${_s(m['date'] ?? m['start_date'])}',
-                      'Status: ${statusLabelId(m['status'] ?? 'menunggu')}')),
-              child: Text('Lihat semua (${_permissions.length})'),
-            ),
+              if (raw is Map) permRow(Map<String, dynamic>.from(raw)),
+            if (_permissions.length > 5)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: context.premium.iconFg),
+                  onPressed: () => _showAll('Izin / Sakit Anak',
+                      Icons.event_busy_rounded, _permissions, permRow),
+                  icon: const Icon(Icons.expand_more_rounded, size: 17),
+                  label: Text('Lihat semua (${_permissions.length})'),
+                ),
+              ),
+          ],
         ]));
   }
 
@@ -798,9 +863,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
     final out = <Map<String, dynamic>>[];
     void addFrom(dynamic v) {
       if (v is List) {
-        out.addAll(v
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e)));
+        out.addAll(v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
       } else if (v is Map && v.isNotEmpty) {
         out.add(Map<String, dynamic>.from(v));
       }
@@ -823,8 +886,7 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
 
   String _proposalText(Map<String, dynamic> m) {
     final parts = <String>[
-      if (_s(m['parent_phone'], '').isNotEmpty)
-        'WA ${_s(m['parent_phone'])}',
+      if (_s(m['parent_phone'], '').isNotEmpty) 'WA ${_s(m['parent_phone'])}',
       if (_s(m['parent_address'] ?? m['address'], '').isNotEmpty)
         _s(m['parent_address'] ?? m['address']),
       if (_s(m['parent_name'] ?? m['father_name'] ?? m['mother_name'], '')
@@ -839,18 +901,11 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Row(children: [
-            Icon(Icons.family_restroom_rounded,
-                size: 18, color: AppColors.emeraldMain),
-            SizedBox(width: 7),
-            Expanded(
-                child: Text('Data Kontak Saya',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
-          ]),
-          SizedBox(height: 5),
+          const PremiumSectionTitle(
+              icon: Icons.family_restroom_rounded,
+              title: 'Data Kontak Saya',
+              subtitle: 'Usulan perubahan nomor WA / biodata'),
+          const SizedBox(height: 8),
           Text(
               'Nomor WhatsApp atau alamat berubah? Usulkan perubahan di sini, wali kelas yang menyetujui. Nomor Anda hanya untuk wali kelas anak Anda.',
               style: TextStyle(fontSize: 11, color: context.premium.muted)),
@@ -861,21 +916,34 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
             for (final m in _proposalHistory.take(5))
               _row(
                   _proposalText(m),
-                  'Status: ${statusLabelId(m['status'] ?? 'menunggu')}'
-                  '${_s(m['created_at'] ?? m['submitted_at'], '').isEmpty ? '' : ' • ${_s(m['created_at'] ?? m['submitted_at']).split('T').first}'}')
+                  _s(m['created_at'] ?? m['submitted_at'], '').isEmpty
+                      ? 'Usulan ke wali kelas'
+                      : 'Dikirim ${_s(m['created_at'] ?? m['submitted_at']).split('T').first}',
+                  icon: Icons.edit_note_rounded,
+                  color: const Color(0xFF0F766E),
+                  badge: statusLabelId(m['status'] ?? 'menunggu'),
+                  badgeColor: const Color(0xFF0F766E))
           else if (_lastProposal != null)
             _row(
                 _proposalText(_lastProposal!),
-                'Status: menunggu persetujuan wali kelas'
-                '${_lastProposalAt == null ? '' : ' • dikirim ${DateFormat('d MMM yyyy HH.mm', 'id_ID').format(_lastProposalAt!)}'}')
+                _lastProposalAt == null
+                    ? 'Menunggu persetujuan wali kelas'
+                    : 'Dikirim ${DateFormat('d MMM yyyy HH.mm', 'id_ID').format(_lastProposalAt!)}',
+                icon: Icons.edit_note_rounded,
+                color: const Color(0xFF0F766E),
+                badge: 'Menunggu',
+                badgeColor: AppColors.goldDark)
           else
-            Text(
-                'Riwayat usulan belum dikirim server. Usulan yang Anda kirim dari HP ini akan tampil statusnya di sini.',
-                style:
-                    TextStyle(fontSize: 11, color: context.premium.muted)),
+            const PremiumEmptyState(
+              icon: Icons.contact_phone_rounded,
+              title: 'Belum ada riwayat usulan',
+              message:
+                  'Riwayat usulan belum dikirim server. Usulan yang Anda kirim dari HP ini akan tampil statusnya di sini.',
+            ),
           const SizedBox(height: 9),
           SizedBox(
             width: double.infinity,
+            height: 48,
             child: OutlinedButton.icon(
               onPressed: () async {
                 final child = Map<String, dynamic>.from(_child);
@@ -903,6 +971,11 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                   if (!_sample) _loadChild();
                 }
               },
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: context.premium.iconFg,
+                  side: const BorderSide(color: AppColors.goldMain),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14))),
               icon: const Icon(Icons.edit_note_rounded, size: 17),
               label: const Text('Usul Ubah Nomor WA / Biodata',
                   maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -919,17 +992,10 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(children: [
-            const Icon(Icons.support_agent_rounded,
-                size: 18, color: AppColors.emeraldMain),
-            const SizedBox(width: 7),
-            Expanded(
-                child: Text('Hubungi Wali Kelas — $teacher',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w900))),
-          ]),
+          PremiumSectionTitle(
+              icon: Icons.support_agent_rounded,
+              title: 'Hubungi Wali Kelas',
+              subtitle: teacher),
           const SizedBox(height: 9),
           Row(children: [
             Expanded(
@@ -938,6 +1004,8 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
                 style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.emeraldMain,
                     foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
                     minimumSize: const Size.fromHeight(48)),
                 icon: const Icon(Icons.chat_rounded, size: 18),
                 label: const Text('WhatsApp',
@@ -949,6 +1017,10 @@ class _ParentDashboardState extends State<ParentDashboardScreen> {
               child: OutlinedButton.icon(
                 onPressed: () => _contactHomeroom(whatsapp: false),
                 style: OutlinedButton.styleFrom(
+                    foregroundColor: context.premium.iconFg,
+                    side: const BorderSide(color: AppColors.goldMain),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
                     minimumSize: const Size.fromHeight(48)),
                 icon: const Icon(Icons.call_rounded, size: 18),
                 label: const Text('Telepon',

@@ -96,11 +96,7 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
             if (q.isNotEmpty && items.isEmpty)
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.borderLight),
-                ),
+                decoration: context.premium.cardDecoration(radius: 22),
                 child: const Text(
                     'Menu tidak ditemukan. Coba kata lain, mis. jurnal, WA, RPP, izin.',
                     style: TextStyle(
@@ -121,8 +117,7 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
                         ]),
                         borderRadius: BorderRadius.circular(7),
                         border: Border.all(
-                            color:
-                                AppColors.goldMain.withValues(alpha: 0.6)),
+                            color: AppColors.goldMain.withValues(alpha: 0.6)),
                       ),
                       child: const Icon(Icons.apps_rounded,
                           color: Colors.white, size: 13),
@@ -186,8 +181,7 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
 
   /// Awal pencarian: beberapa menu penting per peran saja
   /// (maksimal 6 kartu ringkas), sisanya ketik baru muncul.
-  Widget _featuredSection(int menuCount, List<MenuFeature> featured) =>
-      Column(
+  Widget _featuredSection(int menuCount, List<MenuFeature> featured) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
@@ -195,10 +189,8 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
               width: 22,
               height: 22,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [
-                  AppColors.emeraldDeep,
-                  AppColors.emeraldLight
-                ]),
+                gradient: const LinearGradient(
+                    colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
                 borderRadius: BorderRadius.circular(7),
                 border: Border.all(
                     color: AppColors.goldMain.withValues(alpha: 0.6)),
@@ -222,8 +214,7 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
           ]),
           const SizedBox(height: 4),
           const Text('Yang paling penting & sering dipakai untuk peranmu.',
-              style:
-                  TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
           const SizedBox(height: 10),
           GridView.builder(
             shrinkWrap: true,
@@ -244,9 +235,7 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
                 'peranmu bisa dipanggil dari sini.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    fontSize: 11,
-                    height: 1.4,
-                    color: AppColors.textSecondary)),
+                    fontSize: 11, height: 1.4, color: AppColors.textSecondary)),
           ),
         ],
       );
@@ -263,8 +252,8 @@ class _QuickMenuScreenState extends State<QuickMenuScreen> {
               colors: [Color(0xFFFFFFFF), Color(0xFFF0F9F4), Color(0xFFFFF8E1)],
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-                color: AppColors.goldMain.withValues(alpha: 0.5)),
+            border:
+                Border.all(color: AppColors.goldMain.withValues(alpha: 0.5)),
             boxShadow: const [
               BoxShadow(
                   color: Color(0x12053D2E),

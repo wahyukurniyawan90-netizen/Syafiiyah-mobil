@@ -6,7 +6,30 @@ import '../core/api_client.dart';
 import '../core/app_theme.dart';
 import '../core/offline_cache.dart';
 import '../widgets/offline_banner.dart';
+import '../widgets/premium_form.dart';
 import '../widgets/premium_motion.dart';
+
+/// Chip premium dengan area sentuh 48dp.
+Widget _chipSentuh({
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+}) =>
+    GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          child: IgnorePointer(
+            child: PremiumFilterChip(
+                label: label, selected: selected, onTap: onTap),
+          ),
+        ),
+      ),
+    );
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -268,7 +291,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final items = _visibleItems;
     final lessonCount = _dayItems.where(_isLesson).length;
     return Scaffold(
-      body: Column(
+      body: PremiumPageBackground(
+          child: Column(
         children: [
           _header(lessonCount),
           _searchAndFilter(),
@@ -288,36 +312,33 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             color: AppColors.emeraldDeep))
                     : _error != null
                         ? ListView(
-                            padding: const EdgeInsets.all(24),
+                            padding: const EdgeInsets.all(16),
                             children: [
-                              Text(_error!, textAlign: TextAlign.center),
-                              const SizedBox(height: 10),
-                              Center(
-                                child: ElevatedButton(
-                                    onPressed: _load,
-                                    child: const Text('Coba Lagi')),
+                              const SizedBox(height: 36),
+                              PremiumEmptyState(
+                                icon: Icons.cloud_off_rounded,
+                                title: 'Jadwal belum bisa dimuat',
+                                message: _error,
+                                actionLabel: 'Coba Lagi',
+                                actionIcon: Icons.refresh_rounded,
+                                onAction: _load,
                               ),
                             ],
                           )
                         : items.isEmpty
                             ? ListView(
-                                padding: const EdgeInsets.all(32),
+                                padding: const EdgeInsets.all(16),
                                 children: [
                                   const SizedBox(height: 36),
-                                  const Icon(Icons.event_available_rounded,
-                                      size: 50, color: AppColors.textMuted),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    _query.isNotEmpty ||
+                                  PremiumEmptyState(
+                                    icon: Icons.event_available_rounded,
+                                    title: 'Tidak ada jadwal',
+                                    message: _query.isNotEmpty ||
                                             _filter != _StatusFilter.semua
                                         ? 'Tidak ada jadwal yang cocok dengan pencarian/filter.'
                                         : _isTeacher
                                             ? 'Tidak ada jadwal mengajar pada hari ini.'
                                             : 'Tidak ada jadwal KBM pada hari ini.',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                        color: AppColors.textSecondary,
-                                        fontSize: 12.5),
                                   ),
                                 ],
                               )
@@ -326,7 +347,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 
@@ -456,8 +477,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ),
                   child: Row(
                     children: [
-                      _summaryItem(
-                          Icons.menu_book_rounded, '$lessonCount', 'Semua kelas'),
+                      _summaryItem(Icons.menu_book_rounded, '$lessonCount',
+                          'Semua kelas'),
                       _summaryDivider(),
                       _summaryItem(
                           Icons.play_circle_fill_rounded,
@@ -493,7 +514,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         onTap: () => setState(() => _selectedDayId = id),
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minHeight: 48),
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
           decoration: BoxDecoration(
@@ -519,7 +540,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 : null,
           ),
           child: Text(
-            d['label'] as String,
+            (d['label'] as String).substring(0, 3),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -585,13 +606,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v),
               textInputAction: TextInputAction.search,
-              style: const TextStyle(fontSize: 12.5),
-              decoration: InputDecoration(
-                hintText: 'Cari mapel, guru, atau kelas...',
-                hintStyle:
-                    const TextStyle(fontSize: 12, color: AppColors.textMuted),
-                prefixIcon: const Icon(Icons.search_rounded,
-                    size: 20, color: AppColors.emeraldMain),
+              style:
+                  TextStyle(fontSize: 12.5, color: context.premium.onSurface),
+              decoration: premiumFieldDecoration(
+                label: 'Cari jadwal',
+                hint: 'Cari mapel, guru, atau kelas...',
+                icon: Icons.search_rounded,
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
@@ -602,24 +622,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         icon: const Icon(Icons.close_rounded, size: 19),
                         tooltip: 'Hapus pencarian',
                       ),
-                filled: true,
-                fillColor: Colors.white,
-                isDense: true,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppColors.borderLight),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppColors.borderLight),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide:
-                      const BorderSide(color: AppColors.goldMain, width: 1.4),
-                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -641,33 +643,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Widget _filterChip(_StatusFilter f, String label) {
-    final active = _filter == f;
     final count = f == _StatusFilter.semua
         ? _dayItems.where(_isLesson).length
         : _countStatus(f);
-    return InkWell(
+    return _chipSentuh(
+      label: '$label ($count)',
+      selected: _filter == f,
       onTap: () => setState(() => _filter = f),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          color: active ? AppColors.emeraldDeep : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: active ? AppColors.goldMain : AppColors.borderLight,
-          ),
-        ),
-        child: Text(
-          '$label ($count)',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w900,
-            color: active ? Colors.white : AppColors.textSecondary,
-          ),
-        ),
-      ),
     );
   }
 
@@ -698,27 +680,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         }
         final first = group.first;
         final status = _statusOf(first);
+        if (group.length == 1) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _lessonCard(first, status),
+          );
+        }
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: status == _StatusFilter.berlangsung
-                    ? AppColors.goldMain
-                    : AppColors.borderLight,
-                width: status == _StatusFilter.berlangsung ? 1.4 : 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.emeraldDark.withValues(alpha: 0.05),
-                  blurRadius: 9,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
+          child: PremiumCard(
+            padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -726,42 +697,49 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppColors.emeraldSoft,
-                        borderRadius: BorderRadius.circular(10),
+                        color: context.premium.softGreen,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                            color: AppColors.goldMain.withValues(alpha: 0.45)),
                       ),
                       child: Text(
                         'Jam ke-${(first['periods'] is List && (first['periods'] as List).isNotEmpty) ? ((first['periods'] as List).length > 1 ? '${(first['periods'] as List).first}-${(first['periods'] as List).last}' : '${(first['periods'] as List).first}') : (first['jam_ke'] ?? '-')}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.3,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.emeraldDeep,
+                          color: context.premium.iconFg,
                         ),
                       ),
                     ),
                     const SizedBox(width: 7),
-                    Text(
-                      '${_startOf(first)} - ${_endOf(first)} WIB',
-                      style: const TextStyle(
-                        fontSize: 10.3,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.emeraldMain,
+                    Expanded(
+                      child: Text(
+                        '${_startOf(first)} - ${_endOf(first)} WIB',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.3,
+                          fontWeight: FontWeight.w800,
+                          color: context.premium.muted,
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     _statusPill(status),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var c = 0; c < group.length; c++) ...[
-                      if (c > 0) const SizedBox(width: 7),
-                      Expanded(child: _classMiniCard(group[c])),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var c = 0; c < group.length; c++) ...[
+                        if (c > 0) const SizedBox(width: 7),
+                        Expanded(child: _classMiniCard(group[c], c)),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -793,7 +771,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return v;
   }
 
-  Widget _classMiniCard(Map<String, dynamic> item) {
+  Widget _classMiniCard(Map<String, dynamic> item, int index) {
     final mine = _isMine(item);
     final kelas = (item['nama_kelas'] ?? item['class_name'] ?? '').toString();
     final mapel = _shortMapel(
@@ -802,48 +780,70 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final guru = (item['nama_guru'] ?? item['teacher_name'] ?? '').toString();
     final kodeGuru =
         (item['kode_guru'] ?? item['teacher_code'] ?? '').toString().trim();
+    final pal = context.premium;
+    const accents = [
+      AppColors.emeraldMain,
+      AppColors.goldDark,
+      Color(0xFF0284C7),
+    ];
+    final accent = mine ? AppColors.goldDark : accents[index % accents.length];
     return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+      constraints: const BoxConstraints(minHeight: 84),
+      padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
       decoration: BoxDecoration(
-        gradient: mine
-            ? const LinearGradient(
-                colors: [Color(0xFFFFF3C4), AppColors.goldSoft])
-            : null,
-        color: mine ? null : AppColors.emeraldSoft.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(12),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accent.withValues(alpha: pal.dark ? 0.26 : 0.13),
+            pal.surfaceAlt,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: mine ? AppColors.goldMain : AppColors.borderLight,
-          width: mine ? 1.4 : 1,
+          color: mine
+              ? AppColors.goldMain
+              : accent.withValues(alpha: pal.dark ? 0.55 : 0.35),
+          width: mine ? 1.5 : 1,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            width: 26,
+            height: 3.5,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  colors: [accent, AppColors.goldMain.withValues(alpha: 0.7)]),
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+          const SizedBox(height: 6),
           Text(
             kelas.isEmpty ? '-' : kelas,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 9.8,
               fontWeight: FontWeight.w900,
-              color: mine ? AppColors.goldDark : AppColors.emeraldMain,
+              color: pal.dark ? Color.lerp(accent, Colors.white, 0.4) : accent,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             mapel,
-            maxLines: 2,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.8,
               fontWeight: FontWeight.w900,
-              color: AppColors.textPrimary,
+              color: pal.onSurface,
               height: 1.25,
             ),
           ),
-          if (kodeGuru.isNotEmpty) ...[
-            const SizedBox(height: 3),
+          const Spacer(),
+          if (kodeGuru.isNotEmpty)
             Text(
               'KG $kodeGuru',
               maxLines: 1,
@@ -851,154 +851,65 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               style: TextStyle(
                 fontSize: 9.3,
                 fontWeight: FontWeight.w900,
-                color: mine ? AppColors.goldDark : AppColors.emeraldMain,
+                color:
+                    pal.dark ? Color.lerp(accent, Colors.white, 0.4) : accent,
               ),
             ),
-          ],
-          if (mine) ...[
-            const SizedBox(height: 2),
-            const Text(
+          if (mine)
+            Text(
               'Jadwal Anda',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 9.3,
                 fontWeight: FontWeight.w900,
-                color: AppColors.goldDark,
+                color: pal.dark ? AppColors.goldLight : AppColors.goldDark,
               ),
-            ),
-          ] else if (guru.isNotEmpty) ...[
-            const SizedBox(height: 3),
+            )
+          else if (guru.isNotEmpty)
             Text(
               guru,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 9.3,
-                color: AppColors.textSecondary,
+                color: pal.muted,
                 height: 1.25,
               ),
             ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _timelineRow(Map<String, dynamic> item, bool isLast) {
-    final status = _statusOf(item);
-    final isBreak = _isBreak(item);
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 46,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const SizedBox(height: 10),
-                Text(
-                  _startOf(item),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.emeraldDeep,
-                    height: 1.1,
-                  ),
-                ),
-                Text(
-                  _endOf(item),
-                  style: const TextStyle(
-                    fontSize: 9.8,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textMuted,
-                    height: 1.15,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 9),
-          Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 13,
-                height: 13,
-                decoration: BoxDecoration(
-                  color: isBreak
-                      ? AppColors.goldMain
-                      : status == _StatusFilter.berlangsung
-                          ? AppColors.emeraldLight
-                          : status == _StatusFilter.selesai
-                              ? AppColors.textMuted
-                              : Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isBreak ? AppColors.goldDark : AppColors.emeraldMain,
-                    width: 2,
-                  ),
-                ),
-              ),
-              if (!isLast)
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    margin: const EdgeInsets.symmetric(vertical: 3),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          AppColors.goldMain.withValues(alpha: 0.65),
-                          AppColors.emeraldLight.withValues(alpha: 0.35),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 8),
-              child: isBreak ? _breakCard(item) : _lessonCard(item, status),
-            ),
-          ),
         ],
       ),
     );
   }
 
   Widget _statusPill(_StatusFilter status) {
-    final (label, bg, fg, icon) = switch (status) {
+    final pal = context.premium;
+    final (label, fg, icon) = switch (status) {
       _StatusFilter.berlangsung => (
           'Berlangsung',
-          AppColors.emeraldSoft,
-          AppColors.emeraldDeep,
+          AppColors.emeraldMain,
           Icons.play_circle_fill_rounded
         ),
       _StatusFilter.akanDatang => (
           'Akan Datang',
-          AppColors.goldSoft,
           AppColors.goldDark,
           Icons.schedule_rounded
         ),
       _StatusFilter.selesai => (
           'Selesai',
-          const Color(0xFFF1F5F9),
-          AppColors.textSecondary,
+          pal.muted,
           Icons.check_circle_rounded
         ),
-      _StatusFilter.semua => ('', Colors.white, Colors.white, Icons.circle),
+      _StatusFilter.semua => ('', pal.muted, Icons.circle),
     };
+    final bg = fg.withValues(alpha: pal.dark ? 0.24 : 0.12);
+    final fgTeks = pal.dark ? Color.lerp(fg, Colors.white, 0.35) : fg;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: fg.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: fg.withValues(alpha: 0.45)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1006,14 +917,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           if (status == _StatusFilter.berlangsung)
             const _LiveDot()
           else
-            Icon(icon, size: 13, color: fg),
+            Icon(icon, size: 13, color: fgTeks),
           const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
               fontSize: 9.8,
               fontWeight: FontWeight.w900,
-              color: fg,
+              color: fgTeks,
             ),
           ),
         ],
@@ -1037,30 +948,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final kelas = (item['nama_kelas'] ?? item['class_name'] ?? '').toString();
     final active = status == _StatusFilter.berlangsung;
     final mine = _isMine(item);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-      decoration: BoxDecoration(
-        gradient: mine
-            ? const LinearGradient(colors: [
-                Color(0xFFFFF3C4),
-                AppColors.goldSoft,
-              ])
-            : null,
-        color: mine ? null : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: mine || active ? AppColors.goldMain : AppColors.borderLight,
-          width: mine || active ? 1.4 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color:
-                AppColors.emeraldDark.withValues(alpha: active ? 0.10 : 0.05),
-            blurRadius: 9,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    final pal = context.premium;
+    return PremiumCard(
+      padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1073,8 +963,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ? const LinearGradient(
                       colors: [AppColors.goldLight, AppColors.goldMain])
                   : null,
-              color: active ? null : AppColors.emeraldSoft,
-              borderRadius: BorderRadius.circular(13),
+              color: active ? null : pal.softGreen,
+              borderRadius: BorderRadius.circular(16),
+              border:
+                  Border.all(color: AppColors.goldMain.withValues(alpha: 0.45)),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1085,8 +977,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     fontSize: 7.8,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.4,
-                    color:
-                        active ? AppColors.emeraldDark : AppColors.emeraldMain,
+                    color: active ? AppColors.emeraldDark : pal.iconFg,
                   ),
                 ),
                 Text(
@@ -1096,8 +987,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w900,
-                    color:
-                        active ? AppColors.emeraldDark : AppColors.emeraldDeep,
+                    color: active ? AppColors.emeraldDark : pal.onSurface,
                     height: 1.15,
                   ),
                 ),
@@ -1117,10 +1007,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         mapel,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.3,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.textPrimary,
+                          color: pal.onSurface,
                           height: 1.25,
                         ),
                       ),
@@ -1155,8 +1045,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      const Icon(Icons.person_rounded,
-                          size: 14, color: AppColors.emeraldMain),
+                      Icon(Icons.person_rounded, size: 14, color: pal.iconFg),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -1166,9 +1055,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           ].join('  •  '),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10.5,
-                            color: AppColors.textSecondary,
+                            color: pal.muted,
                             height: 1.3,
                           ),
                         ),
@@ -1179,15 +1068,18 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    const Icon(Icons.access_time_rounded,
-                        size: 14, color: AppColors.goldDark),
+                    Icon(Icons.access_time_rounded,
+                        size: 14,
+                        color: pal.dark
+                            ? AppColors.goldLight
+                            : AppColors.goldDark),
                     const SizedBox(width: 4),
                     Text(
                       '${_startOf(item)} - ${_endOf(item)} WIB',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.3,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.emeraldMain,
+                        color: pal.muted,
                       ),
                     ),
                   ],
@@ -1205,56 +1097,43 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final end = _parseTime(_endOf(item));
     final mins =
         (start != null && end != null) ? end.difference(start).inMinutes : null;
+    final pal = context.premium;
     return Container(
+      constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFF3C4), AppColors.goldSoft],
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.goldMain),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.goldMain.withValues(alpha: 0.22),
-            blurRadius: 9,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        gradient: LinearGradient(colors: [
+          AppColors.goldMain.withValues(alpha: pal.dark ? 0.28 : 0.20),
+          pal.softGold,
+        ]),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.goldMain.withValues(alpha: 0.65)),
       ),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                  colors: [AppColors.goldLight, AppColors.goldMain]),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.coffee_rounded,
-                size: 21, color: AppColors.emeraldDark),
-          ),
+          const PremiumSoftIcon(
+              icon: Icons.coffee_rounded, size: 40, color: AppColors.goldDark),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'ISTIRAHAT',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.6,
-                    color: AppColors.goldDark,
+                    color: pal.dark ? AppColors.goldLight : AppColors.goldDark,
                   ),
                 ),
                 Text(
                   '${_startOf(item)} - ${_endOf(item)} WIB'
                   '${mins != null && mins > 0 ? '  •  $mins menit' : ''}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textSecondary,
+                    color: pal.muted,
                   ),
                 ),
               ],

@@ -413,8 +413,6 @@ class _PplScreenState extends State<PplScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:
-          context.isDark ? AppColors.darkBg : const Color(0xFFEFFAF4),
       appBar: premiumAppBar(title: 'Peserta PPL'),
       floatingActionButton: _isAdmin && _connected
           ? FloatingActionButton.extended(
@@ -426,7 +424,8 @@ class _PplScreenState extends State<PplScreen> {
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
             )
           : null,
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _preview ? () async {} : _load,
           color: AppColors.emeraldDeep,
@@ -483,63 +482,17 @@ class _PplScreenState extends State<PplScreen> {
                       scrollDirection: Axis.horizontal,
                       child: Row(children: [
                         for (final o in const [
-                          ('semua', 'Semua'),
-                          ('aktif', 'Aktif'),
-                          ('selesai', 'Selesai'),
+                          ('semua', 'Semua', Icons.list_alt_rounded),
+                          ('aktif', 'Aktif', Icons.play_circle_rounded),
+                          ('selesai', 'Selesai', Icons.check_circle_rounded),
                         ])
                           Padding(
                             padding: const EdgeInsets.only(right: 7),
-                            child: PressableScale(
-                              child: Material(
-                                color: Colors.transparent,
-                                borderRadius: BorderRadius.circular(99),
-                                child: InkWell(
-                                  onTap: () =>
-                                      setState(() => _statusFilter = o.$1),
-                                  borderRadius: BorderRadius.circular(99),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 260),
-                                    curve: Curves.easeOutCubic,
-                                    constraints:
-                                        const BoxConstraints(minHeight: 34),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      gradient: _statusFilter == o.$1
-                                          ? const LinearGradient(colors: [
-                                              AppColors.emeraldDeep,
-                                              AppColors.emeraldLight,
-                                            ])
-                                          : null,
-                                      color: _statusFilter == o.$1
-                                          ? null
-                                          : context.premium.chipBg,
-                                      borderRadius: BorderRadius.circular(99),
-                                      border: Border.all(
-                                          color: _statusFilter == o.$1
-                                              ? AppColors.goldLight
-                                              : context.premium.border),
-                                      boxShadow: _statusFilter == o.$1
-                                          ? [
-                                              BoxShadow(
-                                                color: AppColors.emeraldMain
-                                                    .withValues(alpha: 0.4),
-                                                blurRadius: 10,
-                                                offset: const Offset(0, 4),
-                                              ),
-                                            ]
-                                          : null,
-                                    ),
-                                    child: Text(o.$2,
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w900,
-                                            color: _statusFilter == o.$1
-                                                ? Colors.white
-                                                : context.premium.chipFg)),
-                                  ),
-                                ),
-                              ),
+                            child: PremiumFilterChip(
+                              label: o.$2,
+                              icon: o.$3,
+                              selected: _statusFilter == o.$1,
+                              onTap: () => setState(() => _statusFilter = o.$1),
                             ),
                           ),
                       ]),
@@ -566,7 +519,7 @@ class _PplScreenState extends State<PplScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -612,7 +565,7 @@ class _PplScreenState extends State<PplScreen> {
       child: Row(children: [
         Container(
           width: 44,
-          height: 44,
+          height: 48,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
                 colors: [AppColors.goldLight, AppColors.goldMain]),
@@ -670,8 +623,8 @@ class _PplScreenState extends State<PplScreen> {
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-            colors: [AppColors.goldSoft, Color(0xFFECFDF5)]),
+        gradient: LinearGradient(
+            colors: [context.premium.softGold, context.premium.softGreen]),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.goldMain),
       ),
@@ -718,9 +671,7 @@ class _PplScreenState extends State<PplScreen> {
           const SizedBox(height: 6),
           Text(_waiting!,
               style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.45,
-                  color: context.premium.muted)),
+                  fontSize: 11.5, height: 1.45, color: context.premium.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             PremiumPrimaryButton(
@@ -759,9 +710,7 @@ class _PplScreenState extends State<PplScreen> {
           const SizedBox(height: 6),
           Text(_loadError!,
               style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.45,
-                  color: context.premium.muted)),
+                  fontSize: 11.5, height: 1.45, color: context.premium.muted)),
           const SizedBox(height: 10),
           PremiumPrimaryButton(
             label: 'Coba Lagi',
@@ -835,8 +784,11 @@ class _PplScreenState extends State<PplScreen> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Colors.white,
-                          steps[i].$4.last.withValues(alpha: 0.16),
+                          context.premium.surface,
+                          steps[i]
+                              .$4
+                              .last
+                              .withValues(alpha: context.isDark ? 0.30 : 0.16),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(18),
@@ -931,11 +883,10 @@ class _PplScreenState extends State<PplScreen> {
   }
 
   Widget _emptyCard(String text) {
-    return GenZCard(
-      accent: AppColors.emeraldMain,
-      child: Text(text,
-          style: TextStyle(
-              fontSize: 11.5, height: 1.45, color: context.premium.muted)),
+    return PremiumEmptyState(
+      icon: Icons.groups_rounded,
+      title: 'Belum ada peserta',
+      message: text,
     );
   }
 
@@ -948,7 +899,8 @@ class _PplScreenState extends State<PplScreen> {
   }
 
   Widget _participantCard(Map<String, dynamic> p) {
-    final name = dedupeRepeatedName(_s(p, ['name', 'full_name'], 'Peserta PPL'));
+    final name =
+        dedupeRepeatedName(_s(p, ['name', 'full_name'], 'Peserta PPL'));
     final rawStatus = _s(p, ['status'], '');
     final status = _statusNorm(rawStatus);
     final done = status == 'selesai';
@@ -1105,16 +1057,7 @@ class _PplScreenState extends State<PplScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-                colors: [AppColors.emeraldSoft, Color(0xFFCCFBF1)]),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, size: 14, color: AppColors.emeraldDeep),
-        ),
+        PremiumSoftIcon(icon: icon, size: 26),
         const SizedBox(width: 7),
         SizedBox(
           width: 82,
@@ -1194,24 +1137,28 @@ class _PplScreenState extends State<PplScreen> {
                         : 'Pilih peserta yang modulnya dibuka.',
                   ),
                   const SizedBox(height: 12),
-                  for (final p in candidates)
-                    ListTile(
-                      leading: PersonAvatar(
-                          name: _s(p, ['name'], 'Peserta'),
-                          photo: PersonAvatar.photoOf(p),
-                          size: 40),
-                      title: Text(_s(p, ['name'], 'Peserta PPL'),
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(
-                          '${_s(p, ['university'])} • ${_s(p, ['class_name'])}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _openModule(m, participant: p);
-                      },
+                  for (final p in candidates) ...[
+                    PremiumCard(
+                      padding: const EdgeInsets.all(2),
+                      child: PremiumListRow(
+                        leading: PersonAvatar(
+                            name: _s(p, ['name'], 'Peserta'),
+                            photo: PersonAvatar.photoOf(p),
+                            size: 40),
+                        title: _s(p, ['name'], 'Peserta PPL'),
+                        subtitle: '${_s(p, ['university'])} • ${_s(p, [
+                              'class_name'
+                            ])}',
+                        badge: m.label,
+                        badgeColor: m.color,
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _openModule(m, participant: p);
+                        },
+                      ),
                     ),
+                    const SizedBox(height: 8),
+                  ],
                 ]),
           ),
         ),
@@ -2518,7 +2465,8 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
               ? widget.module.label
               : '${widget.module.label} — ${widget.participant!['name'] ?? ''}'),
       floatingActionButton: _fab(),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,
           color: AppColors.emeraldDeep,
@@ -2526,6 +2474,8 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: AppResponsive.pagePadding(context, bottom: 90),
             children: [
+              _moduleHero(items.length),
+              const SizedBox(height: 10),
               TextField(
                 onChanged: (v) => setState(() => _query = v),
                 decoration: premiumFieldDecoration(
@@ -2545,79 +2495,54 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                           color: AppColors.emeraldDeep)),
                 )
               else if (_error != null)
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: context.premium.cardDecoration(radius: 16),
-                  child: Column(children: [
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 8),
-                    PremiumPrimaryButton(
-                        label: 'Muat Ulang',
-                        icon: Icons.refresh_rounded,
-                        onPressed: _load),
-                  ]),
+                PremiumEmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: 'Belum bisa memuat',
+                  message: _error!,
+                  color: const Color(0xFFDC2626),
+                  actionLabel: 'Muat Ulang',
+                  actionIcon: Icons.refresh_rounded,
+                  onAction: _load,
                 )
               else if (items.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: context.premium.cardDecoration(radius: 16),
-                  child: Text(
-                      'Belum ada data ${widget.module.label.toLowerCase()} '
-                      'dari server.',
-                      style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.45,
-                          color: context.premium.muted)),
+                PremiumEmptyState(
+                  icon: widget.module.icon,
+                  title: _query.trim().isEmpty
+                      ? 'Belum ada ${widget.module.label.toLowerCase()}'
+                      : 'Tidak ada yang cocok',
+                  message: _query.trim().isEmpty
+                      ? _emptyHint()
+                      : 'Coba kata pencarian lain.',
+                  color: widget.module.color,
                 )
               else
                 for (final it in items) ...[
-                  Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => _openItem(it),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 56),
-                        padding: const EdgeInsets.all(11),
-                        decoration: context.premium.cardDecoration(radius: 16),
-                        child: Row(children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              gradient:
-                                  LinearGradient(colors: widget.module.colors),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(widget.module.icon,
-                                color: Colors.white, size: 20),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(_title(it),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w900,
-                                          color: context.premium.onSurface)),
-                                  if (_subtitle(it).isNotEmpty)
-                                    Text(_subtitle(it),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                            fontSize: 10.5,
-                                            color: context.premium.muted,
-                                            height: 1.35)),
-                                ]),
-                          ),
-                          const Icon(Icons.chevron_right_rounded, size: 18),
-                        ]),
+                  PremiumCard(
+                    padding: const EdgeInsets.all(2),
+                    child: PremiumListRow(
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          gradient:
+                              LinearGradient(colors: widget.module.colors),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color:
+                                  AppColors.goldLight.withValues(alpha: 0.8)),
+                        ),
+                        child: Icon(widget.module.icon,
+                            color: Colors.white, size: 20),
                       ),
+                      title: _title(it),
+                      subtitle: _subtitle(it),
+                      badge: (it['score'] ?? it['final_score']) != null
+                          ? 'Nilai ${it['score'] ?? it['final_score']}'
+                          : (it['status'] ?? '').toString().isNotEmpty
+                              ? statusLabelId('${it['status']}')
+                              : null,
+                      badgeColor: widget.module.color,
+                      onTap: () => _openItem(it),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -2625,8 +2550,127 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
+  }
+
+  /// Kepala isi modul: ikon warna modul, keterangan jujur,
+  /// dan ubin angka (total data + status/nilai bila ada).
+  Widget _moduleHero(int shown) {
+    final m = widget.module;
+    final scored = _items
+        .map((e) => num.tryParse('${e['score'] ?? e['final_score'] ?? ''}'))
+        .whereType<num>()
+        .toList();
+    final avg =
+        scored.isEmpty ? null : scored.reduce((a, b) => a + b) / scored.length;
+    final hadir = _items.where((e) {
+      final st = '${e['status'] ?? ''}'.toLowerCase();
+      return st == 'hadir' || st == 'present' || st == 'h';
+    }).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PremiumCard(
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  colors: m.colors,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.goldLight),
+              boxShadow: [
+                BoxShadow(
+                    color: m.color.withValues(alpha: 0.35),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5))
+              ],
+            ),
+            child: Icon(m.icon, color: Colors.white, size: 23),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: context.premium.onSurface)),
+              Text(
+                  widget.participant == null
+                      ? m.desc
+                      : '${m.desc} • ${widget.participant!['name'] ?? ''}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11,
+                      height: 1.35,
+                      color: context.premium.muted)),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+            child: PremiumKpiTile(
+                icon: m.icon,
+                value: '${_items.length}',
+                label: 'Total ${m.label.toLowerCase()}',
+                color: m.color)),
+        const SizedBox(width: 8),
+        Expanded(
+            child: PremiumKpiTile(
+                icon: Icons.search_rounded,
+                value: '$shown',
+                label: 'Tampil di daftar',
+                color: const Color(0xFF0F766E))),
+        const SizedBox(width: 8),
+        Expanded(
+            child: PremiumKpiTile(
+                icon: m.key == 'attendance'
+                    ? Icons.check_circle_rounded
+                    : Icons.stars_rounded,
+                value: m.key == 'attendance'
+                    ? '$hadir'
+                    : avg == null
+                        ? '-'
+                        : avg.toStringAsFixed(0),
+                label: m.key == 'attendance'
+                    ? 'Kehadiran tercatat'
+                    : 'Rata-rata nilai',
+                color: AppColors.goldDark)),
+      ]),
+    ]);
+  }
+
+  String _emptyHint() {
+    switch (widget.module.key) {
+      case 'attendance':
+        return widget.isParticipant
+            ? 'Belum ada catatan kehadiran dari server. Ketuk tombol Check-in Absensi di bawah saat tiba di sekolah.'
+            : 'Belum ada catatan kehadiran peserta dari server.';
+      case 'assessment':
+        return 'Belum ada penilaian dari guru pembimbing. Nilai tampil di sini sesudah pembimbing menilai.';
+      case 'journals':
+        return widget.isParticipant
+            ? 'Belum ada jurnal mingguan. Ketuk Tulis Jurnal untuk mengirim kegiatan minggu ini.'
+            : 'Belum ada jurnal mingguan peserta dari server.';
+      case 'tasks':
+        return 'Belum ada tugas PPL dari guru pamong.';
+      case 'guidance':
+        return 'Belum ada catatan bimbingan dari guru pembimbing.';
+      case 'schedule':
+        return 'Belum ada jadwal mengajar PPL dari server.';
+      default:
+        return 'Belum ada data ${widget.module.label.toLowerCase()} dari server.';
+    }
   }
 
   /// Gerbang sertifikat di modul: checklist syarat + tombol
@@ -2634,14 +2678,8 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
   Widget _certificateGateCard() {
     final gate = PplCertificateGate.from(
         widget.participant, _items.isNotEmpty ? _items.first : null);
-    return Container(
+    return PremiumCard(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        gradient: context.premium.cardGradient,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: gate.unlocked ? AppColors.emeraldMain : AppColors.goldMain),
-      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Icon(
@@ -2915,37 +2953,48 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                             fontWeight: FontWeight.w700,
                             color: AppColors.goldDark)),
                   ),
-                for (final e in it.entries)
-                  if (e.value != null &&
-                      e.value.toString().trim().isNotEmpty &&
-                      !isHiddenRawField(e.key) &&
-                      !e.key.contains('token') &&
-                      !e.key.contains('password') &&
-                      !(certLocked && hiddenWhenLocked.contains(e.key)))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 7),
-                      child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: Text(_fieldLabel(e.key),
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: context.premium.muted)),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              flex: 3,
-                              child: Text(_fieldValue(e.key, e.value),
-                                  style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: context.premium.onSurface,
-                                      height: 1.4)),
-                            ),
-                          ]),
-                    ),
+                PremiumCard(
+                  padding: const EdgeInsets.all(11),
+                  child: Column(children: [
+                    for (final e in it.entries)
+                      if (e.value != null &&
+                          e.value.toString().trim().isNotEmpty &&
+                          !isHiddenRawField(e.key) &&
+                          !e.key.contains('token') &&
+                          !e.key.contains('password') &&
+                          !(certLocked && hiddenWhenLocked.contains(e.key)))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 7),
+                          child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                PremiumSoftIcon(
+                                    icon: widget.module.icon,
+                                    color: widget.module.color,
+                                    size: 26),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 2,
+                                  child: Text(_fieldLabel(e.key),
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: context.premium.muted)),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  flex: 3,
+                                  child: Text(_fieldValue(e.key, e.value),
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: context.premium.onSurface,
+                                          height: 1.4)),
+                                ),
+                              ]),
+                        ),
+                  ]),
+                ),
                 // Tombol tugas sesuai status: kumpul hanya sebelum
                 // terkumpul, nilai hanya sesudah terkumpul & belum dinilai.
                 if (widget.module.key == 'tasks' &&
@@ -3074,8 +3123,8 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 child: Text(fileName ?? 'Berkas wajib dipilih *',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 11, color: context.premium.muted)),
+                    style:
+                        TextStyle(fontSize: 11, color: context.premium.muted)),
               ),
               TextButton.icon(
                 onPressed: () async {
@@ -3241,8 +3290,8 @@ class _PplModuleScreenState extends State<_PplModuleScreen> {
                 child: Text(fileName ?? 'Berkas wajib dipilih *',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 11, color: context.premium.muted)),
+                    style:
+                        TextStyle(fontSize: 11, color: context.premium.muted)),
               ),
               TextButton.icon(
                 onPressed: () async {

@@ -46,8 +46,7 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
   List<dynamic> _suggestions = [];
 
   bool get _canViewList =>
-      widget.seedSuggestions != null ||
-      ApiClient.instance.isAdminOrPrincipal;
+      widget.seedSuggestions != null || ApiClient.instance.isAdminOrPrincipal;
 
   @override
   void initState() {
@@ -129,8 +128,8 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
   Future<void> _send() async {
     final body = _ctrl.text.trim();
     if (body.length < 10) {
-      setState(() =>
-          _notice = 'Isi saran minimal 10 huruf agar jelas maksudnya.');
+      setState(
+          () => _notice = 'Isi saran minimal 10 huruf agar jelas maksudnya.');
       return;
     }
     setState(() {
@@ -209,9 +208,8 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
 
   Widget _suggestionCard(Map m) {
     final anon = _truthy(m['is_anonymous']) || _truthy(m['anonymous']);
-    final name = anon
-        ? 'Anonim'
-        : cleanField(m, ['sender_name', 'name'], 'Pengirim');
+    final name =
+        anon ? 'Anonim' : cleanField(m, ['sender_name', 'name'], 'Pengirim');
     final status = cleanField(m, ['status'], 'baru');
     return Card(
       child: Padding(
@@ -292,8 +290,8 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
                       Wrap(spacing: 6, runSpacing: 6, children: [
                         for (final c in _categories)
                           ChoiceChip(
-                            label: Text(c,
-                                style: const TextStyle(fontSize: 11)),
+                            label:
+                                Text(c, style: const TextStyle(fontSize: 11)),
                             selected: _category == c,
                             onSelected: (_) {
                               setState(() => _category = c);
@@ -378,15 +376,17 @@ class _SuggestionBoxScreenState extends State<SuggestionBoxScreen> {
                 const Center(
                     child: Padding(
                   padding: EdgeInsets.all(18),
-                  child: CircularProgressIndicator(
-                      color: AppColors.emeraldDeep),
+                  child:
+                      CircularProgressIndicator(color: AppColors.emeraldDeep),
                 ))
               else if (_listError != null)
                 OfflineBanner(label: _listError, onRetry: _loadList)
               else if (_suggestions.isEmpty)
-                const Text('Belum ada saran masuk.',
-                    style: TextStyle(
-                        fontSize: 11.5, color: AppColors.textSecondary))
+                const PremiumEmptyState(
+                    icon: Icons.mark_email_unread_rounded,
+                    title: 'Belum ada saran masuk',
+                    message:
+                        'Saran dari siswa, guru, dan orang tua tampil di sini.')
               else
                 for (final m in _suggestions.whereType<Map>()) ...[
                   _suggestionCard(m),

@@ -1248,11 +1248,7 @@ class _BkRecordFormScreenState extends State<BkRecordFormScreen> {
             onTap: () => _pickDate(incident),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.goldLight),
-              ),
+              decoration: context.premium.cardDecoration(radius: 20),
               child: Row(children: [
                 const Icon(Icons.date_range_rounded,
                     size: 19, color: AppColors.goldDark),

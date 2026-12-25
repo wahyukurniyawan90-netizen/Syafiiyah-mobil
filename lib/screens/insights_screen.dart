@@ -704,10 +704,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       appBar: premiumAppBar(title: 'Pusat Wawasan'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,
           child: _loading
@@ -726,44 +726,89 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         border:
                             Border.all(color: AppColors.goldMain, width: 0.8),
                       ),
-                      child: const Row(children: [
-                        Icon(Icons.insights_rounded,
-                            color: AppColors.goldLight, size: 30),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Wawasan dari data asli sekolah, khusus peranmu.',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13),
+                      child: Row(children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(colors: [
+                              AppColors.goldDark,
+                              AppColors.goldMain,
+                              AppColors.goldLight,
+                            ]),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.65)),
                           ),
+                          child: const Icon(Icons.insights_rounded,
+                              color: AppColors.emeraldDark, size: 23),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Wawasan dari data asli sekolah',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13.5),
+                                ),
+                                Text(
+                                  'Khusus peranmu, dihitung dari data server.',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.85),
+                                      fontSize: 10.8),
+                                ),
+                              ]),
                         ),
                       ]),
                     ),
                     if (_failed.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                          'Sebagian data gagal dimuat: ${_failed.toSet().join(', ')}.',
-                          style: const TextStyle(
-                              fontSize: 11, color: AppColors.goldDark)),
+                      const SizedBox(height: 10),
+                      PremiumCard(
+                        padding: const EdgeInsets.all(11),
+                        child: Row(children: [
+                          const PremiumSoftIcon(
+                              icon: Icons.cloud_off_rounded,
+                              color: AppColors.goldDark,
+                              size: 36),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                                'Sebagian data gagal dimuat: ${_failed.toSet().join(', ')}. Bagian itu belum dinilai, tarik ke bawah untuk coba lagi.',
+                                style: TextStyle(
+                                    fontSize: 11.3,
+                                    height: 1.35,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.premium.onSurface)),
+                          ),
+                        ]),
+                      ),
                     ],
                     if (_warnings != null) ...[
                       const SizedBox(height: 10),
-                      _warningsCard(dark),
+                      _warningsCard(),
                     ],
                     if (_role == 'siswa') ...[
                       const SizedBox(height: 10),
-                      _targetCard(dark),
+                      _targetCard(),
                     ],
                     for (final s in _sections) ...[
                       const SizedBox(height: 10),
-                      _sectionCard(s, dark),
+                      _sectionCard(s),
                     ],
                   ],
                 ),
         ),
-      ),
+      )),
     );
   }
 
@@ -795,268 +840,189 @@ class _InsightsScreenState extends State<InsightsScreen> {
     });
   }
 
-  Widget _warningsCard(bool dark) {
+  Widget _warningsCard() {
     final result = _warnings!;
+    final pal = context.premium;
     return PremiumCard(
       padding: const EdgeInsets.all(12),
-      child: Padding(
-        padding: EdgeInsets.zero,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(
+            child: PremiumSectionTitle(
+                icon: Icons.notifications_active_rounded,
+                title: 'Peringatan Pintar',
+                subtitle: 'Ketuk peringatan untuk membuka layarnya'),
+          ),
+          if (!result.isEmpty) ...[
+            const SizedBox(width: 8),
             Container(
-              width: 36,
-              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [
-                  AppColors.goldDark,
-                  AppColors.goldMain,
-                ]),
-                borderRadius: BorderRadius.circular(11),
+                gradient: const LinearGradient(
+                    colors: [AppColors.goldLight, AppColors.goldMain]),
+                borderRadius: BorderRadius.circular(99),
               ),
-              child: const Icon(Icons.notifications_active_rounded,
-                  color: Colors.white, size: 19),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Peringatan Pintar',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w900, fontSize: 13.5)),
-                    Text(
-                      result.isEmpty
-                          ? 'Tidak ada peringatan dari data yang terbaca.'
-                          : '${result.warnings.length} jenis peringatan, '
-                              '${result.totalCount} perlu ditindaklanjuti. '
-                              'Ketuk untuk membuka layarnya.',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color:
-                              dark ? Colors.white70 : AppColors.textSecondary),
-                    ),
-                  ]),
-            ),
-            if (!result.isEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.goldSoft,
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: AppColors.goldLight, width: 0.7),
-                ),
-                child: Text('${result.totalCount}',
-                    style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.goldDark)),
-              ),
-          ]),
-          for (final w in result.warnings) ...[
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: () => _openWarning(w),
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: dark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : AppColors.goldSoft.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.goldLight, width: 0.7),
-                ),
-                child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(_warningIcon(w.kind),
-                          size: 20, color: AppColors.goldDark),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('${w.title} (${w.count})',
-                                  style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w900)),
-                              Text(w.detail,
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: dark
-                                          ? Colors.white70
-                                          : AppColors.textSecondary)),
-                              for (final name in w.names.take(3))
-                                Text('• $name',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700)),
-                              if (w.names.length > 3)
-                                Text('+${w.names.length - 3} lainnya',
-                                    style: const TextStyle(
-                                        fontSize: 10.5,
-                                        color: AppColors.goldDark,
-                                        fontWeight: FontWeight.w800)),
-                            ]),
-                      ),
-                      const Icon(Icons.chevron_right_rounded, size: 18),
-                    ]),
-              ),
-            ),
-          ],
-          if (result.unavailableSources.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Row(children: [
-              const Icon(Icons.cloud_off_rounded,
-                  size: 15, color: AppColors.goldDark),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Data belum tersedia: '
-                  '${result.unavailableSources.join(', ')}. '
-                  'Bagian itu belum dinilai, bukan berarti aman.',
+              child: Text('${result.totalCount}',
                   style: const TextStyle(
-                      fontSize: 10.8, color: AppColors.goldDark),
-                ),
-              ),
-            ]),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.emeraldDark)),
+            ),
           ],
         ]),
-      ),
+        const SizedBox(height: 6),
+        Text(
+          result.isEmpty
+              ? 'Tidak ada peringatan dari data yang terbaca.'
+              : '${result.warnings.length} jenis peringatan, '
+                  '${result.totalCount} perlu ditindaklanjuti.',
+          style: TextStyle(fontSize: 11.3, color: pal.muted),
+        ),
+        if (result.isEmpty) ...[
+          const SizedBox(height: 8),
+          const PremiumEmptyState(
+            icon: Icons.verified_rounded,
+            title: 'Semua terbaca aman',
+            message: 'Tidak ada peringatan dari data yang berhasil dimuat.',
+          ),
+        ],
+        for (final w in result.warnings) ...[
+          const SizedBox(height: 8),
+          PremiumCard(
+            padding: EdgeInsets.zero,
+            onTap: () => _openWarning(w),
+            child: PremiumListRow(
+              icon: _warningIcon(w.kind),
+              iconColor: AppColors.goldDark,
+              title: w.title,
+              subtitle: [
+                w.detail,
+                if (w.names.isNotEmpty)
+                  '${w.names.take(3).join(', ')}'
+                      '${w.names.length > 3 ? ' +${w.names.length - 3} lainnya' : ''}',
+              ].join('\n'),
+              badge: '${w.count}',
+              badgeColor: AppColors.goldDark,
+            ),
+          ),
+        ],
+        if (result.unavailableSources.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            const PremiumSoftIcon(
+                icon: Icons.cloud_off_rounded,
+                color: AppColors.goldDark,
+                size: 32),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                'Data belum tersedia: '
+                '${result.unavailableSources.join(', ')}. '
+                'Bagian itu belum dinilai, bukan berarti aman.',
+                style:
+                    TextStyle(fontSize: 10.8, height: 1.35, color: pal.muted),
+              ),
+            ),
+          ]),
+        ],
+      ]),
     );
   }
 
-  Widget _targetCard(bool dark) {
+  Widget _targetCard() {
     final pct = _targetMinutes == 0
         ? 0.0
         : (_doneMinutes / _targetMinutes).clamp(0.0, 1.0);
+    final pal = context.premium;
     return PremiumCard(
       padding: const EdgeInsets.all(12),
-      child: Padding(
-        padding: EdgeInsets.zero,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(children: [
-            Icon(Icons.track_changes_rounded, color: AppColors.emeraldMain),
-            SizedBox(width: 8),
-            Expanded(
-                child: Text('Target Belajar Hari Ini',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w900, fontSize: 13.5))),
-          ]),
-          const SizedBox(height: 6),
-          Text('Sudah $_doneMinutes dari $_targetMinutes menit.',
-              style: const TextStyle(fontSize: 11.5)),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PremiumSectionTitle(
+            icon: Icons.track_changes_rounded,
+            title: 'Target Belajar Hari Ini',
+            subtitle:
+                'Sudah $_doneMinutes dari $_targetMinutes menit (${(pct * 100).round()}%)'),
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: LinearProgressIndicator(
               value: pct,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(99),
+              minHeight: 10,
               color: AppColors.goldMain,
-              backgroundColor: AppColors.emeraldSoft),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final m in [15, 30, 45, 60])
-              ChoiceChip(
-                label: Text('$m mnt'),
-                selected: _targetMinutes == m,
-                onSelected: (_) async {
-                  setState(() => _targetMinutes = m);
-                  await _saveTarget();
-                },
-              ),
-            FilledButton.icon(
-              onPressed: () async {
-                setState(() => _doneMinutes += 15);
+              backgroundColor: pal.softGreen),
+        ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 7, runSpacing: 7, children: [
+          for (final m in [15, 30, 45, 60])
+            PremiumFilterChip(
+              label: '$m mnt',
+              icon: Icons.timer_rounded,
+              selected: _targetMinutes == m,
+              onTap: () async {
+                setState(() => _targetMinutes = m);
                 await _saveTarget();
-                if (mounted) _snack('Bagus! +15 menit belajar tercatat.');
               },
-              icon: const Icon(Icons.add_rounded, size: 17),
-              label: const Text('+15 menit'),
             ),
-          ]),
         ]),
-      ),
+        const SizedBox(height: 10),
+        PremiumPrimaryButton(
+          label: '+15 menit belajar',
+          icon: Icons.add_rounded,
+          onPressed: () async {
+            setState(() => _doneMinutes += 15);
+            await _saveTarget();
+            if (mounted) _snack('Bagus! +15 menit belajar tercatat.');
+          },
+        ),
+      ]),
     );
   }
 
-  Widget _sectionCard(_Section s, bool dark) {
+  static const _rowColors = [
+    AppColors.emeraldMain,
+    AppColors.goldDark,
+    Color(0xFF0F766E),
+    Color(0xFF2563EB),
+    Color(0xFF7C3AED),
+    Color(0xFFDB2777),
+  ];
+
+  Widget _sectionCard(_Section s) {
     return PremiumCard(
       padding: const EdgeInsets.all(12),
-      child: Padding(
-        padding: EdgeInsets.zero,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(s.icon, color: Colors.white, size: 19),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PremiumSectionTitle(icon: s.icon, title: s.title, subtitle: s.subtitle),
+        const SizedBox(height: 6),
+        if (s.rows.isEmpty)
+          PremiumEmptyState(
+            icon: s.icon,
+            title: 'Belum ada data di bagian ini',
+            message: s.subtitle,
+          )
+        else
+          for (var i = 0; i < s.rows.length; i++) ...[
+            PremiumListRow(
+              icon: s.icon,
+              iconColor: _rowColors[i % _rowColors.length],
+              title: s.rows[i].title.isEmpty ? '-' : s.rows[i].title,
+              subtitle: s.rows[i].subtitle,
+              onTap: s.rows[i].onTap,
             ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(s.title,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w900, fontSize: 13.5)),
-                    Text(s.subtitle,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: dark
-                                ? Colors.white70
-                                : AppColors.textSecondary)),
-                  ]),
-            ),
-          ]),
-          if (s.rows.isNotEmpty) const SizedBox(height: 8),
-          for (final r in s.rows)
-            InkWell(
-              onTap: r.onTap,
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-                child: Row(children: [
-                  const Icon(Icons.circle, size: 6, color: AppColors.goldMain),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: Text(r.title.isEmpty ? '-' : r.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w700))),
-                  const SizedBox(width: 8),
-                  Flexible(
-                      child: Text(r.subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: dark
-                                  ? Colors.white70
-                                  : AppColors.textSecondary))),
-                  if (r.onTap != null)
-                    const Icon(Icons.chevron_right_rounded, size: 17),
-                ]),
-              ),
-            ),
-          if (s.actionLabel != null) ...[
-            const SizedBox(height: 10),
-            PremiumPrimaryButton(
-              label: s.actionLabel!,
-              icon: Icons.notifications_active_rounded,
-              onPressed: s.onAction,
-            ),
+            if (i < s.rows.length - 1)
+              Divider(
+                  height: 1,
+                  indent: 58,
+                  color: context.premium.border.withValues(alpha: 0.6)),
           ],
-        ]),
-      ),
+        if (s.actionLabel != null) ...[
+          const SizedBox(height: 10),
+          PremiumPrimaryButton(
+            label: s.actionLabel!,
+            icon: Icons.notifications_active_rounded,
+            onPressed: s.onAction,
+          ),
+        ],
+      ]),
     );
   }
 }

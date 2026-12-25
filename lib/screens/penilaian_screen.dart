@@ -18,6 +18,29 @@ import '../widgets/premium_form.dart';
 /// Simpan nilai: POST /teacher/classes/{id}/grades. Endpoint
 /// simpan ini BELUM terbukti di server; balasan penolakan
 /// diteruskan apa adanya dan tidak pernah diklaim berhasil.
+/// Chip premium dengan area sentuh 48dp.
+Widget _chipSentuh({
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+  IconData? icon,
+}) =>
+    GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          child: IgnorePointer(
+            child: PremiumFilterChip(
+                label: label, selected: selected, onTap: onTap, icon: icon),
+          ),
+        ),
+      ),
+    );
+
 class PenilaianScreen extends StatefulWidget {
   /// Data contoh berlabel untuk pratinjau/screenshot saja.
   final List<Map<String, dynamic>>? previewClasses;
@@ -93,13 +116,13 @@ class _PenilaianState extends State<PenilaianScreen> {
   static String _s(Map m, List<String> keys) => cleanField(m, keys);
 
   /// Satu baris per pasangan mapel+kelas yang diampu akun ini.
-  static List<Map<String, dynamic>> _dedupe(
-      List<Map<String, dynamic>> rows) {
+  static List<Map<String, dynamic>> _dedupe(List<Map<String, dynamic>> rows) {
     final seen = <String>{};
     final out = <Map<String, dynamic>>[];
     for (final c in rows) {
-      final key =
-          '${c['id']}|${c['subject_id']}|${_s(c, ['subject_name'])}|${_s(c, ['class_name', 'name'])}';
+      final key = '${c['id']}|${c['subject_id']}|${_s(c, [
+            'subject_name'
+          ])}|${_s(c, ['class_name', 'name'])}';
       if (seen.add(key)) out.add(c);
     }
     return out;
@@ -205,8 +228,7 @@ class _PenilaianState extends State<PenilaianScreen> {
       if (v == null || v < 0 || v > 100) {
         setState(() {
           _saveOk = false;
-          _saveMsg =
-              'Nilai ${_nameOf(s)} harus angka 0–100. Perbaiki dulu ya.';
+          _saveMsg = 'Nilai ${_nameOf(s)} harus angka 0–100. Perbaiki dulu ya.';
         });
         return;
       }
@@ -262,15 +284,13 @@ class _PenilaianState extends State<PenilaianScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: premiumAppBar(title: 'Penilaian & Rapor Santri'),
-      backgroundColor: AppColors.surfaceBg,
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: _loading
             ? const Center(
-                child:
-                    CircularProgressIndicator(color: AppColors.emeraldDeep))
+                child: CircularProgressIndicator(color: AppColors.emeraldDeep))
             : _error != null && _classes.isEmpty
-                ? _message(
-                    Icons.cloud_off_rounded,
+                ? _message(Icons.cloud_off_rounded,
                     'Data kelas Anda gagal dimuat.\n$_error',
                     onRetry: _loadClasses)
                 : _classes.isEmpty
@@ -300,8 +320,7 @@ class _PenilaianState extends State<PenilaianScreen> {
                                         color: AppColors.emeraldDeep)),
                               )
                             else if (_gradesError != null && _grades.isEmpty)
-                              _message(
-                                  Icons.cloud_off_rounded,
+                              _message(Icons.cloud_off_rounded,
                                   'Nilai kelas ini gagal dimuat.\n$_gradesError',
                                   onRetry: _loadGrades)
                             else if (_tab == 0)
@@ -313,7 +332,7 @@ class _PenilaianState extends State<PenilaianScreen> {
                           ],
                         ),
                       ),
-      ),
+      )),
       floatingActionButton: _classes.isEmpty || _tab == 1
           ? null
           : FloatingActionButton.extended(
@@ -327,58 +346,48 @@ class _PenilaianState extends State<PenilaianScreen> {
     );
   }
 
-  Widget _previewBanner() => Container(
-        margin: const EdgeInsets.only(bottom: 9),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppColors.goldSoft,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.goldMain.withValues(alpha: .5)),
+  Widget _previewBanner() {
+    final pal = context.premium;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: pal.softGold,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.goldMain.withValues(alpha: .5)),
+      ),
+      child: Row(children: [
+        const PremiumSoftIcon(
+            icon: Icons.visibility_rounded,
+            size: 32,
+            color: AppColors.goldDark),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text('PRATINJAU DATA CONTOH — bukan data asli',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  color: pal.onSurface)),
         ),
-        child: const Row(children: [
-          Icon(Icons.visibility_rounded, size: 17, color: AppColors.goldDark),
-          SizedBox(width: 7),
-          Expanded(
-            child: Text('PRATINJAU DATA CONTOH — bukan data asli',
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.goldDark)),
-          ),
-        ]),
-      );
+      ]),
+    );
+  }
 
   Widget _message(IconData icon, String text, {VoidCallback? onRetry}) =>
       Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 38, color: AppColors.textMuted),
-          const SizedBox(height: 10),
-          Text(text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 12, color: AppColors.textSecondary, height: 1.45)),
-          if (onRetry != null) ...[
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: onRetry,
-              style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.emeraldDeep,
-                  minimumSize: const Size(0, 48)),
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Coba Lagi'),
-            ),
-          ],
-        ]),
+        padding: const EdgeInsets.all(16),
+        child: PremiumEmptyState(
+          icon: icon,
+          title: 'Belum bisa ditampilkan',
+          message: text,
+          actionLabel: onRetry == null ? null : 'Coba Lagi',
+          actionIcon: Icons.refresh_rounded,
+          onAction: onRetry,
+        ),
       );
 
-  Widget _card(Widget child, {EdgeInsets? padding}) => Container(
-        padding: padding ?? const EdgeInsets.all(11),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.borderLight),
-        ),
+  Widget _card(Widget child, {EdgeInsets? padding}) => PremiumCard(
+        padding: padding ?? const EdgeInsets.all(12),
         child: child,
       );
 
@@ -389,9 +398,9 @@ class _PenilaianState extends State<PenilaianScreen> {
     final className = _s(c, ['class_name', 'name']);
     return InkWell(
       onTap: _classes.length < 2 ? null : _pickClass,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(22),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: 60),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           gradient: const LinearGradient(colors: [
@@ -399,21 +408,20 @@ class _PenilaianState extends State<PenilaianScreen> {
             AppColors.emeraldDeep,
             AppColors.emeraldMain,
           ]),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: AppColors.goldMain.withValues(alpha: .55)),
         ),
         child: Row(children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .14),
-              borderRadius: BorderRadius.circular(12),
-              border:
-                  Border.all(color: AppColors.goldMain.withValues(alpha: .6)),
+              gradient: const LinearGradient(
+                  colors: [AppColors.goldLight, AppColors.goldMain]),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(Icons.school_rounded,
-                color: AppColors.goldLight, size: 20),
+                color: AppColors.emeraldDark, size: 21),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -485,47 +493,21 @@ class _PenilaianState extends State<PenilaianScreen> {
                 itemBuilder: (_, i) {
                   final c = _classes[i];
                   final selected = i == _sel;
-                  return InkWell(
+                  return PremiumCard(
+                    padding: EdgeInsets.zero,
                     onTap: () => Navigator.pop(sheetCtx, i),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 52),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 11, vertical: 8),
-                      decoration: BoxDecoration(
-                        color:
-                            selected ? AppColors.emeraldSoft : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                            color: selected
-                                ? AppColors.emeraldMain
-                                : AppColors.borderLight,
-                            width: selected ? 1.6 : 1),
-                      ),
-                      child: Row(children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(_s(c, ['subject_name']),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w900)),
-                              Text(
-                                  '${_s(c, ['class_name', 'name'])} • ${c['student_count'] ?? c['students_count'] ?? '—'} santri',
-                                  style: const TextStyle(
-                                      fontSize: 10.5,
-                                      color: AppColors.textSecondary)),
-                            ],
-                          ),
-                        ),
-                        if (selected)
-                          const Icon(Icons.check_circle_rounded,
-                              color: AppColors.emeraldMain, size: 21),
-                      ]),
+                    child: PremiumListRow(
+                      icon: Icons.school_rounded,
+                      iconColor:
+                          selected ? AppColors.goldDark : AppColors.emeraldMain,
+                      title: _s(c, ['subject_name']),
+                      subtitle: '${_s(c, [
+                            'class_name',
+                            'name'
+                          ])} • ${c['student_count'] ?? c['students_count'] ?? '—'} santri',
+                      badge: selected ? 'Dipilih' : null,
+                      badgeColor: AppColors.goldDark,
+                      onTap: () => Navigator.pop(sheetCtx, i),
                     ),
                   );
                 },
@@ -552,12 +534,19 @@ class _PenilaianState extends State<PenilaianScreen> {
       (Icons.edit_note_rounded, 'Penilaian'),
       (Icons.groups_rounded, 'Santri'),
     ];
+    final pal = context.premium;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: pal.surface,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.borderLight),
+        border: Border.all(color: pal.border),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.emeraldDeep.withValues(alpha: 0.08),
+              blurRadius: 14,
+              offset: const Offset(0, 5)),
+        ],
       ),
       child: Row(children: [
         for (var i = 0; i < labels.length; i++)
@@ -569,17 +558,20 @@ class _PenilaianState extends State<PenilaianScreen> {
                 constraints: const BoxConstraints(minHeight: 48),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: _tab == i
-                      ? AppColors.emeraldDeep
-                      : Colors.transparent,
+                  gradient: _tab == i
+                      ? const LinearGradient(colors: [
+                          AppColors.emeraldDeep,
+                          AppColors.emeraldLight
+                        ])
+                      : null,
                   borderRadius: BorderRadius.circular(999),
+                  border:
+                      _tab == i ? Border.all(color: AppColors.goldMain) : null,
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(labels[i].$1,
                       size: 16,
-                      color: _tab == i
-                          ? AppColors.goldLight
-                          : AppColors.textSecondary),
+                      color: _tab == i ? AppColors.goldLight : pal.muted),
                   const SizedBox(width: 5),
                   Flexible(
                     child: Text(labels[i].$2,
@@ -588,9 +580,7 @@ class _PenilaianState extends State<PenilaianScreen> {
                         style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w900,
-                            color: _tab == i
-                                ? Colors.white
-                                : AppColors.textSecondary)),
+                            color: _tab == i ? Colors.white : pal.muted)),
                   ),
                 ]),
               ),
@@ -600,55 +590,67 @@ class _PenilaianState extends State<PenilaianScreen> {
     );
   }
 
-  Widget _stat(String label, String value, String note, Color color) =>
+  Widget _stat(IconData icon, String label, String value, String note,
+          Color color) =>
       Expanded(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(label,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textSecondary)),
-          const SizedBox(height: 2),
+          PremiumSoftIcon(icon: icon, color: color, size: 34),
+          const SizedBox(height: 5),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(value,
                 style: TextStyle(
-                    fontSize: 19, fontWeight: FontWeight.w900, color: color)),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: context.premium.onSurface)),
           ),
+          Text(label,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: context.premium.muted)),
           Text(note,
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 9.5, color: AppColors.textMuted)),
+              style: TextStyle(fontSize: 9.3, color: context.premium.muted)),
         ]),
       );
 
   Widget _summaryTab() {
     final students = _students;
     final finals = students.map(_finalOf).whereType<num>().toList();
-    final avg = finals.isEmpty
-        ? null
-        : finals.reduce((a, b) => a + b) / finals.length;
+    final avg =
+        finals.isEmpty ? null : finals.reduce((a, b) => a + b) / finals.length;
     final complete = students.where(_isComplete).length;
     final incomplete = students.length - complete;
-    final pct = students.isEmpty
-        ? 0
-        : (complete * 100 / students.length).round();
+    final pct =
+        students.isEmpty ? 0 : (complete * 100 / students.length).round();
     final recent = _recentAssessments();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _card(Row(children: [
-        _stat('Rata-rata Kelas', avg == null ? '—' : avg.toStringAsFixed(1),
+        _stat(
+            Icons.bar_chart_rounded,
+            'Rata-rata Kelas',
+            avg == null ? '—' : avg.toStringAsFixed(1),
             avg == null ? 'Belum ada nilai' : 'dari ${finals.length} santri',
             AppColors.emeraldMain),
-        Container(width: 1, height: 52, color: AppColors.borderLight),
-        _stat('Nilai Lengkap', '$complete/${students.length}',
-            '$pct% kelengkapan', AppColors.emeraldDeep),
-        Container(width: 1, height: 52, color: AppColors.borderLight),
-        _stat('Belum Lengkap', '$incomplete Santri', 'Perlu input nilai',
+        Container(width: 1, height: 64, color: context.premium.border),
+        _stat(
+            Icons.verified_rounded,
+            'Nilai Lengkap',
+            '$complete/${students.length}',
+            '$pct% kelengkapan',
+            AppColors.emeraldDeep),
+        Container(width: 1, height: 64, color: context.premium.border),
+        _stat(
+            Icons.pending_actions_rounded,
+            'Belum Lengkap',
+            '$incomplete Santri',
+            'Perlu input nilai',
             incomplete == 0 ? AppColors.emeraldMain : AppColors.goldDark),
       ])),
       const SizedBox(height: 9),
@@ -658,8 +660,8 @@ class _PenilaianState extends State<PenilaianScreen> {
           child: LinearProgressIndicator(
             value: students.isEmpty ? 0 : complete / students.length,
             minHeight: 8,
-            backgroundColor: AppColors.emeraldSoft,
-            color: AppColors.emeraldMain,
+            backgroundColor: context.premium.softGreen,
+            color: AppColors.goldMain,
           ),
         ),
       if (incomplete > 0) ...[
@@ -669,25 +671,29 @@ class _PenilaianState extends State<PenilaianScreen> {
             _tab = 2;
             _onlyIncomplete = true;
           }),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           child: Container(
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: AppColors.goldSoft,
-              borderRadius: BorderRadius.circular(14),
+              color: context.premium.softGold,
+              borderRadius: BorderRadius.circular(18),
               border:
                   Border.all(color: AppColors.goldMain.withValues(alpha: .55)),
             ),
             child: Row(children: [
-              const Icon(Icons.info_rounded,
-                  color: AppColors.goldDark, size: 20),
+              const PremiumSoftIcon(
+                  icon: Icons.info_rounded,
+                  size: 34,
+                  color: AppColors.goldDark),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                     '$incomplete santri belum memiliki nilai lengkap. Ketuk untuk melihat daftarnya.',
-                    style: const TextStyle(
-                        fontSize: 11.5, fontWeight: FontWeight.w800)),
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: context.premium.onSurface)),
               ),
               const Icon(Icons.chevron_right_rounded,
                   color: AppColors.goldDark),
@@ -696,55 +702,28 @@ class _PenilaianState extends State<PenilaianScreen> {
         ),
       ],
       const SizedBox(height: 12),
-      const Text('Penilaian & Tugas Terbaru',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+      const PremiumSectionTitle(
+          icon: Icons.assignment_turned_in_rounded,
+          title: 'Penilaian & Tugas Terbaru',
+          subtitle: 'Catatan penilaian terakhir kelas ini'),
       const SizedBox(height: 7),
       if (recent.isEmpty)
-        _card(const Row(children: [
-          Icon(Icons.assignment_outlined,
-              color: AppColors.textMuted, size: 20),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text(
-                'Belum ada penilaian yang tercatat pada kelas ini. Ketuk Input Nilai untuk mulai.',
-                style:
-                    TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
-          ),
-        ]))
+        const PremiumEmptyState(
+          icon: Icons.assignment_outlined,
+          title: 'Belum ada penilaian',
+          message:
+              'Belum ada penilaian yang tercatat pada kelas ini. Ketuk Input Nilai untuk mulai.',
+        )
       else
         for (final r in recent) ...[
-          _card(Row(children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.emeraldSoft,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(Icons.assignment_turned_in_rounded,
-                  color: AppColors.emeraldMain, size: 18),
+          PremiumCard(
+            padding: EdgeInsets.zero,
+            child: PremiumListRow(
+              icon: Icons.assignment_turned_in_rounded,
+              title: r.$1,
+              subtitle: r.$2,
             ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(r.$1,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w900)),
-                  if (r.$2.isNotEmpty)
-                    Text(r.$2,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 10.5, color: AppColors.textSecondary)),
-                ],
-              ),
-            ),
-          ])),
+          ),
           const SizedBox(height: 7),
         ],
     ]);
@@ -772,42 +751,20 @@ class _PenilaianState extends State<PenilaianScreen> {
     final students = _students;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('1. Jenis penilaian',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+        const PremiumSectionTitle(
+            icon: Icons.category_rounded, title: '1. Jenis penilaian'),
         const SizedBox(height: 7),
         Wrap(spacing: 7, runSpacing: 7, children: [
           for (final t in penilaianTypes)
-            InkWell(
+            _chipSentuh(
+              label: t.$2,
+              selected: _type == t.$1,
               onTap: () => setState(() => _type = t.$1),
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                constraints:
-                    const BoxConstraints(minHeight: 48, minWidth: 64),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-                decoration: BoxDecoration(
-                  color: _type == t.$1
-                      ? AppColors.emeraldDeep
-                      : AppColors.emeraldSoft,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                      color: _type == t.$1
-                          ? AppColors.goldMain
-                          : Colors.transparent),
-                ),
-                child: Text(t.$2,
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        color: _type == t.$1
-                            ? Colors.white
-                            : AppColors.emeraldDeep)),
-              ),
             ),
         ]),
         const SizedBox(height: 11),
-        const Text('2. Judul & tanggal',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+        const PremiumSectionTitle(
+            icon: Icons.title_rounded, title: '2. Judul & tanggal'),
         const SizedBox(height: 7),
         TextField(
           controller: _titleCtl,
@@ -829,26 +786,28 @@ class _PenilaianState extends State<PenilaianScreen> {
             );
             if (picked != null) setState(() => _date = picked);
           },
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           child: Container(
             constraints: const BoxConstraints(minHeight: 52),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.borderLight),
+              color: context.premium.surfaceAlt,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: context.premium.border),
             ),
             child: Row(children: [
-              const Icon(Icons.calendar_month_rounded,
-                  color: AppColors.emeraldMain, size: 19),
+              const PremiumSoftIcon(
+                  icon: Icons.calendar_month_rounded, size: 34),
               const SizedBox(width: 9),
               Expanded(
                 child: Text('Tanggal: $_isoDate',
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w800)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: context.premium.onSurface)),
               ),
-              const Icon(Icons.keyboard_arrow_down_rounded,
-                  color: AppColors.textMuted),
+              Icon(Icons.keyboard_arrow_down_rounded,
+                  color: context.premium.muted),
             ]),
           ),
         ),
@@ -857,76 +816,96 @@ class _PenilaianState extends State<PenilaianScreen> {
       _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Expanded(
-            child: Text('3. Nilai tiap santri (0–100)',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+            child: PremiumSectionTitle(
+                icon: Icons.groups_rounded,
+                title: '3. Nilai tiap santri (0–100)'),
           ),
           Text('${students.length} santri',
-              style: const TextStyle(
-                  fontSize: 10.5, color: AppColors.textSecondary)),
+              style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: context.premium.muted)),
         ]),
         const SizedBox(height: 4),
-        const Text(
-            'Kosongkan santri yang belum dinilai. Simpan sekali untuk semua.',
-            style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+        Text('Kosongkan santri yang belum dinilai. Simpan sekali untuk semua.',
+            style: TextStyle(fontSize: 10.5, color: context.premium.muted)),
         const SizedBox(height: 8),
         if (students.isEmpty)
-          const Text(
+          Text(
               'Daftar santri kelas ini belum diterima dari server, jadi nilai belum bisa diinput.',
-              style:
-                  TextStyle(fontSize: 11.5, color: AppColors.textSecondary))
+              style: TextStyle(fontSize: 11.5, color: context.premium.muted))
         else
           for (final s in students) ...[
-            Row(children: [
-              PersonAvatar(
-                  name: _nameOf(s), photo: PersonAvatar.photoOf(s), size: 34),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_nameOf(s),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w800)),
-                    Text('Nilai akhir sekarang: ${_fmtScore(_finalOf(s))}',
-                        style: const TextStyle(
-                            fontSize: 10, color: AppColors.textMuted)),
-                  ],
-                ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              decoration: BoxDecoration(
+                color: context.premium.surfaceAlt,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: context.premium.border),
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 76,
-                child: TextField(
-                  controller: _scoreCtls.putIfAbsent(
-                      _idOf(s), () => TextEditingController()),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
-                  ],
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w900),
-                  decoration: InputDecoration(
-                    hintText: '—',
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 13),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                          color: AppColors.emeraldMain, width: 1.6),
+              child: Row(children: [
+                PersonAvatar(
+                    name: _nameOf(s), photo: PersonAvatar.photoOf(s), size: 34),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_nameOf(s),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w800)),
+                      Text('Nilai akhir sekarang: ${_fmtScore(_finalOf(s))}',
+                          style: TextStyle(
+                              fontSize: 10, color: context.premium.muted)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 76,
+                  child: TextField(
+                    controller: _scoreCtls.putIfAbsent(
+                        _idOf(s), () => TextEditingController()),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
+                    ],
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: context.premium.onSurface),
+                    decoration: InputDecoration(
+                      hintText: '—',
+                      hintStyle: TextStyle(color: context.premium.muted),
+                      isDense: true,
+                      filled: true,
+                      fillColor: context.premium.surface,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 14),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide:
+                              BorderSide(color: context.premium.border)),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide:
+                              BorderSide(color: context.premium.border)),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                            color: AppColors.goldMain, width: 1.6),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ]),
-            const Divider(height: 15),
+              ]),
+            ),
+            const SizedBox(height: 7),
           ],
       ])),
       if (_saveMsg != null) ...[
@@ -934,8 +913,11 @@ class _PenilaianState extends State<PenilaianScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: _saveOk ? AppColors.emeraldSoft : const Color(0xFFFEF2F2),
-            borderRadius: BorderRadius.circular(14),
+            color: _saveOk
+                ? context.premium.softGreen
+                : const Color(0xFFDC2626)
+                    .withValues(alpha: context.isDark ? 0.22 : 0.08),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
                 color: _saveOk
                     ? AppColors.emeraldMain.withValues(alpha: .5)
@@ -944,14 +926,15 @@ class _PenilaianState extends State<PenilaianScreen> {
           child: Row(children: [
             Icon(_saveOk ? Icons.check_circle_rounded : Icons.error_rounded,
                 size: 19,
-                color: _saveOk
-                    ? AppColors.emeraldMain
-                    : const Color(0xFFDC2626)),
+                color:
+                    _saveOk ? AppColors.emeraldMain : const Color(0xFFDC2626)),
             const SizedBox(width: 8),
             Expanded(
                 child: Text(_saveMsg!,
-                    style: const TextStyle(
-                        fontSize: 11.5, fontWeight: FontWeight.w700))),
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: context.premium.onSurface))),
           ]),
         ),
       ],
@@ -986,80 +969,39 @@ class _PenilaianState extends State<PenilaianScreen> {
       const SizedBox(height: 8),
       Wrap(spacing: 7, children: [
         for (final f in [(false, 'Semua'), (true, 'Belum Lengkap')])
-          InkWell(
+          _chipSentuh(
+            label: f.$2,
+            selected: _onlyIncomplete == f.$1,
             onTap: () => setState(() => _onlyIncomplete = f.$1),
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48, minWidth: 84),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: _onlyIncomplete == f.$1
-                    ? AppColors.emeraldDeep
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.borderLight),
-              ),
-              child: Text(f.$2,
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: _onlyIncomplete == f.$1
-                          ? Colors.white
-                          : AppColors.textSecondary)),
-            ),
           ),
       ]),
       const SizedBox(height: 9),
       if (students.isEmpty)
-        _card(Text(
-            _onlyIncomplete
-                ? 'Tidak ada santri yang belum lengkap pada daftar ini.'
-                : 'Belum ada santri pada kelas ini dari server.',
-            style: const TextStyle(
-                fontSize: 11.5, color: AppColors.textSecondary)))
+        PremiumEmptyState(
+          icon: Icons.groups_rounded,
+          title: 'Tidak ada santri',
+          message: _onlyIncomplete
+              ? 'Tidak ada santri yang belum lengkap pada daftar ini.'
+              : 'Belum ada santri pada kelas ini dari server.',
+        )
       else
         for (final s in students) ...[
           Builder(builder: (_) {
             final sc = _scoresOf(s);
             final fin = _finalOf(s);
-            return _card(Row(children: [
-              PersonAvatar(
-                  name: _nameOf(s), photo: PersonAvatar.photoOf(s), size: 36),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_nameOf(s),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w900)),
-                    Text(
-                        'Harian ${_fmtScore(_num(sc['harian'] ?? sc['daily']))} • Tugas ${_fmtScore(_num(sc['assignment_avg'] ?? sc['tugas']))} • Praktik ${_fmtScore(_num(sc['praktik'] ?? sc['practice']))} • UTS ${_fmtScore(_num(sc['midterm'] ?? sc['uts']))} • UAS ${_fmtScore(_num(sc['final'] ?? sc['uas']))}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 10.5, color: AppColors.textSecondary)),
-                  ],
-                ),
+            return PremiumCard(
+              padding: EdgeInsets.zero,
+              child: PremiumListRow(
+                leading: PersonAvatar(
+                    name: _nameOf(s), photo: PersonAvatar.photoOf(s), size: 38),
+                title: _nameOf(s),
+                subtitle:
+                    'Harian ${_fmtScore(_num(sc['harian'] ?? sc['daily']))} • Tugas ${_fmtScore(_num(sc['assignment_avg'] ?? sc['tugas']))} • Praktik ${_fmtScore(_num(sc['praktik'] ?? sc['practice']))} • UTS ${_fmtScore(_num(sc['midterm'] ?? sc['uts']))} • UAS ${_fmtScore(_num(sc['final'] ?? sc['uas']))}',
+                badge: '${_fmtScore(fin)} ${fin == null ? 'belum' : 'akhir'}',
+                badgeColor:
+                    fin == null ? AppColors.goldDark : AppColors.emeraldMain,
               ),
-              const SizedBox(width: 7),
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(_fmtScore(fin),
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: fin == null
-                            ? AppColors.goldDark
-                            : AppColors.emeraldDeep)),
-                Text(fin == null ? 'belum' : 'akhir',
-                    style: const TextStyle(
-                        fontSize: 9.5, color: AppColors.textMuted)),
-              ]),
-            ]));
+            );
           }),
           const SizedBox(height: 7),
         ],

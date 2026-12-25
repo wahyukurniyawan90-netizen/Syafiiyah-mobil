@@ -68,8 +68,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   /// Admin/kepala sekolah melihat semua bank; guru biasa hanya
   /// mapel ampuannya (PAI bukan ampunan Sandi, jangan tampil).
   bool get _seeAllExams =>
-      widget.previewContexts == null &&
-      ApiClient.instance.isAdminOrPrincipal;
+      widget.previewContexts == null && ApiClient.instance.isAdminOrPrincipal;
 
   bool get _isTeacherMaterials =>
       widget.type == AcademicModuleType.materials &&
@@ -103,8 +102,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
           'tetap tampil di daftar ini dan bisa dikumpulkan '
           'siswa. Begitu API-nya dibuat, tombol ini langsung '
           'menjadi form buat tugas.',
-          style: TextStyle(
-              fontSize: 12, height: 1.5, color: ctx.premium.muted),
+          style: TextStyle(fontSize: 12, height: 1.5, color: ctx.premium.muted),
         ),
       ),
     );
@@ -349,7 +347,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   List<String> get _filterOptions {
     switch (widget.type) {
       case AcademicModuleType.tasks:
-        return ['Semua', 'Belum', 'Sudah dikumpulkan', 'Terlambat', 'Sudah dinilai'];
+        return [
+          'Semua',
+          'Belum',
+          'Sudah dikumpulkan',
+          'Terlambat',
+          'Sudah dinilai'
+        ];
       case AcademicModuleType.exams:
         return _canManageExams
             ? ['Semua', 'Ada soal', 'Belum ada soal']
@@ -386,7 +390,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     if (_filter != 'Semua') {
       list = list.where((raw) {
         final it = m(raw);
-        final st = (it['status'] ?? it['status_ujian'] ?? '').toString().toLowerCase();
+        final st =
+            (it['status'] ?? it['status_ujian'] ?? '').toString().toLowerCase();
         switch (_filter) {
           case 'Belum':
             return st.isEmpty || st.contains('not') || st.contains('belum');
@@ -408,7 +413,11 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             return bankQuestionCount(it) == 0;
           case 'Mendatang':
           case 'Lampau':
-            final d = DateTime.tryParse((it['start_at'] ?? it['tanggal'] ?? it['tgl_mulai'] ?? it['exam_date'] ?? '')
+            final d = DateTime.tryParse((it['start_at'] ??
+                    it['tanggal'] ??
+                    it['tgl_mulai'] ??
+                    it['exam_date'] ??
+                    '')
                 .toString()
                 .replaceFirst(' ', 'T'));
             if (d == null) return _filter == 'Mendatang';
@@ -429,13 +438,14 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                 .toString()
                 .replaceFirst(' ', 'T'));
       }
+
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       bool pastOf(dynamic r) {
         final d = dOf(r);
-        return d != null &&
-            DateTime(d.year, d.month, d.day).isBefore(today);
+        return d != null && DateTime(d.year, d.month, d.day).isBefore(today);
       }
+
       list.sort((a, b) {
         final pa = pastOf(a), pb = pastOf(b);
         if (pa != pb) return pa ? 1 : -1; // mendatang di atas, lampau di bawah
@@ -445,8 +455,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       });
     }
     if (_filter == 'Nilai terendah' || _filter == 'Nilai tertinggi') {
-      double v(dynamic r) =>
-          (gradeValueOf(m(r)) ?? 0).toDouble();
+      double v(dynamic r) => (gradeValueOf(m(r)) ?? 0).toDouble();
       list.sort((a, b) => _filter == 'Nilai terendah'
           ? v(a).compareTo(v(b))
           : v(b).compareTo(v(a)));
@@ -483,25 +492,26 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   style: TextStyle(fontWeight: FontWeight.w900)),
             )
           : _isTeacherMaterials
-          ? FloatingActionButton.extended(
-              onPressed: () => _openMaterialForm(),
-              backgroundColor: AppColors.emeraldDeep,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Buat Materi',
-                  style: TextStyle(fontWeight: FontWeight.w900)),
-            )
-          : _canManageExams
               ? FloatingActionButton.extended(
-                  onPressed: () => _openBankForm(),
+                  onPressed: () => _openMaterialForm(),
                   backgroundColor: AppColors.emeraldDeep,
                   foregroundColor: Colors.white,
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Buat Bank Soal',
+                  label: const Text('Buat Materi',
                       style: TextStyle(fontWeight: FontWeight.w900)),
                 )
-              : null,
-      body: ResponsiveContent(
+              : _canManageExams
+                  ? FloatingActionButton.extended(
+                      onPressed: () => _openBankForm(),
+                      backgroundColor: AppColors.emeraldDeep,
+                      foregroundColor: Colors.white,
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Buat Bank Soal',
+                          style: TextStyle(fontWeight: FontWeight.w900)),
+                    )
+                  : null,
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: RefreshIndicator(
           onRefresh: _load,
           color: AppColors.emeraldDeep,
@@ -511,78 +521,67 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                       CircularProgressIndicator(color: AppColors.emeraldDeep))
               : _error != null
                   ? ListView(
-                      padding: const EdgeInsets.all(24),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
                       children: [
-                        const SizedBox(height: 58),
-                        const Icon(Icons.cloud_off_rounded,
-                            size: 52, color: AppColors.textMuted),
-                        const SizedBox(height: 10),
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        Center(
-                          child: ElevatedButton(
-                              onPressed: _load,
-                              child: const Text('Muat Ulang')),
+                        PremiumEmptyState(
+                          icon: Icons.cloud_off_rounded,
+                          title: 'Belum bisa memuat',
+                          message: _error!,
+                          color: const Color(0xFFDC2626),
+                          actionLabel: 'Muat Ulang',
+                          actionIcon: Icons.refresh_rounded,
+                          onAction: _load,
                         ),
                       ],
                     )
                   : _items.isEmpty
                       ? ListView(
-                          padding: const EdgeInsets.all(24),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 28, 16, 96),
                           children: [
-                            const SizedBox(height: 78),
-                            const Icon(Icons.inbox_rounded,
-                                size: 56, color: AppColors.textMuted),
+                            PremiumSectionTitle(
+                                icon: _iconForType(),
+                                title: widget.title,
+                                subtitle: _isTeacherTasks
+                                    ? 'Tugas untuk siswa tampil di sini'
+                                    : _isTeacherMaterials
+                                        ? 'Materi ajar untuk siswa tampil di sini'
+                                        : 'Isi menu ini tampil di sini'),
                             const SizedBox(height: 10),
-                            Text(
-                              _isTeacherTasks
-                                  ? 'Belum ada tugas & PR. Ketuk Buat Tugas '
-                                      'untuk membuat tugas pertama.'
-                                  : 'Belum ada data ${widget.title.toLowerCase()} saat ini.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  color: context.premium.muted, fontSize: 13),
+                            PremiumEmptyState(
+                              icon: _iconForType(),
+                              title: _isTeacherTasks
+                                  ? 'Belum ada tugas & PR'
+                                  : 'Belum ada ${widget.title.toLowerCase()}',
+                              message: _isTeacherTasks
+                                  ? 'Ketuk Buat Tugas untuk membuat tugas pertama. Membuat tugas dari aplikasi menunggu API server; ketuk tombol untuk keterangannya.'
+                                  : _isTeacherMaterials
+                                      ? 'Ketuk Buat Materi untuk membuat materi pertama untuk siswa.'
+                                      : widget.type == AcademicModuleType.exams
+                                          ? 'Belum ada data ujian saat ini. Portal CBT bisa dibuka dari tombol di bawah.'
+                                          : 'Belum ada data ${widget.title.toLowerCase()} saat ini. Data dari server akan tampil di sini.',
+                              color: _accentForType(),
+                              actionLabel: _isTeacherTasks
+                                  ? 'Buat Tugas Pertama'
+                                  : _isTeacherMaterials
+                                      ? 'Buat Materi Pertama'
+                                      : widget.type == AcademicModuleType.exams
+                                          ? 'Buka Portal SyafiiyahCBT'
+                                          : null,
+                              actionIcon: _isTeacherTasks
+                                  ? Icons.assignment_add
+                                  : _isTeacherMaterials
+                                      ? Icons.add_rounded
+                                      : Icons.language_rounded,
+                              onAction: _isTeacherTasks
+                                  ? _openCreateTask
+                                  : _isTeacherMaterials
+                                      ? () => _openMaterialForm()
+                                      : widget.type == AcademicModuleType.exams
+                                          ? _openWebPortal
+                                          : null,
                             ),
-                            if (_isTeacherTasks) ...[
-                              const SizedBox(height: 14),
-                              Center(
-                                child: PremiumPrimaryButton(
-                                  label: 'Buat Tugas Pertama',
-                                  icon: Icons.assignment_add,
-                                  onPressed: _openCreateTask,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Membuat tugas dari aplikasi menunggu '
-                                'API server; ketuk tombol untuk '
-                                'keterangannya.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    color: context.premium.muted),
-                              ),
-                            ],
-                            if (_isTeacherMaterials) ...[
-                              const SizedBox(height: 14),
-                              Center(
-                                child: ElevatedButton.icon(
-                                  onPressed: () => _openMaterialForm(),
-                                  icon: const Icon(Icons.add_rounded),
-                                  label: const Text('Buat Materi Pertama'),
-                                ),
-                              ),
-                            ],
-                            if (widget.type == AcademicModuleType.exams) ...[
-                              const SizedBox(height: 14),
-                              Center(
-                                child: ElevatedButton.icon(
-                                  onPressed: _openWebPortal,
-                                  icon: const Icon(Icons.language_rounded),
-                                  label: const Text('Buka Portal SyafiiyahCBT'),
-                                ),
-                              ),
-                            ],
                           ],
                         )
                       : ListView(
@@ -612,25 +611,10 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                                 scrollDirection: Axis.horizontal,
                                 child: Row(children: [
                                   for (final o in _filterOptions) ...[
-                                    ChoiceChip(
-                                      label: Text(o,
-                                          style: const TextStyle(fontSize: 11)),
+                                    PremiumFilterChip(
+                                      label: o,
                                       selected: _filter == o,
-                                      onSelected: (_) =>
-                                          setState(() => _filter = o),
-                                      selectedColor:
-                                          context.premium.chipSelectedBg,
-                                      backgroundColor: context.premium.chipBg,
-                                      side: BorderSide(
-                                          color: _filter == o
-                                              ? AppColors.goldMain
-                                              : context.premium.border),
-                                      labelStyle: TextStyle(
-                                          color: _filter == o
-                                              ? context.premium.chipSelectedFg
-                                              : context.premium.chipFg,
-                                          fontWeight: FontWeight.w800),
-                                      visualDensity: VisualDensity.compact,
+                                      onTap: () => setState(() => _filter = o),
                                     ),
                                     const SizedBox(width: 6),
                                   ],
@@ -646,28 +630,25 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                               _materialSummary()
                             else if (_isExams)
                               _bankSummary()
-                            else if (widget.type ==
-                                AcademicModuleType.agenda)
+                            else if (widget.type == AcademicModuleType.agenda)
                               _agendaSummary()
                             else
-                              Text('${_shown.length} data',
-                                  style: const TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.textMuted)),
+                              _genericSummary(),
                             const SizedBox(height: 6),
                             if (_shown.isEmpty)
                               Padding(
-                                padding: EdgeInsets.only(top: 40),
-                                child: Text('Tidak ada data yang cocok.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                        color: context.premium.muted)),
+                                padding: const EdgeInsets.only(top: 12),
+                                child: PremiumEmptyState(
+                                  icon: Icons.search_off_rounded,
+                                  title: 'Tidak ada data yang cocok',
+                                  message:
+                                      'Coba kata pencarian atau saringan lain.',
+                                  color: _accentForType(),
+                                ),
                               )
                             else
                               for (var i = 0; i < _shown.length; i++) ...[
-                                if (widget.type ==
-                                        AcademicModuleType.agenda &&
+                                if (widget.type == AcademicModuleType.agenda &&
                                     _filter == 'Semua' &&
                                     _agendaSectionChanged(i))
                                   _agendaSectionHeader(_shown[i]),
@@ -681,10 +662,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                           ],
                         ),
         ),
-      ),
+      )),
     );
   }
-
 
   DateTime? _agendaDate(Map<String, dynamic> item) => DateTime.tryParse(
       (item['start_at'] ?? item['tanggal'] ?? item['tgl_mulai'] ?? '')
@@ -708,8 +688,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
 
   Widget _agendaSummary() {
     final upcoming = _shown
-        .where((r) =>
-            !_agendaPast(r is Map ? Map<String, dynamic>.from(r) : {}))
+        .where(
+            (r) => !_agendaPast(r is Map ? Map<String, dynamic>.from(r) : {}))
         .length;
     final past = _shown.length - upcoming;
     return Container(
@@ -748,13 +728,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       child: Row(children: [
         Icon(past ? Icons.history_rounded : Icons.upcoming_rounded,
             size: 14,
-            color: past ? AppColors.textMuted : AppColors.emeraldDeep),
+            color: past ? context.premium.muted : AppColors.emeraldMain),
         const SizedBox(width: 5),
         Text(past ? 'Sudah lewat' : 'Mendatang',
             style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
-                color: past ? AppColors.textMuted : AppColors.emeraldDeep)),
+                color: past ? context.premium.muted : AppColors.emeraldMain)),
         const SizedBox(width: 7),
         Expanded(child: Divider(color: Color(0xFFD4A017).withOpacity(.45))),
       ]),
@@ -780,7 +760,18 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     ? '$days hari lagi'
                     : '${-days} hari lalu';
     const months = [
-      'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des'
     ];
     final title = cleanField(item, ['title', 'judul', 'nama'], 'Agenda');
     final category =
@@ -793,24 +784,17 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         stripHtmlInline(item['description'] ?? item['body'] ?? item['isi']);
     return Opacity(
       opacity: past ? .62 : 1,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          gradient: context.premium.cardGradient,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-              color: past
-                  ? AppColors.borderLight
-                  : Color(0xFFD4A017).withOpacity(.55)),
-        ),
+      child: PremiumCard(
+        padding: const EdgeInsets.all(9),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: 44,
             padding: const EdgeInsets.symmetric(vertical: 5),
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: past
-                  ? [const Color(0xFF9CA3AF), const Color(0xFF6B7280)]
-                  : [const Color(0xFF064E3B), const Color(0xFF059669)]),
+              gradient: LinearGradient(
+                  colors: past
+                      ? [const Color(0xFF9CA3AF), const Color(0xFF6B7280)]
+                      : [const Color(0xFF064E3B), const Color(0xFF059669)]),
               borderRadius: BorderRadius.circular(11),
               border: Border.all(color: Color(0xFFD4A017).withOpacity(.7)),
             ),
@@ -830,88 +814,90 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
           ),
           const SizedBox(width: 9),
           Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.15,
+                          fontWeight: FontWeight.w900,
+                          color: context.premium.onSurface)),
+                ),
+                if (countdown.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: past
+                          ? const Color(0xFFF3F4F6)
+                          : const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                          color: past
+                              ? context.premium.border
+                              : Color(0xFFD4A017).withOpacity(.6)),
+                    ),
+                    child: Text(countdown,
+                        style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            color: past
+                                ? context.premium.muted
+                                : AppColors.goldDark)),
+                  ),
+                ],
+              ]),
+              const SizedBox(height: 3),
+              Text(
+                [
+                  if (d != null)
+                    formatDateId(
+                        item['start_at'] ??
+                            item['tanggal'] ??
+                            item['tgl_mulai'],
+                        withTime: false),
+                  if (time.isNotEmpty && time != '00.00') time,
+                  if (location.isNotEmpty) location,
+                ].join(' • '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10.3, color: context.premium.muted),
+              ),
+              if (category.isNotEmpty || desc.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Row(children: [
+                  if (category.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: AppColors.emeraldSoft,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(category,
+                          style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.emeraldDeep)),
+                    ),
+                  if (desc.isNotEmpty) ...[
+                    const SizedBox(width: 6),
                     Expanded(
-                      child: Text(title,
-                          maxLines: 2,
+                      child: Text(desc,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.15,
-                              fontWeight: FontWeight.w900,
-                              color: context.premium.onSurface)),
+                              fontSize: 10, color: context.premium.muted)),
                     ),
-                    if (countdown.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: past
-                              ? const Color(0xFFF3F4F6)
-                              : const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(99),
-                          border: Border.all(
-                              color: past
-                                  ? AppColors.borderLight
-                                  : Color(0xFFD4A017).withOpacity(.6)),
-                        ),
-                        child: Text(countdown,
-                            style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                                color: past
-                                    ? AppColors.textMuted
-                                    : AppColors.goldDark)),
-                      ),
-                    ],
-                  ]),
-                  const SizedBox(height: 3),
-                  Text(
-                    [
-                      if (d != null) formatDateId(item['start_at'] ?? item['tanggal'] ?? item['tgl_mulai'], withTime: false),
-                      if (time.isNotEmpty && time != '00.00') time,
-                      if (location.isNotEmpty) location,
-                    ].join(' • '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 10.3, color: context.premium.muted),
-                  ),
-                  if (category.isNotEmpty || desc.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Row(children: [
-                      if (category.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: AppColors.emeraldSoft,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(category,
-                              style: const TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.emeraldDeep)),
-                        ),
-                      if (desc.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(desc,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  color: AppColors.textMuted)),
-                        ),
-                      ],
-                    ]),
                   ],
                 ]),
+              ],
+            ]),
           ),
         ]),
       ),
@@ -942,14 +928,21 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
 
     var title = cleanField(
         item,
-        ['title', 'teacher_name', 'nama_guru', 'judul_materi', 'nama_mapel',
-         'subject_name', 'materi'],
+        [
+          'title',
+          'teacher_name',
+          'nama_guru',
+          'judul_materi',
+          'nama_mapel',
+          'subject_name',
+          'materi'
+        ],
         'Item');
     // Kehadiran Saya: baris {tanggal, status:'S'} dulu tampil
     // judul "Item" status "S" (tes Vivo siswa).
     if (widget.type == AcademicModuleType.attendance) {
-      final d = formatDateId(
-          item['tanggal'] ?? item['date'] ?? item['created_at']);
+      final d =
+          formatDateId(item['tanggal'] ?? item['date'] ?? item['created_at']);
       title = d.isNotEmpty ? 'Kehadiran $d' : 'Kehadiran';
     }
 
@@ -992,26 +985,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         ? null
         : ApiClient.resolveMediaUrl(rawLink);
 
-    return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: context.premium.cardDecoration(radius: 18),
+    return PremiumCard(
+      padding: const EdgeInsets.all(10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [
-                context.premium.iconBox,
-                context.premium.softGold,
-              ]),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.goldLight),
-            ),
-            child: Icon(_iconForType(),
-                color: context.premium.iconFg, size: 22),
-          ),
+          PremiumSoftIcon(
+              icon: _iconForType(), color: _accentForType(), size: 42),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1033,24 +1013,27 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                     subtitleParts.take(3).join(' • '),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 10.6, color: context.premium.muted),
+                    style:
+                        TextStyle(fontSize: 10.6, color: context.premium.muted),
                   ),
                 ],
                 if (item['nilai'] != null || item['akhir'] != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Pengetahuan: ${item['nilai'] ?? '-'}  |  Akhir: ${item['akhir'] ?? '-'}',
-                    style: const TextStyle(
-                      fontSize: 10.6,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.emeraldMain,
-                    ),
-                  ),
+                  const SizedBox(height: 7),
+                  Wrap(spacing: 6, runSpacing: 5, children: [
+                    _chip(
+                        Icons.menu_book_rounded,
+                        'Pengetahuan ${item['nilai'] ?? '-'}',
+                        AppColors.emeraldSoft,
+                        AppColors.emeraldDeep),
+                    _chip(Icons.stars_rounded, 'Akhir ${item['akhir'] ?? '-'}',
+                        AppColors.goldSoft, AppColors.goldDark),
+                  ]),
                 ],
                 if (widget.type == AcademicModuleType.tasks ||
                     widget.type == AcademicModuleType.agenda) ...[
-                  if (stripHtmlInline(item['description'] ?? item['body'] ?? item['isi']).isNotEmpty) ...[
+                  if (stripHtmlInline(
+                          item['description'] ?? item['body'] ?? item['isi'])
+                      .isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
                         excerptAtWordBoundary(
@@ -1062,25 +1045,24 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                         style: TextStyle(
                             fontSize: 11, color: context.premium.muted)),
                   ],
-                  if (item['deadline'] != null) ...[
-                    const SizedBox(height: 5),
-                    Text('Tenggat: ${fmtDateId(item['deadline'])}',
-                        style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.goldDark)),
-                  ],
-                  if (item['score'] != null) ...[
-                    const SizedBox(height: 3),
-                    Text('Nilai: ${item['score']}',
-                        style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.emeraldMain)),
+                  if (item['deadline'] != null || item['score'] != null) ...[
+                    const SizedBox(height: 7),
+                    Wrap(spacing: 6, runSpacing: 5, children: [
+                      if (item['deadline'] != null)
+                        _chip(
+                            Icons.schedule_rounded,
+                            'Tenggat ${fmtDateId(item['deadline'])}',
+                            AppColors.goldSoft,
+                            AppColors.goldDark),
+                      if (item['score'] != null)
+                        _chip(Icons.stars_rounded, 'Nilai ${item['score']}',
+                            AppColors.emeraldSoft, AppColors.emeraldDeep),
+                    ]),
                   ],
                   if ((item['teacher_note'] ?? '').toString().isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text('Catatan guru: ${stripHtmlInline(item['teacher_note'])}',
+                    Text(
+                        'Catatan guru: ${stripHtmlInline(item['teacher_note'])}',
                         style: TextStyle(
                             fontSize: 11, color: context.premium.muted)),
                   ],
@@ -1115,8 +1097,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                       if (!ok && mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                                content:
-                                    Text('Tidak bisa membuka tautan.')));
+                                content: Text('Tidak bisa membuka tautan.')));
                       }
                     },
                     child: Container(
@@ -1139,22 +1120,25 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
           if (badge != null && badge.isNotEmpty)
             Flexible(
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
-                  color: context.premium.softGold,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.goldMain),
+                  color: _accentForType()
+                      .withValues(alpha: context.isDark ? 0.30 : 0.13),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(
+                      color: _accentForType().withValues(alpha: 0.5)),
                 ),
                 child: Text(
                   badge,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 9.8,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.goldDark,
+                    fontWeight: FontWeight.w900,
+                    color: context.isDark
+                        ? Color.lerp(_accentForType(), Colors.white, 0.5)
+                        : _accentForType(),
                   ),
                 ),
               ),
@@ -1163,8 +1147,6 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       ),
     );
   }
-
-
 
   // ---- Bank Soal CBT: pantau/preview/analisis + kelola guru.
   Future<void> _openBank(Map<String, dynamic> item) async {
@@ -1215,10 +1197,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         .toList();
     final a = bankListAnalysis(shownMaps);
     final hidden = _items.length - shownMaps.length;
-    final taughtCodes = TaughtSubjects.fromContexts(_examContexts)
-        .codes
-        .toList()
-      ..sort();
+    final taughtCodes =
+        TaughtSubjects.fromContexts(_examContexts).codes.toList()..sort();
     final perMapel = (a['per_subject'] as Map<String, int>)
         .entries
         .map((e) => '${e.key} ${e.value}')
@@ -1293,9 +1273,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     void add(String label, dynamic raw, IconData icon) {
       final v = (raw ?? '').toString().trim();
       if (v.isEmpty || v == 'null') return;
-      out.add({'label': label, 'url': ApiClient.resolveMediaUrl(v),
-        'icon': icon.codePoint.toString()});
+      out.add({
+        'label': label,
+        'url': ApiClient.resolveMediaUrl(v),
+        'icon': icon.codePoint.toString()
+      });
     }
+
     add('Tonton Video', item['youtube'], Icons.play_circle_fill_rounded);
     add('Buka Tautan Materi', item['link_file'] ?? item['link'],
         Icons.link_rounded);
@@ -1309,12 +1293,15 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   }
 
   String _materialBody(Map<String, dynamic> item) =>
-      stripHtml(item['description'] ?? item['isi_materi'] ??
-          item['body'] ?? item['isi'] ?? item['content']);
+      stripHtml(item['description'] ??
+          item['isi_materi'] ??
+          item['body'] ??
+          item['isi'] ??
+          item['content']);
 
   void _openMaterial(Map<String, dynamic> item) {
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => MaterialDetailScreen(item: item)));
+    Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => MaterialDetailScreen(item: item)));
   }
 
   Future<void> _openMaterialForm([Map<String, dynamic>? item]) async {
@@ -1350,8 +1337,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         border: Border.all(color: AppColors.goldLight),
       ),
       child: Row(children: [
-        const Icon(Icons.menu_book_rounded,
-            size: 16, color: Color(0xFFFDE68A)),
+        const Icon(Icons.menu_book_rounded, size: 16, color: Color(0xFFFDE68A)),
         const SizedBox(width: 7),
         Expanded(
           child: Text('$total materi • ketuk kartu untuk membaca',
@@ -1378,7 +1364,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   }
 
   Widget _buildMaterialCard(Map<String, dynamic> item) {
-    final title = cleanField(item,
+    final title = cleanField(
+        item,
         ['title', 'judul_materi', 'nama_mapel', 'subject_name', 'materi'],
         'Materi');
     final subject = cleanField(item, ['nama_mapel', 'subject_name'], '');
@@ -1395,112 +1382,87 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       if (subject.isNotEmpty) subject,
       if (cls.isNotEmpty) cls,
     ].join('  •  ');
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _openMaterial(item),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
-          decoration: BoxDecoration(
-            gradient: context.premium.cardGradient,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.goldLight),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x0F065F46),
-                  blurRadius: 7,
-                  offset: Offset(0, 3))
-            ],
+    return PremiumCard(
+      onTap: () => _openMaterial(item),
+      padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          PremiumSoftIcon(
+              icon: hasVideo
+                  ? Icons.play_circle_fill_rounded
+                  : Icons.menu_book_rounded,
+              color:
+                  hasVideo ? const Color(0xFFB91C1C) : const Color(0xFF0F766E),
+              size: 38),
+          const SizedBox(width: 9),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12.5,
+                      height: 1.18,
+                      color: context.premium.onSurface)),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 10.4,
+                        fontWeight: FontWeight.w700,
+                        color: context.premium.muted)),
+              ],
+            ]),
           ),
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                        color: AppColors.emeraldSoft,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: AppColors.goldLight)),
-                    child: Icon(
-                        hasVideo
-                            ? Icons.play_circle_fill_rounded
-                            : Icons.menu_book_rounded,
-                        color: AppColors.emeraldDeep,
-                        size: 18),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 12.5,
-                                  height: 1.18,
-                                  color: context.premium.onSurface)),
-                          if (subtitle.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 10.4,
-                                    fontWeight: FontWeight.w700,
-                                    color: context.premium.muted)),
-                          ],
-                        ]),
-                  ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 20, color: AppColors.goldDark),
-                ]),
-                if (body.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(excerptAtWordBoundary(body, maxChars: 150),
-                      maxLines: 4,
-                      softWrap: true,
-                      overflow: TextOverflow.clip,
-                      style: TextStyle(
-                          fontSize: 10.8,
-                          height: 1.3,
-                          color: context.premium.muted)),
-                ],
-                const SizedBox(height: 7),
-                Wrap(spacing: 5, runSpacing: 5, children: [
-                  if (body.isNotEmpty)
-                    _chip(Icons.article_rounded, 'Isi materi',
-                        AppColors.emeraldSoft, AppColors.emeraldDeep),
-                  if (hasVideo)
-                    _chip(Icons.play_circle_fill_rounded, 'Video',
-                        const Color(0xFFFEE2E2), const Color(0xFFB91C1C)),
-                  if (hasFile)
-                    _chip(Icons.attach_file_rounded, 'Berkas/tautan',
-                        const Color(0xFFFEF3C7), AppColors.goldDark),
-                  if (minutes > 0)
-                    _chip(Icons.schedule_rounded, '±$minutes menit baca',
-                        context.premium.chipBg, context.premium.chipFg),
-                  if (teacher.isNotEmpty)
-                    _chip(Icons.person_rounded, dedupeRepeatedName(teacher), context.premium.chipBg,
-                        context.premium.chipFg),
-                  _chip(Icons.touch_app_rounded, 'Ketuk untuk membuka',
-                      const Color(0xFFFEF3C7), AppColors.goldDark),
-                  if (_isTeacherMaterials)
-                    InkWell(
-                      onTap: () => _openMaterialForm(item),
-                      borderRadius: BorderRadius.circular(999),
-                      child: _chip(Icons.edit_rounded, 'Edit',
-                          AppColors.emeraldDeep, Colors.white),
-                    ),
-                ]),
-              ]),
-        ),
-      ),
+          const SizedBox(width: 6),
+          const Icon(Icons.chevron_right_rounded,
+              size: 20, color: AppColors.goldDark),
+        ]),
+        if (body.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(excerptAtWordBoundary(body, maxChars: 150),
+              maxLines: 4,
+              softWrap: true,
+              overflow: TextOverflow.clip,
+              style: TextStyle(
+                  fontSize: 10.8, height: 1.3, color: context.premium.muted)),
+        ],
+        const SizedBox(height: 7),
+        Wrap(spacing: 5, runSpacing: 5, children: [
+          if (body.isNotEmpty)
+            _chip(Icons.article_rounded, 'Isi materi', AppColors.emeraldSoft,
+                AppColors.emeraldDeep),
+          if (hasVideo)
+            _chip(Icons.play_circle_fill_rounded, 'Video',
+                const Color(0xFFFEE2E2), const Color(0xFFB91C1C)),
+          if (hasFile)
+            _chip(Icons.attach_file_rounded, 'Berkas/tautan',
+                const Color(0xFFFEF3C7), AppColors.goldDark),
+          if (minutes > 0)
+            _chip(Icons.schedule_rounded, '±$minutes menit baca',
+                context.premium.chipBg, context.premium.chipFg),
+          if (teacher.isNotEmpty)
+            _chip(Icons.person_rounded, dedupeRepeatedName(teacher),
+                context.premium.chipBg, context.premium.chipFg),
+          _chip(Icons.touch_app_rounded, 'Ketuk untuk membuka',
+              const Color(0xFFFEF3C7), AppColors.goldDark),
+          if (_isTeacherMaterials)
+            InkWell(
+              onTap: () => _openMaterialForm(item),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: Alignment.center,
+                child: _chip(Icons.edit_rounded, 'Edit', AppColors.emeraldDeep,
+                    Colors.white),
+              ),
+            ),
+        ]),
+      ]),
     );
   }
 
@@ -1519,25 +1481,34 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   }
 
   Widget _chip(IconData icon, String label, Color bg, Color fg) {
+    final dark = context.isDark;
+    final fg2 = dark ? Color.lerp(fg, Colors.white, 0.45)! : fg;
+    final filled = bg == AppColors.emeraldDeep;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       decoration: BoxDecoration(
-          color: bg,
+          color: filled ? bg : fg.withValues(alpha: dark ? 0.28 : 0.12),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: fg.withValues(alpha: 0.55))),
+          border: Border.all(color: fg.withValues(alpha: 0.45))),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 11, color: fg),
+        Icon(icon, size: 11, color: filled ? Colors.white : fg2),
         const SizedBox(width: 3),
-        Text(label,
-            style: TextStyle(
-                fontSize: 10, fontWeight: FontWeight.w900, color: fg)),
+        Flexible(
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  color: filled ? Colors.white : fg2)),
+        ),
       ]),
     );
   }
 
   void _openTeacherWork() {
-    Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const TeacherWorkScreen()));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const TeacherWorkScreen()));
   }
 
   Widget _sessionSummary() {
@@ -1628,36 +1599,17 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       if (cls.isNotEmpty) cls,
       if (timeLabel.isNotEmpty) timeLabel,
     ].join('  •  ');
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: _openTeacherWork,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
-      decoration: BoxDecoration(
-        gradient: context.premium.cardGradient,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: needsAction ? const Color(0xFFF59E0B) : AppColors.goldLight,
-            width: needsAction ? 1.3 : 1),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x0F065F46), blurRadius: 7, offset: Offset(0, 3))
-        ],
-      ),
+    return PremiumCard(
+      onTap: _openTeacherWork,
+      padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-                color: AppColors.emeraldSoft,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.goldLight)),
-            child: const Icon(Icons.cast_for_education_rounded,
-                color: AppColors.emeraldDeep, size: 16),
-          ),
+          PremiumSoftIcon(
+              icon: Icons.cast_for_education_rounded,
+              color: needsAction
+                  ? const Color(0xFFB45309)
+                  : const Color(0xFF0369A1),
+              size: 36),
           const SizedBox(width: 8),
           Expanded(
             child:
@@ -1717,13 +1669,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             onPressed: _openTeacherWork,
             icon: const Icon(Icons.edit_note_rounded, size: 14),
             label: Text(filled ? 'Lihat Jurnal' : 'Isi Jurnal',
-                style: const TextStyle(
-                    fontSize: 11, fontWeight: FontWeight.w900)),
+                style:
+                    const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
             style: ElevatedButton.styleFrom(
               backgroundColor:
                   needsAction ? const Color(0xFFB45309) : AppColors.emeraldDeep,
               foregroundColor: Colors.white,
-              minimumSize: const Size(0, 38),
+              minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(horizontal: 9),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(
@@ -1732,9 +1684,98 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
           ),
         ]),
       ]),
-        ),
-      ),
     );
+  }
+
+  Color _accentForType() {
+    switch (widget.type) {
+      case AcademicModuleType.materials:
+        return const Color(0xFF0F766E);
+      case AcademicModuleType.tasks:
+        return const Color(0xFF1D4ED8);
+      case AcademicModuleType.exams:
+        return const Color(0xFF7C3AED);
+      case AcademicModuleType.grades:
+        return AppColors.goldDark;
+      case AcademicModuleType.attendance:
+        return AppColors.emeraldMain;
+      case AcademicModuleType.teacherSessions:
+        return const Color(0xFF0369A1);
+      case AcademicModuleType.teacherDuty:
+        return const Color(0xFFBE185D);
+      case AcademicModuleType.kbmDelegations:
+        return const Color(0xFFB45309);
+      case AcademicModuleType.agenda:
+        return const Color(0xFF0B5D47);
+    }
+  }
+
+  /// Ringkasan angka isi menu (Tugas/Nilai/Kehadiran/dll):
+  /// ubin KPI premium, bukan teks "N data" polos.
+  Widget _genericSummary() {
+    final total = _shown.length;
+    final accent = _accentForType();
+    String secondValue;
+    String secondLabel;
+    IconData secondIcon;
+    if (widget.type == AcademicModuleType.grades) {
+      final vals = <num>[];
+      for (final raw in _shown) {
+        final it = raw is Map ? Map<String, dynamic>.from(raw) : {};
+        final v = it['akhir'] ?? it['nilai'] ?? it['score'];
+        final n = v is num ? v : num.tryParse('${v ?? ''}');
+        if (n != null) vals.add(n);
+      }
+      secondValue = vals.isEmpty
+          ? '-'
+          : (vals.reduce((a, b) => a + b) / vals.length).toStringAsFixed(0);
+      secondLabel = 'Rata-rata nilai';
+      secondIcon = Icons.stars_rounded;
+    } else if (widget.type == AcademicModuleType.tasks) {
+      final done = _shown.where((raw) {
+        final it = raw is Map ? Map<String, dynamic>.from(raw) : {};
+        final st = '${it['status'] ?? ''}'.toLowerCase();
+        return st == 'graded' || st == 'submitted' || st == 'late';
+      }).length;
+      secondValue = '$done';
+      secondLabel = 'Sudah dikumpulkan';
+      secondIcon = Icons.task_alt_rounded;
+    } else if (widget.type == AcademicModuleType.attendance) {
+      final hadir = _shown.where((raw) {
+        final it = raw is Map ? Map<String, dynamic>.from(raw) : {};
+        return attendanceStatusLabel(it['status'] ?? it['keterangan']) ==
+            'Hadir';
+      }).length;
+      secondValue = '$hadir';
+      secondLabel = 'Hari hadir';
+      secondIcon = Icons.check_circle_rounded;
+    } else {
+      secondValue = '${_items.length}';
+      secondLabel = 'Semua data';
+      secondIcon = Icons.list_alt_rounded;
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+          child: PremiumKpiTile(
+              icon: _iconForType(),
+              value: '$total',
+              label: '${widget.title} tampil',
+              color: accent)),
+      const SizedBox(width: 8),
+      Expanded(
+          child: PremiumKpiTile(
+              icon: secondIcon,
+              value: secondValue,
+              label: secondLabel,
+              color: AppColors.goldDark)),
+      const SizedBox(width: 8),
+      Expanded(
+          child: PremiumKpiTile(
+              icon: Icons.touch_app_rounded,
+              value: total == 0 ? '-' : 'Ketuk',
+              label: 'Kartu untuk rincian',
+              color: const Color(0xFF0F766E))),
+    ]);
   }
 
   IconData _iconForType() {
@@ -1761,7 +1802,6 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
   }
 }
 
-
 /// Detail Materi Ajar: isi teks materi dari server ditampilkan
 /// rapi, berkas/tautan/video dibuka dari tombolnya.
 class MaterialDetailScreen extends StatelessWidget {
@@ -1775,6 +1815,7 @@ class MaterialDetailScreen extends StatelessWidget {
       if (v.isEmpty || v == 'null') return;
       out.add({'label': label, 'url': ApiClient.resolveMediaUrl(v)});
     }
+
     add('Tonton Video', item['youtube']);
     add('Buka Tautan Materi', item['link_file'] ?? item['link']);
     add('Buka Berkas Materi', item['file_url']);
@@ -1787,14 +1828,18 @@ class MaterialDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = cleanField(item,
+    final title = cleanField(
+        item,
         ['title', 'judul_materi', 'nama_mapel', 'subject_name', 'materi'],
         'Materi Ajar');
     final subject = cleanField(item, ['nama_mapel', 'subject_name'], '');
     final cls = cleanField(item, ['nama_kelas', 'class_name', 'kelas'], '');
     final teacher = cleanField(item, ['teacher_name', 'nama_guru'], '');
-    final body = stripHtml(item['description'] ?? item['isi_materi'] ??
-        item['body'] ?? item['isi'] ?? item['content']);
+    final body = stripHtml(item['description'] ??
+        item['isi_materi'] ??
+        item['body'] ??
+        item['isi'] ??
+        item['content']);
     final meta = [
       if (subject.isNotEmpty) subject,
       if (cls.isNotEmpty) cls,
@@ -1804,7 +1849,8 @@ class MaterialDetailScreen extends StatelessWidget {
     final paragraphs = materialParagraphs(body);
     return Scaffold(
       appBar: premiumAppBar(title: 'Materi Ajar'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
@@ -1829,8 +1875,7 @@ class MaterialDetailScreen extends StatelessWidget {
                         decoration: BoxDecoration(
                             color: const Color(0x33FDE68A),
                             borderRadius: BorderRadius.circular(11),
-                            border:
-                                Border.all(color: const Color(0xFFFDE68A))),
+                            border: Border.all(color: const Color(0xFFFDE68A))),
                         child: const Icon(Icons.menu_book_rounded,
                             color: Color(0xFFFDE68A), size: 18),
                       ),
@@ -1876,8 +1921,7 @@ class MaterialDetailScreen extends StatelessWidget {
                       if (!ok && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                                content:
-                                    Text('Tidak bisa membuka tautan.')));
+                                content: Text('Tidak bisa membuka tautan.')));
                       }
                     },
                   ),
@@ -1894,16 +1938,15 @@ class MaterialDetailScreen extends StatelessWidget {
                       'Isi teks materi belum ada di server. '
                       'Buka berkas/tautan/video di atas bila tersedia, '
                       'atau tanyakan ke guru pengampu.',
-                      style: TextStyle(
-                          fontSize: 12, color: context.premium.muted))
+                      style:
+                          TextStyle(fontSize: 12, color: context.premium.muted))
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (final para in paragraphs) ...[
                           Text(para,
                               style: TextStyle(
-                                  fontSize: RegExp(r'^\d+[.)]\s')
-                                          .hasMatch(para)
+                                  fontSize: RegExp(r'^\d+[.)]\s').hasMatch(para)
                                       ? 13.5
                                       : 12.5,
                                   height: 1.45,
@@ -1911,8 +1954,7 @@ class MaterialDetailScreen extends StatelessWidget {
                                       RegExp(r'^\d+[.)]\s').hasMatch(para)
                                           ? FontWeight.w900
                                           : FontWeight.w500,
-                                  color: RegExp(r'^\d+[.)]\s')
-                                          .hasMatch(para)
+                                  color: RegExp(r'^\d+[.)]\s').hasMatch(para)
                                       ? context.premium.iconFg
                                       : context.premium.onSurface)),
                           const SizedBox(height: 8),
@@ -1922,7 +1964,7 @@ class MaterialDetailScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -1964,12 +2006,14 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
     _title = TextEditingController(
         text: cleanField(it, ['title', 'judul_materi'], ''));
     _content = TextEditingController(
-        text: stripHtml(it['description'] ?? it['isi_materi'] ??
-            it['content'] ?? it['isi'] ?? ''));
+        text: stripHtml(it['description'] ??
+            it['isi_materi'] ??
+            it['content'] ??
+            it['isi'] ??
+            ''));
     _link = TextEditingController(
         text: (it['link_file'] ?? it['link'] ?? '').toString());
-    _youtube =
-        TextEditingController(text: (it['youtube'] ?? '').toString());
+    _youtube = TextEditingController(text: (it['youtube'] ?? '').toString());
     if ((it['state'] ?? '').toString() == 'draft' ||
         '${it['status'] ?? ''}' == '0') {
       _state = 'draft';
@@ -2023,27 +2067,27 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
       setState(() => _saveError =
           'Belum bisa disimpan, lengkapi dulu: ${_missing.join(', ')}.');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_saveError!),
-          duration: const Duration(seconds: 5)));
+          content: Text(_saveError!), duration: const Duration(seconds: 5)));
       return;
     }
     if (widget.contexts.isEmpty) {
-      setState(() => _saveError =
-          'Pasangan kelas-mapel yang Anda ampu belum termuat. '
-          'Kembali lalu tarik untuk memuat ulang.');
+      setState(() =>
+          _saveError = 'Pasangan kelas-mapel yang Anda ampu belum termuat. '
+              'Kembali lalu tarik untuk memuat ulang.');
       return;
     }
-    final ctx = widget.contexts[_contextIndex.clamp(0, widget.contexts.length - 1)];
-    final classId = _intOf(ctx['class_id'] ?? ctx['id_kelas'] ?? ctx['kelas_id']);
+    final ctx =
+        widget.contexts[_contextIndex.clamp(0, widget.contexts.length - 1)];
+    final classId =
+        _intOf(ctx['class_id'] ?? ctx['id_kelas'] ?? ctx['kelas_id']);
     final subjectId =
         _intOf(ctx['subject_id'] ?? ctx['id_mapel'] ?? ctx['mapel_id']);
     if (classId <= 0 || subjectId <= 0) {
-      setState(() => _saveError =
-          'Kelas-mapel terpilih belum punya kode dari server. '
-          'Pilih pasangan lain atau muat ulang daftar materi.');
+      setState(() =>
+          _saveError = 'Kelas-mapel terpilih belum punya kode dari server. '
+              'Pilih pasangan lain atau muat ulang daftar materi.');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_saveError!),
-          duration: const Duration(seconds: 5)));
+          content: Text(_saveError!), duration: const Duration(seconds: 5)));
       return;
     }
     final body = <String, dynamic>{
@@ -2085,8 +2129,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
         _saveError = 'Materi belum tersimpan: $e';
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_saveError!),
-          duration: const Duration(seconds: 6)));
+          content: Text(_saveError!), duration: const Duration(seconds: 6)));
     }
   }
 
@@ -2104,7 +2147,8 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
     final editing = widget.item != null;
     return Scaffold(
       appBar: premiumAppBar(title: editing ? 'Edit Materi' : 'Buat Materi'),
-      body: ResponsiveContent(
+      body: PremiumPageBackground(
+          child: ResponsiveContent(
         child: ListView(
           padding: AppResponsive.pagePadding(context, bottom: 32),
           children: [
@@ -2152,8 +2196,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                 label: 'Judul materi *',
                 hint: 'Contoh: Pengkabelan UTP dan RJ-45',
                 icon: Icons.title_rounded,
-              ).copyWith(
-                  floatingLabelBehavior: FloatingLabelBehavior.always),
+              ).copyWith(floatingLabelBehavior: FloatingLabelBehavior.always),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -2164,8 +2207,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                 label: 'Isi materi *',
                 hint: 'Tulis materi di sini. Siswa membacanya di aplikasi.',
                 icon: Icons.article_rounded,
-              ).copyWith(
-                  floatingLabelBehavior: FloatingLabelBehavior.always),
+              ).copyWith(floatingLabelBehavior: FloatingLabelBehavior.always),
             ),
             const SizedBox(height: 12),
             _label('3 • Tautan atau video (boleh kosong)'),
@@ -2176,8 +2218,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                 label: 'Tautan berkas / Drive',
                 hint: 'https://…',
                 icon: Icons.link_rounded,
-              ).copyWith(
-                  floatingLabelBehavior: FloatingLabelBehavior.always),
+              ).copyWith(floatingLabelBehavior: FloatingLabelBehavior.always),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -2187,8 +2228,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                 label: 'Tautan YouTube',
                 hint: 'https://youtube.com/…',
                 icon: Icons.play_circle_fill_rounded,
-              ).copyWith(
-                  floatingLabelBehavior: FloatingLabelBehavior.always),
+              ).copyWith(floatingLabelBehavior: FloatingLabelBehavior.always),
             ),
             const SizedBox(height: 12),
             _label('4 • Simpan sebagai'),
@@ -2269,7 +2309,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -2366,8 +2406,17 @@ List<dynamic> academicItems(dynamic response) {
     // Map ringkasan (kehadiran/nilai) juga bukan kartu "Item".
     final hasList = response.values.any((v) => v is List);
     final looksSummary = response.keys.any((k) => const {
-          'hadir','izin','sakit','alpa','alpha','present','absent',
-          'attendance_percent','average','rata_rata','total'
+          'hadir',
+          'izin',
+          'sakit',
+          'alpa',
+          'alpha',
+          'present',
+          'absent',
+          'attendance_percent',
+          'average',
+          'rata_rata',
+          'total'
         }.contains(k.toString().toLowerCase()));
     return (hasList || looksSummary) ? [] : [response];
   }

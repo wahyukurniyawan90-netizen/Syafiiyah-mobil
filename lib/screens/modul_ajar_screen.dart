@@ -31,7 +31,8 @@ String modulTanpaProyektor(String input) {
   const alat = r'(?:proyektor|infocus|in\s*focus|lcd\s*projector|projector)';
   var out = input;
   out = out.replaceAll(
-      RegExp(r'\b(?:ditayangkan|ditampilkan|diproyeksikan)\b[^.\n]*?\b' +
+      RegExp(
+          r'\b(?:ditayangkan|ditampilkan|diproyeksikan)\b[^.\n]*?\b' +
               alat +
               r'\b',
           caseSensitive: false),
@@ -41,8 +42,8 @@ String modulTanpaProyektor(String input) {
       'papan tulis');
   // Butir daftar: "papan tulis, proyektor, perangkat" -> buang
   // butir proyektornya saja, jangan jadi papan tulis dobel.
-  out = out.replaceAll(
-      RegExp(r',\s*' + alat + r'\b', caseSensitive: false), '');
+  out =
+      out.replaceAll(RegExp(r',\s*' + alat + r'\b', caseSensitive: false), '');
   out = out.replaceAll(
       RegExp(r'\b' + alat + r'\s*,\s*', caseSensitive: false), '');
   out = out.replaceAll(
@@ -201,26 +202,22 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
                         style: const TextStyle(
                             fontSize: 12, color: AppColors.textSecondary)),
                   if (_canMonitor && _monitor.isNotEmpty) ...[
-                    const Text('Pantauan Kelengkapan Guru',
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.emeraldDeep)),
+                    const PremiumSectionTitle(
+                        icon: Icons.fact_check_rounded,
+                        title: 'Pantauan Kelengkapan Guru'),
                     const SizedBox(height: 7),
                     for (final t in _monitor) _monitorRow(t),
                     const SizedBox(height: 14),
                   ],
-                  const Text('Modul Ajar Saya',
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.emeraldDeep)),
+                  const PremiumSectionTitle(
+                      icon: Icons.menu_book_rounded, title: 'Modul Ajar Saya'),
                   const SizedBox(height: 7),
                   if (_modules.isEmpty)
-                    const Text(
-                        'Belum ada modul ajar. Ketuk Buat Modul Ajar, ikuti langkahnya, drafnya dibantu otomatis.',
-                        style: TextStyle(
-                            fontSize: 11.5, color: AppColors.textSecondary)),
+                    const PremiumEmptyState(
+                        icon: Icons.menu_book_rounded,
+                        title: 'Belum ada modul ajar',
+                        message:
+                            'Ketuk Buat Modul Ajar, ikuti langkahnya, drafnya dibantu otomatis.'),
                   for (final m in _modules) _moduleCard(m),
                 ],
               ),
@@ -233,11 +230,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: AppColors.borderLight),
-      ),
+      decoration: context.premium.cardDecoration(radius: 18),
       child: Row(children: [
         Icon(sudah ? Icons.check_circle_rounded : Icons.schedule_rounded,
             size: 17,
@@ -264,18 +257,7 @@ class _ModulAjarScreenState extends State<ModulAjarScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.cardRadius),
-        border: Border.all(
-            color: selesai ? AppColors.goldMain : AppColors.borderLight),
-        boxShadow: [
-          BoxShadow(
-              color: AppColors.emeraldDark.withValues(alpha: 0.05),
-              blurRadius: 9,
-              offset: const Offset(0, 3)),
-        ],
-      ),
+      decoration: context.premium.cardDecoration(radius: 22),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
           width: 38,
@@ -448,24 +430,20 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
       }
     }
     for (final m in widget.mapels) {
-      if (modulIdDari(m['id_mapel']) == _mapelId)
-        return '${m['nama_mapel']}';
+      if (modulIdDari(m['id_mapel']) == _mapelId) return '${m['nama_mapel']}';
     }
     return 'mata pelajaran ini';
   }
 
   String get _kelasName {
     for (final a in widget.assignments) {
-      if (modulIdDari(a['id_kelas']) == _kelasId)
-        return '${a['nama_kelas']}';
+      if (modulIdDari(a['id_kelas']) == _kelasId) return '${a['nama_kelas']}';
     }
     for (final k in widget.classes) {
-      if (modulIdDari(k['id_kelas']) == _kelasId)
-        return '${k['nama_kelas']}';
+      if (modulIdDari(k['id_kelas']) == _kelasId) return '${k['nama_kelas']}';
     }
     return '';
   }
-
 
   /// Saran awal lokal bila AI/server belum tersedia. Jujur dilabeli
   /// bukan AI di layar; guru tetap bisa ketuk lalu ubah judulnya.
@@ -474,52 +452,85 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
     List<(String, String)> topik;
     if (m.contains('pengalamatan') || m.contains('ppj')) {
       topik = const [
-        ('Pengalamatan IP Address IPv4 dan Subnetting',
-            'Dasar sebelum praktik konfigurasi jaringan.'),
-        ('Perencanaan Topologi dan Pengalamatan Jaringan LAN',
-            'Siswa merancang alamat untuk jaringan sekolah.'),
-        ('Pengalamatan IPv6 dan Perbedaannya dengan IPv4',
-            'Melanjutkan IPv4 ke teknologi jaringan terbaru.'),
-        ('VLAN dan Segmentasi Jaringan',
-            'Memisahkan jaringan guru, siswa, dan tamu.'),
-        ('Routing Statis dan Dinamis Dasar',
-            'Menghubungkan dua jaringan yang berbeda.'),
+        (
+          'Pengalamatan IP Address IPv4 dan Subnetting',
+          'Dasar sebelum praktik konfigurasi jaringan.'
+        ),
+        (
+          'Perencanaan Topologi dan Pengalamatan Jaringan LAN',
+          'Siswa merancang alamat untuk jaringan sekolah.'
+        ),
+        (
+          'Pengalamatan IPv6 dan Perbedaannya dengan IPv4',
+          'Melanjutkan IPv4 ke teknologi jaringan terbaru.'
+        ),
+        (
+          'VLAN dan Segmentasi Jaringan',
+          'Memisahkan jaringan guru, siswa, dan tamu.'
+        ),
+        (
+          'Routing Statis dan Dinamis Dasar',
+          'Menghubungkan dua jaringan yang berbeda.'
+        ),
       ];
     } else if (m.contains('infrastruktur') || m.contains('aij')) {
       topik = const [
         ('Layanan DHCP Server', 'Alamat IP otomatis untuk klien.'),
         ('Layanan DNS Server', 'Nama domain menjadi alamat IP.'),
         ('Web Server dan Hosting Lokal', 'Siswa menerbitkan halaman web.'),
-        ('FTP dan Berbagi Berkas di Jaringan',
-            'Praktik kirim dan ambil berkas antar komputer.'),
-        ('Keamanan Server dan Hak Akses Pengguna',
-            'Menjaga server dari akses yang tidak berhak.'),
+        (
+          'FTP dan Berbagi Berkas di Jaringan',
+          'Praktik kirim dan ambil berkas antar komputer.'
+        ),
+        (
+          'Keamanan Server dan Hak Akses Pengguna',
+          'Menjaga server dari akses yang tidak berhak.'
+        ),
       ];
-    } else if (m.contains('kabel') || m.contains('nirkabel') ||
+    } else if (m.contains('kabel') ||
+        m.contains('nirkabel') ||
         m.contains('tjkn')) {
       topik = const [
-        ('Media Transmisi Kabel UTP dan Fiber Optik',
-            'Mengenal kabel jaringan dan cara memasangnya.'),
-        ('Crimping dan Pengujian Kabel LAN',
-            'Praktik membuat kabel straight dan crossover.'),
-        ('Jaringan Nirkabel dan Access Point',
-            'Memasang Wi-Fi yang aman untuk sekolah.'),
-        ('Perangkat Jaringan: Switch, Router, dan Modem',
-            'Fungsi tiap perangkat dalam jaringan nyata.'),
-        ('Troubleshooting Jaringan Dasar',
-            'Mencari dan memperbaiki gangguan jaringan.'),
+        (
+          'Media Transmisi Kabel UTP dan Fiber Optik',
+          'Mengenal kabel jaringan dan cara memasangnya.'
+        ),
+        (
+          'Crimping dan Pengujian Kabel LAN',
+          'Praktik membuat kabel straight dan crossover.'
+        ),
+        (
+          'Jaringan Nirkabel dan Access Point',
+          'Memasang Wi-Fi yang aman untuk sekolah.'
+        ),
+        (
+          'Perangkat Jaringan: Switch, Router, dan Modem',
+          'Fungsi tiap perangkat dalam jaringan nyata.'
+        ),
+        (
+          'Troubleshooting Jaringan Dasar',
+          'Mencari dan memperbaiki gangguan jaringan.'
+        ),
       ];
     } else {
       topik = [
-        ('Pengenalan $_mapelName',
-            'Konsep dasar dan manfaatnya di dunia kerja.'),
+        (
+          'Pengenalan $_mapelName',
+          'Konsep dasar dan manfaatnya di dunia kerja.'
+        ),
         ('Konsep Inti $_mapelName', 'Materi pokok yang wajib dikuasai.'),
-        ('Praktik Terbimbing $_mapelName',
-            'Siswa mencoba langsung dengan pendampingan guru.'),
-        ('Proyek Kecil $_mapelName',
-            'Siswa membuat hasil nyata secara berkelompok.'),
-        ('Evaluasi dan Refleksi $_mapelName',
-            'Mengukur ketuntasan dan memperbaiki yang kurang.'),
+        (
+          'Praktik Terbimbing $_mapelName',
+          'Siswa mencoba langsung dengan pendampingan guru.'
+        ),
+        (
+          'Proyek Kecil $_mapelName',
+          'Siswa membuat hasil nyata secara berkelompok.'
+        ),
+        (
+          'Evaluasi dan Refleksi $_mapelName',
+          'Mengukur ketuntasan dan memperbaiki yang kurang.'
+        ),
       ];
     }
     return [
@@ -584,8 +595,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
       _saranTerpilih = i;
       _c['title']!.text = '${s['title'] ?? ''}';
       final tujuan = '${s['tujuan'] ?? ''}'.trim();
-      if (tujuan.isNotEmpty &&
-          _c['learning_objectives']!.text.trim().isEmpty) {
+      if (tujuan.isNotEmpty && _c['learning_objectives']!.text.trim().isEmpty) {
         _c['learning_objectives']!.text = tujuan;
       }
     });
@@ -627,31 +637,28 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
           ),
           const SizedBox(width: 8),
           const Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Bingung mulai dari mana?',
-                      style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.emeraldDeep)),
-                  Text(
-                      'AI menyarankan urutan bab sesuai mapel dan kelas. '
-                      'Ketuk satu, judul langsung terisi.',
-                      style: TextStyle(
-                          fontSize: 10.5,
-                          height: 1.3,
-                          color: AppColors.textSecondary)),
-                ]),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Bingung mulai dari mana?',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.emeraldDeep)),
+              Text(
+                  'AI menyarankan urutan bab sesuai mapel dan kelas. '
+                  'Ketuk satu, judul langsung terisi.',
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.3,
+                      color: AppColors.textSecondary)),
+            ]),
           ),
         ]),
         const SizedBox(height: 10),
         PremiumPrimaryButton(
           label: _saranLoading
               ? 'AI sedang menyusun saran…'
-              : (_saranTopik.isEmpty
-                  ? 'Minta Saran AI'
-                  : 'Minta Saran Lain'),
+              : (_saranTopik.isEmpty ? 'Minta Saran AI' : 'Minta Saran Lain'),
           icon: Icons.lightbulb_outline_rounded,
           onPressed: (_saranLoading || !bisaMinta) ? null : _mintaSaranAi,
         ),
@@ -659,16 +666,14 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
           const Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text('Pilih mata pelajaran dan kelas dulu ya.',
-                style:
-                    TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+                style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
           ),
         if (_saranTopik.isNotEmpty) ...[
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerLeft,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: _saranDariAi
                     ? AppColors.emeraldSoft
@@ -690,9 +695,8 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
           for (var i = 0; i < _saranTopik.length; i++) ...[
             if (i > 0) const SizedBox(height: 6),
             Material(
-              color: _saranTerpilih == i
-                  ? const Color(0xFFFFF3D6)
-                  : Colors.white,
+              color:
+                  _saranTerpilih == i ? const Color(0xFFFFF3D6) : Colors.white,
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
@@ -721,8 +725,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
                                 ? AppColors.goldMain
                                 : AppColors.emeraldSoft,
                           ),
-                          child: Text(
-                              '${_saranTopik[i]['urutan'] ?? i + 1}',
+                          child: Text('${_saranTopik[i]['urutan'] ?? i + 1}',
                               style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w900,
@@ -897,8 +900,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
             'Kolaborasi',
             'Kemandirian',
           ],
-          for (final f in _fields)
-            f: modulTanpaProyektor(_c[f]!.text.trim()),
+          for (final f in _fields) f: modulTanpaProyektor(_c[f]!.text.trim()),
         });
       }
       if (!mounted) return;
@@ -1082,9 +1084,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
         }),
         _kartuSaranAi(),
         _field('title', 'Judul / Topik Modul Ajar',
-            lines: 2,
-            hint:
-                'Contoh: Pengalamatan IP Address.'),
+            lines: 2, hint: 'Contoh: Pengalamatan IP Address.'),
         if (!_langkah1Lengkap) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1093,25 +1093,23 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
               borderRadius: BorderRadius.circular(AppSizes.inputRadius),
               border: Border.all(color: AppColors.goldLight),
             ),
-            child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.info_outline_rounded,
-                      size: 16, color: Color(0xFFB45309)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Isi dulu: ${_belumDiisi.join(', ')}. '
-                      'Sesudah lengkap, tombol Buatkan Draf dengan AI '
-                      'dan Lanjut bisa diketuk.',
-                      style: const TextStyle(
-                          fontSize: 11,
-                          height: 1.35,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF92400E)),
-                    ),
-                  ),
-                ]),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.info_outline_rounded,
+                  size: 16, color: Color(0xFFB45309)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Isi dulu: ${_belumDiisi.join(', ')}. '
+                  'Sesudah lengkap, tombol Buatkan Draf dengan AI '
+                  'dan Lanjut bisa diketuk.',
+                  style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.35,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF92400E)),
+                ),
+              ),
+            ]),
           ),
           const SizedBox(height: 10),
         ],
@@ -1119,8 +1117,7 @@ class _ModulWizardScreenState extends State<_ModulWizardScreen> {
           label:
               _aiLoading ? 'AI sedang membuat draf…' : 'Buatkan Draf dengan AI',
           icon: Icons.auto_awesome_rounded,
-          onPressed:
-              (_aiLoading || !_langkah1Lengkap) ? null : _buatDrafAi,
+          onPressed: (_aiLoading || !_langkah1Lengkap) ? null : _buatDrafAi,
         ),
         const SizedBox(height: 6),
         const Text(

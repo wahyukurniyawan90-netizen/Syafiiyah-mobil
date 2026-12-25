@@ -231,8 +231,9 @@ class AppTheme {
         centerTitle: false,
       ),
       cardTheme: CardTheme(
-        color: AppColors.cardWhite,
-        elevation: 2,
+        color: const Color(0xFFF3FAF5),
+        surfaceTintColor: Colors.transparent,
+        elevation: 1,
         shadowColor: AppColors.emeraldDeep.withValues(alpha: 0.10),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSizes.cardRadius),
@@ -241,7 +242,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFFF8FAFC),
+        fillColor: const Color(0xFFF0F7F2),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSizes.inputRadius),
           borderSide: const BorderSide(color: AppColors.borderLight),
@@ -270,7 +271,7 @@ class AppTheme {
       // Dialog & bottom sheet premium senada hijau-emas di semua
       // halaman (perintah Sandi 2026-12-18: tidak ada form polos).
       dialogTheme: DialogTheme(
-        backgroundColor: Colors.white.withValues(alpha: 0.96),
+        backgroundColor: const Color(0xFFF7FCF8),
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSizes.dialogRadius),
@@ -284,7 +285,7 @@ class AppTheme {
             fontSize: 12, height: 1.35, color: AppColors.textSecondary),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: Colors.white.withValues(alpha: 0.97),
+        backgroundColor: const Color(0xFFF7FCF8),
         elevation: 0,
         shape: const RoundedRectangleBorder(
           borderRadius:

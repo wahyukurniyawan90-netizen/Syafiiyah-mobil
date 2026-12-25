@@ -164,11 +164,10 @@ class PremiumPrimaryButton extends StatelessWidget {
               onTap: enabled ? onPressed : null,
               borderRadius: BorderRadius.circular(AppSizes.buttonRadius),
               child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(
-                        // -2: garis tepi 1dp atas+bawah,
-                        // total persis AppSizes.buttonHeight.
-                        minHeight: AppSizes.buttonHeight - 2),
+                constraints: const BoxConstraints(
+                    // -2: garis tepi 1dp atas+bawah,
+                    // total persis AppSizes.buttonHeight.
+                    minHeight: AppSizes.buttonHeight - 2),
                 child: Padding(
                   padding: AppSizes.buttonPadding,
                   child: Row(
@@ -182,7 +181,8 @@ class PremiumPrimaryButton extends StatelessWidget {
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white))
                       else
-                        Icon(icon, size: AppSizes.buttonIcon, color: Colors.white),
+                        Icon(icon,
+                            size: AppSizes.buttonIcon, color: Colors.white),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(label,
@@ -698,7 +698,9 @@ class PremiumCard extends StatelessWidget {
         decoration: pal.cardDecoration(radius: radius),
         child: Stack(children: [
           Positioned(
-            top: 0, left: 18, right: 18,
+            top: 0,
+            left: 18,
+            right: 18,
             child: Container(
               height: 2.5,
               decoration: BoxDecoration(
@@ -749,11 +751,13 @@ class PremiumSectionTitle extends StatelessWidget {
     final pal = context.premium;
     return Row(children: [
       Container(
-        width: 34, height: 34,
+        width: 34,
+        height: 34,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
               colors: [AppColors.emeraldDeep, AppColors.emeraldLight],
-              begin: Alignment.topLeft, end: Alignment.bottomRight),
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight),
           borderRadius: BorderRadius.circular(13),
           border: Border.all(color: AppColors.goldLight, width: 1),
         ),
@@ -761,15 +765,23 @@ class PremiumSectionTitle extends StatelessWidget {
       ),
       const SizedBox(width: 8),
       Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min, children: [
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900,
-                  color: pal.onSurface)),
-          if (subtitle != null && subtitle!.isNotEmpty)
-            Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10.5, color: pal.muted)),
-        ]),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: pal.onSurface)),
+              if (subtitle != null && subtitle!.isNotEmpty)
+                Text(subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: pal.muted)),
+            ]),
       ),
     ]);
   }
@@ -784,27 +796,36 @@ class PremiumFilterChip extends StatelessWidget {
   final VoidCallback onTap;
   final IconData? icon;
   const PremiumFilterChip(
-      {super.key, required this.label, required this.selected,
-      required this.onTap, this.icon});
+      {super.key,
+      required this.label,
+      required this.selected,
+      required this.onTap,
+      this.icon});
   @override
   Widget build(BuildContext context) {
     final pal = context.premium;
     final fg = selected ? pal.chipSelectedFg : pal.chipFg;
     return Semantics(
-      button: true, selected: selected, label: label,
+      button: true,
+      selected: selected,
+      label: label,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTap, borderRadius: BorderRadius.circular(99),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(99),
           child: Container(
-            constraints:
-                const BoxConstraints(minHeight: AppSizes.chipMinHeight),
+            constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
             decoration: BoxDecoration(
               gradient: selected
-                  ? LinearGradient(colors: pal.dark
-                      ? const [AppColors.goldLight, AppColors.goldMain]
-                      : const [AppColors.emeraldDeep, AppColors.emeraldMain])
+                  ? LinearGradient(
+                      colors: pal.dark
+                          ? const [AppColors.goldLight, AppColors.goldMain]
+                          : const [
+                              AppColors.emeraldDeep,
+                              AppColors.emeraldMain
+                            ])
                   : null,
               color: selected ? null : pal.chipBg,
               borderRadius: BorderRadius.circular(99),
@@ -822,10 +843,14 @@ class PremiumFilterChip extends StatelessWidget {
                     size: 13, color: fg),
                 const SizedBox(width: 4),
               ],
-              Flexible(child: Text(label, maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: AppSizes.chipFont,
-                      fontWeight: FontWeight.w900, color: fg))),
+              Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: AppSizes.chipFont,
+                          fontWeight: FontWeight.w900,
+                          color: fg))),
             ]),
           ),
         ),
@@ -843,8 +868,12 @@ class PremiumSwitchRow extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
   const PremiumSwitchRow(
-      {super.key, required this.icon, required this.title,
-      required this.subtitle, required this.value, required this.onChanged});
+      {super.key,
+      required this.icon,
+      required this.title,
+      required this.subtitle,
+      required this.value,
+      required this.onChanged});
   @override
   Widget build(BuildContext context) {
     final pal = context.premium;
@@ -852,7 +881,8 @@ class PremiumSwitchRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       child: Row(children: [
         Container(
-          width: 34, height: 34,
+          width: 34,
+          height: 34,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
                 colors: [AppColors.goldLight, AppColors.goldMain]),
@@ -861,16 +891,339 @@ class PremiumSwitchRow extends StatelessWidget {
           child: Icon(icon, size: 19, color: AppColors.emeraldDark),
         ),
         const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.6,
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.6,
                   color: pal.onSurface)),
-          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+          Text(subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 10.4, color: pal.muted)),
         ])),
-        Switch(value: value, onChanged: onChanged,
+        Switch(
+            value: value,
+            onChanged: onChanged,
             activeColor: AppColors.emeraldMain),
+      ]),
+    );
+  }
+}
+
+/// Ikon lembut berwarna untuk baris/ubin isi menu: bukan ikon
+/// pucat di atas putih polos. Warna berganti tenang per menu
+/// (hijau, emas, teal, ungu muda, biru muda) tetap premium.
+class PremiumSoftIcon extends StatelessWidget {
+  final IconData icon;
+  final Color? color;
+  final double size;
+  const PremiumSoftIcon(
+      {super.key, required this.icon, this.color, this.size = 38});
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.isDark;
+    final c = color ?? AppColors.emeraldMain;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [
+          c.withValues(alpha: dark ? 0.34 : 0.16),
+          c.withValues(alpha: dark ? 0.20 : 0.08)
+        ], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(size * 0.36),
+        border: Border.all(
+            color: c.withValues(alpha: dark ? 0.55 : 0.30), width: 0.8),
+      ),
+      child: Icon(icon,
+          size: size * 0.5,
+          color: dark ? Color.lerp(c, Colors.white, 0.45) : c),
+    );
+  }
+}
+
+/// Baris daftar premium isi menu (pengganti ListTile putih polos):
+/// ikon lembut berwarna / avatar, judul pekat 2 baris, keterangan
+/// jelas, chip status + chevron, target sentuh >=48dp, PressableScale.
+class PremiumListRow extends StatelessWidget {
+  final IconData? icon;
+  final Color? iconColor;
+  final Widget? leading;
+  final String title;
+  final String? subtitle;
+  final String? badge;
+  final Color? badgeColor;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  const PremiumListRow(
+      {super.key,
+      this.icon,
+      this.iconColor,
+      this.leading,
+      required this.title,
+      this.subtitle,
+      this.badge,
+      this.badgeColor,
+      this.trailing,
+      this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    final bc = badgeColor ?? AppColors.emeraldMain;
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Row(children: [
+        leading ??
+            PremiumSoftIcon(
+                icon: icon ?? Icons.circle_rounded, color: iconColor),
+        const SizedBox(width: 10),
+        Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+              Text(title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12.6,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: pal.onSurface)),
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(subtitle!,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 10.6, height: 1.3, color: pal.muted)),
+              ],
+            ])),
+        if (badge != null && badge!.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 104),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                  color: bc.withValues(alpha: pal.dark ? 0.28 : 0.13),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(
+                      color: bc.withValues(alpha: 0.45), width: 0.8)),
+              child: Text(badge!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 9.8,
+                      fontWeight: FontWeight.w900,
+                      color:
+                          pal.dark ? Color.lerp(bc, Colors.white, 0.4) : bc)),
+            ),
+          ),
+        ],
+        if (trailing != null) ...[
+          const SizedBox(width: 4),
+          trailing!
+        ] else if (onTap != null) ...[
+          const SizedBox(width: 2),
+          Icon(Icons.chevron_right_rounded, size: 19, color: pal.muted),
+        ],
+      ]),
+    );
+    if (onTap == null)
+      return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48), child: row);
+    return PressableScale(
+        child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(16),
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: row))));
+  }
+}
+
+/// Keadaan kosong premium isi menu: bukan ikon folder abu + teks
+/// polos di ruang kosong besar. Kartu gradasi, ikon lembut besar,
+/// judul + keterangan jujur, tombol aksi bila ada alur nyata.
+class PremiumEmptyState extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? message;
+  final String? actionLabel;
+  final IconData actionIcon;
+  final VoidCallback? onAction;
+  final Color? color;
+  const PremiumEmptyState(
+      {super.key,
+      required this.icon,
+      required this.title,
+      this.message,
+      this.actionLabel,
+      this.actionIcon = Icons.add_rounded,
+      this.onAction,
+      this.color});
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    return PremiumCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        PremiumSoftIcon(
+            icon: icon, color: color ?? AppColors.goldDark, size: 56),
+        const SizedBox(height: 10),
+        Text(title,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w900,
+                color: pal.onSurface)),
+        if (message != null && message!.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(message!,
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, height: 1.4, color: pal.muted)),
+        ],
+        if (actionLabel != null && onAction != null) ...[
+          const SizedBox(height: 12),
+          PremiumPrimaryButton(
+              label: actionLabel!, icon: actionIcon, onPressed: onAction),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Ubin angka/KPI premium isi menu: gradasi lembut berwarna,
+/// ikon, angka besar pekat, label jelas. Pengganti kotak pastel
+/// polos kepsek/admin/wali.
+class PremiumKpiTile extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color color;
+  final VoidCallback? onTap;
+  const PremiumKpiTile(
+      {super.key,
+      required this.icon,
+      required this.value,
+      required this.label,
+      this.color = AppColors.emeraldMain,
+      this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.premium;
+    final tile = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [
+          color.withValues(alpha: pal.dark ? 0.30 : 0.14),
+          color.withValues(alpha: pal.dark ? 0.16 : 0.05),
+          AppColors.goldMain.withValues(alpha: pal.dark ? 0.10 : 0.06),
+        ], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
+        boxShadow: [
+          BoxShadow(
+              color: color.withValues(alpha: pal.dark ? 0.22 : 0.10),
+              blurRadius: 14,
+              spreadRadius: -4,
+              offset: const Offset(0, 6))
+        ],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        PremiumSoftIcon(icon: icon, color: color, size: 34),
+        const SizedBox(height: 6),
+        Text(value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 16,
+                height: 1.05,
+                fontWeight: FontWeight.w900,
+                color: pal.onSurface)),
+        const SizedBox(height: 2),
+        Text(label,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 9.8,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+                color: pal.muted)),
+      ]),
+    );
+    if (onTap == null) return tile;
+    return PressableScale(
+        child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(20),
+                child: tile)));
+  }
+}
+
+/// Latar halaman isi menu: gradasi mint-krem lembut + blob emas
+/// samar, bukan abu/putih datar. Bungkus body Scaffold halaman
+/// dalam menu; isi tetap di atasnya.
+class PremiumPageBackground extends StatelessWidget {
+  final Widget child;
+  const PremiumPageBackground({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.isDark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: dark
+              ? const [Color(0xFF0A2018), AppColors.darkBg]
+              : const [Color(0xFFEAF5EE), Color(0xFFEFF6F1), Color(0xFFFFF8E8)],
+        ),
+      ),
+      child: Stack(children: [
+        Positioned(
+            top: -60,
+            right: -50,
+            child: Container(
+              width: 170,
+              height: 170,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [
+                    AppColors.goldMain.withValues(alpha: dark ? 0.10 : 0.14),
+                    AppColors.goldMain.withValues(alpha: 0),
+                  ])),
+            )),
+        Positioned(
+            bottom: -80,
+            left: -60,
+            child: Container(
+              width: 200,
+              height: 200,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [
+                    AppColors.emeraldLight
+                        .withValues(alpha: dark ? 0.12 : 0.12),
+                    AppColors.emeraldLight.withValues(alpha: 0),
+                  ])),
+            )),
+        child,
       ]),
     );
   }

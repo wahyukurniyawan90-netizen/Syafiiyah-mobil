@@ -116,6 +116,19 @@ String _errorText(Object e) =>
 
 // ---------- potongan tampilan bersama ----------
 
+/// Warna lembut berganti per mata pelajaran/bab agar daftar
+/// siswa tidak putih monoton; tetap tenang hijau-emas + aksen.
+const _bmPalette = <Color>[
+  AppColors.emeraldMain,
+  AppColors.goldDark,
+  Color(0xFF0F766E),
+  Color(0xFF7C3AED),
+  Color(0xFF0369A1),
+  Color(0xFFBE185D),
+];
+Color _bmColorFor(String seed) => _bmPalette[
+    seed.codeUnits.fold<int>(0, (a, b) => a + b) % _bmPalette.length];
+
 class _BmCard extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -124,33 +137,13 @@ class _BmCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppSizes.cardRadius);
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.cardWhite,
-        borderRadius: radius,
-        border:
-            Border.all(color: borderColor ?? AppColors.borderLight, width: 0.9),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.emeraldDeep.withValues(alpha: 0.06),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: radius,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSizes.cardPadding),
-            child: child,
-          ),
-        ),
-      ),
+    // Kartu premium bersama: gradasi hijau-emas tipis, aksen
+    // emas melengkung, adaptif terang/gelap (bukan putih polos).
+    return PremiumCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSizes.cardPadding),
+      radius: AppSizes.cardRadius + 4,
+      child: child,
     );
   }
 }
@@ -165,15 +158,19 @@ class _BmChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = context.isDark;
+    // Latar dari warna teksnya sendiri (alpha) agar terbaca
+    // terang+gelap, bukan pastel terang keras di mode gelap.
+    final fg2 = dark ? Color.lerp(fg, Colors.white, 0.45)! : fg;
     return Container(
       padding: AppSizes.chipPadding,
       decoration: BoxDecoration(
-        color: bg,
+        color: fg.withValues(alpha: dark ? 0.26 : 0.11),
         borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: fg.withValues(alpha: 0.25)),
+        border: Border.all(color: fg.withValues(alpha: dark ? 0.55 : 0.32)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 12, color: fg),
+        Icon(icon, size: 12, color: fg2),
         const SizedBox(width: 4),
         Flexible(
           child: Text(label,
@@ -182,7 +179,7 @@ class _BmChip extends StatelessWidget {
               style: TextStyle(
                   fontSize: AppSizes.chipFont,
                   fontWeight: FontWeight.w800,
-                  color: fg)),
+                  color: fg2)),
         ),
       ]),
     );
@@ -200,8 +197,8 @@ class _BmProgress extends StatelessWidget {
       borderRadius: BorderRadius.circular(99),
       child: LinearProgressIndicator(
         value: value,
-        minHeight: 7,
-        backgroundColor: AppColors.emeraldSoft,
+        minHeight: 8,
+        backgroundColor: context.premium.chipBg,
         valueColor: const AlwaysStoppedAnimation(AppColors.emeraldLight),
       ),
     );
@@ -216,34 +213,8 @@ class _BmEmpty extends StatelessWidget {
       {required this.icon, required this.title, required this.message});
 
   @override
-  Widget build(BuildContext context) {
-    return _BmCard(
-      child: Column(children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-                colors: [AppColors.goldLight, AppColors.goldMain]),
-          ),
-          child: Icon(icon, color: AppColors.emeraldDark, size: 23),
-        ),
-        const SizedBox(height: 8),
-        Text(title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary)),
-        const SizedBox(height: 3),
-        Text(message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-                fontSize: 11.5, height: 1.4, color: AppColors.textSecondary)),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) =>
+      PremiumEmptyState(icon: icon, title: title, message: message);
 }
 
 class _BmError extends StatelessWidget {
@@ -252,31 +223,15 @@ class _BmError extends StatelessWidget {
   const _BmError({required this.message, required this.onRetry});
 
   @override
-  Widget build(BuildContext context) {
-    return _BmCard(
-      borderColor: const Color(0xFFFECACA),
-      child: Column(children: [
-        const Icon(Icons.cloud_off_rounded, color: Color(0xFFDC2626), size: 30),
-        const SizedBox(height: 6),
-        const Text('Belum bisa memuat',
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary)),
-        const SizedBox(height: 3),
-        Text(message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-                fontSize: 11.5, height: 1.4, color: AppColors.textSecondary)),
-        const SizedBox(height: 10),
-        PremiumPrimaryButton(
-          label: 'Coba Lagi',
-          icon: Icons.refresh_rounded,
-          onPressed: onRetry,
-        ),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => PremiumEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'Belum bisa memuat',
+        message: message,
+        color: const Color(0xFFDC2626),
+        actionLabel: 'Coba Lagi',
+        actionIcon: Icons.refresh_rounded,
+        onAction: onRetry,
+      );
 }
 
 class _BmLoading extends StatelessWidget {
@@ -285,16 +240,19 @@ class _BmLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 36),
+    return PremiumCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
       child: Column(children: [
-        const CircularProgressIndicator(color: AppColors.emeraldDeep),
+        const PremiumSoftIcon(icon: Icons.auto_stories_rounded, size: 48),
+        const SizedBox(height: 10),
+        const CircularProgressIndicator(color: AppColors.emeraldMain),
         const SizedBox(height: 10),
         Text(label,
-            style: const TextStyle(
+            textAlign: TextAlign.center,
+            style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary)),
+                color: context.premium.muted)),
       ]),
     );
   }
@@ -392,10 +350,10 @@ class _BmStepLabel extends StatelessWidget {
         child: Text(text,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary)),
+                color: context.premium.onSurface)),
       ),
     ]);
   }
@@ -413,9 +371,9 @@ Future<bool> _confirmDelete(
       primaryIcon: Icons.delete_rounded,
       danger: true,
       onPrimary: () => Navigator.pop(dialogContext, true),
-      child: const Text(
+      child: Text(
         'Yang sudah dihapus tidak bisa dikembalikan.',
-        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        style: TextStyle(fontSize: 12, color: context.premium.muted),
       ),
     ),
   );
@@ -546,6 +504,35 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
                   color: AppColors.goldDark)),
         ),
       ),
+      if (_catalog.isNotEmpty) ...[
+        const SizedBox(height: AppSizes.sectionGap),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+              child: PremiumKpiTile(
+                  icon: Icons.menu_book_rounded,
+                  value: '${_catalog.length}',
+                  label: 'Mata pelajaran')),
+          const SizedBox(width: 8),
+          Expanded(
+              child: PremiumKpiTile(
+                  icon: Icons.emoji_events_rounded,
+                  value: '$doneBab/$totalBab',
+                  label: 'Bab lulus',
+                  color: AppColors.goldDark)),
+          const SizedBox(width: 8),
+          Expanded(
+              child: PremiumKpiTile(
+                  icon: Icons.trending_up_rounded,
+                  value: _pctText(avg),
+                  label: 'Rata-rata kemajuan',
+                  color: const Color(0xFF0F766E))),
+        ]),
+        const SizedBox(height: 12),
+        const PremiumSectionTitle(
+            icon: Icons.auto_stories_rounded,
+            title: 'Mata Pelajaranmu',
+            subtitle: 'Ketuk mata pelajaran untuk melihat bab-babnya'),
+      ],
       const SizedBox(height: AppSizes.sectionGap),
       if (_catalog.isEmpty)
         const _BmEmpty(
@@ -565,35 +552,42 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
   Widget _subjectCard(Map<String, dynamic> subject) {
     final code = _s(subject, ['subject_code', 'kode_mapel', 'code']);
     final name = subjectLabelNoDup(
-        _s(subject, ['subject_name', 'nama_mapel', 'name'], 'Mata Pelajaran'),
-        '')
+            _s(subject, ['subject_name', 'nama_mapel', 'name'],
+                'Mata Pelajaran'),
+            '')
         .replaceAll(RegExp(r'\s*\(' + RegExp.escape(code) + r'\)$'), '');
     final teacher = _s(subject, ['teacher_name', 'nama_guru']);
     final total = _i(subject['total_bab']);
     final done = _i(subject['bab_selesai']);
     final pct = _d(subject['progress_pct']);
+    final accent = _bmColorFor(name);
     return _BmCard(
       onTap: () => _openSubject(subject),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(
-            width: AppSizes.tileIcon,
-            height: AppSizes.tileIcon,
+            width: 42,
+            height: 42,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: AppColors.goldLight),
+              gradient: LinearGradient(colors: [
+                accent.withValues(alpha: context.isDark ? 0.42 : 0.20),
+                accent.withValues(alpha: context.isDark ? 0.22 : 0.09),
+              ], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(15),
+              border:
+                  Border.all(color: accent.withValues(alpha: 0.45), width: 0.9),
             ),
             child: Text(
               code.isNotEmpty
                   ? code.substring(0, code.length.clamp(0, 3)).toUpperCase()
                   : name.substring(0, 1).toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w900,
-                  color: Colors.white),
+                  color: context.isDark
+                      ? Color.lerp(accent, Colors.white, 0.5)
+                      : accent),
             ),
           ),
           const SizedBox(width: 9),
@@ -603,39 +597,61 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
               Text(name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary)),
+                      color: context.premium.onSurface)),
               if (teacher.isNotEmpty)
                 Text('Guru: $teacher',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary)),
+                    style:
+                        TextStyle(fontSize: 11, color: context.premium.muted)),
             ]),
           ),
           const SizedBox(width: 6),
-          Text(_pctText(pct),
-              style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.emeraldDeep)),
-          const Icon(Icons.chevron_right_rounded,
-              color: AppColors.textMuted, size: 20),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: context.isDark ? 0.30 : 0.13),
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: accent.withValues(alpha: 0.45)),
+            ),
+            child: Text(_pctText(pct),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: context.isDark
+                        ? Color.lerp(accent, Colors.white, 0.5)
+                        : accent)),
+          ),
+          Icon(Icons.chevron_right_rounded,
+              color: context.premium.muted, size: 20),
         ]),
         const SizedBox(height: 8),
         _BmProgress(pct),
-        const SizedBox(height: 5),
-        Text(
-          total == 0
-              ? 'Bab belum disiapkan guru'
-              : '$done dari $total bab lulus',
-          style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary),
-        ),
+        const SizedBox(height: 7),
+        Wrap(spacing: 6, runSpacing: 5, children: [
+          _BmChip(
+              Icons.route_rounded,
+              total == 0
+                  ? 'Bab belum disiapkan guru'
+                  : '$done dari $total bab lulus',
+              fg: accent),
+          if (total > 0)
+            _BmChip(
+                done >= total
+                    ? Icons.emoji_events_rounded
+                    : done == 0
+                        ? Icons.play_circle_rounded
+                        : Icons.trending_up_rounded,
+                done >= total
+                    ? 'Semua bab lulus'
+                    : done == 0
+                        ? 'Mulai bab pertama'
+                        : 'Lanjut belajar',
+                fg: done >= total ? AppColors.goldDark : AppColors.emeraldMain),
+        ]),
       ]),
     );
   }
@@ -719,7 +735,14 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
             value: _keyOfPair(pair),
             child: Text(
               '${_s(pair, ['class_name', 'nama_kelas'], 'Kelas')} • '
-              '${subjectLabelNoDup(_s(pair, ['subject_name', 'nama_mapel'], 'Mapel'), _s(pair, ['subject_code', 'kode_mapel', 'code']))}',
+              '${subjectLabelNoDup(_s(pair, [
+                        'subject_name',
+                        'nama_mapel'
+                      ], 'Mapel'), _s(pair, [
+                        'subject_code',
+                        'kode_mapel',
+                        'code'
+                      ]))}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12.5),
@@ -744,7 +767,7 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
               if (index == 1) _loadMonitor();
             },
             child: Container(
-              height: 40,
+              height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 gradient: active
@@ -759,7 +782,7 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(icon,
                     size: 16,
-                    color: active ? Colors.white : AppColors.textSecondary),
+                    color: active ? Colors.white : context.premium.muted),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(label,
@@ -769,7 +792,7 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w900,
                           color:
-                              active ? Colors.white : AppColors.textSecondary)),
+                              active ? Colors.white : context.premium.muted)),
                 ),
               ]),
             ),
@@ -781,9 +804,9 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.emeraldSoft,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.borderLight),
+        color: context.premium.chipBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.premium.border),
       ),
       child: Row(children: [
         tab(0, Icons.edit_note_rounded, 'Buat Materi'),
@@ -1135,19 +1158,19 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
             Text(_chapterTitleOf(chapter, 'Bab ${index + 1}'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary)),
+                    color: context.premium.onSurface)),
             if (_s(chapter, ['description']).isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(_s(chapter, ['description']),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11.5,
                       height: 1.35,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
             ],
             const SizedBox(height: 7),
             Wrap(spacing: 6, runSpacing: 5, children: [
@@ -1263,31 +1286,11 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
     }
   }
 
-  Widget _statCard(IconData icon, String value, String label) {
+  Widget _statCard(IconData icon, String value, String label,
+      {Color color = AppColors.emeraldMain}) {
     return Expanded(
-      child: _BmCard(
-        child: Column(children: [
-          Icon(icon, size: 20, color: AppColors.goldDark),
-          const SizedBox(height: 4),
-          Text(value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.emeraldDeep)),
-          Text(label,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 10.5,
-                  height: 1.25,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary)),
-        ]),
-      ),
-    );
+        child: PremiumKpiTile(
+            icon: icon, value: value, label: label, color: color));
   }
 
   Widget _monitorTab() {
@@ -1330,14 +1333,16 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
               _pctText(_d(summary['class_avg_progress'] ??
                   summary['progress_pct_rata_rata'] ??
                   summary['avg_progress'])),
-              'Rata-rata kemajuan'),
+              'Rata-rata kemajuan',
+              color: const Color(0xFF0F766E)),
           const SizedBox(width: AppSizes.sectionGap),
           _statCard(
               Icons.emoji_events_rounded,
               '${_i(summary['siswa_tuntas'] ?? summary['passed_bab'])}',
               summary['siswa_tuntas'] != null
                   ? 'Siswa tuntas semua bab'
-                  : 'Bab lulus (semua anak)'),
+                  : 'Bab lulus (semua anak)',
+              color: AppColors.goldDark),
         ]),
         const SizedBox(height: 14),
         const _BmStepLabel(2, 'Kemajuan tiap anak'),
@@ -1369,17 +1374,16 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
                         Text(_s(student, ['name', 'nama'], 'Siswa'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w900,
-                                color: AppColors.textPrimary)),
+                                color: context.premium.onSurface)),
                         if (_s(student, ['nis']).isNotEmpty)
                           Text('NIS ${_s(student, ['nis'])}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary)),
+                              style: TextStyle(
+                                  fontSize: 11, color: context.premium.muted)),
                         const SizedBox(height: 6),
                         _BmProgress(_d(student['progress_pct'])),
                       ]),
@@ -1390,8 +1394,8 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
                         color: AppColors.emeraldDeep)),
-                const Icon(Icons.chevron_right_rounded,
-                    color: AppColors.textMuted, size: 20),
+                Icon(Icons.chevron_right_rounded,
+                    color: context.premium.muted, size: 20),
               ]),
             ),
             const SizedBox(height: AppSizes.sectionGap),
@@ -1403,11 +1407,11 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
       appBar: premiumAppBar(
         title: widget.teacherMode ? 'Belajar Mandiri Guru' : 'Belajar Mandiri',
       ),
-      body: RefreshIndicator(
+      body: PremiumPageBackground(
+          child: RefreshIndicator(
         color: AppColors.emeraldDeep,
         onRefresh: () async {
           if (widget.teacherMode) {
@@ -1425,7 +1429,7 @@ class _BelajarMandiriScreenState extends State<BelajarMandiriScreen> {
             widget.teacherMode ? _teacherBody() : _studentBody(),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -1606,17 +1610,17 @@ class _BmSubjectScreenState extends State<_BmSubjectScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w900,
                     color: unlocked
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary)),
+                        ? context.premium.onSurface
+                        : context.premium.muted)),
             if (desc.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(desc,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11.5,
                       height: 1.35,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
             ],
             const SizedBox(height: 7),
             Wrap(spacing: 6, runSpacing: 5, children: [
@@ -1641,17 +1645,17 @@ class _BmSubjectScreenState extends State<_BmSubjectScreen> {
             if (!unlocked && reason.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(reason,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11,
                       height: 1.35,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary)),
+                      color: context.premium.muted)),
             ],
           ]),
         ),
         if (unlocked)
-          const Icon(Icons.chevron_right_rounded,
-              color: AppColors.textMuted, size: 20),
+          Icon(Icons.chevron_right_rounded,
+              color: context.premium.muted, size: 20),
       ]),
     );
   }
@@ -1664,9 +1668,9 @@ class _BmSubjectScreenState extends State<_BmSubjectScreen> {
       teacher = _s(widget.subject, ['teacher_name', 'nama_guru']);
     }
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
       appBar: premiumAppBar(title: _subjectName),
-      body: RefreshIndicator(
+      body: PremiumPageBackground(
+          child: RefreshIndicator(
         color: AppColors.emeraldDeep,
         onRefresh: _load,
         child: ListView(
@@ -1706,7 +1710,7 @@ class _BmSubjectScreenState extends State<_BmSubjectScreen> {
             ],
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -1834,9 +1838,9 @@ class _BmChapterScreenState extends State<_BmChapterScreen> {
     final questions = _questions;
     final doneMaterials = materials.where(_completedOf).length;
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
       appBar: premiumAppBar(title: title),
-      body: ListView(
+      body: PremiumPageBackground(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(
             AppSizes.pagePaddingH, 10, AppSizes.pagePaddingH, 24),
         children: [
@@ -1876,50 +1880,29 @@ class _BmChapterScreenState extends State<_BmChapterScreen> {
             )
           else ...[
             Text('$doneMaterials dari ${materials.length} materi selesai',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textSecondary)),
+                    color: context.premium.muted)),
             const SizedBox(height: 6),
             for (final material in materials) ...[
-              _BmCard(
-                onTap: () => _openMaterial(material),
-                child: Row(children: [
-                  Icon(
-                    _completedOf(material)
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    color: _completedOf(material)
-                        ? AppColors.emeraldLight
-                        : AppColors.textMuted,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                              _s(material, ['title', 'judul', 'judul_materi'],
-                                  'Materi'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.textPrimary)),
-                          Text(
-                              _completedOf(material)
-                                  ? 'Sudah selesai dibaca'
-                                  : 'Ketuk untuk membaca',
-                              style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary)),
-                        ]),
-                  ),
-                  const Icon(Icons.chevron_right_rounded,
-                      color: AppColors.textMuted, size: 20),
-                ]),
+              PremiumCard(
+                padding: const EdgeInsets.all(2),
+                child: PremiumListRow(
+                  icon: _completedOf(material)
+                      ? Icons.check_circle_rounded
+                      : Icons.menu_book_rounded,
+                  iconColor: _completedOf(material)
+                      ? AppColors.emeraldMain
+                      : AppColors.goldDark,
+                  title: _s(
+                      material, ['title', 'judul', 'judul_materi'], 'Materi'),
+                  subtitle: _completedOf(material)
+                      ? 'Sudah selesai dibaca'
+                      : 'Ketuk untuk membaca',
+                  badge: _completedOf(material) ? 'Selesai' : null,
+                  onTap: () => _openMaterial(material),
+                ),
               ),
               const SizedBox(height: AppSizes.sectionGap),
             ],
@@ -1948,21 +1931,21 @@ class _BmChapterScreenState extends State<_BmChapterScreen> {
                         child: Text(
                           '${questions.length} soal pilihan ganda • '
                           'lulus bila nilai minimal ${_kkmOf(_chapter)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w900,
-                              color: AppColors.textPrimary),
+                              color: context.premium.onSurface),
                         ),
                       ),
                     ]),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Jawab semua soal, lalu kirim. Nilai langsung '
                       'keluar; belum lulus boleh coba lagi.',
                       style: TextStyle(
                           fontSize: 11.5,
                           height: 1.4,
-                          color: AppColors.textSecondary),
+                          color: context.premium.muted),
                     ),
                     const SizedBox(height: 10),
                     PremiumPrimaryButton(
@@ -1973,7 +1956,7 @@ class _BmChapterScreenState extends State<_BmChapterScreen> {
                   ]),
             ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -2024,9 +2007,9 @@ class _BmMaterialScreenState extends State<_BmMaterialScreen> {
         _s(widget.material, ['title', 'judul', 'judul_materi'], 'Materi');
     final body = stripHtml(widget.material['body'] ?? widget.material['isi']);
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
       appBar: premiumAppBar(title: title),
-      body: ListView(
+      body: PremiumPageBackground(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(
             AppSizes.pagePaddingH, 10, AppSizes.pagePaddingH, 24),
         children: [
@@ -2038,17 +2021,17 @@ class _BmMaterialScreenState extends State<_BmMaterialScreen> {
           const SizedBox(height: AppSizes.sectionGap),
           _BmCard(
             child: body.isEmpty
-                ? const Text(
+                ? Text(
                     'Isi materi belum diisi guru.',
-                    style: TextStyle(
-                        fontSize: 12.5, color: AppColors.textSecondary),
+                    style:
+                        TextStyle(fontSize: 12.5, color: context.premium.muted),
                   )
                 : SelectableText(
                     body,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 13,
                         height: 1.6,
-                        color: AppColors.textPrimary),
+                        color: context.premium.onSurface),
                   ),
           ),
           const SizedBox(height: 14),
@@ -2060,16 +2043,16 @@ class _BmMaterialScreenState extends State<_BmMaterialScreen> {
           ),
           if (!_done) ...[
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Tekan tombol ini sesudah selesai membaca, supaya '
               'gurumu tahu kemajuanmu.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 11, height: 1.35, color: AppColors.textSecondary),
+                  fontSize: 11, height: 1.35, color: context.premium.muted),
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 }
@@ -2135,7 +2118,8 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
               color: selected ? AppColors.emeraldSoft : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: selected ? AppColors.emeraldDeep : AppColors.borderLight,
+                color:
+                    selected ? AppColors.emeraldDeep : context.premium.border,
                 width: selected ? 1.6 : 0.9,
               ),
             ),
@@ -2152,18 +2136,18 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
                           AppColors.emeraldLight
                         ])
                       : null,
-                  color: selected ? null : Colors.white,
+                  color: selected ? null : context.premium.surfaceAlt,
                   border: Border.all(
                       color: selected
                           ? AppColors.goldLight
-                          : AppColors.borderLight),
+                          : context.premium.border),
                 ),
                 child: Text(letter.toUpperCase(),
                     style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w900,
                         color:
-                            selected ? Colors.white : AppColors.textSecondary)),
+                            selected ? Colors.white : context.premium.muted)),
               ),
               const SizedBox(width: 9),
               Expanded(
@@ -2173,7 +2157,7 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
                         height: 1.4,
                         fontWeight:
                             selected ? FontWeight.w800 : FontWeight.w600,
-                        color: AppColors.textPrimary)),
+                        color: context.premium.onSurface)),
               ),
               if (selected)
                 const Icon(Icons.check_circle_rounded,
@@ -2210,11 +2194,11 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(_s(question, ['question', 'soal'], 'Soal'),
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13,
                     height: 1.45,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary)),
+                    color: context.premium.onSurface)),
           ),
         ]),
         for (final letter in const ['a', 'b', 'c', 'd', 'e'])
@@ -2280,10 +2264,10 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
           const SizedBox(height: 10),
           Text(passed ? 'Lulus! Kerja bagus' : 'Belum lulus, tetap semangat',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w900,
-                  color: AppColors.textPrimary)),
+                  color: context.premium.onSurface)),
           const SizedBox(height: 4),
           Text(
             passed
@@ -2293,8 +2277,8 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
                     'Nilai minimal lulus (KKM) $kkm. Baca lagi '
                     'materinya, lalu coba lagi ya.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                fontSize: 12, height: 1.45, color: AppColors.textSecondary),
+            style: TextStyle(
+                fontSize: 12, height: 1.45, color: context.premium.muted),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -2314,13 +2298,13 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
             const SizedBox(height: 12),
             const Divider(height: 1),
             const SizedBox(height: 10),
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
               child: Text('Pembahasan',
                   style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary)),
+                      color: context.premium.onSurface)),
             ),
             for (final detail in details) ...[
               const SizedBox(height: 8),
@@ -2356,21 +2340,21 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
                                     ? 'Soal'
                                     : _s(
                                         question, ['question', 'soal'], 'Soal'),
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 12,
                                     height: 1.4,
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary),
+                                    color: context.premium.onSurface),
                               ),
                               Text(
                                 [
                                   if (key.isNotEmpty) 'Kunci: $key',
                                   if (explanation.isNotEmpty) explanation,
                                 ].join(' • '),
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 11.5,
                                     height: 1.4,
-                                    color: AppColors.textSecondary),
+                                    color: context.premium.muted),
                               ),
                             ]),
                       ),
@@ -2413,9 +2397,9 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
   Widget build(BuildContext context) {
     final title = _s(widget.chapter, ['title'], 'Kuis Bab');
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
       appBar: premiumAppBar(title: 'Kuis: $title'),
-      body: ListView(
+      body: PremiumPageBackground(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(
             AppSizes.pagePaddingH, 10, AppSizes.pagePaddingH, 24),
         children: [
@@ -2449,7 +2433,7 @@ class _BmQuizScreenState extends State<_BmQuizScreen> {
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 }
@@ -2476,9 +2460,9 @@ class _BmMonitorStudentScreen extends StatelessWidget {
     final ordered = [...chaptersMeta]
       ..sort((a, b) => _orderOf(a).compareTo(_orderOf(b)));
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
       appBar: premiumAppBar(title: name),
-      body: ListView(
+      body: PremiumPageBackground(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(
             AppSizes.pagePaddingH, 10, AppSizes.pagePaddingH, 24),
         children: [
@@ -2561,10 +2545,10 @@ class _BmMonitorStudentScreen extends StatelessWidget {
                                         _s(row, ['title'], 'Bab ${idx + 1}')),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w900,
-                                        color: AppColors.textPrimary)),
+                                        color: context.premium.onSurface)),
                                 const SizedBox(height: 6),
                                 Wrap(spacing: 6, runSpacing: 5, children: [
                                   _BmChip(Icons.menu_book_rounded,
@@ -2607,14 +2591,14 @@ class _BmMonitorStudentScreen extends StatelessWidget {
                       ], 'Bab')} • '
                   'materi ${_i(row['materi_done'] ?? row['material_done'])}/${_i(row['total_materi'] ?? row['material_total'])} • '
                   '${jsonBool(row['lulus'] ?? row['passed']) ? 'lulus' : 'belum lulus'}',
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textPrimary),
+                  style:
+                      TextStyle(fontSize: 12, color: context.premium.onSurface),
                 ),
               ),
               const SizedBox(height: AppSizes.sectionGap),
             ],
         ],
-      ),
+      )),
     );
   }
 }
@@ -2795,9 +2779,9 @@ class _BmChapterEditorScreenState extends State<_BmChapterEditorScreen> {
     final materials = _materials;
     final questions = _questions;
     return Scaffold(
-      backgroundColor: AppColors.surfaceBg,
       appBar: premiumAppBar(title: title),
-      body: ListView(
+      body: PremiumPageBackground(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(
             AppSizes.pagePaddingH, 10, AppSizes.pagePaddingH, 24),
         children: [
@@ -2839,20 +2823,20 @@ class _BmChapterEditorScreenState extends State<_BmChapterEditorScreen> {
                                       'Materi'),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w900,
-                                      color: AppColors.textPrimary)),
+                                      color: context.premium.onSurface)),
                               if (stripHtmlInline(material['body'])
                                   .isNotEmpty) ...[
                                 const SizedBox(height: 2),
                                 Text(stripHtmlInline(material['body']),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 11.5,
                                         height: 1.35,
-                                        color: AppColors.textSecondary)),
+                                        color: context.premium.muted)),
                               ],
                             ]),
                       ),
@@ -2913,11 +2897,11 @@ class _BmChapterEditorScreenState extends State<_BmChapterEditorScreen> {
                                 Text(_s(question, ['question', 'soal'], 'Soal'),
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 12.5,
                                         height: 1.4,
                                         fontWeight: FontWeight.w800,
-                                        color: AppColors.textPrimary)),
+                                        color: context.premium.onSurface)),
                                 const SizedBox(height: 6),
                                 Wrap(spacing: 6, runSpacing: 5, children: [
                                   _BmChip(
@@ -2936,10 +2920,10 @@ class _BmChapterEditorScreenState extends State<_BmChapterEditorScreen> {
                                           ])}',
                                       maxLines: 3,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 11.5,
                                           height: 1.35,
-                                          color: AppColors.textSecondary)),
+                                          color: context.premium.muted)),
                                 ],
                               ]),
                         ),
@@ -2952,7 +2936,7 @@ class _BmChapterEditorScreenState extends State<_BmChapterEditorScreen> {
               const SizedBox(height: AppSizes.sectionGap),
             ],
         ],
-      ),
+      )),
     );
   }
 }
@@ -3042,10 +3026,10 @@ class _BmFormScaffold extends StatelessWidget {
         danger: true,
         cancelLabel: 'Tetap di Sini',
         onPrimary: () => Navigator.pop(dialogContext, true),
-        child: const Text(
+        child: Text(
           'Tekan Tetap di Sini lalu tombol simpan bila isian '
           'ingin disimpan.',
-          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 12, color: context.premium.muted),
         ),
       ),
     );
@@ -3065,9 +3049,9 @@ class _BmFormScaffold extends StatelessWidget {
       },
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        backgroundColor: AppColors.surfaceBg,
         appBar: premiumAppBar(title: appBarTitle),
-        body: ListView(
+        body: PremiumPageBackground(
+            child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(AppSizes.pagePaddingH, 12,
               AppSizes.pagePaddingH, 24 + keyboardBottom),
@@ -3085,7 +3069,7 @@ class _BmFormScaffold extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Row(children: [
+                    Row(children: [
                       Icon(Icons.auto_awesome_rounded,
                           size: 18, color: AppColors.goldDark),
                       SizedBox(width: 7),
@@ -3094,17 +3078,17 @@ class _BmFormScaffold extends StatelessWidget {
                             style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w900,
-                                color: AppColors.textPrimary)),
+                                color: context.premium.onSurface)),
                       ),
                     ]),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Draf AI hanya mengisi form di bawah. Ubah seperlunya, '
                       'lalu tekan simpan. Belum tersimpan sebelum Anda simpan.',
                       style: TextStyle(
                           fontSize: 11.5,
                           height: 1.4,
-                          color: AppColors.textSecondary),
+                          color: context.premium.muted),
                     ),
                     const SizedBox(height: 9),
                     OutlinedButton.icon(
@@ -3122,7 +3106,7 @@ class _BmFormScaffold extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, AppSizes.buttonHeight),
                         foregroundColor: AppColors.goldDark,
-                        backgroundColor: Colors.white,
+                        backgroundColor: context.premium.softGold,
                         side: const BorderSide(color: AppColors.goldMain),
                         shape: RoundedRectangleBorder(
                             borderRadius:
@@ -3144,7 +3128,7 @@ class _BmFormScaffold extends StatelessWidget {
               onPressed: saving ? null : onSave,
             ),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -3251,8 +3235,8 @@ class _BmChapterFormState extends State<_BmChapterForm>
   bool get _editing => widget.chapter != null;
 
   late final String _initial;
-  String _snapshot() => [_title.text, _description.text, _kkm.text, '$_lockMode']
-      .join('\u0001');
+  String _snapshot() =>
+      [_title.text, _description.text, _kkm.text, '$_lockMode'].join('\u0001');
   bool get _dirty =>
       _snapshot() != _initial ||
       _draftMaterials.isNotEmpty ||
@@ -3420,8 +3404,8 @@ class _BmChapterFormState extends State<_BmChapterForm>
             _ =>
               'Anak harus lulus kuis bab sebelumnya sebelum bab ini terbuka.',
           },
-          style: const TextStyle(
-              fontSize: 11.5, height: 1.4, color: AppColors.textSecondary),
+          style: TextStyle(
+              fontSize: 11.5, height: 1.4, color: context.premium.muted),
         ),
         if (_draftMaterials.isNotEmpty || _draftQuestions.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -3430,7 +3414,7 @@ class _BmChapterFormState extends State<_BmChapterForm>
             decoration: BoxDecoration(
               color: AppColors.emeraldSoft,
               borderRadius: BorderRadius.circular(AppSizes.cardRadius),
-              border: Border.all(color: AppColors.borderLight),
+              border: Border.all(color: context.premium.border),
             ),
             child: Text(
               'Draf AI juga berisi ${_draftMaterials.length} materi dan '
@@ -3617,8 +3601,7 @@ class _BmQuestionFormState extends State<_BmQuestionForm>
   late final String _initial;
   String _snapshot() => [
         _question.text,
-        for (final letter in const ['a', 'b', 'c', 'd'])
-          _options[letter]!.text,
+        for (final letter in const ['a', 'b', 'c', 'd']) _options[letter]!.text,
         _answer,
         _explanation.text,
       ].join('\u0001');
@@ -3751,7 +3734,7 @@ class _BmQuestionFormState extends State<_BmQuestionForm>
               borderRadius: BorderRadius.circular(12),
               onTap: () => setState(() => _answer = letter),
               child: Container(
-                height: 44,
+                height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   gradient: _answer == letter
@@ -3760,12 +3743,12 @@ class _BmQuestionFormState extends State<_BmQuestionForm>
                           AppColors.emeraldLight
                         ])
                       : null,
-                  color: _answer == letter ? null : Colors.white,
+                  color: _answer == letter ? null : context.premium.surfaceAlt,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _answer == letter
                         ? AppColors.goldLight
-                        : AppColors.borderLight,
+                        : context.premium.border,
                     width: _answer == letter ? 1.4 : 0.9,
                   ),
                 ),
@@ -3782,7 +3765,7 @@ class _BmQuestionFormState extends State<_BmQuestionForm>
                           fontWeight: FontWeight.w900,
                           color: _answer == letter
                               ? Colors.white
-                              : AppColors.textSecondary)),
+                              : context.premium.muted)),
                 ]),
               ),
             ),
@@ -3843,11 +3826,11 @@ class _BmQuestionFormState extends State<_BmQuestionForm>
           ),
           const SizedBox(height: AppSizes.fieldGap + 2),
         ],
-        const Text('Kunci jawaban yang benar *',
+        Text('Kunci jawaban yang benar *',
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary)),
+                color: context.premium.onSurface)),
         const SizedBox(height: 6),
         _answerPicker(),
         const SizedBox(height: AppSizes.fieldGap),
@@ -3870,7 +3853,7 @@ class _BmQuestionFormState extends State<_BmQuestionForm>
             decoration: BoxDecoration(
               color: AppColors.emeraldSoft,
               borderRadius: BorderRadius.circular(AppSizes.cardRadius),
-              border: Border.all(color: AppColors.borderLight),
+              border: Border.all(color: context.premium.border),
             ),
             child: Text(
               'Draf AI juga berisi ${_extraQuestions.length} soal lain. '

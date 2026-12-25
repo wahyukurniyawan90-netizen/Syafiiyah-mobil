@@ -197,37 +197,39 @@ class _PrincipalRecapScreenState extends State<PrincipalRecapScreen> {
           ),
         ],
       ),
-      body: ResponsiveContent(
-        child: RefreshIndicator(
-          onRefresh: _load,
-          color: AppColors.emeraldDeep,
-          child: _loading
-              ? const Center(
-                  child:
-                      CircularProgressIndicator(color: AppColors.emeraldDeep))
-              : ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: AppResponsive.pagePadding(context, bottom: 24),
-                  children: [
-                    _header(),
-                    if (_failed.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      _note(
-                        'Sebagian data gagal dimuat: '
-                        '${_failed.join(', ')}. Bagian itu belum '
-                        'tentu kosong; tarik ke bawah untuk mencoba lagi.',
-                      ),
+      body: PremiumPageBackground(
+        child: ResponsiveContent(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            color: AppColors.emeraldDeep,
+            child: _loading
+                ? const Center(
+                    child:
+                        CircularProgressIndicator(color: AppColors.emeraldDeep))
+                : ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: AppResponsive.pagePadding(context, bottom: 24),
+                    children: [
+                      _header(),
+                      if (_failed.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        _note(
+                          'Sebagian data gagal dimuat: '
+                          '${_failed.join(', ')}. Bagian itu belum '
+                          'tentu kosong; tarik ke bawah untuk mencoba lagi.',
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      _summaryCard(dark),
+                      const SizedBox(height: 10),
+                      _journalCard(dark),
+                      const SizedBox(height: 10),
+                      _attendanceCard(dark),
+                      const SizedBox(height: 10),
+                      _kbmCard(dark),
                     ],
-                    const SizedBox(height: 10),
-                    _summaryCard(dark),
-                    const SizedBox(height: 10),
-                    _journalCard(dark),
-                    const SizedBox(height: 10),
-                    _attendanceCard(dark),
-                    const SizedBox(height: 10),
-                    _kbmCard(dark),
-                  ],
-                ),
+                  ),
+          ),
         ),
       ),
     );
@@ -280,21 +282,26 @@ class _PrincipalRecapScreenState extends State<PrincipalRecapScreen> {
   }
 
   Widget _note(String text) {
+    final pal = context.premium;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.goldSoft,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.goldLight),
+        gradient: LinearGradient(colors: [
+          pal.softGold,
+          AppColors.goldMain.withValues(alpha: pal.dark ? 0.16 : 0.10),
+        ]),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: AppColors.goldMain.withValues(alpha: pal.dark ? 0.6 : 0.45)),
       ),
       child: Row(children: [
-        const Icon(Icons.cloud_off_rounded,
-            size: 16, color: AppColors.goldDark),
-        const SizedBox(width: 7),
+        const PremiumSoftIcon(
+            icon: Icons.cloud_off_rounded, color: AppColors.goldDark, size: 34),
+        const SizedBox(width: 9),
         Expanded(
           child: Text(text,
-              style: const TextStyle(
-                  fontSize: 10.8, color: AppColors.textSecondary)),
+              style: TextStyle(
+                  fontSize: 10.8, height: 1.35, color: pal.onSurface)),
         ),
       ]),
     );
@@ -307,61 +314,81 @@ class _PrincipalRecapScreenState extends State<PrincipalRecapScreen> {
     required bool dark,
     required List<Widget> children,
   }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [
-                  AppColors.emeraldDeep,
-                  AppColors.emeraldLight,
-                ]),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(icon, color: Colors.white, size: 19),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w900, fontSize: 13.5)),
-                    Text(subtitle,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: dark
-                                ? Colors.white70
-                                : AppColors.textSecondary)),
-                  ]),
-            ),
-          ]),
-          if (children.isNotEmpty) const SizedBox(height: 9),
-          ...children,
-        ]),
-      ),
+    return PremiumCard(
+      padding: const EdgeInsets.all(12),
+      radius: 22,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PremiumSectionTitle(icon: icon, title: title, subtitle: subtitle),
+        if (children.isNotEmpty) const SizedBox(height: 10),
+        ...children,
+      ]),
     );
   }
 
-  Widget _emptyText(String text, bool dark) => Text(text,
-      style: TextStyle(
-          fontSize: 11.5,
-          color: dark ? Colors.white70 : AppColors.textSecondary));
+  Widget _emptyText(String text, bool dark) {
+    final pal = context.premium;
+    return Row(children: [
+      const PremiumSoftIcon(
+          icon: Icons.info_outline_rounded,
+          color: AppColors.goldDark,
+          size: 34),
+      const SizedBox(width: 9),
+      Expanded(
+        child: Text(text,
+            style: TextStyle(fontSize: 11.5, height: 1.4, color: pal.muted)),
+      ),
+    ]);
+  }
+
+  /// Penyebut kehadiran guru = guru terjadwal mengajar hari itu
+  /// (Sandi 2026-12-25). Field server belum ada = null, jangan
+  /// mengarang dari total semua guru.
+  int? _scheduledTeacherTotal(Map<String, dynamic> att) {
+    for (final k in const [
+      'scheduled_total',
+      'total_terjadwal',
+      'terjadwal',
+      'scheduled',
+      'guru_terjadwal',
+      'scheduled_teachers',
+      'total_scheduled',
+    ]) {
+      final v = _n(att, [k]);
+      if (v != null) return v;
+    }
+    return null;
+  }
+
+  String _guruTerjadwalSubtitle(Map<String, dynamic> attT) {
+    if (attT.isEmpty) return 'Belum termuat dari server.';
+    final hadir = _n(attT, ['hadir', 'present']);
+    final terjadwal = _scheduledTeacherTotal(attT);
+    if (terjadwal == null) {
+      return 'Hadir ${hadir ?? '-'} \u2022 menunggu data terjadwal '
+          'server; guru tidak terjadwal tidak dihitung belum/alpa.';
+    }
+    final tercatat = (hadir ?? 0) +
+        (_n(attT, ['izin', 'permit']) ?? 0) +
+        (_n(attT, ['sakit', 'sick']) ?? 0) +
+        (_n(attT, ['alpa', 'absent']) ?? 0);
+    var belum = _n(attT, ['belum']) ?? (terjadwal - tercatat);
+    if (belum < 0) belum = 0;
+    return 'Hadir ${hadir ?? '-'} dari $terjadwal guru terjadwal '
+        '\u2022 belum $belum \u2022 guru tidak terjadwal tidak dihitung';
+  }
 
   Widget _summaryCard(bool dark) {
     final attS = _m(_summary['attendance_students']);
     final attT = _m(_summary['attendance_teachers']);
-    String attLine(String label, Map<String, dynamic> a) {
-      if (a.isEmpty) return '$label: belum termuat dari server.';
-      String v(List<String> keys) => '${_n(a, keys) ?? '-'}';
-      return '$label: hadir ${v(['hadir', 'present'])} • '
-          'izin ${v(['izin', 'permit'])} • sakit ${v(['sakit', 'sick'])} • '
-          'alpa ${v(['alpa', 'absent'])} • belum ${v(['belum'])}';
+    String siswaLine() {
+      if (attS.isEmpty) return 'Belum termuat dari server.';
+      String v(List<String> keys) => '${_n(attS, keys) ?? '-'}';
+      return 'Hadir ${v(['hadir', 'present'])} \u2022 '
+          'izin ${v(['izin', 'permit'])} \u2022 sakit ${v([
+            'sakit',
+            'sick'
+          ])} \u2022 '
+          'alpa ${v(['alpa', 'absent'])} \u2022 belum ${v(['belum'])}';
     }
 
     return _card(
@@ -373,62 +400,45 @@ class _PrincipalRecapScreenState extends State<PrincipalRecapScreen> {
       dark: dark,
       children: [
         Row(children: [
-          _kpi(_kpiValue('students_total'), 'Siswa', Icons.groups_rounded),
+          _kpi(_kpiValue('students_total'), 'Siswa', Icons.groups_rounded,
+              AppColors.emeraldMain),
           const SizedBox(width: 7),
-          _kpi(_kpiValue('teachers_total'), 'Guru', Icons.badge_rounded),
+          _kpi(_kpiValue('teachers_total'), 'Guru', Icons.badge_rounded,
+              const Color(0xFF2563EB)),
           const SizedBox(width: 7),
-          _kpi(_kpiValue('classes_total'), 'Kelas', Icons.meeting_room_rounded),
+          _kpi(_kpiValue('classes_total'), 'Kelas', Icons.meeting_room_rounded,
+              AppColors.goldDark),
           const SizedBox(width: 7),
           _kpi(_kpiValue('permissions_pending'), 'Izin Menunggu',
-              Icons.event_busy_rounded),
+              Icons.event_busy_rounded, const Color(0xFF0891B2)),
         ]),
-        const SizedBox(height: 9),
-        Text(attLine('Kehadiran siswa', attS),
-            style:
-                const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 3),
-        Text(attLine('Kehadiran guru', attT),
-            style:
-                const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 3),
-        Text(
-          'Ujian hari ini ${_kpiValue('exams_today')} • '
-          'pengumuman aktif ${_kpiValue('announcements_active')}',
-          style: TextStyle(
-              fontSize: 11,
-              color: dark ? Colors.white70 : AppColors.textSecondary),
+        const SizedBox(height: 6),
+        PremiumListRow(
+          icon: Icons.groups_rounded,
+          title: 'Kehadiran siswa',
+          subtitle: siswaLine(),
+        ),
+        PremiumListRow(
+          icon: Icons.badge_rounded,
+          iconColor: const Color(0xFF2563EB),
+          title: 'Kehadiran guru terjadwal hari ini',
+          subtitle: _guruTerjadwalSubtitle(attT),
+        ),
+        PremiumListRow(
+          icon: Icons.campaign_rounded,
+          iconColor: AppColors.goldDark,
+          title: 'Ujian & pengumuman',
+          subtitle:
+              'Ujian hari ini ${_kpiValue('exams_today')} \u2022 pengumuman aktif ${_kpiValue('announcements_active')}',
         ),
       ],
     );
   }
 
-  Widget _kpi(String value, String label, IconData icon) {
+  Widget _kpi(String value, String label, IconData icon, Color color) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-        decoration: BoxDecoration(
-          color: AppColors.emeraldSoft,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.goldLight, width: 0.7),
-        ),
-        child: Column(children: [
-          Icon(icon, size: 17, color: AppColors.emeraldDeep),
-          const SizedBox(height: 3),
-          Text(value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.emeraldDeep)),
-          Text(label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary)),
-        ]),
-      ),
+      child:
+          PremiumKpiTile(icon: icon, value: value, label: label, color: color),
     );
   }
 
@@ -471,7 +481,7 @@ class _PrincipalRecapScreenState extends State<PrincipalRecapScreen> {
               value: rows.isEmpty ? 0 : filled / rows.length,
               minHeight: 8,
               color: AppColors.goldMain,
-              backgroundColor: AppColors.emeraldSoft,
+              backgroundColor: context.premium.softGreen,
             ),
           ),
           const SizedBox(height: 8),
@@ -551,45 +561,65 @@ class _PrincipalRecapScreenState extends State<PrincipalRecapScreen> {
     final pct = (present != null && total != null && total > 0)
         ? present / total
         : null;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+    final pal = context.premium;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [
+          pal.softGreen.withValues(alpha: pal.dark ? 0.55 : 0.65),
+          pal.softGold.withValues(alpha: pal.dark ? 0.45 : 0.55),
+        ]),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: pal.border.withValues(alpha: 0.7)),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
+          const PremiumSoftIcon(
+              icon: Icons.meeting_room_rounded,
+              color: AppColors.emeraldMain,
+              size: 32),
+          const SizedBox(width: 9),
           Expanded(
             child: Text(name.isEmpty ? 'Kelas' : name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: pal.onSurface)),
           ),
           const SizedBox(width: 8),
-          Text(
-            present == null
-                ? 'hadir -'
-                : 'hadir $present${total != null ? '/$total' : ''}'
-                    '${pct != null ? ' (${(pct * 100).toStringAsFixed(0)}%)' : ''}',
-            style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: AppColors.emeraldMain),
+          Flexible(
+            child: Text(
+              present == null
+                  ? 'hadir -'
+                  : 'hadir $present${total != null ? '/$total' : ''}'
+                      '${pct != null ? ' (${(pct * 100).toStringAsFixed(0)}%)' : ''}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  color:
+                      pal.dark ? AppColors.goldLight : AppColors.emeraldMain),
+            ),
           ),
         ]),
-        const SizedBox(height: 3),
+        const SizedBox(height: 7),
         ClipRRect(
           borderRadius: BorderRadius.circular(99),
           child: LinearProgressIndicator(
             value: pct ?? 0,
-            minHeight: 7,
+            minHeight: 8,
             color: AppColors.emeraldMain,
-            backgroundColor: AppColors.emeraldSoft,
+            backgroundColor: pal.surface.withValues(alpha: 0.75),
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 5),
         Text(
-          'Sakit ${sick ?? '-'} • izin ${permit ?? '-'} • alpa ${absent ?? '-'}',
-          style: TextStyle(
-              fontSize: 10.5,
-              color: dark ? Colors.white70 : AppColors.textSecondary),
+          'Sakit ${sick ?? '-'} \u2022 izin ${permit ?? '-'} \u2022 alpa ${absent ?? '-'}',
+          style: TextStyle(fontSize: 10.5, color: pal.muted),
         ),
       ]),
     );
@@ -714,47 +744,30 @@ class _PrincipalRecapScreenState extends State<PrincipalRecapScreen> {
     required String subtitle,
     required String chip,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(children: [
-        const Icon(Icons.circle, size: 6, color: AppColors.goldMain),
-        const SizedBox(width: 8),
-        Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title.isEmpty ? '-' : title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-            if (subtitle.isNotEmpty)
-              Text(subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 10.5,
-                      color: dark ? Colors.white70 : AppColors.textSecondary)),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.goldSoft,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: AppColors.goldLight, width: 0.7),
-            ),
-            child: Text(chip,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.goldDark)),
-          ),
-        ),
-      ]),
+    final pal = context.premium;
+    final tone = switch (chip) {
+      'Disetujui' || 'Selesai' => AppColors.emeraldMain,
+      'Ditolak' || 'Dibatalkan' => const Color(0xFFDC2626),
+      _ => AppColors.goldDark,
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [
+          pal.softGreen.withValues(alpha: pal.dark ? 0.50 : 0.60),
+          pal.softGold.withValues(alpha: pal.dark ? 0.40 : 0.50),
+        ]),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: pal.border.withValues(alpha: 0.7)),
+      ),
+      child: PremiumListRow(
+        icon: Icons.edit_note_rounded,
+        iconColor: tone,
+        title: title.isEmpty ? '-' : title,
+        subtitle: subtitle,
+        badge: chip,
+        badgeColor: tone,
+      ),
     );
   }
 }

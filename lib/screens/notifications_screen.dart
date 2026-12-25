@@ -49,11 +49,6 @@ extension on _Kind {
           ],
         _Kind.agenda => const [Color(0xFF0F766E), Color(0xFF2DD4BF)],
       };
-  Color get soft => switch (this) {
-        _Kind.berita => AppColors.goldSoft,
-        _Kind.pengumuman => AppColors.emeraldSoft,
-        _Kind.agenda => const Color(0xFFCCFBF1),
-      };
   Color get deep => gradient.first;
 }
 
@@ -262,7 +257,10 @@ class NotificationsScreenState extends State<NotificationsScreen>
                         const SizedBox(height: 10),
                       ],
                       Text(body.isEmpty ? 'Tidak ada isi tambahan.' : body,
-                          style: const TextStyle(fontSize: 12, height: 1.55)),
+                          style: TextStyle(
+                              fontSize: 12,
+                              height: 1.55,
+                              color: ctx.premium.onSurface)),
                     ]),
               ),
             ),
@@ -293,82 +291,19 @@ class NotificationsScreenState extends State<NotificationsScreen>
       scrollDirection: Axis.horizontal,
       child: Row(children: [
         for (final e in opts.entries) ...[
-          PressableScale(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(99),
-                onTap: () => on(e.key),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      gradient: cur == e.key
-                          ? const LinearGradient(
-                              colors: [
-                                  AppColors.emeraldDeep,
-                                  Color(0xFF0B7A5C),
-                                ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight)
-                          : null,
-                      color: cur == e.key ? null : context.premium.chipBg,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                          color: cur == e.key
-                              ? AppColors.goldLight
-                              : AppColors.borderLight),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.emeraldDeep
-                              .withValues(alpha: cur == e.key ? 0.22 : 0.05),
-                          blurRadius: cur == e.key ? 12 : 6,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (cur == e.key) ...[
-                        const Icon(Icons.check_rounded,
-                            size: 11, color: AppColors.goldLight),
-                        const SizedBox(width: 4),
-                      ],
-                      Text(e.key,
-                          style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              color: cur == e.key
-                                  ? Colors.white
-                                  : context.premium.chipFg)),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: cur == e.key
-                              ? AppColors.goldLight
-                              : AppColors.emeraldSoft,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text('${e.value}',
-                            style: TextStyle(
-                                fontSize: 8,
-                                fontWeight: FontWeight.w900,
-                                color: cur == e.key
-                                    ? AppColors.emeraldDark
-                                    : AppColors.emeraldMain)),
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
+          PremiumFilterChip(
+            label: '${e.key} • ${e.value}',
+            icon: switch (e.key) {
+              'Berita' => Icons.newspaper_rounded,
+              'Pengumuman' => Icons.campaign_rounded,
+              'Mendatang' => Icons.event_rounded,
+              'Lampau' => Icons.history_rounded,
+              _ => Icons.all_inbox_rounded,
+            },
+            selected: cur == e.key,
+            onTap: () => on(e.key),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 7),
         ],
       ]),
     );
@@ -402,11 +337,11 @@ class NotificationsScreenState extends State<NotificationsScreen>
         ),
         const SizedBox(width: 7),
         Text(label.toUpperCase(),
-            style: const TextStyle(
-                fontSize: 8.5,
+            style: TextStyle(
+                fontSize: 9.5,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.0,
-                color: AppColors.emeraldMain)),
+                color: context.premium.iconFg)),
         const SizedBox(width: 9),
         Expanded(
           child: Container(
@@ -424,75 +359,6 @@ class NotificationsScreenState extends State<NotificationsScreen>
     );
   }
 
-  Widget _iconTile(_Kind kind) {
-    return Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: kind.gradient,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.goldLight, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: kind.deep.withValues(alpha: 0.35),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Stack(children: [
-        Positioned(
-          top: -6,
-          left: -5,
-          child: Container(
-            width: 17,
-            height: 17,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.28),
-              shape: BoxShape.circle,
-            ),
-          ),
-        ),
-        Center(child: Icon(kind.icon, color: Colors.white, size: 15)),
-        Positioned(
-          right: 3.5,
-          bottom: 3.5,
-          child: Container(
-            width: 3,
-            height: 3,
-            decoration: const BoxDecoration(
-                color: AppColors.goldLight, shape: BoxShape.circle),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _kindChip(_Kind kind) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: kind.soft,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: kind.deep.withValues(alpha: 0.25)),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(kind.icon, size: 8.5, color: kind.deep),
-        const SizedBox(width: 4),
-        Text(kind.label,
-            style: TextStyle(
-                fontSize: 8,
-                fontWeight: FontWeight.w900,
-                color: kind.deep,
-                letterSpacing: 0.2)),
-      ]),
-    );
-  }
-
   Widget _card(Map<String, dynamic> m, bool agenda, int index) {
     final kind = _kindOf(m, agenda);
     final title = cleanField(m, ['title', 'judul'], 'Informasi');
@@ -502,140 +368,33 @@ class NotificationsScreenState extends State<NotificationsScreen>
     final loc = cleanField(m, ['location', 'tempat']);
     return GenZEntrance(
       index: index,
-      child: PressableScale(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => _detail(m, agenda),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(8, 3.5, 7, 3.5),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: context.premium.dark
-                      ? [AppColors.darkCardAlt,
-                         kind.deep.withValues(alpha: 0.35)]
-                      : [Colors.white, kind.soft.withValues(alpha: 0.55),
-                         const Color(0xFFFFFBEB)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                    color: AppColors.goldLight.withValues(alpha: 0.75)),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.emeraldDeep.withValues(alpha: 0.11),
-                    blurRadius: 9,
-                    offset: const Offset(0, 4),
-                  ),
-                  BoxShadow(
-                    color: AppColors.goldMain.withValues(alpha: 0.08),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 3,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                          colors: [...kind.gradient, AppColors.goldLight],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  if (image.isNotEmpty)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.network(image,
-                          cacheWidth: 120,
-                          cacheHeight: 120,
-                          width: 30,
-                          height: 30,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _iconTile(kind)),
-                    )
-                  else
-                    _iconTile(kind),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          _kindChip(kind),
-                          if (date != null) ...[
-                            const SizedBox(width: 5),
-                            const Icon(Icons.schedule_rounded,
-                                size: 9.5, color: AppColors.goldDark),
-                            const SizedBox(width: 3),
-                            Expanded(
-                              child: Text(
-                                formatDateId(date),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 8.3,
-                                    fontWeight: FontWeight.w700,
-                                    color: context.premium.muted),
-                              ),
-                            ),
-                          ],
-                        ]),
-                        const SizedBox(height: 2.5),
-                        Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 10.8,
-                                height: 1.2,
-                                color: context.premium.onSurface)),
-                        if (desc.isNotEmpty || loc.isNotEmpty) ...[
-                          const SizedBox(height: 1.5),
-                          Text(
-                              [
-                                if (loc.isNotEmpty) loc,
-                                if (desc.isNotEmpty) desc,
-                              ].join(' • '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: 9.5,
-                                  color: context.premium.muted,
-                                  height: 1.25)),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    margin: const EdgeInsets.only(top: 8),
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [
-                        kind.soft,
-                        Colors.white,
-                      ], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                      shape: BoxShape.circle,
-                      border:
-                          Border.all(color: kind.deep.withValues(alpha: 0.3)),
-                    ),
-                    child: Icon(Icons.chevron_right_rounded,
-                        size: 12, color: kind.deep),
-                  ),
-                ],
-              ),
-            ),
-          ),
+      child: PremiumCard(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        onTap: () => _detail(m, agenda),
+        child: PremiumListRow(
+          leading: image.isNotEmpty
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.network(image,
+                      cacheWidth: 120,
+                      cacheHeight: 120,
+                      width: 42,
+                      height: 42,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => PremiumSoftIcon(
+                          icon: kind.icon, color: kind.deep, size: 42)),
+                )
+              : PremiumSoftIcon(icon: kind.icon, color: kind.deep, size: 42),
+          title: title,
+          subtitle: [
+            if (date != null) formatDateId(date),
+            if (loc.isNotEmpty) loc,
+            if (desc.isNotEmpty) desc,
+          ].join(' • '),
+          badge: kind.label,
+          badgeColor: kind.deep,
+          trailing: Icon(Icons.chevron_right_rounded,
+              size: 19, color: context.premium.muted),
         ),
       ),
     );
@@ -680,203 +439,20 @@ class NotificationsScreenState extends State<NotificationsScreen>
                 : 'Belum ada ${_filterAnn.toLowerCase()} terbaru';
     return GenZEntrance(
       index: 0,
-      child: Container(
-        width: double.infinity,
-        constraints: const BoxConstraints(minHeight: 168),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              AppColors.emeraldDark,
-              AppColors.emeraldDeep,
-              Color(0xFF0B7A5C),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.goldLight, width: 1.1),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.emeraldDeep.withValues(alpha: 0.18),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Stack(children: [
-          Positioned(
-            top: -46,
-            right: -34,
-            child: Container(
-              width: 132,
-              height: 132,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                    color: AppColors.goldLight.withValues(alpha: 0.35),
-                    width: 1.2),
-              ),
-            ),
-          ),
-          Positioned(
-            top: -22,
-            right: -10,
-            child: Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -52,
-            left: -40,
-            child: Container(
-              width: 128,
-              height: 128,
-              decoration: BoxDecoration(
-                color: AppColors.goldMain.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          SizedBox(
-            width: double.infinity,
-            child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: Stack(alignment: Alignment.center, children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color:
-                                  AppColors.goldLight.withValues(alpha: 0.45)),
-                        ),
-                      ),
-                      Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.09),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.22)),
-                        ),
-                      ),
-                      for (final o in const [
-                        Offset(0, -32),
-                        Offset(28, 15),
-                        Offset(-28, 15),
-                      ])
-                        Transform.translate(
-                          offset: o,
-                          child: Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(colors: [
-                                AppColors.goldDark,
-                                AppColors.goldLight
-                              ]),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      Container(
-                        width: 38,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [
-                              AppColors.goldDark,
-                              AppColors.goldMain,
-                              AppColors.goldLight
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.65),
-                              width: 1.4),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.goldMain.withValues(alpha: 0.45),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(Icons.notifications_none_rounded,
-                            size: 19, color: AppColors.emeraldDark),
-                      ),
-                    ]),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.2,
-                          color: Colors.white)),
-                  const SizedBox(height: 5),
-                  Text(
-                    _query.isNotEmpty
-                        ? 'Tidak ada kabar untuk "$_query". Coba kata lain.'
-                        : 'Kabar sekolah terbaru akan tampil di sini\nbegitu diterbitkan.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 9.5,
-                        height: 1.35,
-                        color: Colors.white.withValues(alpha: 0.78)),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 7,
-                    runSpacing: 7,
-                    children: [
-                      _glassChip(
-                          Icons.campaign_rounded, '${_ann.length} Pengumuman'),
-                      _glassChip(
-                          Icons.event_rounded, '${_agenda.length} Agenda'),
-                    ],
-                  ),
-                ]),
-          ),
-        ]),
+      child: PremiumEmptyState(
+        icon: agenda
+            ? Icons.event_busy_rounded
+            : Icons.notifications_none_rounded,
+        title: title,
+        message: _query.isNotEmpty
+            ? 'Tidak ada kabar untuk "$_query". Coba kata lain. '
+                '(${_ann.length} pengumuman, ${_agenda.length} agenda)'
+            : 'Kabar sekolah terbaru akan tampil di sini begitu diterbitkan. '
+                '(${_ann.length} pengumuman, ${_agenda.length} agenda)',
+        actionLabel: _seeded ? null : 'Muat Ulang',
+        actionIcon: Icons.refresh_rounded,
+        onAction: _seeded ? null : _load,
       ),
-    );
-  }
-
-  Widget _glassChip(IconData icon, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.55)),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 10, color: AppColors.goldLight),
-        const SizedBox(width: 5),
-        Text(label,
-            style: const TextStyle(
-                fontSize: 8.8,
-                fontWeight: FontWeight.w800,
-                color: Colors.white)),
-      ]),
     );
   }
 
@@ -1046,7 +622,8 @@ class NotificationsScreenState extends State<NotificationsScreen>
                           contentPadding:
                               const EdgeInsets.symmetric(vertical: 9),
                           filled: true,
-                          fillColor: Colors.white.withValues(alpha: 0.97),
+                          fillColor:
+                              context.premium.surface.withValues(alpha: 0.97),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: BorderSide.none,
@@ -1146,43 +723,30 @@ class NotificationsScreenState extends State<NotificationsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEDF5F0),
-      body: Stack(children: [
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Color(0xFFE3F0E8),
-                  Color(0xFFF7FAF7),
-                  Color(0xFFFFF8E8),
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+      body: PremiumPageBackground(
+        child: Stack(children: [
+          const Positioned.fill(child: CustomPaint(painter: _DotPainter())),
+          ResponsiveContent(
+            child: Column(children: [
+              _header(),
+              if (_offline)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                  child: OfflineBanner(savedAt: _savedAt, onRetry: _load),
+                ),
+              Expanded(
+                child: _loading
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                            color: AppColors.emeraldDeep))
+                    : TabBarView(
+                        controller: _tab,
+                        children: [_list(false), _list(true)]),
               ),
-            ),
+            ]),
           ),
-        ),
-        const Positioned.fill(child: CustomPaint(painter: _DotPainter())),
-        ResponsiveContent(
-          child: Column(children: [
-            _header(),
-            if (_offline)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-                child: OfflineBanner(savedAt: _savedAt, onRetry: _load),
-              ),
-            Expanded(
-              child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                          color: AppColors.emeraldDeep))
-                  : TabBarView(
-                      controller: _tab, children: [_list(false), _list(true)]),
-            ),
-          ]),
-        ),
-      ]),
+        ]),
+      ),
     );
   }
 }

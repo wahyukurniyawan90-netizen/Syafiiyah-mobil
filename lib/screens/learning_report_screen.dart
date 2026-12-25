@@ -183,10 +183,8 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
       final parsed =
           v is num ? v.toDouble() : double.tryParse((v ?? '').toString());
       if (parsed == null || parsed < 0 || parsed > 100) continue;
-      final label = cleanField(
-          item,
-          ['nama_mapel', 'mapel', 'subject_name', 'mata_pelajaran'],
-          'Mapel');
+      final label = cleanField(item,
+          ['nama_mapel', 'mapel', 'subject_name', 'mata_pelajaran'], 'Mapel');
       bars.add((label, parsed));
     }
     return bars;
@@ -391,30 +389,21 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
     );
   }
 
-  Widget _card({required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: child,
-    );
-  }
+  Widget _card({required Widget child}) =>
+      PremiumCard(padding: const EdgeInsets.all(13), child: child);
 
   Widget _title(IconData icon, String text, String sub) {
     return Row(
       children: [
-        Icon(icon, size: 19, color: AppColors.emeraldMain),
+        PremiumSoftIcon(icon: icon, size: 32),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w900,
-              color: AppColors.emeraldDark,
+              color: context.premium.onSurface,
             ),
           ),
         ),
@@ -431,16 +420,11 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
     );
   }
 
-  Widget _emptyText(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 10.8,
-        height: 1.45,
-        color: AppColors.textSecondary,
-      ),
-    );
-  }
+  Widget _emptyText(String text) => PremiumEmptyState(
+        icon: Icons.hourglass_empty_rounded,
+        title: text,
+        color: AppColors.goldDark,
+      );
 
   /// Batang grafik sederhana: label | batang | angka.
   Widget _bar(
