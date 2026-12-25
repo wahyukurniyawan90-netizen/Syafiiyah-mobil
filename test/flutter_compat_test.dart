@@ -2,7 +2,8 @@
 // API di bawah baru ada di Flutter lebih baru dan membuat build
 // di laptop Sandi gagal (activeThumbColor: 2026-12-18 dan
 // terulang 2026-12-19 di Kotak Saran). Pakai API lama setara:
-// activeColor, CardTheme, DialogTheme.
+// activeColor, CardTheme, DialogTheme. WidgetStateProperty wajib
+// (MaterialStateProperty generik gagal build 2026-12-25).
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +17,7 @@ void main() {
       'inactiveTrackColor',
       'CardThemeData',
       'DialogThemeData',
-      'WidgetState',
+      'MaterialState',
       'fontSizeFactor',
       'fontSizeDelta',
       'RoundedSuperellipseBorder',

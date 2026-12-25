@@ -173,15 +173,15 @@ ChipThemeData _chipTheme(AppPalette pal) => ChipThemeData(
     );
 
 SwitchThemeData _switchTheme(AppPalette pal) => SwitchThemeData(
-      thumbColor: MaterialStateProperty<Color>.resolveWith((s) =>
-          s.contains(MaterialState.selected)
+      thumbColor: WidgetStateProperty<Color>.resolveWith((s) =>
+          s.contains(WidgetState.selected)
               ? Colors.white
               : (pal.dark ? AppColors.darkMuted : Colors.white)),
-      trackColor: MaterialStateProperty<Color>.resolveWith((s) =>
-          s.contains(MaterialState.selected)
+      trackColor: WidgetStateProperty<Color>.resolveWith((s) =>
+          s.contains(WidgetState.selected)
               ? AppColors.emeraldMain
               : (pal.dark ? const Color(0xFF33503F) : const Color(0xFFCBD5E1))),
-      trackOutlineColor: MaterialStateProperty.all(
+      trackOutlineColor: WidgetStateProperty.all(
           pal.dark ? AppColors.goldDark : AppColors.borderLight),
     );
 

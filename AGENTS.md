@@ -71,9 +71,11 @@ Di `lib/widgets/premium_form.dart` (+ `premium_motion.dart`,
 1. Baca file ini + cek komponen/token yang sudah ada sebelum membuat baru.
 2. `flutter analyze` bersih error baru; audit API Flutter baru
    (Flutter Sandi 3.27.3 lebih lama: dilarang `activeThumbColor`,
-   `CardThemeData`/`DialogThemeData`, `WidgetState`, `fontSizeFactor`;
-   pakai `activeColor`, `CardTheme`/`DialogTheme`,
-   `MaterialStateProperty`). Tes overflow/golden terkait lulus.
+   `CardThemeData`/`DialogThemeData`, `fontSizeFactor`;
+   pakai `activeColor`, `CardTheme`/`DialogTheme`.
+   `WidgetStateProperty`/`WidgetState` WAJIB dipakai, bukan
+   `MaterialStateProperty`: bentuk generiknya gagal build di
+   Flutter Sandi 2026-12-25). Tes overflow/golden terkait lulus.
 3. Screenshot hasil (render contoh BERLABEL bila bukan HP) dikirim ke
    Sandi; push HANYA sesudah Sandi bilang bagus/kirim untuk paket itu.
 4. Fitur baru wajib tour mini per peran + topik Panduan (aturan di bawah).
@@ -251,7 +253,7 @@ Aturan pencegahan, berlaku untuk SEMUA perubahan berikutnya:
    Screenshot bukti dikirim ke Sandi. Bila ada layar merah/error
    assertion di console, perbaiki dulu, jangan push.
 3. Audit API Flutter baru sebelum push (Flutter Sandi lebih lama):
-   cari `activeThumbColor`, `CardThemeData`, `WidgetState`,
+   cari `activeThumbColor`, `CardThemeData`, `MaterialState`,
    `fontSizeFactor`, `fontSizeDelta` di `lib/` — harus kosong
    (kecuali komentar aturan ini). Pakai API lama yang setara.
 4. Paket baru wajib cek syarat Android-nya (contoh desugaring untuk

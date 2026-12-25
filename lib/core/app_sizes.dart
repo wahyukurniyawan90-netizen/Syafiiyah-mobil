@@ -121,26 +121,26 @@ class AppSizes {
   }) {
     return ButtonStyle(
       minimumSize:
-          MaterialStateProperty.all(Size(0, buttonHeight)),
-      padding: MaterialStateProperty.all(buttonPadding),
-      textStyle: MaterialStateProperty.all(
+          WidgetStateProperty.all(Size(0, buttonHeight)),
+      padding: WidgetStateProperty.all(buttonPadding),
+      textStyle: WidgetStateProperty.all(
         TextStyle(fontSize: buttonFont, fontWeight: FontWeight.w800),
       ),
-      shape: MaterialStateProperty.all(
+      shape: WidgetStateProperty.all(
         RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(buttonRadius),
         ),
       ),
       backgroundColor: background == null
           ? null
-          : MaterialStateProperty.resolveWith(
-              (states) => states.contains(MaterialState.disabled)
+          : WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
                   ? background.withOpacity(0.45)
                   : background),
       foregroundColor: foreground == null
           ? null
-          : MaterialStateProperty.resolveWith(
-              (states) => states.contains(MaterialState.disabled)
+          : WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
                   ? foreground.withOpacity(0.6)
                   : foreground),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,

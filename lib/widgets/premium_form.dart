@@ -1672,7 +1672,7 @@ ThemeData _premiumPickerTheme(BuildContext context, Color? accent) {
           fontSize: AppSizes.fontBody, fontWeight: FontWeight.w700),
       yearStyle: const TextStyle(
           fontSize: AppSizes.fontBody, fontWeight: FontWeight.w700),
-      todayForegroundColor: MaterialStateProperty.all(primary),
+      todayForegroundColor: WidgetStateProperty.all(primary),
       todayBorder: BorderSide(color: AppColors.goldMain, width: 1.2),
     ),
     timePickerTheme: TimePickerThemeData(
