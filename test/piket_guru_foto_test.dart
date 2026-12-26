@@ -46,7 +46,9 @@ void main() {
 
     // Ketuk foto = pop-up foto lingkaran besar + nama.
     await tester.tap(find.byType(PersonAvatar).first);
-    await tester.pumpAndSettle();
+    // Animasi latar premium tidak pernah settle; pompa secukupnya.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Tutup'), findsOneWidget);
     expect(find.byType(PersonAvatar), findsNWidgets(3));
   });
