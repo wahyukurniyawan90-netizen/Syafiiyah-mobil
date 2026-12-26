@@ -713,6 +713,14 @@ class ApiClient {
     await _request('POST', '/teacher/materials/$id', body: body);
   }
 
+  /// Buat Tugas & PR guru (POST /teacher/tasks). Server hanya
+  /// menerima pasangan kelas-mapel ampuan guru itu.
+  Future<int> createTeacherTask(Map<String, dynamic> body) async {
+    final data = await _request('POST', '/teacher/tasks', body: body);
+    if (data is Map) return int.tryParse('${data['id']}') ?? 0;
+    return 0;
+  }
+
   Future<List<dynamic>> getTasks() async {
     final data = await _request('GET', '/tasks');
     return _listOf(data);

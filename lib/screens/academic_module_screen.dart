@@ -75,37 +75,39 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       (widget.previewContexts != null ||
           ApiClient.instance.currentRole == 'guru');
 
-  /// Guru di Tugas & PR wajib ada tombol buat tugas (tes Vivo
-  /// 2026-12-25 kosong tanpa tombol). API buat tugas guru belum
-  /// ada di ApiClient (baru GET /tasks + kumpul tugas siswa),
-  /// jadi tombol membuka keterangan jujur menunggu server.
+  /// Guru di Tugas & PR: tombol buat tugas membuka form
+  /// (POST /teacher/tasks, Sandi 26 Des 2026).
   bool get _isTeacherTasks =>
       widget.type == AcademicModuleType.tasks &&
       (widget.previewContexts != null ||
           ApiClient.instance.currentRole == 'guru');
 
   Future<void> _openCreateTask() async {
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => PremiumDialog(
-        icon: Icons.assignment_add,
-        title: 'Buat Tugas & PR',
-        subtitle: 'Untuk siswa kelas yang Anda ampu.',
-        primaryLabel: 'Mengerti',
-        primaryIcon: Icons.check_rounded,
-        onPrimary: () => Navigator.pop(ctx),
-        showCancel: false,
-        child: Text(
-          'Menunggu server: fitur membuat tugas dari aplikasi '
-          'belum tersedia karena API buat tugas guru belum ada '
-          'di server. Tugas yang sudah dibuat lewat website '
-          'tetap tampil di daftar ini dan bisa dikumpulkan '
-          'siswa. Begitu API-nya dibuat, tombol ini langsung '
-          'menjadi form buat tugas.',
-          style: TextStyle(fontSize: 12, height: 1.5, color: ctx.premium.muted),
-        ),
-      ),
-    );
+    if (_materialContexts.isEmpty && widget.previewItems == null) {
+      try {
+        final ws = await ApiClient.instance.getTeacherMaterialWorkspace();
+        final ctx = ws['contexts'];
+        if (ctx is List) {
+          _materialContexts = ctx
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    if (_materialContexts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Pasangan kelas-mapel yang Anda ampu belum termuat. Tarik untuk memuat ulang.')));
+      return;
+    }
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => TaskFormScreen(
+              contexts: _materialContexts,
+              preview: widget.previewItems != null,
+            )));
+    if (saved == true && mounted && widget.previewItems == null) _load();
   }
 
   @override
@@ -191,7 +193,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
           // patch server tetap menolak bank di luar ampunan.
         }
       }
-      if (_isTeacherMaterials) {
+      if (_isTeacherMaterials || _isTeacherTasks) {
         try {
           final ws = await ApiClient.instance.getTeacherMaterialWorkspace();
           final ctx = ws['contexts'];
@@ -487,9 +489,13 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
               onPressed: _openCreateTask,
               backgroundColor: AppColors.emeraldDeep,
               foregroundColor: Colors.white,
-              icon: const Icon(Icons.add_rounded),
+              extendedPadding: const EdgeInsets.symmetric(horizontal: 14),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Buat Tugas',
-                  style: TextStyle(fontWeight: FontWeight.w900)),
+                  style: TextStyle(
+                      fontSize: AppSizes.fontBody,
+                      fontWeight: FontWeight.w900)),
             )
           : _isTeacherMaterials
               ? FloatingActionButton.extended(
@@ -562,7 +568,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                                   ? 'Belum ada tugas & PR'
                                   : 'Belum ada ${widget.title.toLowerCase()}',
                               message: _isTeacherTasks
-                                  ? 'Ketuk Buat Tugas untuk membuat tugas pertama. Membuat tugas dari aplikasi menunggu API server; ketuk tombol untuk keterangannya.'
+                                  ? 'Ketuk Buat Tugas untuk membuat tugas pertama untuk siswa kelas yang Anda ampu.'
                                   : _isTeacherMaterials
                                       ? 'Ketuk Buat Materi untuk membuat materi pertama untuk siswa.'
                                       : widget.type == AcademicModuleType.exams
@@ -2494,6 +2500,311 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
           ],
         ),
       )),
+      ),
+    );
+  }
+}
+
+
+/// Form Buat Tugas & PR guru (Sandi 26 Des 2026): dropdown
+/// kelas-mapel ampuan, judul, isi, batas kumpul, tautan.
+/// Kecil rapi premium, langkah bernomor, simpan menempel bawah.
+class TaskFormScreen extends StatefulWidget {
+  final List<Map<String, dynamic>> contexts;
+  final bool preview;
+  const TaskFormScreen({super.key, required this.contexts, this.preview = false});
+  @override
+  State<TaskFormScreen> createState() => _TaskFormScreenState();
+}
+
+class _TaskFormScreenState extends State<TaskFormScreen> {
+  final _title = TextEditingController();
+  final _content = TextEditingController();
+  final _link = TextEditingController();
+  int _contextIndex = 0;
+  DateTime _deadline = DateTime.now().add(const Duration(days: 3));
+  bool _saving = false;
+  bool _saved = false;
+  String? _saveError;
+
+  int _intOf(dynamic v) => int.tryParse('${v ?? ''}') ?? 0;
+  bool get _dirty =>
+      !_saved &&
+      (_title.text.isNotEmpty || _content.text.isNotEmpty || _link.text.isNotEmpty);
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [_title, _content, _link]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_title, _content, _link]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  List<String> get _missing => [
+        if (_title.text.trim().isEmpty) 'Judul tugas',
+        if (_content.text.trim().isEmpty) 'Isi tugas',
+      ];
+
+  String get _deadlineText {
+    const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    return '${_deadline.day} ${bulan[_deadline.month - 1]} ${_deadline.year}';
+  }
+
+  Future<void> _confirmLeave() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => PremiumDialog(
+        icon: Icons.exit_to_app_rounded,
+        title: 'Keluar tanpa menyimpan?',
+        subtitle: 'Isian tugas belum tersimpan. Kalau keluar sekarang, isian itu hilang.',
+        primaryLabel: 'Ya, Keluar',
+        primaryIcon: Icons.exit_to_app_rounded,
+        danger: true,
+        cancelLabel: 'Tetap di Sini',
+        onPrimary: () => Navigator.pop(dialogContext, true),
+        child: Text('Tekan Tetap di Sini lalu Kirim Tugas bila ingin disimpan.',
+            style: TextStyle(fontSize: AppSizes.fontBody, color: context.premium.muted)),
+      ),
+    );
+    if (ok == true && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    if (_missing.isNotEmpty) {
+      setState(() => _saveError =
+          'Belum bisa dikirim, lengkapi dulu: ${_missing.join(', ')}.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_saveError!), duration: const Duration(seconds: 5)));
+      return;
+    }
+    if (widget.contexts.isEmpty) {
+      setState(() => _saveError =
+          'Pasangan kelas-mapel yang Anda ampu belum termuat. Kembali lalu tarik untuk memuat ulang.');
+      return;
+    }
+    final ctx = widget.contexts[_contextIndex.clamp(0, widget.contexts.length - 1)];
+    final classId = _intOf(ctx['class_id'] ?? ctx['id_kelas']);
+    final subjectId = _intOf(ctx['subject_id'] ?? ctx['id_mapel']);
+    if (classId <= 0 || subjectId <= 0) {
+      setState(() => _saveError =
+          'Kelas-mapel terpilih belum punya kode dari server. Pilih pasangan lain.');
+      return;
+    }
+    final d = _deadline;
+    final body = <String, dynamic>{
+      'class_id': classId,
+      'subject_id': subjectId,
+      'title': _title.text.trim(),
+      'content': _content.text.trim(),
+      'link': _link.text.trim(),
+      'deadline':
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+    };
+    if (widget.preview) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('PRATINJAU: tugas contoh tidak dikirim.')));
+      _saved = true;
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      await ApiClient.instance.createTeacherTask(body);
+      if (!mounted) return;
+      _saved = true;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Tugas terkirim ke siswa kelas ini.')));
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _saveError = 'Tugas belum terkirim: $e';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_saveError!), duration: const Duration(seconds: 6)));
+    }
+  }
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 5, top: 2),
+        child: Text(text,
+            style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                color: AppColors.emeraldDeep)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_dirty && !_saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _dirty && !_saving) _confirmLeave();
+      },
+      child: Scaffold(
+        appBar: premiumAppBar(title: 'Buat Tugas & PR'),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSizes.pagePaddingH, 8, AppSizes.pagePaddingH, 10),
+            child: PremiumPrimaryButton(
+              label: 'Kirim Tugas ke Siswa',
+              icon: Icons.send_rounded,
+              loading: _saving,
+              onPressed: _save,
+            ),
+          ),
+        ),
+        body: PremiumPageBackground(
+            child: ResponsiveContent(
+          child: ListView(
+            padding: AppResponsive.pagePadding(context, bottom: 96),
+            children: [
+              if (widget.preview) ...[
+                const Text('PRATINJAU DATA CONTOH',
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.goldDark)),
+                const SizedBox(height: 6),
+              ],
+              const PremiumSheetHeader(
+                icon: Icons.assignment_add,
+                title: 'Buat Tugas & PR',
+                subtitle:
+                    'Untuk siswa kelas yang Anda ampu. Siswa mengumpulkan dari menu Tugas & PR.',
+              ),
+              const SizedBox(height: 12),
+              _label('1 • Kelas dan mata pelajaran yang Anda ampu'),
+              PremiumDropdownField<int>(
+                value: widget.contexts.isEmpty ? null : _contextIndex,
+                decoration: premiumFieldDecoration(
+                  label: 'Mata pelajaran • Kelas',
+                  hint: 'Ketuk untuk memilih',
+                  icon: Icons.menu_book_rounded,
+                ),
+                items: [
+                  for (var i = 0; i < widget.contexts.length; i++)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(
+                          '${widget.contexts[i]['subject_name'] ?? 'Mapel'} • ${widget.contexts[i]['class_name'] ?? 'Kelas'}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _contextIndex = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              _label('2 • Judul dan isi tugas'),
+              TextField(
+                controller: _title,
+                maxLength: 200,
+                decoration: premiumFieldDecoration(
+                  label: 'Judul tugas *',
+                  hint: 'Contoh: Latihan subnetting IPv4',
+                  icon: Icons.title_rounded,
+                ).copyWith(floatingLabelBehavior: FloatingLabelBehavior.always),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _content,
+                minLines: 4,
+                maxLines: 10,
+                decoration: premiumFieldDecoration(
+                  label: 'Isi tugas *',
+                  hint: 'Tulis perintah tugasnya. Siswa membacanya di aplikasi.',
+                  icon: Icons.assignment_rounded,
+                ).copyWith(floatingLabelBehavior: FloatingLabelBehavior.always),
+              ),
+              const SizedBox(height: 12),
+              _label('3 • Batas kumpul dan tautan (tautan boleh kosong)'),
+              InkWell(
+                onTap: () async {
+                  final picked = await showPremiumDatePicker(
+                    context: context,
+                    initialDate: _deadline,
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                  );
+                  if (picked != null) setState(() => _deadline = picked);
+                },
+                borderRadius: BorderRadius.circular(14),
+                child: InputDecorator(
+                  decoration: premiumFieldDecoration(
+                    label: 'Batas kumpul *',
+                    icon: Icons.event_rounded,
+                  ).copyWith(floatingLabelBehavior: FloatingLabelBehavior.always),
+                  child: Text(_deadlineText,
+                      style: TextStyle(
+                          fontSize: AppSizes.fontBody,
+                          fontWeight: FontWeight.w800,
+                          color: context.premium.onSurface)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _link,
+                keyboardType: TextInputType.url,
+                decoration: premiumFieldDecoration(
+                  label: 'Tautan berkas / Drive',
+                  hint: 'https://…',
+                  icon: Icons.link_rounded,
+                ).copyWith(floatingLabelBehavior: FloatingLabelBehavior.always),
+              ),
+              if (_missing.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.goldLight)),
+                  child: Text('Belum diisi: ${_missing.join(', ')}',
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.goldDark)),
+                ),
+              ],
+              if (_saveError != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFCA5A5))),
+                  child: Text(_saveError!,
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFB91C1C))),
+                ),
+              ],
+              const SizedBox(height: 14),
+            ],
+          ),
+        )),
       ),
     );
   }
