@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/json_value.dart';
 import 'package:flutter/material.dart';
 
@@ -170,6 +171,7 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
     String nestedId(dynamic v) =>
         v is Map ? '${v['id'] ?? v['teacher_id'] ?? v['username'] ?? ''}' : '';
     final subIds = {
+      '${m['primary_teacher_id'] ?? ''}',
       '${m['substitute_teacher_id'] ?? ''}',
       '${m['substitute_id'] ?? ''}',
       '${m['substitute_username'] ?? ''}',
@@ -177,6 +179,7 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
       nestedId(m['substitute']),
     }..remove('');
     final fromIds = {
+      '${m['owner_teacher_id'] ?? ''}',
       '${m['teacher_id'] ?? ''}',
       '${m['from_teacher_id'] ?? ''}',
       '${m['requester_id'] ?? ''}',
@@ -323,20 +326,23 @@ class _KbmDelegationScreenState extends State<KbmDelegationScreen> {
                       : ListView.separated(
                           padding:
                               AppResponsive.pagePadding(context, bottom: 96),
-                          itemCount: _items.length,
+                          itemCount: _items.length + 1,
                           separatorBuilder: (_, __) =>
-                              const SizedBox(height: 8),
-                          itemBuilder: (_, i) => kbmDelegationCard(
-                            _items[i],
-                            incoming: _isIncoming(_items[i]),
+                              const SizedBox(height: 6),
+                          itemBuilder: (_, i) => i == 0
+                              ? kbmDelegationSummary(_items)
+                              : kbmDelegationCard(
+                            _items[i - 1],
+                            incoming: _isIncoming(_items[i - 1]),
                             deciding: _decidingId != null &&
                                 _decidingId ==
-                                    (_items[i] is Map
-                                        ? (_items[i]['id'] ??
-                                            _items[i]['delegation_id'])
+                                    (_items[i - 1] is Map
+                                        ? (_items[i - 1]['id'] ??
+                                            _items[i - 1]['delegation_id'])
                                         : null),
-                            onDecision: (accept) => _decide(_items[i], accept),
-                          ),
+                            onDecision: (accept) =>
+                                _decide(_items[i - 1], accept),
+                                  ),
                         ),
         ),
       )),
@@ -387,15 +393,21 @@ Map<int, List<Map<String, dynamic>>> kbmDutyByWeekday(dynamic res) {
         .trim();
     if (name.isEmpty) return;
     final roleRaw =
-        '${m['duty_role'] ?? m['role'] ?? m['type'] ?? m['jenis'] ?? roleHint}'
+        '${m['duty_role'] ?? m['duty_note'] ?? m['role'] ?? m['type'] ?? m['jenis'] ?? roleHint}'
             .toLowerCase();
     final role =
         (roleRaw.contains('pendamping') || roleRaw.contains('companion'))
             ? 'Pendamping'
             : 'Piket';
-    final id = base['teacher_id'] ??
-        base['id'] ??
+    // Roster piket server membawa DUA id: `id` = id baris roster,
+    // `id_guru` = id guru. Server memvalidasi pengganti memakai
+    // id_guru, jadi id_guru WAJIB didahulukan; mengambil `id`
+    // membuat guru piket sah selalu ditolak server (26 Des 2026).
+    final id = base['id_guru'] ??
+        m['id_guru'] ??
+        base['teacher_id'] ??
         m['teacher_id'] ??
+        base['id'] ??
         m['user_id'] ??
         m['id'];
     final list = out.putIfAbsent(day, () => []);
@@ -491,6 +503,112 @@ String _kbmNestedName(dynamic v) {
   return (v ?? '').toString().trim();
 }
 
+/// Jam server "10:05:00" ditampilkan "10.05" (tanpa detik mentah).
+String kbmTimeLabel(dynamic v) {
+  final raw = (v ?? '').toString().trim();
+  final parts = raw.split(':');
+  if (parts.length >= 2) {
+    final h = parts[0].padLeft(2, '0');
+    final m = parts[1].padLeft(2, '0').substring(0, 2);
+    return '$h.$m';
+  }
+  return raw;
+}
+
+String kbmDayDateLabel(dynamic v) {
+  final d = DateTime.tryParse((v ?? '').toString());
+  if (d == null) return fmtDateId(v);
+  const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+  return '${days[d.weekday - 1]}, ${fmtDateId(v)}';
+}
+
+String kbmTypeLabel(dynamic type) {
+  switch ((type ?? '').toString().toLowerCase()) {
+    case 'guru_pengganti':
+    case 'substitute':
+      return 'Guru Pengganti';
+    case 'titip_materi':
+    case 'material':
+      return 'Titip Materi';
+    case 'titip_tugas':
+    case 'task':
+      return 'Titip Tugas';
+    default:
+      final t = (type ?? '').toString().trim();
+      return t.isEmpty || t == 'null' ? '' : t;
+  }
+}
+
+/// Arti status + langkah berikutnya, biar kartu informatif.
+String kbmStatusNote(String status, {bool incoming = false}) {
+  switch (status) {
+    case 'Menunggu':
+      return incoming
+          ? 'Menunggu keputusan Anda: terima atau tolak titipan ini.'
+          : 'Menunggu keputusan guru pengganti.';
+    case 'Disetujui':
+      return 'Guru pengganti sudah menyetujui, KBM diampu pengganti.';
+    case 'Ditolak':
+      return 'Ditolak guru pengganti, cari pengganti lain.';
+    case 'Selesai':
+      return 'Sudah dilaksanakan guru pengganti.';
+    case 'Dibatalkan':
+      return 'Titipan dibatalkan.';
+    default:
+      return '';
+  }
+}
+
+List<String> _kbmNameList(dynamic v) {
+  if (v is List) {
+    return v
+        .map((e) => e is Map ? _kbmNestedName(e) : (e ?? '').toString().trim())
+        .where((e) => e.isNotEmpty && e != 'null')
+        .toList();
+  }
+  final one = (v ?? '').toString().trim();
+  return one.isEmpty || one == 'null' ? [] : [one];
+}
+
+/// Ringkasan di atas daftar: total + hitungan per status.
+Widget kbmDelegationSummary(List<dynamic> items) {
+  var menunggu = 0, disetujui = 0, selesai = 0;
+  for (final raw in items) {
+    if (raw is! Map) continue;
+    final label =
+        kbmStatusLabel(raw['normalized_status'] ?? raw['status']);
+    if (label == 'Menunggu') menunggu++;
+    if (label == 'Disetujui') disetujui++;
+    if (label == 'Selesai') selesai++;
+  }
+  return Builder(builder: (context) {
+    final pal = context.premium;
+    Widget stat(String label, int n, Color color) => Expanded(
+          child: Column(children: [
+            Text('$n',
+                style: TextStyle(
+                    fontSize: AppSizes.fontCardTitle,
+                    fontWeight: FontWeight.w900,
+                    color: color)),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    TextStyle(fontSize: AppSizes.fontMicro, color: pal.muted)),
+          ]),
+        );
+    return PremiumCard(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(children: [
+        stat('Total titipan', items.length, pal.onSurface),
+        stat('Menunggu', menunggu, AppColors.goldDark),
+        stat('Disetujui', disetujui, AppColors.emeraldMain),
+        stat('Selesai', selesai, AppColors.emeraldMain),
+      ]),
+    );
+  });
+}
+
 Widget kbmDelegationCard(
   dynamic raw, {
   bool incoming = false,
@@ -504,196 +622,589 @@ Widget kbmDelegationCard(
 }) {
   final item =
       raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
-  // Field bersarang subject.name/class.name/substitute.name didukung.
-  final subject = [
+  String firstOf(List<dynamic> values) => values
+      .map((e) => (e ?? '').toString().trim())
+      .firstWhere((e) => e.isNotEmpty && e != 'null', orElse: () => '');
+  final subject = firstOf([
     item['subject_name'],
     item['nama_mapel'],
     _kbmNestedName(item['subject']),
     item['title'],
-  ]
-      .map((e) => (e ?? '').toString().trim())
-      .firstWhere((e) => e.isNotEmpty, orElse: () => 'Titip KBM');
-  final cls = [
+  ]);
+  final cls = firstOf([
     item['class_name'],
     item['nama_kelas'],
     _kbmNestedName(item['class']),
     _kbmNestedName(item['school_class']),
-  ]
-      .map((e) => (e ?? '').toString().trim())
-      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
-  final substitute = [
+  ]);
+  final substitute = firstOf([
     item['substitute_teacher_name'],
+    item['receiver_name'],
     item['substitute_name'],
     _kbmNestedName(item['substitute_teacher']),
     _kbmNestedName(item['substitute']),
     item['nama_guru_pengganti'],
-    if (!incoming) item['teacher_name'],
-  ]
-      .map((e) => (e ?? '').toString().trim())
-      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
-  final fromTeacher = [
+  ]);
+  final fromTeacher = firstOf([
+    item['owner_name'],
     item['from_teacher_name'],
     item['requester_name'],
     _kbmNestedName(item['from_teacher']),
     if (incoming) item['teacher_name'],
-  ]
-      .map((e) => (e ?? '').toString().trim())
-      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+  ]);
+  final companions = <String>{
+    ..._kbmNameList(item['companion_teacher_names']),
+    ..._kbmNameList(item['companion_teacher_name']),
+  }.toList();
   final reason = stripHtml(item['reason'] ?? item['alasan']);
   final task = stripHtml(item['task_for_students'] ??
       item['student_task'] ??
       item['message'] ??
       item['pesan']);
-  final isPending = const {'pending', 'menunggu', 'requested'}
-      .contains((item['status'] ?? '').toString().toLowerCase());
-  final when = item['date'] ?? item['tanggal'] ?? item['created_at'];
-  final time = [item['start_time'], item['end_time']]
-      .where((v) => v != null && v.toString().isNotEmpty)
-      .join('–');
-  final status = kbmStatusLabel(item['status']);
+  final typeLabel =
+      kbmTypeLabel(item['delegation_type'] ?? item['type']);
+  final material = firstOf([item['material_title'], item['judul_materi']]);
+  final materialContent = stripHtml(item['material_content'] ??
+      item['isi_materi'] ??
+      item['material_description']);
+  final materialFiles = kbmMaterialFiles(item);
+  final attachment = firstOf([item['attachment_name']]);
+  final attachmentUrl = kbmResolveUrl(firstOf([
+    item['attachment_url'],
+    item['attachment_path'],
+    item['file_url'],
+  ]));
+  final link = firstOf(
+      [item['attachment_link'], item['resource_url'], item['link']]);
+  final materialLink = firstOf(
+      [item['material_link'], item['link_file'], item['material_youtube'], item['youtube']]);
+  final hasMaterial = material.isNotEmpty ||
+      materialContent.isNotEmpty ||
+      materialFiles.isNotEmpty ||
+      attachment.isNotEmpty ||
+      attachmentUrl.isNotEmpty ||
+      link.isNotEmpty ||
+      materialLink.isNotEmpty;
+  final deadline = item['deadline'];
+  final notify = item['notify_students'];
+  final status =
+      kbmStatusLabel(item['normalized_status'] ?? item['status']);
+  final isPending = status == 'Menunggu';
+  final when = item['date'] ?? item['tanggal'] ?? item['delegation_date'];
+  final start = kbmTimeLabel(item['start_time'] ?? item['jam_mulai']);
+  final end = kbmTimeLabel(item['end_time'] ?? item['jam_selesai']);
+  final timeLabel = [start, end].where((e) => e.isNotEmpty).join('–');
+  final created = item['created_at'];
   final statusColor = status == 'Disetujui' || status == 'Selesai'
       ? AppColors.emeraldMain
       : status == 'Ditolak' || status == 'Dibatalkan'
           ? const Color(0xFFB91C1C)
           : AppColors.goldDark;
+  final note = kbmStatusNote(status, incoming: incoming);
 
   return Builder(builder: (context) {
     final pal = context.premium;
-    return PremiumCard(
-      padding: const EdgeInsets.all(11),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 38,
-          height: 38,
+    Widget chip(IconData icon, String text, {Color? color}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-                colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
-            borderRadius: BorderRadius.circular(13),
+            color: pal.softGold,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.goldLight),
           ),
-          child: const Icon(Icons.forward_to_inbox_rounded,
-              color: Colors.white, size: 20),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(cls.isEmpty ? subject : '$subject • $cls',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 11, color: color ?? pal.iconFg),
+            const SizedBox(width: 3),
+            Text(text,
+                maxLines: 1,
                 style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: AppSizes.buttonFont,
-                    color: pal.onSurface)),
-            const SizedBox(height: 3),
-            Text(
-              [
-                if (when != null) fmtDateId(when),
-                if (time.isNotEmpty) time,
-                if (incoming && fromTeacher.isNotEmpty) 'Dari: $fromTeacher',
-                if (!incoming && substitute.isNotEmpty)
-                  'Pengganti: $substitute',
-              ].join(' • '),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  TextStyle(fontSize: AppSizes.fontCaption, color: pal.muted),
-            ),
-            if (reason.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text('Alasan: $reason',
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: AppSizes.fontCaption, color: pal.muted)),
-            ],
-            if (task.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text('Tugas/pesan siswa: $task',
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: AppSizes.fontCaption,
-                      fontWeight: FontWeight.w700,
-                      color: pal.iconFg)),
-            ],
+                    fontSize: AppSizes.fontMicro,
+                    fontWeight: FontWeight.w800,
+                    color: color ?? pal.onSurface)),
           ]),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        );
+    Widget infoRow(IconData icon, String label, String value,
+            {bool strong = false}) =>
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 13, color: pal.iconFg),
+            const SizedBox(width: 5),
+            SizedBox(
+              width: 72,
+              child: Text(label,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontSmall, color: pal.muted)),
+            ),
+            Expanded(
+              child: Text(value,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontSmall,
+                      height: 1.25,
+                      fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+                      color: pal.onSurface)),
+            ),
+          ]),
+        );
+
+    Widget actionButton(IconData icon, String label, VoidCallback onTap) =>
+        Material(
+          color: pal.softGold,
+          borderRadius: BorderRadius.circular(11),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(11),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 36),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: AppColors.goldLight),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 14, color: pal.iconFg),
+                const SizedBox(width: 4),
+                Text(label,
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: AppSizes.fontSmall,
+                        fontWeight: FontWeight.w900,
+                        color: pal.onSurface)),
+              ]),
+            ),
+          ),
+        );
+
+    return PremiumCard(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                  colors: [AppColors.emeraldDeep, AppColors.emeraldLight]),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.forward_to_inbox_rounded,
+                color: Colors.white, size: 16),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(subject.isEmpty ? 'Titip KBM' : subject,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: AppSizes.fontCardTitle,
+                          height: 1.2,
+                          color: pal.onSurface)),
+                  const SizedBox(height: 1),
+                  Text(
+                    [
+                      if (cls.isNotEmpty) 'Kelas $cls',
+                      if (when != null) kbmDayDateLabel(when),
+                      if (timeLabel.isNotEmpty) '$timeLabel WIB',
+                    ].join(' • '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: AppSizes.fontSmall,
+                        fontWeight: FontWeight.w700,
+                        color: pal.muted),
+                  ),
+                ]),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
               color: pal.softGold,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AppColors.goldLight),
             ),
             child: Text(status,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
+                maxLines: 1,
                 style: TextStyle(
-                    fontSize: AppSizes.fontSmall,
+                    fontSize: AppSizes.fontMicro,
                     fontWeight: FontWeight.w900,
                     color: statusColor)),
           ),
-        ),
-      ]),
-      if (incoming && isPending) ...[
+        ]),
         const SizedBox(height: 6),
+        Wrap(spacing: 5, runSpacing: 5, children: [
+          chip(
+              incoming
+                  ? Icons.inbox_rounded
+                  : Icons.outbox_rounded,
+              incoming ? 'Titip masuk' : 'Titip keluar'),
+          if (typeLabel.isNotEmpty)
+            chip(Icons.swap_horiz_rounded, typeLabel),
+        ]),
+        if (incoming && fromTeacher.isNotEmpty)
+          infoRow(Icons.person_rounded, 'Dari guru', fromTeacher,
+              strong: true),
+        if (!incoming && substitute.isNotEmpty)
+          infoRow(Icons.person_rounded, 'Pengganti', substitute,
+              strong: true),
+        if (companions.isNotEmpty)
+          infoRow(Icons.group_rounded, 'Pendamping', companions.join(', ')),
+        if (reason.isNotEmpty)
+          infoRow(Icons.info_outline_rounded, 'Alasan', reason),
+        const SizedBox(height: 7),
         Container(
-          padding: const EdgeInsets.all(8),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
           decoration: BoxDecoration(
             color: pal.softGold,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.goldLight),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Titip masuk ini menunggu keputusan Anda.',
-                style: TextStyle(
-                    fontSize: AppSizes.fontCaption,
-                    fontWeight: FontWeight.w900,
-                    color: pal.dark ? AppColors.goldLight : AppColors.goldDark),
-              ),
-              if (onDecision != null &&
-                  (item['id'] ?? item['delegation_id']) != null) ...[
-                const SizedBox(height: 8),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(children: [
-                  Expanded(
-                    child: PremiumPrimaryButton(
-                      label: 'Terima',
-                      icon: Icons.check_rounded,
-                      loading: deciding,
-                      onPressed: deciding ? null : () => onDecision(true),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: PremiumPrimaryButton(
-                      label: 'Tolak',
-                      icon: Icons.close_rounded,
-                      danger: true,
-                      onPressed: deciding ? null : () => onDecision(false),
-                    ),
-                  ),
+                  Icon(Icons.menu_book_rounded, size: 14, color: pal.iconFg),
+                  const SizedBox(width: 5),
+                  Text('Materi titipan',
+                      style: TextStyle(
+                          fontSize: AppSizes.fontSmall,
+                          fontWeight: FontWeight.w900,
+                          color: pal.iconFg)),
                 ]),
-              ] else ...[
-                const SizedBox(height: 4),
-                const Text(
-                  'Konfirmasi manual ke guru penitip/admin dulu.',
-                  style: TextStyle(fontSize: AppSizes.fontCaption, height: 1.4),
-                ),
-              ],
-            ],
-          ),
+                const SizedBox(height: 3),
+                if (!hasMaterial)
+                  Text('Tidak ada materi atau lampiran titipan.',
+                      style: TextStyle(
+                          fontSize: AppSizes.fontSmall,
+                          fontWeight: FontWeight.w600,
+                          color: pal.muted))
+                else ...[
+                  if (material.isNotEmpty)
+                    Text(material,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontSmall,
+                            height: 1.25,
+                            fontWeight: FontWeight.w800,
+                            color: pal.onSurface)),
+                  if (materialContent.isNotEmpty)
+                    Text(materialContent,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontSmall,
+                            height: 1.3,
+                            color: pal.muted)),
+                  if (attachment.isNotEmpty)
+                    Text('Lampiran: $attachment',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppSizes.fontSmall,
+                            fontWeight: FontWeight.w700,
+                            color: pal.onSurface)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    if (material.isNotEmpty ||
+                        materialContent.isNotEmpty ||
+                        materialFiles.isNotEmpty)
+                      actionButton(Icons.visibility_rounded, 'Lihat Materi',
+                          () => showKbmMaterialSheet(
+                                context,
+                                title: material.isEmpty
+                                    ? 'Materi titipan'
+                                    : material,
+                                content: materialContent,
+                                files: materialFiles,
+                                link: materialLink,
+                              )),
+                    if (attachmentUrl.isNotEmpty)
+                      actionButton(
+                          kbmFileIcon(
+                              attachment.isEmpty ? attachmentUrl : attachment),
+                          kbmOpenFileLabel(
+                              attachment.isEmpty ? attachmentUrl : attachment,
+                              mime: '${item['attachment_mime'] ?? ''}'),
+                          () => kbmOpenUrl(context, attachmentUrl)),
+                    for (final f in materialFiles)
+                      if (kbmIsPdf(f['name'] ?? '', f['url'] ?? ''))
+                        actionButton(Icons.picture_as_pdf_rounded, 'Lihat PDF',
+                            () => kbmOpenUrl(context, f['url'] ?? '')),
+                    if (link.isNotEmpty)
+                      actionButton(Icons.open_in_new_rounded, 'Buka Link',
+                          () => kbmOpenUrl(context, link)),
+                    if (materialLink.isNotEmpty && materialLink != link)
+                      actionButton(Icons.open_in_new_rounded, 'Buka Link Materi',
+                          () => kbmOpenUrl(context, materialLink)),
+                  ]),
+                ],
+              ]),
         ),
-      ],
+        if (deadline != null && '$deadline'.trim().isNotEmpty)
+          infoRow(Icons.event_rounded, 'Batas waktu', fmtDateId(deadline)),
+        if (task.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+            decoration: BoxDecoration(
+              color: pal.softGold,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.goldLight),
+            ),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Tugas untuk santri',
+                      style: TextStyle(
+                          fontSize: AppSizes.fontMicro,
+                          fontWeight: FontWeight.w900,
+                          color: pal.iconFg)),
+                  const SizedBox(height: 2),
+                  Text(task,
+                      style: TextStyle(
+                          fontSize: AppSizes.fontSmall,
+                          height: 1.3,
+                          fontWeight: FontWeight.w700,
+                          color: pal.onSurface)),
+                ]),
+          ),
+        ],
+        if (note.isNotEmpty || created != null || notify != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            [
+              if (note.isNotEmpty) note,
+              if (notify != null)
+                jsonBool(notify)
+                    ? 'Santri diberi tahu sesudah disetujui.'
+                    : 'Santri tidak diberi tahu otomatis.',
+              if (created != null) 'Dibuat ${fmtDateId(created)}.',
+            ].join(' '),
+            style: TextStyle(
+                fontSize: AppSizes.fontSmall, height: 1.3, color: pal.muted),
+          ),
+        ],
+        if (incoming && isPending) ...[
+          const SizedBox(height: 8),
+          if (onDecision != null &&
+              (item['id'] ?? item['delegation_id']) != null)
+            Row(children: [
+              Expanded(
+                child: PremiumPrimaryButton(
+                  label: 'Terima',
+                  icon: Icons.check_rounded,
+                  loading: deciding,
+                  onPressed: deciding ? null : () => onDecision(true),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: PremiumPrimaryButton(
+                  label: 'Tolak',
+                  icon: Icons.close_rounded,
+                  danger: true,
+                  onPressed: deciding ? null : () => onDecision(false),
+                ),
+              ),
+            ])
+          else
+            const Text(
+              'Konfirmasi manual ke guru penitip/admin dulu.',
+              style: TextStyle(fontSize: AppSizes.fontCaption, height: 1.4),
+            ),
+        ],
       ]),
     );
   });
+}
+
+/// URL berkas server (relatif uploads/...) jadi URL penuh.
+String kbmResolveUrl(String raw) => ApiClient.resolveMediaUrl(raw.trim());
+
+bool kbmIsPdf(String name, String url, {String mime = ''}) {
+  final n = name.toLowerCase();
+  final u = url.toLowerCase().split('?').first;
+  return mime.toLowerCase().contains('pdf') ||
+      n.endsWith('.pdf') ||
+      u.endsWith('.pdf');
+}
+
+/// Label tombol berkas: PDF/gambar langsung dilihat, lain dibuka.
+String kbmOpenFileLabel(String name, {String mime = ''}) {
+  if (kbmIsPdf(name, name, mime: mime)) return 'Lihat PDF';
+  final ext = name.split('.').last.toLowerCase().split('?').first;
+  if (const {'jpg', 'jpeg', 'png', 'webp', 'gif'}.contains(ext) ||
+      mime.toLowerCase().startsWith('image/')) {
+    return 'Lihat Gambar';
+  }
+  return 'Buka Berkas';
+}
+
+/// Berkas materi titipan dari server (material_files / file materi).
+List<Map<String, String>> kbmMaterialFiles(Map<String, dynamic> item) {
+  final out = <Map<String, String>>[];
+  final seen = <String>{};
+  void add(String name, String url) {
+    final resolved = kbmResolveUrl(url);
+    if (resolved.isEmpty || !seen.add(resolved)) return;
+    out.add({
+      'name': name.trim().isEmpty ? 'Berkas materi' : name.trim(),
+      'url': resolved,
+    });
+  }
+
+  for (final key in ['material_files', 'material_file', 'files']) {
+    final v = item[key];
+    if (v is List) {
+      for (final e in v) {
+        if (e is Map) {
+          add('${e['name'] ?? e['file_name'] ?? ''}',
+              '${e['url'] ?? e['file_url'] ?? e['src'] ?? e['path'] ?? ''}');
+        } else if (e != null) {
+          add('', '$e');
+        }
+      }
+    } else if (v is Map) {
+      add('${v['name'] ?? ''}', '${v['url'] ?? v['src'] ?? ''}');
+    } else if (v is String && v.trim().startsWith('http')) {
+      add('', v);
+    }
+  }
+  add('${item['material_file_name'] ?? ''}',
+      '${item['material_file_url'] ?? ''}');
+  return out;
+}
+
+/// Buka PDF/berkas/link langsung di aplikasi penampil/browser HP.
+Future<void> kbmOpenUrl(BuildContext context, String raw) async {
+  final url = kbmResolveUrl(raw);
+  final uri = Uri.tryParse(url);
+  var ok = false;
+  if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
+    }
+  }
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Tidak bisa membuka berkas/tautan ini.')));
+  }
+}
+
+/// Lihat isi materi titipan tanpa keluar daftar.
+Future<void> showKbmMaterialSheet(
+  BuildContext context, {
+  required String title,
+  String content = '',
+  List<Map<String, String>> files = const [],
+  String link = '',
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) {
+      final pal = sheetContext.premium;
+      return SafeArea(
+        child: Container(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetContext).size.height * 0.82),
+          margin: const EdgeInsets.all(10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          decoration: BoxDecoration(
+            color: pal.surface,
+            borderRadius: BorderRadius.circular(AppSizes.sheetRadius),
+            border: Border.all(color: AppColors.goldLight),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            PremiumSheetHeader(
+                icon: Icons.menu_book_rounded,
+                title: 'Materi titipan',
+                subtitle: title),
+            const SizedBox(height: 10),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (content.isNotEmpty)
+                        Text(content,
+                            style: TextStyle(
+                                fontSize: AppSizes.fontBody,
+                                height: 1.45,
+                                color: pal.onSurface))
+                      else
+                        Text('Isi materi belum dikirim server.',
+                            style: TextStyle(
+                                fontSize: AppSizes.fontBody,
+                                color: pal.muted)),
+                      for (final f in files) ...[
+                        const SizedBox(height: 8),
+                        Material(
+                          color: pal.softGold,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            onTap: () =>
+                                kbmOpenUrl(sheetContext, f['url'] ?? ''),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              constraints:
+                                  const BoxConstraints(minHeight: 44),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border:
+                                    Border.all(color: AppColors.goldLight),
+                              ),
+                              child: Row(children: [
+                                Icon(kbmFileIcon(f['name'] ?? ''),
+                                    size: 17, color: pal.iconFg),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(f['name'] ?? 'Berkas materi',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: AppSizes.fontSmall,
+                                          fontWeight: FontWeight.w800,
+                                          color: pal.onSurface)),
+                                ),
+                                Text(
+                                    kbmOpenFileLabel(f['name'] ?? ''),
+                                    style: TextStyle(
+                                        fontSize: AppSizes.fontSmall,
+                                        fontWeight: FontWeight.w900,
+                                        color: pal.iconFg)),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (link.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        PremiumPrimaryButton(
+                          label: 'Buka Link Materi',
+                          icon: Icons.open_in_new_rounded,
+                          onPressed: () => kbmOpenUrl(sheetContext, link),
+                        ),
+                      ],
+                    ]),
+              ),
+            ),
+          ]),
+        ),
+      );
+    },
+  );
 }
 
 String kbmSessionLabel(Map<String, dynamic> s) {
