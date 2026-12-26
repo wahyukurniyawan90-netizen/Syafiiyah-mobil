@@ -493,12 +493,19 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
             )
           : _isTeacherMaterials
               ? FloatingActionButton.extended(
+                  // Kecil rapi (Sandi 26 Des 2026): FAB bawaan kebesaran
+                  // dan menutupi kartu terakhir.
                   onPressed: () => _openMaterialForm(),
                   backgroundColor: AppColors.emeraldDeep,
                   foregroundColor: Colors.white,
-                  icon: const Icon(Icons.add_rounded),
+                  extendedPadding:
+                      const EdgeInsets.symmetric(horizontal: 14),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Buat Materi',
-                      style: TextStyle(fontWeight: FontWeight.w900)),
+                      style: TextStyle(
+                          fontSize: AppSizes.fontBody,
+                          fontWeight: FontWeight.w900)),
                 )
               : _canManageExams
                   ? FloatingActionButton.extended(
@@ -586,7 +593,7 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                         )
                       : ListView(
                           padding:
-                              AppResponsive.pagePadding(context, bottom: 32),
+                              AppResponsive.pagePadding(context, bottom: 96),
                           children: [
                             if (widget.previewItems != null) ...[
                               const Text('PRATINJAU DATA CONTOH',
@@ -655,7 +662,10 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                                 _buildItemCard(_shown[i]),
                                 SizedBox(
                                     height: widget.type ==
-                                            AcademicModuleType.teacherSessions
+                                                AcademicModuleType
+                                                    .teacherSessions ||
+                                            widget.type ==
+                                                AcademicModuleType.materials
                                         ? 6
                                         : 8),
                               ],
@@ -985,14 +995,40 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         ? null
         : ApiClient.resolveMediaUrl(rawLink);
 
+    final isDuty = widget.type == AcademicModuleType.teacherDuty;
     return PremiumCard(
-      padding: const EdgeInsets.all(10),
+      padding: EdgeInsets.all(isDuty ? 9 : 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            isDuty ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
-          PremiumSoftIcon(
-              icon: _iconForType(), color: _accentForType(), size: 42),
-          const SizedBox(width: 12),
+          // Piket Guru (Sandi 26 Des 2026): foto guru asli kecil
+          // lingkaran cincin emas, bukan ikon perisai. Server roster
+          // sudah mengirim g.foto; belum ada/gagal dimuat = inisial
+          // nama (PersonAvatar), jangan ikon kosong. Ketuk foto =
+          // pop-up foto lingkaran besar + nama + jadwal piket.
+          if (isDuty)
+            GestureDetector(
+              onTap: () => _showDutyPhoto(item, title, subtitleParts),
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                      color: AppColors.goldMain.withValues(alpha: 0.75),
+                      width: 1.4),
+                ),
+                child: PersonAvatar(
+                  name: title,
+                  photo: PersonAvatar.photoOf(item),
+                  size: 40,
+                  fallbackIcon: Icons.shield_rounded,
+                ),
+              ),
+            )
+          else
+            PremiumSoftIcon(
+                icon: _iconForType(), color: _accentForType(), size: 42),
+          SizedBox(width: isDuty ? 10 : 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1341,7 +1377,8 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
         const SizedBox(width: 7),
         Expanded(
           child: Text('$total materi • ketuk kartu untuk membaca',
-              maxLines: 1,
+              maxLines: 2,
+              softWrap: true,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                   fontSize: 11.5,
@@ -1354,6 +1391,9 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
               color: const Color(0xFFD1FAE5),
               borderRadius: BorderRadius.circular(999)),
           child: Text('$withBody siap dibuka',
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w900,
@@ -1382,9 +1422,15 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
       if (subject.isNotEmpty) subject,
       if (cls.isNotEmpty) cls,
     ].join('  •  ');
+    // Kecil rapi premium (Sandi 26 Des 2026): kartu lama kebesaran,
+    // tombol Edit melayang di tengah barisan chip setinggi 48 dengan
+    // space kosong besar di bawahnya. Sekarang: ikon 30, isi maks
+    // 2 baris, chip ringkas satu baris, Edit tombol kecil sejajar
+    // kanan di baris bawah kartu, chip "Ketuk untuk membuka" dibuang
+    // (sudah ada di ringkasan atas daftar).
     return PremiumCard(
       onTap: () => _openMaterial(item),
-      padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           PremiumSoftIcon(
@@ -1393,75 +1439,110 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
                   : Icons.menu_book_rounded,
               color:
                   hasVideo ? const Color(0xFFB91C1C) : const Color(0xFF0F766E),
-              size: 38),
-          const SizedBox(width: 9),
+              size: 30),
+          const SizedBox(width: 8),
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
                   maxLines: 2,
+                  softWrap: true,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       fontWeight: FontWeight.w900,
-                      fontSize: 12.5,
-                      height: 1.18,
+                      fontSize: AppSizes.fontCardTitle,
+                      height: 1.15,
                       color: context.premium.onSurface)),
               if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 Text(subtitle,
-                    maxLines: 1,
+                    maxLines: 2,
+                    softWrap: true,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 10.4,
+                        fontSize: AppSizes.fontCaption,
+                        height: 1.2,
                         fontWeight: FontWeight.w700,
                         color: context.premium.muted)),
               ],
             ]),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           const Icon(Icons.chevron_right_rounded,
-              size: 20, color: AppColors.goldDark),
+              size: 18, color: AppColors.goldDark),
         ]),
         if (body.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(excerptAtWordBoundary(body, maxChars: 150),
-              maxLines: 4,
+          const SizedBox(height: 5),
+          Text(excerptAtWordBoundary(body, maxChars: 110),
+              maxLines: 2,
               softWrap: true,
-              overflow: TextOverflow.clip,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: 10.8, height: 1.3, color: context.premium.muted)),
+                  fontSize: AppSizes.fontCaption,
+                  height: 1.25,
+                  color: context.premium.muted)),
         ],
-        const SizedBox(height: 7),
-        Wrap(spacing: 5, runSpacing: 5, children: [
-          if (body.isNotEmpty)
-            _chip(Icons.article_rounded, 'Isi materi', AppColors.emeraldSoft,
-                AppColors.emeraldDeep),
-          if (hasVideo)
-            _chip(Icons.play_circle_fill_rounded, 'Video',
-                const Color(0xFFFEE2E2), const Color(0xFFB91C1C)),
-          if (hasFile)
-            _chip(Icons.attach_file_rounded, 'Berkas/tautan',
-                const Color(0xFFFEF3C7), AppColors.goldDark),
-          if (minutes > 0)
-            _chip(Icons.schedule_rounded, '±$minutes menit baca',
-                context.premium.chipBg, context.premium.chipFg),
-          if (teacher.isNotEmpty)
-            _chip(Icons.person_rounded, dedupeRepeatedName(teacher),
-                context.premium.chipBg, context.premium.chipFg),
-          _chip(Icons.touch_app_rounded, 'Ketuk untuk membuka',
-              const Color(0xFFFEF3C7), AppColors.goldDark),
-          if (_isTeacherMaterials)
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(
+            child: Wrap(spacing: 4, runSpacing: 4, children: [
+              if (body.isNotEmpty)
+                _chip(Icons.article_rounded, 'Isi materi',
+                    AppColors.emeraldSoft, AppColors.emeraldDeep),
+              if (hasVideo)
+                _chip(Icons.play_circle_fill_rounded, 'Video',
+                    const Color(0xFFFEE2E2), const Color(0xFFB91C1C)),
+              if (hasFile)
+                _chip(Icons.attach_file_rounded, 'Berkas/tautan',
+                    const Color(0xFFFEF3C7), AppColors.goldDark),
+              if (minutes > 0)
+                _chip(Icons.schedule_rounded, '±$minutes menit baca',
+                    context.premium.chipBg, context.premium.chipFg),
+            ]),
+          ),
+          if (_isTeacherMaterials) ...[
+            const SizedBox(width: 6),
             InkWell(
               onTap: () => _openMaterialForm(item),
               borderRadius: BorderRadius.circular(999),
               child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                alignment: Alignment.center,
-                child: _chip(Icons.edit_rounded, 'Edit', AppColors.emeraldDeep,
-                    Colors.white),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldDeep,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.goldLight),
+                ),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.edit_rounded, size: 12, color: Colors.white),
+                  SizedBox(width: 4),
+                  Text('Edit',
+                      style: TextStyle(
+                          fontSize: AppSizes.fontSmall,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white)),
+                ]),
               ),
             ),
+          ],
         ]),
+        if (teacher.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          Row(children: [
+            Icon(Icons.person_rounded,
+                size: 11, color: context.premium.muted),
+            const SizedBox(width: 3),
+            Expanded(
+              child: Text(dedupeRepeatedName(teacher),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: AppSizes.fontSmall,
+                      fontWeight: FontWeight.w700,
+                      color: context.premium.muted)),
+            ),
+          ]),
+        ],
       ]),
     );
   }
@@ -1687,6 +1768,41 @@ class _AcademicModuleScreenState extends State<AcademicModuleScreen> {
     );
   }
 
+  /// Pop-up foto guru piket: foto lingkaran besar fokus, nama,
+  /// jadwal piket + nomor HP bila ada. Foto belum ada/gagal =
+  /// inisial besar, jujur tidak mengarang foto.
+  Future<void> _showDutyPhoto(Map<String, dynamic> item, String name,
+      List<String> subtitleParts) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => PremiumDialog(
+        icon: Icons.shield_rounded,
+        title: name,
+        subtitle: subtitleParts.take(2).join(' • '),
+        primaryLabel: 'Tutup',
+        primaryIcon: Icons.check_rounded,
+        onPrimary: () => Navigator.pop(ctx),
+        showCancel: false,
+        child: Center(
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                  color: AppColors.goldMain.withValues(alpha: 0.8),
+                  width: 2),
+            ),
+            child: PersonAvatar(
+              name: name,
+              photo: PersonAvatar.photoOf(item),
+              size: 148,
+              fallbackIcon: Icons.shield_rounded,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Color _accentForType() {
     switch (widget.type) {
       case AcademicModuleType.materials:
@@ -1852,7 +1968,7 @@ class MaterialDetailScreen extends StatelessWidget {
       body: PremiumPageBackground(
           child: ResponsiveContent(
         child: ListView(
-          padding: AppResponsive.pagePadding(context, bottom: 32),
+          padding: AppResponsive.pagePadding(context, bottom: 96),
           children: [
             Container(
               padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
@@ -2223,7 +2339,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
       body: PremiumPageBackground(
           child: ResponsiveContent(
         child: ListView(
-          padding: AppResponsive.pagePadding(context, bottom: 32),
+          padding: AppResponsive.pagePadding(context, bottom: 96),
           children: [
             if (widget.preview) ...[
               const Text('PRATINJAU DATA CONTOH',
